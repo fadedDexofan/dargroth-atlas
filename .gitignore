@@ -1,0 +1,17 @@
+.DS_Store
+.idea/
+.vscode/
+__pycache__/
+.venv/
+bin/
+obj/
+*.dll
+*.pdb
+*.zip
+*.partial
+*.log
+Managed/
+*.assets
+*.resS
+*.resource
+level[0-9]*
