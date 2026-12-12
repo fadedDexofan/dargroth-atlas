@@ -1,0 +1,74 @@
+// Scope both the key and interception to this project on a shared github.io origin.
+const root = self.registration.scope;
+const cacheKey = 'dargroth:' + root + ':1';
+const assets = [
+  './',
+  'index.html',
+  'icon.svg',
+  ...['atlas', 'tracker', 'library', 'lab'].map((n) => 'styles/' + n + '.css'),
+  ...[
+    'catalog',
+    'gestures',
+    'library',
+    'live',
+    'main',
+    'map',
+    'markers',
+    'planner',
+    'lab',
+    'mechanics',
+    'language',
+    'config',
+    'profiles',
+    'relief',
+    'route',
+    'sharing',
+    'storage',
+    'tracker',
+    'ui',
+  ].map((n) => 'src/' + n + '.js'),
+  ...[
+    'heroes',
+    'places',
+    'collections',
+    'items',
+    'en',
+    'geometry-1',
+    'geometry-2',
+    'geometry-3',
+    'geometry-4',
+  ].map((n) => 'data/v0.4/' + n + '.json'),
+];
+const known = new Set(assets.map((item) => new URL(item, root).href));
+self.addEventListener('install', (e) =>
+  e.waitUntil(
+    (async () => {
+      const cache = await caches.open(cacheKey);
+      await cache.addAll([...known].map((url) => new Request(url, { cache: 'reload' })));
+      await self.skipWaiting();
+    })(),
+  ),
+);
+self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));
+self.addEventListener('fetch', (e) => {
+  const req = e.request;
+  if (req.method !== 'GET') return;
+  const url = new URL(req.url);
+  url.search = '';
+  url.hash = '';
+  if (!known.has(url.href)) return;
+  e.respondWith(
+    (async () => {
+      const cache = await caches.open(cacheKey);
+      try {
+        const res = await fetch(req);
+        if (res.ok && !res.redirected) await cache.put(url.href, res.clone()).catch(() => {});
+        return res;
+      } catch (error) {
+        const stored = await cache.match(url.href);
+        if (stored) return stored;
+        throw error;
+      }
+    })(),
+  );
+});

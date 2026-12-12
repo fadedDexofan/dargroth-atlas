@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Даргрот • Атлас 0.4</title>
+    <link rel="stylesheet" href="./styles/atlas.css" />
+    <link rel="stylesheet" href="./styles/tracker.css" />
+    <link rel="stylesheet" href="./styles/library.css" />
+    <link rel="icon" href="./icon.svg" />
+    <meta name="theme-color" content="#10191d" />
+    <script type="module" src="./src/main.js"></script>
+    <link rel="stylesheet" href="./styles/lab.css" />
+  </head>
+  <body>
+    <noscript>Включи JavaScript для загрузки карты.</noscript>
+    <header>
+      <strong>ДАРГРОТ <small>0.4 / ATLAS</small></strong
+      ><select id="tier" aria-label="Ярус">
+        <option>1 · Врата Даргрота</option>
+        <option>2 · Обитель Стражи</option>
+        <option>3 · Глубинная Кузница</option>
+        <option>4 · Великий Либрариум</option>
+      </select>
+      <button id="guide">Маршрут</button
+      ><label><input id="number" type="checkbox" checked /> Цели</label
+      ><select id="heightFilter" aria-label="Высота">
+        <option>Все высоты</option>
+        <option>Основная · −1,6…1,6</option>
+        <option>Ниже −1,6</option>
+        <option>Выше 1,6</option>
+      </select>
+      <select id="dim" aria-label="Карта">
+        <option>План помещений</option>
+        <option>Контуры NavMesh</option>
+        <option>Исходная сетка</option>
+        <option>План + NavMesh</option></select
+      ><label><input id="names" type="checkbox" checked /> Названия</label>
+      <button id="marker">＋ Метка</button><button id="png">Скачать PNG</button
+      ><button id="directory">Поиск</button><button id="journalBtn">Коллекции</button
+      ><label><input id="veil" type="checkbox" />Меньше спойлеров</label
+      ><button id="language">EN</button><button id="reliefBtn">Рельеф 3D</button>
+      <dialog class="library" id="library">
+        <div class="tools"><b id="libTitle"></b><button id="libClose">Закрыть</button></div>
+        <div id="libSections" class="tools"></div>
+        <div class="tools">
+          <input id="term" type="search" placeholder="Название или номер" aria-label="Поиск" /><select
+            id="kind"
+            aria-label="Тип"
+          ></select
+          ><select id="which" aria-label="Фильтр"></select>
+        </div>
+        <div id="libInfo"></div>
+        <div id="libRows"></div>
+        <small id="libHint"></small>
+      </dialog>
+      <dialog id="relief" class="library">
+        <div class="tools"><b id="reliefTitle"></b><button id="reliefClose">Закрыть</button></div>
+        <div class="tools">
+          <label
+            >Высота ×<output id="stretchOut">2</output>
+            <input type="range" min="1" max="6" step=".5" value="2" id="stretch" /></label
+          ><label
+            >Срез Y ≤ <output id="cutOut">10</output> м
+            <input type="range" min="-16" max="10" step=".5" value="10" id="cut" /></label
+          ><button id="home3">Обзор</button><button id="minus3">−</button><button id="plus3">+</button>
+        </div>
+        <canvas id="terrain"></canvas>
+        <small
+          >Тяни для вращения · Shift + тяни для сдвига · Колесо меняет масштаб · Двойной щелчок
+          открывает место на карте</small
+        >
+        <small
+          >Средняя высота полигонов NavMesh · Бирюзовый ниже −1,6 м · Песочный основной · Янтарный выше
+          1,6 м. Схема без стен.</small
+        >
+      </dialog>
+    </header>
+    <div id="tele">
+      <b id="status">Загрузка атласа…</b
+      ><select id="classPick" aria-label="Класс">
+        <option value="BlackSmith">Кузнец</option>
+        <option value="Warrior">Воин</option>
+        <option value="Hunter">Охотник</option>
+        <option value="Thief">Вор</option></select
+      ><button id="labButton">Расчёт и справочник</button><button id="sendPlan">Поделиться</button
+      ><button id="exportPlan">Скачать план</button><button id="importPlan">Открыть план</button
+      ><input type="file" hidden accept=".json" id="planFile" /><button id="showTracker">
+        ★ Билд и маршрут
+      </button>
+      <dialog id="tracker" aria-labelledby="trackerTitle">
+        <div class="row"><b id="trackerTitle"></b><button id="closeTracker">Закрыть</button></div>
+        <div id="tabsLive"></div>
+        <div id="explain"></div>
+        <div id="cards"></div>
+        <small>★ Закрепить на карте · Выбор сохраняется в браузере</small>
+      </dialog>
+      <button id="loc">К герою</button><label><input type="checkbox" id="follow" /> Следовать</label
+      ><label><input type="checkbox" checked id="autoTier" /> Автоярус</label
+      ><label><input type="checkbox" checked id="trail" /> След</label
+      ><button id="resetTrack">Очистить след</button
+      ><label
+        ><input type="checkbox" checked id="links" />Связи Cartography ·
+        <span id="linkCount">—</span></label
+      ><span id="metrics"></span>
+      <div id="pins"></div>
+    </div>
+    <div id="wrap">
+      <section id="route">
+        <small id="progress"></small>
+        <div id="detail"></div>
+        <div id="controls">
+          <button id="prev">←</button><button id="locate" class="on">На карте</button
+          ><button id="complete">Отметить</button><button id="next">→</button>
+        </div>
+        <div class="help">
+          «Игра» — подтверждено событием. Остальные галочки ставь вручную. Цифры видны при выборе всех
+          высот.
+        </div>
+        <div id="steps"></div>
+      </section>
+      <main>
+        <button id="brief" hidden></button><button id="show">☰ Слои</button>
+        <aside>
+          <b>Слои карты</b><button id="clear">Скрыть все</button>
+          <div id="groups"></div>
+          <div class="help">
+            «План + NavMesh» показывает сетку ИИ поверх пола. Медные штрихи обозначают проёмы, квадраты
+            — опоры. Нажми на число для обхода точек слоя. Сними «Цели», чтобы рассмотреть значки под
+            цифрами. Учтены и возможные точки. Пунктир — зависит от генерации или состояния сцены. Нажми
+            на значок для подробностей.
+          </div>
+        </aside>
+        <div id="info" hidden></div>
+        <canvas id="map"></canvas>
+        <div id="hint"></div>
+        <nav>
+          <button id="minus" title="Отдалить">−</button><button id="plus" title="Приблизить">+</button
+          ><button id="rotate" title="Повернуть на 45°">↻</button><button id="center">Центр</button
+          ><button id="all">Весь ярус</button>
+        </nav>
+      </main>
+    </div>
+    <footer>
+      <span style="color: #72b7ca">● Ниже</span>　<span style="color: #eadbb7">● Основная высота</span
+      >　<span style="color: #f3a652">● Выше</span><span id="meta"></span
+      ><span id="offlineStatus" role="status"></span
+      ><span id="tip">Высота Y в метрах · План зависит от забега</span>
+    </footer>
+
+    <dialog id="share">
+      <h2>Поделиться планом</h2>
+      <p>
+        В ссылку входят класс, цели, маршрут и закреплённые показатели. Личные отметки и данные забега
+        остаются в браузере.
+      </p>
+      <input type="text" readonly id="shareUrl" aria-label="Ссылка на план" />
+      <p id="shareInfo" role="status"></p>
+      <button id="copyLink">Копировать ссылку</button>
+      <a id="toLive" href="http://127.0.0.1:19747/" target="_blank" rel="noreferrer"
+        >Открыть в моде ↗</a
+      >
+      <button id="closeShare">Закрыть</button>
+    </dialog>
+    <dialog class="library" id="lab">
+      <div class="tools"><b>Даргрот · 0.4</b><button id="labClose">Закрыть</button></div>
+      <div id="labTabs"></div>
+      <div id="labBody"></div>
+    </dialog>
+  </body>
+</html>
