@@ -22,7 +22,7 @@ export function initSharing() {
     if (!f) return;
     try {
       if (f.size > 65536) throw Error();
-      apply(JSON.parse(await f.text()));
+      if (apply(JSON.parse(await f.text()))) dialog.close();
     } catch {
       invalid();
     }

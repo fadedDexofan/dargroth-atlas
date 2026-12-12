@@ -139,7 +139,15 @@ function initTracker() {
     function card(page, key, title, val, detail = '', row = null, badge = '', negative = false) {
       if (pins.includes(key)) {
         const b = el(bar, 'button', title + '  ' + val + (badge ? ' · ' + badge : ''));
-        b.onclick = () => openPage(page);
+        b.dataset.target = key;
+        b.onclick = () => {
+          openPage(page);
+          const target = Array.from(grid.querySelectorAll('[data-pin]')).find(
+            (e) => e.dataset.pin === key,
+          );
+          target?.focus({ preventScroll: true });
+          target?.closest('article').scrollIntoView({ block: 'center' });
+        };
       }
       if (!d.open || page !== tab) return;
       const c = el(grid, 'article'),
@@ -224,7 +232,15 @@ function initTracker() {
           for (const delta of [-1, 1]) {
             let button = el(box, 'button', delta < 0 ? '↑' : '↓');
             button.disabled = ix + delta < 0 || ix + delta >= row.length;
-            button.onclick = () => swapPlan(n, ix, delta);
+            button.dataset.move = n + '-' + j;
+            button.ariaLabel =
+              (delta < 0 ? translate('Выше по списку') : translate('Ниже по списку')) + ' · ' + (ix + 1);
+            button.onclick = () => {
+              swapPlan(n, ix, delta);
+              const buttons = [...grid.querySelectorAll('[data-move="' + n + '-' + j + '"]')];
+              const same = buttons[delta === -1 ? 0 : 1];
+              (same.disabled ? buttons.find((b) => !b.disabled) : same)?.focus();
+            };
           }
           const late = (beforeStep[n + '_' + j] || []).filter(
             (v) => row.indexOf(v) > ix && !finished(n + '_' + v),
@@ -255,7 +271,7 @@ function initTracker() {
       });
     }
     for (const t of p.traits.filter((t) => !t.book)) {
-      const left =
+      const left = () =>
         t.state === 'active' && t.goal && t.value != null
           ? translate(' · осталось ') + Math.max(0, t.goal - t.value)
           : '';
@@ -267,6 +283,11 @@ function initTracker() {
                 ['owned', 'queued'].includes(o.state),
             )
           : null;
+      const badge = () =>
+        (standalone ? translate('Вручную') : label(t)) +
+        left() +
+        (conflict ? ' · ' + conflict.name : '') +
+        (t.negative ? translate(' · отрицательная') : '');
       const tile = card(
         0,
         't/' + t.id,
@@ -274,10 +295,7 @@ function initTracker() {
         ratio(t),
         [rules[t.id], t.description].filter(Boolean).join('\n'),
         t,
-        (standalone ? translate('Вручную') : label(t)) +
-          left +
-          (conflict ? ' · ' + conflict.name : '') +
-          (t.negative ? translate(' · отрицательная') : ''),
+        badge(),
         t.negative,
       );
       if (tile) {
@@ -301,6 +319,11 @@ function initTracker() {
           atlasState.goals = next;
           save('goals', atlasState.goals);
           paint(true);
+          grid
+            .querySelector('[data-pin="t/' + t.id + '"]')
+            .closest('article')
+            .querySelector('.pick')
+            .focus({ preventScroll: true });
         };
         if (standalone) {
           const l = el(tile, 'label', translate('Счётчик  '), 'accent'),
@@ -311,8 +334,14 @@ function initTracker() {
           input.value = t.value;
           input.onchange = () => {
             t.value = Math.min(t.goal, Math.max(0, Math.trunc(+input.value || 0)));
+            input.value = t.value;
             save('count-' + t.id, t.value);
-            paint(true);
+            tile.querySelector('.count').textContent = ratio(t);
+            const meter = tile.querySelector('.meter div');
+            if (meter) meter.style.width = (100 * t.value) / t.goal + '%';
+            const pinned = bar.querySelector('[data-target="t/' + t.id + '"]');
+            tile.querySelector('span.accent,span.red').textContent = badge();
+            if (pinned) pinned.textContent = t.name + '  ' + ratio(t) + ' · ' + badge();
           };
         }
       }
@@ -431,6 +460,7 @@ function initTracker() {
     tab = n;
     if (!d.open) d.showModal();
     Array.from($('tabsLive').children).forEach((b, i) => b.classList.toggle('on', i === n));
+    $('tabsLive').children[n].scrollIntoView({ block: 'nearest', inline: 'nearest' });
     grid.scrollTop = 0;
     paint(true);
   }

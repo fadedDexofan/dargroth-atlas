@@ -76,6 +76,7 @@ export function questFacts(step, live) {
   if (step === '3_8') {
     flag('Граллион в инвентаре', q.items?.includes('artifact_grallion_book'));
     flag('Граллион возвращён', q.grallionReturned);
+    flag('Проклятие Айгреда действует', q.aygredCurse);
   }
   if (step === '3_14') {
     flag('Статуя активна', q.active);
@@ -84,6 +85,7 @@ export function questFacts(step, live) {
     flag('Награда использована', q.rewardUsed);
     if (q.sealed === true && q.rewardUsed === false) {
       flag('Можно очистить проклятие Айгреда', q.aygredCurse);
+      flag('Граллион возвращён', q.grallionReturned);
       flag('Можно очистить проклятие Йарги', q.yargeeCurse);
       flag(
         'Можно снять отрицательную черту',
@@ -92,4 +94,44 @@ export function questFacts(step, live) {
     }
   }
   return rows;
+}
+
+// Memory groups track the choice even after an effect expires or is removed.
+export const branches = {
+  '1_3': [
+    [
+      'peace',
+      'Мирный исход',
+      'Найди дневник на I ярусе. Спроси о брате, покажи записи Берреда и выслушай Айгреда. Он отдаст Граллион без проклятия.',
+    ],
+    [
+      'curse',
+      'Проклятие Айгреда',
+      'Если забрать книгу вопреки запрету, герой получит проклятие. На IV ярусе верни Граллион до выбора награды.',
+    ],
+  ],
+  '1_6': [
+    ['standard', 'Благословение', 'Без печати и полного «Завета» доступен обычный ответ у саркофага.'],
+    [
+      'double',
+      'Усиленное благословение',
+      'Собери все шесть частей «Завета» до встречи. Реплика о скрижалях доступна без действующей печати.',
+    ],
+    [
+      'ring',
+      'Кольцо Аваллора',
+      'Сначала восстанови статую. Пока действует благословение, поправь крышку саркофага и расскажи о статуе. Эта реплика имеет приоритет над «Заветом».',
+    ],
+  ],
+};
+export const branchKey = (id) => (id === '1_3' ? 'aygredOutcome' : 'avallorOutcome');
+export function validOutcomes(value) {
+  return (
+    value &&
+    typeof value === 'object' &&
+    !Array.isArray(value) &&
+    Object.entries(value).every(
+      ([id, key]) => Object.hasOwn(branches, id) && branches[id].some((row) => row[0] === key),
+    )
+  );
 }

@@ -1,9 +1,8 @@
-import { atlasState, key, standalone } from './ui.js';
+export { prefix } from './ui.js';
+import { prefix, atlasState, key } from './ui.js';
 import { applyPlan } from './planner.js';
 import { routeUI } from './route.js';
 
-// GitHub Pages projects on one account share a localStorage origin.
-export const prefix = !standalone ? '' : 'dargroth:' + new URL('../', import.meta.url).pathname + ':';
 const slot = (k) => prefix + 'sid-live04.' + atlasState.profile + '.' + k;
 function read(k, def) {
   try {
@@ -21,6 +20,9 @@ function save(k, v) {
 }
 function switchHero(id) {
   atlasState.profile = id;
+  atlasState.beacon = null;
+  document.getElementById('info').hidden = true;
+  if (atlasState.pin) document.getElementById('marker').click();
   applyPlan();
   atlasState.oldTier = -1;
   atlasState.lastEvent = '';

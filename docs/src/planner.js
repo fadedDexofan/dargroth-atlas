@@ -1,3 +1,4 @@
+import { activeRun, initRuns, showRun } from './runs.js';
 import { translate } from './language.js';
 import { atlasState, defaults, originalRoutes, planClass, standalone, $ } from './ui.js';
 import { prefix, read, switchHero, save } from './storage.js';
@@ -20,7 +21,8 @@ function applyPlan() {
 }
 function selectClass() {
   const cls = planClass();
-  atlasState.profile = 'plan-' + cls;
+  atlasState.profile = activeRun(cls);
+  showRun();
   try {
     localStorage.setItem(prefix + 'atlas04class', cls);
   } catch {}
@@ -44,6 +46,7 @@ function startPlanner() {
       $('classPick').value = localStorage.getItem(prefix + 'atlas04class') || 'BlackSmith';
     } catch {}
     if (!presets[$('classPick').value]) $('classPick').value = 'BlackSmith';
+    initRuns();
     $('classPick').onchange = selectClass;
     $('classPick').disabled = false;
     $('status').textContent = translate('Планировщик');

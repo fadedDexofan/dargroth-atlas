@@ -68,3 +68,5 @@ export {
   planClass,
   cycle,
 };
+// GitHub Pages projects on one account share a localStorage origin.
+export const prefix = !standalone ? '' : 'dargroth:' + new URL('../', import.meta.url).pathname + ':';

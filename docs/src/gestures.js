@@ -16,7 +16,7 @@ function initGestures() {
   $('dim').onchange = $('heightFilter').onchange = build;
   $('center').onclick = () => {
     atlasState.angle = 0;
-    fit(false);
+    fit(true);
   };
   $('all').onclick = () => fit(true);
   $('plus').onclick = () => zoom(1.45);
@@ -24,7 +24,8 @@ function initGestures() {
   $('rotate').onclick = () => {
     let p = world(atlasState.width / 2, atlasState.height / 2);
     atlasState.angle = (atlasState.angle + Math.PI / 4) % (2 * Math.PI);
-    focus(...p);
+    if (atlasState.fitMode) fit(true);
+    else focus(...p);
   };
   $('marker').onclick = () => {
     atlasState.pin = !atlasState.pin;
@@ -54,6 +55,7 @@ function initGestures() {
     let p = [e.offsetX, e.offsetY];
     fingers.set(e.pointerId, p);
     if (fingers.size === 1) {
+      atlasState.fitMode = 0;
       atlasState.offsetX += p[0] - old[0];
       atlasState.offsetY += p[1] - old[1];
       draw();

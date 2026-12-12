@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Даргрот • Атлас 0.6.0</title>
+    <title>Даргрот • Атлас 0.7.0</title>
     <link rel="stylesheet" href="./styles/atlas.css" />
     <link rel="stylesheet" href="./styles/tracker.css" />
     <link rel="stylesheet" href="./styles/library.css" />
@@ -14,145 +14,258 @@
   </head>
   <body>
     <noscript>Включи JavaScript для загрузки карты.</noscript>
+
     <header>
-      <strong>ДАРГРОТ <small>0.4 / ATLAS 0.6.0</small></strong
-      ><select id="tier" aria-label="Ярус">
-        <option>1 · Врата Даргрота</option>
-        <option>2 · Обитель Стражи</option>
-        <option>3 · Глубинная Кузница</option>
-        <option>4 · Великий Либрариум</option>
-      </select>
-      <button id="guide">Маршрут</button
-      ><label><input id="number" type="checkbox" checked /> Цели</label
-      ><select id="heightFilter" aria-label="Высота">
-        <option>Все высоты</option>
-        <option>Основная · −1,6…1,6</option>
-        <option>Ниже −1,6</option>
-        <option>Выше 1,6</option>
-      </select>
-      <select id="dim" aria-label="Карта">
-        <option>План помещений</option>
-        <option>Контуры NavMesh</option>
-        <option>Исходная сетка</option>
-        <option>План + NavMesh</option></select
-      ><label><input id="names" type="checkbox" checked /> Названия</label>
-      <button id="marker">＋ Метка</button><button id="png">Скачать PNG</button
-      ><button id="directory">Поиск</button><button id="journalBtn">Коллекции</button
-      ><label><input id="veil" type="checkbox" />Меньше спойлеров</label
-      ><button id="language">EN</button><button id="reliefBtn">Рельеф 3D</button>
-      <dialog class="library" id="library">
-        <div class="tools"><b id="libTitle"></b><button id="libClose">Закрыть</button></div>
-        <div id="libSections" class="tools"></div>
-        <div class="tools">
-          <input id="term" type="search" placeholder="Название или номер" aria-label="Поиск" /><select
-            id="kind"
-            aria-label="Тип"
-          ></select
-          ><select id="which" aria-label="Фильтр"></select>
-        </div>
-        <div id="libInfo"></div>
-        <div id="libRows"></div>
-        <small id="libHint"></small>
-      </dialog>
-      <dialog id="relief" class="library">
-        <div class="tools"><b id="reliefTitle"></b><button id="reliefClose">Закрыть</button></div>
-        <div class="tools">
-          <label
-            >Высота ×<output id="stretchOut">2</output>
-            <input type="range" min="1" max="6" step=".5" value="2" id="stretch" /></label
-          ><label
-            >Срез Y ≤ <output id="cutOut">10</output> м
-            <input type="range" min="-16" max="10" step=".5" value="10" id="cut" /></label
-          ><button id="home3">Обзор</button><button id="minus3">−</button><button id="plus3">+</button>
-        </div>
-        <canvas id="terrain"></canvas>
-        <small
-          >Тяни для вращения · Shift + тяни для сдвига · Колесо меняет масштаб · Двойной щелчок
-          открывает место на карте</small
-        >
-        <small
-          >Средняя высота полигонов NavMesh · Бирюзовый ниже −1,6 м · Песочный основной · Янтарный выше
-          1,6 м. Схема без стен.</small
-        >
-      </dialog>
+      <div class="brand">
+        <svg viewBox="0 0 40 44" aria-hidden="true">
+          <path d="M20 1 37 22 20 43 3 22zM4 13l16 9 16-9M4 31l16-9 16 9" />
+          <path d="M20 6 25 22 20 38 15 22z" fill="currentColor" />
+        </svg>
+        <div>ДАРГРОТ<small>ATLAS　/　0.7</small></div>
+      </div>
+      <div id="destinations">
+        <button id="guide" title="Маршрут" aria-label="Маршрут">
+          <svg aria-hidden="true" viewBox="0 0 24 24">
+            <path
+              d="M6 21a3 3 0 1 1 .01 0M18 9a3 3 0 1 1 .01 0M9 18h8a3 3 0 0 0 0-6H7a3 3 0 0 1 0-6h8"
+            /></svg
+          ><span>Маршрут</span>
+        </button>
+        <button id="showTracker" title="Персонаж" aria-label="Персонаж">
+          <svg aria-hidden="true" viewBox="0 0 24 24">
+            <path d="M12 2 3 6v6q0 6 9 10 9-4 9-10V6z M12 6v11 M8 10h8" /></svg
+          ><span>Персонаж</span>
+        </button>
+        <button id="labButton" title="Расчёт и справочник" aria-label="Расчёт и справочник">
+          <svg aria-hidden="true" viewBox="0 0 24 24">
+            <path d="M12 6Q8 3 2 4v15q6-1 10 2 4-3 10-2V4q-6-1-10 2v15M6 9l2 .5M16 10l2-.5" /></svg
+          ><span>Справочник</span>
+        </button>
+        <button id="journalBtn" title="Коллекции" aria-label="Коллекции">
+          <svg aria-hidden="true" viewBox="0 0 24 24">
+            <path d="M4 4h4v16H4zM9 4h4v16H9zM14 6l4-1 4 14-4 1z" /></svg
+          ><span>Коллекции</span>
+        </button>
+        <button id="sendPlan" title="Поделиться планом" aria-label="Поделиться планом">
+          <svg aria-hidden="true" viewBox="0 0 24 24">
+            <path
+              d="M18 8a3 3 0 1 1 .01 0 M18 22a3 3 0 1 1 .01 0 M5 15a3 3 0 1 1 .01 0 M8 11l7-5M8 13l7 5"
+            /></svg
+          ><span>Обмен</span>
+        </button>
+      </div>
+      <div class="hero">
+        <select id="classPick" disabled aria-label="Класс">
+          <option value="BlackSmith">Кузнец</option>
+          <option value="Warrior">Воин</option>
+          <option value="Hunter">Охотник</option>
+          <option value="Thief">Вор</option></select
+        ><button id="runButton" title="Забеги" aria-label="Забеги">
+          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 21V4l8-2 8 3v15l-8-3zM12 2v15" /></svg
+          ><span>Забеги</span>
+        </button>
+      </div>
+      <button id="language" aria-label="English">EN</button>
     </header>
-    <div id="tele">
-      <b id="status">Загрузка атласа…</b
-      ><select id="classPick" disabled aria-label="Класс">
-        <option value="BlackSmith">Кузнец</option>
-        <option value="Warrior">Воин</option>
-        <option value="Hunter">Охотник</option>
-        <option value="Thief">Вор</option></select
-      ><button id="labButton">Расчёт и справочник</button><button id="sendPlan">Поделиться</button
-      ><button id="exportPlan">Скачать план</button><button id="importPlan">Открыть план</button
-      ><input type="file" hidden accept=".json" id="planFile" /><button id="showTracker">
-        ★ Билд и маршрут
-      </button>
-      <dialog id="tracker" aria-labelledby="trackerTitle">
-        <div class="row"><b id="trackerTitle"></b><button id="closeTracker">Закрыть</button></div>
-        <div id="tabsLive"></div>
-        <div id="explain"></div>
-        <div id="cards"></div>
-        <small>★ Закрепить на карте · Выбор сохраняется в браузере</small>
-      </dialog>
-      <button id="loc">К герою</button><label><input type="checkbox" id="follow" /> Следовать</label
-      ><label><input type="checkbox" checked id="autoTier" /> Автоярус</label
-      ><label><input type="checkbox" checked id="trail" /> След</label
-      ><button id="resetTrack">Очистить след</button
-      ><label
-        ><input type="checkbox" checked id="links" />Связи Cartography ·
-        <span id="linkCount">—</span></label
-      ><span id="metrics"></span>
-      <div id="pins"></div>
+    <div id="readout">
+      <b id="status">Загрузка атласа…</b><button id="loc">К герою</button><span id="metrics"></span>
     </div>
+    <div id="pins"></div>
     <div id="wrap">
       <section id="route">
-        <small id="progress"></small>
+        <div class="line">
+          <small id="progress"></small><button id="walkthrough">Прохождение</button
+          ><button id="closeRoute" title="Закрыть" aria-label="Закрыть">
+            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18" /></svg>
+          </button>
+        </div>
+        <div class="track"><div id="bar"></div></div>
         <div id="detail"></div>
         <div id="controls">
-          <button id="prev">←</button><button id="locate" class="on">На карте</button
-          ><button id="complete">Отметить</button><button id="next">→</button>
-        </div>
-        <div class="help">
-          «Игра» — подтверждено событием. Остальные галочки ставь вручную. Цифры видны при выборе всех
-          высот.
+          <button id="prev" title="Предыдущий этап" aria-label="Предыдущий этап">
+            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" /></svg></button
+          ><button id="locate" title="На карте" aria-label="На карте">
+            <svg aria-hidden="true" viewBox="0 0 24 24">
+              <path d="M12 2v5M12 17v5M2 12h5M17 12h5M20 12a8 8 0 1 1-16 0 8 8 0 1 1 16 0" /></svg
+            ><span>На карте</span></button
+          ><button id="complete">Отметить</button
+          ><button id="next" title="Следующий этап" aria-label="Следующий этап">
+            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7" /></svg>
+          </button>
         </div>
         <div id="steps"></div>
       </section>
       <main>
-        <button id="brief" hidden></button><button id="show">☰ Слои</button>
-        <aside>
-          <b>Слои карты</b><button id="clear">Скрыть все</button>
+        <div class="mapTools">
+          <select id="tier" aria-label="Ярус">
+            <option>1 · Врата Даргрота</option>
+            <option>2 · Обитель Стражи</option>
+            <option>3 · Глубинная Кузница</option>
+            <option>4 · Великий Либрариум</option>
+          </select>
+          <div class="toolset">
+            <button id="directory" title="Поиск" aria-label="Поиск">
+              <svg aria-hidden="true" viewBox="0 0 24 24">
+                <path d="M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0 M15 15l6 6" /></svg
+              ><span>Поиск</span></button
+            ><button id="show" title="Слои карты" aria-label="Слои карты">
+              <svg aria-hidden="true" viewBox="0 0 24 24">
+                <path d="M2 8l10-5 10 5-10 5zM2 12l10 5 10-5M2 16l10 5 10-5" /></svg
+              ><span>Слои</span></button
+            ><button id="marker" title="Добавить метку" aria-label="Добавить метку">
+              <svg aria-hidden="true" viewBox="0 0 24 24">
+                <path d="M12 22S4 14 4 9a8 8 0 0 1 16 0q0 5-8 13M9 9h6M12 6v6" /></svg
+              ><span>Метка</span></button
+            ><button id="reliefBtn" title="Рельеф 3D" aria-label="Рельеф 3D">
+              <svg aria-hidden="true" viewBox="0 0 24 24">
+                <path d="M12 2 2 8v9l10 5 10-5V8ZM2 8l10 5 10-5M12 13v9" /></svg
+              ><span>3D</span>
+            </button>
+          </div>
+        </div>
+        <div class="surface">
+          <canvas id="map" aria-label="Карта"></canvas>
+          <div id="hint" role="status"></div>
+          <nav>
+            <button id="plus" title="Приблизить" aria-label="Приблизить">
+              <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 12h14M12 5v14" /></svg></button
+            ><button id="minus" title="Отдалить" aria-label="Отдалить">
+              <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 12h14" /></svg></button
+            ><button id="all" title="Весь ярус" aria-label="Весь ярус">
+              <svg aria-hidden="true" viewBox="0 0 24 24">
+                <path d="M9 4H4v5m11-5h5v5M4 15v5h5m6 0h5v-5" />
+              </svg></button
+            ><button id="rotate" title="Повернуть на 45°" aria-label="Повернуть на 45°">
+              <svg aria-hidden="true" viewBox="0 0 24 24">
+                <path d="M19 8a8 8 0 1 0 1 7M20 3v6h-6" />
+              </svg></button
+            ><button id="center" title="Сбросить поворот" aria-label="Сбросить поворот">
+              <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 2 4 21l8-5 8 5zM12 2v14" /></svg>
+            </button>
+          </nav>
+          <div id="scale"></div>
+          <div id="info" hidden></div>
+        </div>
+        <button id="brief"></button>
+        <aside class="hide">
+          <div class="line">
+            <h2>Слои карты</h2>
+            <button id="closeLayers" title="Закрыть" aria-label="Закрыть">
+              <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18" /></svg>
+            </button>
+          </div>
+          <div id="tele">
+            <label><input type="checkbox" id="follow" /> Следовать</label
+            ><label><input type="checkbox" checked id="autoTier" /> Автоярус</label
+            ><label><input type="checkbox" checked id="trail" /> След</label
+            ><button id="resetTrack">Очистить след</button
+            ><label
+              ><input type="checkbox" checked id="links" />Связи Cartography ·
+              <span id="linkCount">—</span></label
+            >
+          </div>
+          <select id="dim" aria-label="Карта">
+            <option>План помещений</option>
+            <option>Контуры NavMesh</option>
+            <option>Исходная сетка</option>
+            <option>План + NavMesh</option></select
+          ><select id="heightFilter" aria-label="Высота">
+            <option>Все высоты</option>
+            <option>Основная · −1,6…1,6</option>
+            <option>Ниже −1,6</option>
+            <option>Выше 1,6</option>
+          </select>
+          <div class="options">
+            <label><input id="number" type="checkbox" checked /> Цели</label>
+            <label><input id="names" type="checkbox" checked /> Названия</label>
+          </div>
+          <label><input id="veil" type="checkbox" /> Меньше спойлеров</label>
+          <div class="line">
+            <button id="clear">Скрыть все</button><button id="png">Скачать PNG</button>
+          </div>
           <div id="groups"></div>
           <div class="help">
-            «План + NavMesh» показывает сетку ИИ поверх пола. Медные штрихи обозначают проёмы, квадраты
-            — опоры. Нажми на число для обхода точек слоя. Сними «Цели», чтобы рассмотреть значки под
+            «План + NavMesh» показывает сетку ИИ поверх пола. Медные штрихи обозначают проёмы, квадраты —
+            опоры. Нажми на число для обхода точек слоя. Сними «Цели», чтобы рассмотреть значки под
             цифрами. Учтены и возможные точки. Пунктир — зависит от генерации или состояния сцены. Нажми
             на значок для подробностей.
           </div>
+          <small id="meta"></small>
         </aside>
-        <div id="info" hidden></div>
-        <canvas id="map"></canvas>
-        <div id="hint"></div>
-        <nav>
-          <button id="minus" title="Отдалить">−</button><button id="plus" title="Приблизить">+</button
-          ><button id="rotate" title="Повернуть на 45°">↻</button><button id="center">Центр</button
-          ><button id="all">Весь ярус</button>
-        </nav>
       </main>
     </div>
     <footer>
-      <span style="color: #72b7ca">● Ниже</span>　<span style="color: #eadbb7">● Основная высота</span
-      >　<span style="color: #f3a652">● Выше</span><span id="meta"></span
-      ><span id="offlineStatus" role="status"></span
-      ><span id="tip">Высота Y в метрах · План зависит от забега</span>
+      <span class="low">● Ниже</span><span>● Основная высота</span><span class="high">● Выше</span>
+      <span id="tip">Высота Y в метрах · План зависит от забега</span
+      ><span id="offlineStatus" role="status"></span>
     </footer>
+    <dialog class="library" id="library">
+      <div class="tools"><b id="libTitle"></b><button id="libClose">Закрыть</button></div>
+      <div id="libSections" class="tools"></div>
+      <div class="tools">
+        <input id="term" type="search" placeholder="Название или номер" aria-label="Поиск" /><select
+          id="kind"
+          aria-label="Тип"
+        ></select
+        ><select id="which" aria-label="Фильтр"></select>
+      </div>
+      <div id="libInfo"></div>
+      <div id="libRows"></div>
+      <small id="libHint"></small>
+    </dialog>
+    <dialog id="relief" class="library">
+      <div class="tools"><b id="reliefTitle"></b><button id="reliefClose">Закрыть</button></div>
+      <div class="tools">
+        <label
+          >Высота ×<output id="stretchOut">2</output>
+          <input type="range" min="1" max="6" step=".5" value="2" id="stretch" /></label
+        ><label
+          >Срез Y ≤ <output id="cutOut">10</output> м
+          <input type="range" min="-16" max="10" step=".5" value="10" id="cut" /></label
+        ><button id="home3">Обзор</button><button id="minus3">−</button><button id="plus3">+</button>
+      </div>
+      <canvas id="terrain"></canvas>
+      <small
+        >Тяни для вращения · Shift + тяни для сдвига · Колесо меняет масштаб · Двойной щелчок открывает
+        место на карте</small
+      >
+      <small
+        >Средняя высота полигонов NavMesh · Бирюзовый ниже −1,6 м · Песочный основной · Янтарный выше 1,6
+        м. Схема без стен.</small
+      >
+    </dialog>
+    <dialog id="tracker" aria-labelledby="trackerTitle">
+      <div class="row"><b id="trackerTitle"></b><button id="closeTracker">Закрыть</button></div>
+      <div id="tabsLive"></div>
+      <div id="explain"></div>
+      <div id="cards"></div>
+      <small>★ Закрепить на карте · Выбор сохраняется в браузере</small>
+    </dialog>
 
+    <dialog id="runs" aria-labelledby="runsTitle">
+      <div class="line">
+        <h2 id="runsTitle">Забеги</h2>
+        <button id="closeRuns">Закрыть</button>
+      </div>
+      <small id="runOffline"></small>
+      <p id="runHelp">Каждый забег хранит свои цели, заметки и прогресс в этом браузере.</p>
+      <div id="runList"></div>
+      <form id="createRun">
+        <input
+          required
+          maxlength="42"
+          id="runName"
+          placeholder="Название забега"
+          aria-label="Название забега"
+        /><button class="primary">Создать</button>
+      </form>
+      <label><input type="checkbox" id="copyBuild" /> Перенести текущий билд без прогресса</label>
+    </dialog>
     <dialog id="share">
       <h2>Поделиться планом</h2>
       <p>
-        В ссылку входят класс, цели, маршрут и закреплённые показатели. Личные отметки и данные забега
-        остаются в браузере.
+        В ссылку входят класс, цели, маршрут, закрепления, параметры расчёта и список вещей. Название
+        забега, отметки и счётчики остаются у тебя.
       </p>
       <input type="text" readonly id="shareUrl" aria-label="Ссылка на план" />
       <p id="shareInfo" role="status"></p>
@@ -160,10 +273,15 @@
       <a id="toLive" href="http://127.0.0.1:19747/" target="_blank" rel="noreferrer"
         >Открыть в моде ↗</a
       >
-      <button id="closeShare">Закрыть</button>
+      <div class="line">
+        <button id="exportPlan">Скачать план</button><button id="importPlan">Открыть план</button
+        ><input type="file" hidden accept=".json" id="planFile" /><button id="closeShare">
+          Закрыть
+        </button>
+      </div>
     </dialog>
     <dialog class="library" id="lab">
-      <div class="tools"><b>Даргрот · 0.6.0</b><button id="labClose">Закрыть</button></div>
+      <div class="tools"><b>Даргрот · 0.7.0</b><button id="labClose">Закрыть</button></div>
       <div id="labTabs"></div>
       <div id="labBody"></div>
     </dialog>

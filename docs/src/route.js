@@ -83,7 +83,21 @@ function routeUI() {
   }
   let steps = routes[atlasState.tier],
     q = steps[atlasState.step];
-  $('brief').textContent = atlasState.step + 1 + ' · ' + q[2] + ' ▴';
+  const complete = steps.filter((_, j) => finished(key(j))).length;
+  $('bar').style.width = (100 * complete) / steps.length + '%';
+  $('guide').setAttribute(
+    'aria-expanded',
+    String(innerWidth < 850 ? rr.classList.contains('mobile') : !rr.classList.contains('collapsed')),
+  );
+  $('brief').textContent =
+    (complete === steps.length
+      ? translate('Ярус пройден') + ' · '
+      : finished(key(atlasState.step))
+        ? '✓ '
+        : '') +
+    (atlasState.step + 1) +
+    ' · ' +
+    q[2];
   $('progress').textContent =
     translate('ЯРУС ') +
     (atlasState.tier + 1) +
@@ -118,6 +132,7 @@ function routeUI() {
     check.onclick = () => window.dispatchEvent(new CustomEvent('story-open', { detail: currentId }));
     $('detail').append(check);
   }
+  $('complete').classList.toggle('done', finished(key(atlasState.step)));
   $('complete').disabled = !!atlasState.automatic[key(atlasState.step)];
   $('complete').textContent = atlasState.automatic[key(atlasState.step)]
     ? translate('✓ Игра')
@@ -126,6 +141,8 @@ function routeUI() {
       : translate('Отметить');
   $('prev').disabled = !atlasState.step;
   $('next').disabled = atlasState.step === steps.length - 1;
+  const focused = document.activeElement;
+  const activeIndex = [...$('steps').children].findIndex((node) => node.contains(focused));
   $('steps').replaceChildren();
   steps.forEach((r, j) => {
     let b = document.createElement('button');
@@ -140,14 +157,18 @@ function routeUI() {
       e.stopPropagation();
       toggleStep(j);
     };
-    b.prepend(cb);
+    const row = document.createElement('div');
+    row.append(cb, b);
+    if (j === atlasState.step) b.setAttribute('aria-current', 'step');
     if (cb.disabled) b.insertAdjacentHTML('beforeend', translate('<b class=via>игра</b>'));
-    b.className = j === atlasState.step ? 'sel' : '';
+    row.className = j === atlasState.step ? 'step sel' : 'step';
     b.onclick = () => go(j);
-    $('steps').append(b);
+    $('steps').append(row);
   });
   let s = $('steps'),
     b = s.children[atlasState.step];
+  if (activeIndex >= 0)
+    s.children[activeIndex]?.querySelector(focused.tagName)?.focus({ preventScroll: true });
   if (b.offsetTop < s.scrollTop || b.offsetTop + b.offsetHeight > s.scrollTop + s.clientHeight)
     s.scrollTop = b.offsetTop - 60;
   draw();
@@ -155,20 +176,18 @@ function routeUI() {
 function go(j, zoomIn = true) {
   $('follow').checked = false;
   atlasState.step = j;
+  rr.scrollTop = 0;
   routeUI();
   info.hidden = true;
   panel.classList.add('hide');
   $('number').checked = true;
   if (innerWidth < 850) {
     rr.classList.remove('mobile');
-    $('brief').hidden = false;
-    $('brief').textContent =
-      atlasState.step + 1 + ' · ' + routes[atlasState.tier][atlasState.step][2] + '  ▴';
   }
   if (zoomIn) {
     $('heightFilter').selectedIndex = 0;
     build();
-    $('brief').hidden = false;
+    atlasState.fitMode = 0;
     atlasState.zoom = Math.max(7, Math.min(17, Math.min(atlasState.width, atlasState.height) / 40));
     focus(...routes[atlasState.tier][atlasState.step].slice(0, 2));
   }
@@ -180,11 +199,13 @@ $('locate').onclick = () => go(atlasState.step);
 $('guide').onclick = () => {
   if (innerWidth < 850) {
     rr.classList.toggle('mobile');
+    rr.scrollTop = 0;
     panel.classList.add('hide');
     info.hidden = true;
     routeUI();
   } else {
     rr.classList.toggle('collapsed');
+    routeUI();
     resize();
   }
 };
@@ -207,11 +228,20 @@ function numbers() {
       Y = v;
     if (X < 0 || X > atlasState.width || Y < 0 || Y > atlasState.height) continue;
     let r = 0;
-    while (atlasState.spots.some(([a, b]) => Math.hypot(X - a, Y - b) < 28) && r < 64) {
+    while (
+      (X < 15 ||
+        X > atlasState.width - 15 ||
+        Y < 15 ||
+        Y > atlasState.height - 15 ||
+        (X > atlasState.width - 76 && Y > atlasState.height - 239) ||
+        atlasState.spots.some(([a, b]) => Math.hypot(X - a, Y - b) < 29)) &&
+      r < 64
+    ) {
       r++;
       X = u + Math.cos(r * 2.4) * (27 + Math.floor(r / 9) * 15);
       Y = v + Math.sin(r * 2.4) * (27 + Math.floor(r / 9) * 15);
     }
+    if (r === 64) continue;
     if (r) {
       g.beginPath();
       g.moveTo(u, v);
@@ -225,6 +255,13 @@ function numbers() {
     }
     atlasState.spots.push([X, Y, j]);
     g.beginPath();
+    if (j === atlasState.step) {
+      g.arc(X, Y, 17, 0, 7);
+      g.strokeStyle = '#ffca75';
+      g.lineWidth = 2;
+      g.stroke();
+      g.beginPath();
+    }
     g.arc(X, Y, j === atlasState.step ? 14 : 11.5, 0, 7);
     g.fillStyle = j === atlasState.step ? '#ffc66d' : finished(key(j)) ? '#57d3ab' : '#19333d';
     g.fill();
@@ -268,10 +305,10 @@ export function storyHint(id) {
       'Проверь ключ Архитектора и питание Врат. До перехода реши, нужна ли награда Тераликсора.',
     ),
     '3_8': translate(
-      'Перед первой беседой можно открыть реплику, прочитав книгу № 401 или 408. Книга № 419 даёт отдельную тему. Граллион возвращается отдельно от пяти книг.',
+      'Перед первой беседой можно открыть реплику, прочитав книгу № 401 или 408. Книга № 419 даёт отдельную тему. Верни Граллион отдельно. Это снимет проклятие Айгреда и сохранит награду за пять книг.',
     ),
     '3_14': translate(
-      'Верни пять книг и разбуди статую. После запечатывания доступна одна награда. Усиление воли, снятие подходящей черты и очищение проклятия расходуют общий выбор.',
+      'Сначала верни Граллион, если проклят Айгредом. Верни пять книг и разбуди статую. После запечатывания доступна одна награда. Усиление воли, снятие подходящей черты и очищение проклятия расходуют общий выбор.',
     ),
     '3_15': translate('Перед спуском проверь обе сферы и получение награды за книги.'),
   };

@@ -51,7 +51,11 @@ if (english) {
   const convert = (row, indices) => {
     for (const i of indices) row[i] = translate(row[i]);
   };
-  for (const group of groups) convert(group, [0]);
+  const symbols = ['◆', 'B', 'W', 'E', '?', 'P', 'M', '▪', '!', '×', '★', 'K', 'D', 'A', 'T'];
+  groups.forEach((group, i) => {
+    convert(group, [0]);
+    group[2] = symbols[i] ?? group[2];
+  });
   for (const markers of poi) for (const m of markers) convert(m, [4]);
   for (const row of routes.flat()) convert(row, [2, 3, 4]);
   for (const row of archiveRows) convert(row, [1, 2]);

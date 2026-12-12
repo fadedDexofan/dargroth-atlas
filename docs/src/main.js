@@ -9,7 +9,21 @@ import { draw, build, resize } from './map.js';
 import { startLive } from './live.js';
 import { initSharing } from './sharing.js';
 
-import { routeUI } from './route.js';
+$('closeLayers').onclick = () => $('show').click();
+$('closeRoute').onclick = () => $('guide').click();
+document.addEventListener('keydown', (e) => {
+  if (document.querySelector('dialog[open]') || e.ctrlKey || e.altKey || e.metaKey) return;
+  if (e.key === 'Escape') {
+    if (!info.hidden) info.hidden = true;
+    else if (!document.querySelector('aside').classList.contains('hide')) $('show').click();
+    else if ($('route').classList.contains('mobile')) $('guide').click();
+    else if (atlasState.pin) $('marker').click();
+  }
+  if (e.key === '/' && !e.target.matches('input,select,textarea')) {
+    e.preventDefault();
+    $('directory').click();
+  }
+});
 import { prefix } from './storage.js';
 try {
   atlasState.veil = localStorage.getItem(prefix + 'veil') === '1';
@@ -22,7 +36,7 @@ $('veil').onchange = () => {
     localStorage.setItem(prefix + 'veil', atlasState.veil ? '1' : '0');
   } catch {}
   info.hidden = true;
-  routeUI();
+  build();
   atlasState.renderProgress(true);
 };
 $('language').onclick = () => {

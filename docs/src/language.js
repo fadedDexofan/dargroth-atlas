@@ -18,4 +18,5 @@ if (english) {
       if (el.hasAttribute(key)) el.setAttribute(key, translate(el.getAttribute(key)));
   }
   document.getElementById('language').textContent = 'RU';
+  document.getElementById('language').ariaLabel = 'Русский';
 }

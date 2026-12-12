@@ -164,3 +164,32 @@
 #tele select {
   padding: 5px;
 }
+#cards {
+  flex: 1;
+  min-height: 0;
+}
+#explain {
+  flex: none;
+  max-height: 16dvh;
+  overflow: auto;
+}
+@media (max-height: 480px) {
+  #tracker[open] {
+    gap: 4px;
+    padding: 8px;
+  }
+  #tabsLive {
+    flex-wrap: nowrap;
+    overflow: auto;
+    flex: none;
+  }
+  #tabsLive button {
+    white-space: nowrap;
+  }
+  #tracker > small {
+    display: none;
+  }
+  #explain {
+    max-height: 11dvh;
+  }
+}

@@ -1,6 +1,9 @@
+import { namedRun, validName, activeRun } from './runs.js';
+import { validOutcomes } from './story.js';
+import { validGear } from './gear.js';
 import { translate } from './language.js';
-import { prefix, read, save } from './storage.js';
-import { atlasState, standalone, planClass } from './ui.js';
+import { read, save } from './storage.js';
+import { prefix, atlasState, standalone, planClass } from './ui.js';
 import { applyPlan, validGoals, validOrder, validWishes, selectClass } from './planner.js';
 import { presets, guideData } from './catalog.js';
 import { validConfig, emptyConfig } from './config.js';
@@ -17,6 +20,7 @@ export function snapshot() {
     targets: atlasState.targets,
     wishes: atlasState.bookWishes,
     pins: read('pins', []),
+    gear: read('gear', []),
     config: read('config', emptyConfig()),
   };
 }
@@ -31,6 +35,7 @@ export function validPlan(a) {
     Object.entries(a.targets).every(
       ([k, v]) => /^[a-zA-Z]\w{0,90}$/.test(k) && Number.isInteger(v) && v > 0 && v <= 10,
     ) &&
+    (a.gear === undefined || validGear(a.gear)) &&
     validOrder(a.order) &&
     validGoals(a.goals) &&
     validWishes(a.wishes) &&
@@ -48,6 +53,10 @@ export function usePlan(a) {
     !confirm(
       translate('Заменить цели и порядок этапов для ') +
         a.class +
+        (standalone && namedRun.test(activeRun(a.class))
+          ? ' · ' +
+            JSON.parse(localStorage.getItem(prefix + 'sid-live04.' + activeRun(a.class) + '.name'))
+          : '') +
         translate('? Прогресс и заметки сохранятся.'),
     )
   )
@@ -56,7 +65,11 @@ export function usePlan(a) {
     document.getElementById('classPick').value = a.class;
     selectClass();
   }
+  return writePlan(a);
+}
+export function writePlan(a) {
   for (const [k, v] of Object.entries({
+    gear: a.gear ?? [],
     order: a.order,
     targets: a.targets,
     goals: a.goals,
@@ -98,10 +111,28 @@ function allowed(k, v) {
       v.every((e) => typeof e?.name === 'string' && e.name.length <= 64 && validPlan(e.plan))
     );
   if (k === 'atlas04class') return Object.keys(presets).includes(v);
-  const parts = /^sid-live04\.(?:plan-(?:Warrior|Thief|BlackSmith|Hunter)|-?\d+)\.([\w-]+)$/.exec(k);
+  if (k.startsWith('atlas.active.')) {
+    const cls = k.slice('atlas.active.'.length);
+    return (
+      Object.hasOwn(presets, cls) &&
+      typeof v === 'string' &&
+      (v === 'plan-' + cls || namedRun.exec(v)?.[1] === cls)
+    );
+  }
+  const parts =
+    /^sid-live04\.(?:plan-(?:Warrior|Thief|BlackSmith|Hunter)(?:-[a-f0-9]{24})?|-?\d+)\.([\w-]+)$/.exec(
+      k,
+    );
   if (!parts) return false;
   const name = parts[1];
   switch (name) {
+    case 'outcomes':
+      return validOutcomes(v);
+    case 'name':
+      return namedRun.test(k.split('.')[1]) && validName(v);
+    case 'gear':
+    case 'collected':
+      return validGear(v);
     case 'notes':
     case 'trail':
       return (
@@ -150,7 +181,12 @@ function stored() {
     const key = localStorage.key(j);
     if (!key.startsWith(prefix)) continue;
     const k = key.slice(prefix.length);
-    if (!k.startsWith('sid-live04.') && !['atlas04class', 'atlas.shelf'].includes(k)) continue;
+    if (
+      !k.startsWith('sid-live04.') &&
+      !k.startsWith('atlas.active.') &&
+      !['atlas04class', 'atlas.shelf'].includes(k)
+    )
+      continue;
     const val = localStorage.getItem(key);
     const value = k === 'atlas04class' ? val : JSON.parse(val);
     if (allowed(k, value)) entries.push([k, value]);

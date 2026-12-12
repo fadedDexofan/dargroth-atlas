@@ -1,13 +1,13 @@
+import { shoppingList } from './gear.js';
 import { translate } from './language.js';
 import { $, atlasState, standalone, originalRoutes, planClass } from './ui.js';
-import { checkTexts, questFacts } from './story.js';
+import { branches, branchKey, checkTexts, questFacts } from './story.js';
 import { equipment, presets, guideData, poi, archiveRows } from './catalog.js';
 import { compute, skillCost, armorValues } from './mechanics.js';
 import { read, save, finished } from './storage.js';
 import { snapshot, usePlan, shelf, updateShelf, backup, restore } from './profiles.js';
 import { emptyConfig } from './config.js';
 import { go, beforeStep, storyHint, routeUI } from './route.js';
-import { jumpTo } from './markers.js';
 import { lang, english } from './language.js';
 
 const element = (parent, tag, text = '', className = '') => {
@@ -84,6 +84,7 @@ function buildPage(root, refresh) {
     list = shelf();
   const top = element(root, 'div', '', 'labRow');
   element(top, 'h3', className(plan.class));
+  click(top, translate('Что найти'), () => openPage(4));
   const second = field(top, translate('Сравнить с '), 'select');
   options(
     second,
@@ -307,7 +308,7 @@ function profilePage(root, refresh) {
     root,
     'p',
     translate(
-      'Личная копия содержит локальные планы, заметки, счётчики, след и отметки всех профилей этого адреса. Для других игроков используй «Поделиться». Сохранения игры в копию не входят.',
+      'Личная копия содержит локальные планы, заметки, счётчики, след и отметки всех профилей этого адреса. Для других игроков используй «Обмен». Сохранения игры в копию не входят.',
     ),
     'faint',
   );
@@ -335,6 +336,111 @@ function profilePage(root, refresh) {
     });
   }
 }
+function gearPage(root) {
+  if (!planClass()) return element(root, 'p', translate('Сначала загрузи героя.'));
+  const head = element(root, 'div', '', 'labRow');
+  const count = element(head, 'h3');
+  const missing = field(head, translate('Только недостающее'));
+  missing.type = 'checkbox';
+  click(head, translate('Добавить из справочника'), () => openPage(2), 'primary');
+  element(
+    root,
+    'p',
+    translate(
+      'Сюда попадают броня из расчёта, выбранные гримуары и предметы из справочника. Галочки сохраняются только в этом забеге.',
+    ),
+    'faint',
+  );
+  if (!standalone)
+    element(
+      root,
+      'p',
+      translate(
+        'Live отмечает совпадения в инвентаре и прочитанные целевые гримуары. Остальное отмечай вручную.',
+      ),
+      'faint',
+    );
+  const list = element(root, 'div', '', 'gearList');
+  function render() {
+    list.replaceChildren();
+    const wanted = read('gear', []),
+      collected = read('collected', []);
+    const rows = shoppingList(
+      wanted,
+      read('config', {}).armor,
+      atlasState.bookWishes,
+      collected,
+      atlasState.live,
+    );
+    const left = rows.filter((r) => !r.found).length;
+    count.textContent = translate('Осталось найти') + ' · ' + left + ' / ' + rows.length;
+    if (!rows.length) element(list, 'p', translate('В списке пока нет предметов.'));
+    else if (!left) element(list, 'p', translate('Всё собрано!'), 'positive');
+    for (const { item, found, held, read: studied, source } of rows) {
+      if (missing.checked && found) continue;
+      const row = element(list, 'div', '', 'subCard labRow');
+      const title = element(row, 'label', '', 'grow');
+      const box = element(title, 'input');
+      box.type = 'checkbox';
+      box.checked = found;
+      box.disabled = !!(held || studied);
+      box.dataset.gear = item.id;
+      box.onchange = () => {
+        save(
+          'collected',
+          box.checked ? [...collected, item.id] : collected.filter((x) => x !== item.id),
+        );
+        render();
+        (
+          list.querySelector('[data-gear="' + item.id + '"]') ??
+          list.querySelector('[data-gear]:enabled') ??
+          missing
+        ).focus({ preventScroll: true });
+      };
+      const text = element(title, 'div');
+      element(text, 'b', item.name[lang], found ? 'positive' : '');
+      const reason = studied
+        ? translate('Прочитана')
+        : held
+          ? translate('✓ В инвентаре')
+          : found
+            ? translate('Отмечено вручную')
+            : translate('Нужно найти');
+      const origin =
+        source === 'armor'
+          ? translate('Расчёт')
+          : source === 'book'
+            ? translate('Гримуары')
+            : translate('Справочник');
+      element(text, 'div', origin + ' · ' + reason, 'faint');
+      const stage = bookSteps[item.id];
+      if (stage !== undefined) click(row, translate('На карте'), () => visit(3, stage));
+      if (source === 'armor') click(row, translate('Расчёт'), () => openPage(0));
+      if (source === 'list')
+        click(row, translate('Убрать'), () => {
+          save(
+            'gear',
+            wanted.filter((x) => x !== item.id),
+          );
+          render();
+        });
+    }
+  }
+  missing.onchange = render;
+  render();
+  let prev = inventorySignature();
+  refreshLab = () => {
+    const next = inventorySignature();
+    if (prev !== next) {
+      prev = next;
+      render();
+    }
+  };
+}
+function inventorySignature() {
+  return JSON.stringify([atlasState.live?.quest?.items, atlasState.live?.progress?.books]);
+}
+
 function indexPage(root) {
   const head = element(root, 'div', '', 'labRow');
   const search = field(head, translate('Поиск '));
@@ -353,6 +459,7 @@ function indexPage(root) {
     ],
     'armor',
   );
+  click(head, translate('Что найти'), () => openPage(4));
   const count = element(head, 'span');
   const list = element(root, 'div', '', 'itemGrid');
   function render() {
@@ -374,6 +481,20 @@ function indexPage(root) {
         continue;
       const card = element(list, 'div', '', 'subCard');
       element(card, 'b', t.name[lang]);
+      if (k !== 'recipes' && planClass()) {
+        const action = click(card, '', () => {
+          const ids = read('gear', []);
+          save('gear', ids.includes(t.id) ? ids.filter((id) => id !== t.id) : [...ids, t.id]);
+          update();
+        });
+        action.dataset.want = t.id;
+        function update() {
+          const added = read('gear', []).includes(t.id);
+          action.textContent = added ? translate('✓ В списке') : translate('В список');
+          action.setAttribute('aria-pressed', String(added));
+        }
+        update();
+      }
       if (atlasState.live?.quest?.items?.includes(t.id))
         element(card, 'small', translate('✓ В инвентаре'));
       if (k === 'armor') {
@@ -419,6 +540,14 @@ function indexPage(root) {
     }
     count.textContent = list.children.length + ' / ' + data.length;
   }
+  let prev = inventorySignature();
+  refreshLab = () => {
+    const next = inventorySignature();
+    if (prev !== next) {
+      prev = next;
+      render();
+    }
+  };
   category.onchange = render;
   search.oninput = render;
   render();
@@ -576,6 +705,42 @@ function storyPage(root, _, selected) {
       const hint = storyHint(id);
       if (hint) element(card, 'p', hint, 'faint');
       renderConditions(card, id, found);
+      if (branches[id]) {
+        const box = element(card, 'section', '', 'branches');
+        const outcomes = read('outcomes', {});
+        const actual = standalone ? outcomes[id] : atlasState.live?.quest?.[branchKey(id)];
+        element(box, 'h4', translate('Исход разговора'));
+        if (!standalone && !actual) element(box, 'small', translate('Нет подтверждённого исхода'));
+        for (const [key, label, clue] of branches[id]) {
+          const branch = element(box, 'div', '', 'branch');
+          if (standalone) {
+            const name = element(branch, 'label');
+            const radio = element(name, 'input');
+            radio.type = 'radio';
+            radio.name = 'outcome-' + id;
+            radio.value = key;
+            radio.checked = actual === key;
+            radio.onchange = () => {
+              save('outcomes', { ...read('outcomes', {}), [id]: key });
+            };
+            element(name, 'b', translate(label));
+          } else
+            element(
+              branch,
+              'b',
+              (actual === key ? '✓ ' : '') + translate(label),
+              actual === key ? 'positive' : '',
+            );
+          element(branch, 'div', translate(clue), 'faint');
+        }
+        if (standalone)
+          click(box, translate('Сбросить исход'), () => {
+            const current = read('outcomes', {});
+            delete current[id];
+            save('outcomes', current);
+            for (const radio of box.querySelectorAll('input')) radio.checked = false;
+          });
+      }
       const actions = element(card, 'div', '', 'labRow');
       click(actions, translate('На карте'), () => visit(n, j));
       if (atlasState.automatic[id]) element(actions, 'small', translate('✓ Игра'), 'positive');
@@ -611,24 +776,34 @@ function storyPage(root, _, selected) {
   };
   render();
 }
-const pages = [buildPage, profilePage, indexPage, storyPage];
+const pages = [buildPage, profilePage, indexPage, storyPage, gearPage];
 function openPage(n, selected = null) {
   refreshLab = null;
   if (!$('lab').open) $('lab').showModal();
   Array.from($('labTabs').children).forEach((x, i) => x.classList.toggle('on', n === i));
+  $('labTabs').children[n].scrollIntoView({ block: 'nearest', inline: 'nearest' });
   const root = $('labBody');
   root.replaceChildren();
   root.scrollTop = 0;
   pages[n](root, () => openPage(n), selected);
 }
 export function initLab() {
-  [translate('Расчёт'), translate('Мои билды'), translate('Предметы'), translate('Прохождение')].forEach(
-    (t, i) => click($('labTabs'), t, () => openPage(i)),
-  );
+  [
+    translate('Расчёт'),
+    translate('Мои билды'),
+    translate('Предметы'),
+    translate('Прохождение'),
+    translate('Что найти'),
+  ].forEach((t, i) => click($('labTabs'), t, () => openPage(i)));
   window.addEventListener('story-open', (e) => openPage(3, e.detail));
   window.addEventListener('live-update', () => {
     if ($('lab').open) refreshLab?.();
   });
+  $('walkthrough').onclick = () =>
+    openPage(
+      3,
+      atlasState.tier + '_' + (atlasState.plan?.[atlasState.tier]?.[atlasState.step] ?? atlasState.step),
+    );
   $('labButton').onclick = () => openPage(0);
   $('labClose').onclick = () => $('lab').close();
 }

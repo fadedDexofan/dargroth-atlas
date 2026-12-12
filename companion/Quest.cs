@@ -14,14 +14,20 @@ namespace Dargroth {
    var data = new List<string>();
    if(hero.Inventory!=null){
     if(hero.Inventory.Notes!=null)data.Add("\"diary11\":"+Bool(hero.Inventory.HasDiaryId(11)));
-    data.Add("\"aygredSpoken\":"+Bool(hero.IsMemoryGroupKnown(2030)||hero.IsMemoryGroupKnown(2033)));
-    data.Add("\"avallorReward\":"+Bool(hero.IsMemoryGroupKnown(2009)||hero.IsMemoryGroupKnown(2012)||hero.IsMemoryGroupKnown(2015)));
+    bool peace=hero.IsMemoryGroupKnown(2030), curse=hero.IsMemoryGroupKnown(2033);
+    bool standard=hero.IsMemoryGroupKnown(2009), twice=hero.IsMemoryGroupKnown(2012), ring=hero.IsMemoryGroupKnown(2015);
+    data.Add("\"aygredSpoken\":"+Bool(peace||curse));
+    data.Add("\"avallorReward\":"+Bool(standard||twice||ring));
+    // An ambiguous memory set should never imply a specific outcome.
+    if(peace!=curse)data.Add("\"aygredOutcome\":"+Progress.Q(peace?"peace":"curse"));
+    if((standard?1:0)+(twice?1:0)+(ring?1:0)==1)
+     data.Add("\"avallorOutcome\":"+Progress.Q(ring?"ring":twice?"double":"standard"));
     data.Add("\"aygredCurse\":"+Bool(hero.Character.HasBuff("Aygred_curse")));
     data.Add("\"yargeeCurse\":"+Bool(hero.Character.HasBuff("Yargee_curse")));
     var gear = new List<string>();
     if(hero.Inventory.InventoryList!=null) foreach(var item in hero.Inventory.InventoryList){
      var id=item?.ItemName;
-     if(!string.IsNullOrEmpty(id)&&(id.StartsWith("ring_",StringComparison.Ordinal)||id.StartsWith("talisman_",StringComparison.Ordinal)||id.StartsWith("artifact_",StringComparison.Ordinal)))
+     if(!string.IsNullOrEmpty(id)&&(id.StartsWith("bottle_buff_",StringComparison.Ordinal)||id.StartsWith("ring_",StringComparison.Ordinal)||id.StartsWith("talisman_",StringComparison.Ordinal)||id.StartsWith("artifact_",StringComparison.Ordinal)))
       gear.Add(Progress.Q(id));
     }
     if(hero.Inventory.InventoryList!=null)data.Add("\"items\":["+string.Join(",",gear)+"]");

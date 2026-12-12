@@ -233,7 +233,12 @@ function initLibrary() {
             ['n', translate('Записки')],
             ['p', translate('Стихи')],
           ]
-        : [['', translate('Все типы')], ...groups.map(([n], j) => [j, n])],
+        : [
+            ['', translate('Все типы')],
+            ...groups
+              .map(([n], j) => [j, n])
+              .filter(([j]) => !atlasState.veil || ![4, 10, 11, 13].includes(j)),
+          ],
     );
     options(
       filter,

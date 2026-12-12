@@ -47,8 +47,8 @@ function fit(full) {
   atlasState.zoom =
     0.96 *
     Math.min(
-      (atlasState.width - 22) / (C * b + S * d),
-      Math.max(80, atlasState.height - 100) / (C * d + S * b),
+      (atlasState.width - (atlasState.width < 600 ? 36 : 62)) / (C * b + S * d),
+      Math.max(80, atlasState.height - 36) / (C * d + S * b),
     );
   atlasState.offsetX = atlasState.offsetY = 0;
   focus(l + b / 2, t + d / 2);
@@ -174,7 +174,7 @@ function floorplan() {
   pen(pass, '#e4d6b4', 1.15);
   pen(pass, '#a44d20', Math.max(0.19, 1.2 / atlasState.zoom));
   pen(tip, ink, 0.27);
-  if (enabled.has(4)) {
+  if (!atlasState.veil && enabled.has(4)) {
     g.setLineDash([0.54, 0.29]);
     pen(hid, '#8544b7', 0.38);
     g.setLineDash([]);
@@ -299,8 +299,46 @@ function draw() {
 function paint() {
   let r = c.width / atlasState.width;
   g.setTransform(r, 0, 0, r, 0, 0);
-  g.fillStyle = '#10191d';
+  const { width: w, height: h } = atlasState;
+  const wash = g.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, Math.max(w, h) * 0.62);
+  wash.addColorStop(0, '#213638');
+  wash.addColorStop(1, '#10191d');
+  g.fillStyle = wash;
   g.fillRect(0, 0, atlasState.width, atlasState.height);
+  const meters =
+    [0.2, 0.5, 1, 2, 5, 10, 20, 50, 100, 200, 500].find((n) => atlasState.zoom * n >= 45) || 500;
+  const spacing = meters * atlasState.zoom;
+  $('scale').style.width = spacing + 'px';
+  $('scale').textContent = meters + translate(' м');
+  $('center').firstElementChild.style.transform = 'rotate(' + atlasState.angle + 'rad)';
+  g.save();
+  g.translate(atlasState.offsetX, atlasState.offsetY);
+  g.rotate(atlasState.angle);
+  const corners = [
+    [0, 0],
+    [w, 0],
+    [0, h],
+    [w, h],
+  ].map(([x, y]) => world(x, y).map((n) => n / meters));
+  const extent = (i) => [
+    Math.floor(Math.min(...corners.map((c) => c[i]))),
+    Math.ceil(Math.max(...corners.map((c) => c[i]))),
+  ];
+  const [x0, x1] = extent(0),
+    [y0, y1] = extent(1);
+  g.strokeStyle = '#86baa710';
+  g.lineWidth = 1;
+  g.beginPath();
+  for (let x = x0; x <= x1; x++) {
+    g.moveTo(x * spacing, y0 * spacing);
+    g.lineTo(x * spacing, y1 * spacing);
+  }
+  for (let y = y0; y <= y1; y++) {
+    g.moveTo(x0 * spacing, y * spacing);
+    g.lineTo(x1 * spacing, y * spacing);
+  }
+  g.stroke();
+  g.restore();
   g.save();
   g.translate(atlasState.offsetX, atlasState.offsetY);
   g.rotate(atlasState.angle);
@@ -310,8 +348,8 @@ function paint() {
   floorplan();
   g.restore();
   behind();
-  dots();
   numbers();
+  dots();
   printNames();
   g.font = 'bold 14px system-ui';
   g.lineWidth = 4;
@@ -331,11 +369,11 @@ function paint() {
   spotlight();
   $('hint').textContent = atlasState.pin
     ? translate('Нажми на карту, чтобы добавить метку')
-    : $('tier').value +
-      '  ·  ' +
-      (Math.round((atlasState.angle * 180) / Math.PI) % 360) +
-      '°' +
-      (!atlasState.storageAvailable ? translate(' · метки только до закрытия') : '');
+    : !atlasState.storageAvailable
+      ? translate('Нет доступа к хранилищу браузера.')
+      : $('heightFilter').selectedIndex
+        ? $('heightFilter').value
+        : '';
 }
 function resize() {
   const center =
@@ -350,6 +388,7 @@ function resize() {
   else fit(atlasState.fitMode);
 }
 function zoom(f, X = atlasState.width / 2, Y = atlasState.height / 2) {
+  atlasState.fitMode = 0;
   let p = world(X, Y);
   atlasState.zoom = Math.min(220, Math.max(0.2, atlasState.zoom * f));
   focus(...p, X, Y);

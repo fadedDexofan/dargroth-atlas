@@ -45,9 +45,11 @@ def test_site(page: Page, url: str, server: ProjectServer) -> str:
     expect(page.locator('#status')).to_have_text('Планировщик')
     expect(page.locator('#offlineStatus')).to_have_text('Доступно офлайн', timeout=15000)
     second = page.locator('#steps button').nth(1)
+    page.click('#show')
     page.check('#veil')
     expect(second).to_contain_text('•••')
     page.uncheck('#veil')
+    page.click('#closeLayers')
     expect(second).not_to_contain_text('•••')
     for hero, count in [('BlackSmith', 14), ('Warrior', 16), ('Thief', 18), ('Hunter', 15)]:
         page.select_option('#classPick', hero)
@@ -75,6 +77,7 @@ def test_site(page: Page, url: str, server: ProjectServer) -> str:
     expect(page.locator('#libRows article')).to_have_count(2788)
     page.fill('#term', 'сундук')
     page.locator('#libRows button').first.click()
+    expect(page.locator('#guide')).to_have_attribute('aria-expanded','false')
     for tier in range(4):
         page.select_option('#tier', index=tier)
         page.click('#reliefBtn')
@@ -86,7 +89,7 @@ def test_site(page: Page, url: str, server: ProjectServer) -> str:
     assert link.startswith(url + '#plan=')
     encoded = urlsplit(link).fragment[5:]
     payload = json.loads(base64.urlsafe_b64decode(encoded + '==='))
-    assert set(payload) == {'format', 'class', 'order', 'goals', 'targets', 'wishes', 'pins', 'config'}
+    assert set(payload) == {'format', 'class', 'order', 'goals', 'targets', 'wishes', 'pins', 'config', 'gear'}
     assert payload['class'] == 'Hunter' and payload['order'][0][0] == 1
     assert payload['goals'] == ['sharp_eye']
     assert all(r.startswith(url) and not r.endswith('/state') for r in requested)
@@ -191,6 +194,80 @@ def test_story(page: Page, url: str) -> None:
     expect(second).to_contain_text('Great Engineer')
 
 
+def test_runs(page: Page, url: str) -> None:
+    page.set_default_timeout(7500)
+    page.on('dialog', lambda d: d.accept())
+    page.goto(url)
+    page.click('#showTracker')
+    first = page.locator('#cards article').first
+    first.locator('input').fill('19')
+    first.locator('.pick').click()
+    expect(first.locator('.pick')).to_have_class('pick chosen')
+    expect(first).to_contain_text('осталось 1')
+    first.locator('[data-pin]').click()
+    page.click('#closeTracker')
+    page.click('#labButton')
+    armor = page.select_option('#armorPick', index=1)[0]
+    tab = page.locator('#labTabs button')
+    tab.nth(2).click()
+    page.select_option('#labBody select', 'ring')
+    page.click('[data-want=ring_avallor]')
+    tab.nth(4).click()
+    expect(page.locator('[data-gear]')).to_have_count(2)
+    page.check('[data-gear=ring_avallor]')
+    expect(page.locator('#labBody')).to_contain_text('1 / 2')
+    tab.nth(3).click()
+    page.select_option('#labBody select', index=1)
+    page.click('[data-stage="1_6"] summary')
+    page.check('[name="outcome-1_6"][value="ring"]')
+    page.click('#labClose')
+    page.click('#sendPlan')
+    value = urlsplit(page.input_value('#shareUrl')).fragment[5:]
+    public = json.loads(base64.urlsafe_b64decode(value + '==='))
+    assert public['gear'] == ['ring_avallor'] and public['config']['armor'] == armor
+    assert not {'outcomes', 'collected', 'name', 'profile'}.intersection(public)
+    page.click('#closeShare')
+    page.click('#runButton')
+    page.fill('#runName','Second <slot>')
+    page.check('#copyBuild')
+    page.click('#createRun button')
+    page.reload()
+    expect(page.locator('#runButton')).to_contain_text('Second <slot>')
+    expect(page.locator('#pins')).to_contain_text('0 / 20')
+    page.click('#labButton')
+    tab.nth(4).click()
+    expect(page.locator('#labBody')).to_contain_text('2 / 2')
+    expect(page.locator('[data-gear=ring_avallor]')).not_to_be_checked()
+    page.click('#labClose')
+    page.click('#runButton')
+    page.click('[data-run=plan-BlackSmith]')
+    expect(page.locator('#pins')).to_contain_text('19 / 20')
+    page.click('#labButton')
+    tab.nth(4).click()
+    expect(page.locator('[data-gear=ring_avallor]')).to_be_checked()
+    tab.nth(3).click()
+    page.select_option('#labBody select',index=1)
+    expect(page.locator('[name="outcome-1_6"][value="ring"]')).to_be_checked()
+    page.click('#labClose')
+    page.set_viewport_size({'width':320,'height':568})
+    expect(page.locator('#brief')).to_be_visible()
+    page.click('#showTracker')
+    assert page.locator('#explain').bounding_box()['height'] >= 30
+    page.click('#closeTracker')
+    assert page.locator('#map').bounding_box()['height'] > 295
+    page.click('#directory')
+    page.fill('#term', '181057')
+    page.locator('#libRows button').first.click()
+    expect(page.locator('#info')).to_be_visible()
+    assert page.locator('#info').bounding_box()['y'] > page.locator('#map').bounding_box()['y'] + 120
+    page.keyboard.press('Escape')
+    expect(page.locator('#info')).not_to_be_visible()
+    for w,h in [(844,390),(530,320),(850,390)]:
+        page.set_viewport_size({'width':w,'height':h})
+        for selector in ('#runButton','#classPick','#plus'):
+            page.locator(selector).click(trial=True)
+
+
 def test_live(page: Page) -> None:
     """Replay local game frames without opening a port or needing Unity."""
     page.set_default_timeout(7500)
@@ -228,7 +305,8 @@ def test_live(page: Page) -> None:
     expect(card.locator('.textEntry b').first).to_have_text('—')
     frame.update(quest={'diary11': False}, journal={'found': {}, 'supplies': {'Монеты': 12}})
     expect(card.locator('.textEntry b').first).to_have_text('No')
-    frame['quest'] = {'diary11': True}
+    frame['quest'] = {'diary11': True, 'aygredOutcome': 'peace'}
+    expect(card.locator('.branch .positive')).to_have_text('✓ Peaceful resolution')
     frame['journal']['found']['n110'] = 1
     expect(card.locator('.textEntry b').first).to_have_text('Yes')
     expect(card.locator('.satisfied')).to_have_count(1)
@@ -239,6 +317,22 @@ def test_live(page: Page) -> None:
     page.click('#showTracker')
     page.locator('#tabsLive button').nth(7).click()
     expect(page.locator('#cards')).to_contain_text('Coins')
+    page.click('#closeTracker')
+    page.click('#labButton')
+    tabs = page.locator('#labTabs button')
+    tabs.nth(2).click()
+    page.select_option('#labBody select','ring')
+    page.click('[data-want=ring_avallor]')
+    tabs.nth(4).click()
+    ring = page.locator('[data-gear=ring_avallor]')
+    expect(ring).not_to_be_checked()
+    frame['quest']['items'] = ['ring_avallor']
+    expect(ring).to_be_checked()
+    expect(ring).to_be_disabled()
+    frame['quest']['items'] = []
+    expect(ring).not_to_be_checked()
+    page.click('#labClose')
+    page.click('#showTracker')
     frame.update(x=4, z=5)
     expect(page.locator('#status')).to_have_attribute('title', 'X 4   Y 0   Z 5')
     frame.update(id=73, events=[], x=1, z=1, quest=None, journal=None)
@@ -261,6 +355,10 @@ def main() -> None:
     with sync_playwright() as p:
         engine = os.getenv('BROWSER','chromium')
         browser = getattr(p,engine).launch(executable_path=os.getenv('CHROMIUM') if engine=='chromium' else None)
+        runs = browser.new_page()
+        runs.on('pageerror', lambda err: errors.append(str(err)))
+        test_runs(runs, url)
+        runs.close()
         sender = browser.new_page()
         sender.on('pageerror', lambda err: errors.append(str(err)))
         link = test_site(sender, url, server)
@@ -278,6 +376,7 @@ def main() -> None:
         guest.click('#closeTracker')
         legacy = json.loads(base64.urlsafe_b64decode(urlsplit(link).fragment[5:] + '==='))
         del legacy['config']
+        del legacy['gear']
         legacy['class'] = 'Warrior'
         guest.locator('#planFile').set_input_files(
             {'name':'legacy.json','mimeType':'application/json','buffer':json.dumps(legacy).encode()}

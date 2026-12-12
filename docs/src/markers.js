@@ -8,6 +8,8 @@ panel.classList.add('hide');
 $('show').onclick = () => {
   panel.classList.toggle('hide');
   info.hidden = true;
+  rr.classList.remove('mobile');
+  routeUI();
 };
 $('clear').onclick = () => {
   enabled.clear();
@@ -16,10 +18,11 @@ $('clear').onclick = () => {
 };
 function sync() {
   routeUI();
-  $('brief').hidden = true;
+
   info.hidden = true;
   $('groups').replaceChildren();
   groups.forEach(([name, color, symbol], j) => {
+    if (atlasState.veil && [4, 10, 11, 13].includes(j)) return;
     let count = poi[atlasState.tier].filter((o) => o[0] === j).length;
     let el = document.createElement('label');
     el.innerHTML =
@@ -79,6 +82,7 @@ function dots() {
   for (let [j, u, v, Y, l, r] of visible()) {
     let [X, H] = project(u, v);
     if (X < -12 || H < -12 || X > atlasState.width + 12 || H > atlasState.height + 12) continue;
+    if (atlasState.spots.some(([a, b]) => Math.hypot(X - a, H - b) < 24)) continue;
     let [, color, symbol] = groups[j],
       R = j === 7 || j === 8 || j === 6 || j === 12 ? Math.min(9, 4 + atlasState.zoom * 0.45) : 10;
     g.beginPath();
@@ -104,6 +108,7 @@ function pick() {
   if (!hits.length) return;
   panel.classList.add('hide');
   info.innerHTML = '<button id="close">×</button>';
+  $('close').ariaLabel = translate('Закрыть');
   $('close').onclick = () => (info.hidden = true);
   for (let [j, u, v, Y, l, r, ok, k, n, id] of hits) {
     let el = document.createElement('section'),
@@ -133,6 +138,14 @@ function pick() {
     }
     info.append(el);
   }
+  info.scrollTop = 0;
+  const [x, y] = atlasState.pressPoint;
+  if (x < info.offsetLeft + info.offsetWidth + 20 && y > info.offsetTop - 20) {
+    const [u, v] = hits[0].slice(1, 3);
+    atlasState.fitMode = 0;
+    if (info.offsetTop > 90) focus(u, v, atlasState.width / 2, info.offsetTop / 2);
+    else focus(u, v, (atlasState.width + info.offsetWidth - 52) / 2, atlasState.height / 2);
+  }
 }
 function spotlight() {
   if (!atlasState.beacon || atlasState.tier !== atlasState.beacon[0]) return;
@@ -151,15 +164,15 @@ function jumpTo(n, u, v, group) {
   $('tier').selectedIndex = n;
   $('heightFilter').selectedIndex = 0;
   if (group != null) enabled.add(group);
+  rr.classList.add('collapsed');
+  rr.classList.remove('mobile');
+  panel.classList.add('hide');
   atlasState.beacon = [atlasState.tier, u, v];
   build();
   atlasState.angle = 0;
   atlasState.fitMode = 0;
   atlasState.zoom = 14;
   focus(u, v);
-  rr.classList.add('collapsed');
-  rr.classList.remove('mobile');
-  panel.classList.add('hide');
   if (group != null) {
     atlasState.pressPoint = project(u, v);
     pick();
