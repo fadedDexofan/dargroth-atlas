@@ -34,7 +34,7 @@ function initRelief() {
     if (!raf)
       raf = requestAnimationFrame(() => {
         raf = 0;
-        if (d.open && model) render();
+        if (d.open && model && !$('explorer').open) render();
       });
   }
   function render() {
@@ -346,6 +346,7 @@ function initRelief() {
       yaw = atlasState.angle - 0.38;
       focus({ u, v, h: nearest(u, v) }, atlasState.zoom);
     }
+    $('explore3').click();
   };
   $('goal3').onclick = () => {
     const j = atlasState.step,

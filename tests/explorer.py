@@ -10,7 +10,7 @@ from smoke import PREFIX, ProjectHandler, ProjectServer
 def open_scene(page):
     page.locator('#steps button').first.wait_for(state='attached')
     page.click('#reliefBtn')
-    page.click('#explore3')
+    expect(page.locator('#exFly')).to_have_attribute('aria-pressed', 'true')
     expect(page.locator('#explorer')).to_have_attribute(
         'data-state', 'ready', timeout=35000
     )
@@ -46,6 +46,33 @@ def main():
             page.select_option('#tier', index=tier)
             open_scene(page)
             expect(page.locator('#exWalk')).to_have_text('Walk')
+            expect(page.locator('#exOrbit')).to_have_text('Orbit')
+            if tier == 0:
+                page.click('#exSpeed')
+                expect(page.locator('#exSpeed')).to_have_text('3×')
+                page.keyboard.press('l')
+                page.wait_for_function(
+                    'document.pointerLockElement===document.querySelector("#exScene")'
+                )
+                heading = page.inner_text('#exCoords')
+                # Headless Chromium sends zero deltas under pointer lock.
+                page.dispatch_event(
+                    '#exScene', 'mousemove', {'movementX': 600, 'movementY': 0}
+                )
+                expect(page.locator('#exCoords')).not_to_have_text(heading)
+                page.keyboard.press('l')
+                page.wait_for_function('!document.pointerLockElement')
+                page.click('#exGoal')
+            initial = page.inner_text('#exCoords')
+            page.keyboard.down('w')
+            expect(page.locator('#exCoords')).not_to_have_text(initial)
+            page.keyboard.up('w')
+            page.click('#exFit')
+            expect(page.locator('#exOrbit')).to_have_attribute('aria-pressed', 'true')
+            expect(page.locator('#exLamp')).to_be_disabled()
+            page.click('#exGoal')
+            expect(page.locator('#exLamp')).to_be_enabled()
+            page.click('#exWalk')
             initial = page.inner_text('#exCoords')
             page.keyboard.down('w')
             expect(page.locator('#exCoords')).not_to_have_text(initial)
@@ -135,6 +162,21 @@ def main():
             'Input.dispatchTouchEvent', {'type': 'touchStart', 'touchPoints': [touch]}
         )
         expect(mobile.locator('#exCoords')).not_to_have_text(coord)
+        # Keep moving with one thumb while turning with the other.
+        heading = mobile.inner_text('#exCoords').split(' X')[0]
+        for action, x in [('touchStart', 170), ('touchMove', 335)]:
+            cdp.send(
+                'Input.dispatchTouchEvent',
+                {
+                    'type': action,
+                    'touchPoints': [{**touch, 'id': 0}, {'x': x, 'y': 245, 'id': 1}],
+                },
+            )
+        mobile.wait_for_function(
+            'old=>document.querySelector("#exCoords").value.split(" X")[0]!==old',
+            arg=heading,
+            timeout=5000,
+        )
         cdp.send('Input.dispatchTouchEvent', {'type': 'touchEnd', 'touchPoints': []})
         mobile.tap('#exExit')
         mobile.tap('#reliefClose')

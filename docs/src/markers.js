@@ -166,7 +166,7 @@ function pick(preferred) {
       focus(u, v, atlasState.width / 2, (atlasState.height - info.offsetHeight) / 2);
     };
     const open = make(bar, 'button', '3D');
-    open.ariaLabel = translate('Рельеф 3D');
+    open.ariaLabel = translate('Свободная камера 3D');
     open.onclick = () => $('reliefBtn').click();
     const details = make(info, 'details', '');
     make(details, 'summary', translate('Координаты и ID'));

@@ -218,8 +218,8 @@
   "Да": "Yes",
   "Данные игры обновляются автоматически. Прочерк означает, что сведений пока нет.": "Game data updates automatically. A dash means data is unavailable.",
   "Дар звёздной пыли": "The Gift of Stardust",
-  "Даргрот · 0.10.0": "Dargroth · 0.10.0",
-  "Даргрот • Атлас 0.10.0": "Dargroth • Atlas 0.10.0",
+  "Даргрот · 0.11.0": "Dargroth · 0.11.0",
+  "Даргрот • Атлас 0.11.0": "Dargroth • Atlas 0.11.0",
   "Двери": "Doors",
   "Двери под сердцем Даргрота": "Doors Beneath the Heart of Dargroth",
   "Дверь": "Door",
@@ -1144,5 +1144,15 @@
   "Камера": "Camera",
   "С": "N",
   "Цель": "Goal",
-  "Упрощённая геометрия": "Simplified geometry"
+  "Упрощённая геометрия": "Simplified geometry",
+  "Свободная камера 3D": "Free camera in 3D",
+  "Скорость полёта": "Flight speed",
+  "Захватить мышь (L)": "Capture mouse (L)",
+  "Захват недоступен · Тяни мышью для поворота": "Mouse capture unavailable · Drag to look",
+  "Esc — отпустить мышь": "Esc to release the mouse",
+  "WASD · E/Q высота · Shift ускорение · L мышь": "WASD · E/Q height · Shift boost · L mouse",
+  "В полёте E и Q меняют высоту, Shift ускоряет. L захватывает мышь, Esc отпускает. Колесо или два пальца приближают и отдаляют. Двойное нажатие переносит к месту.": "In flight, E and Q change height. Hold Shift to accelerate. L captures the mouse and Esc releases it. Scroll or pinch to zoom. Double-tap to visit a location.",
+  "Часть комнат недоступна. Проверь соединение и открой сцену снова.": "Some rooms are unavailable. Check your connection and reopen the scene.",
+  "Для свободной камеры нужен WebGL 2 и поддержка gzip. Рельеф остаётся доступен.": "Free camera requires WebGL 2 and gzip. Relief is still available.",
+  "Орбита": "Orbit"
 }

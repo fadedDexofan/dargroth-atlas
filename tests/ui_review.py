@@ -21,7 +21,7 @@ ENGINE = os.environ.get('BROWSER', 'chromium')
 # Only flag controls clipped within their own boxes. Scrollable tabs, lists
 # and ellipsized names are reported separately from viewport overflow.
 PROBE = r"""state => {
- const root = document.querySelector('dialog[open]') || document.body;
+ const root = document.querySelector('#explorer[open]') || document.querySelector('dialog[open]') || document.body;
  const issues = [], clips = [], strings = new Set();
  if(document.documentElement.scrollWidth>innerWidth+1) issues.push('page width');
  if(root.scrollWidth>root.clientWidth+1) issues.push(root.id+' width');
@@ -98,6 +98,8 @@ def review(page, url, lang, w, h):
         else:
             check(op)
         if op == 'reliefBtn':
+            act('#exExit')
+            check('relief')
             act('#goal3')
             act('#settings3')
             check('settings3')

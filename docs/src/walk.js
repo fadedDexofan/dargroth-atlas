@@ -126,10 +126,13 @@ export function navigation({ xyz, faces, floorCount }) {
   return { ground, snap, advance, heading };
 }
 
+// Public ATX1 streams keep triangle centres inside the exporter crop.
+export const beyondRooms = (x, z) => Math.abs(x - 140) >= 183 || Math.abs(z - 140) >= 183;
+
 // Use only the existing relief where a room pack is absent. The navigation
 // floor is already drawn. Extrude the 1.1 m wall section to an illustrative
 // height, retaining the original Y of platforms, stairs and furniture.
-export function reliefTile({ xyz, faces, floorCount }, x, z) {
+export function reliefTile({ xyz, faces, floorCount }, x, z, edgeOnly = false) {
   const batches = new Map();
   for (let j = 0; j < faces.length; j += 4) {
     const a = faces[j] * 3,
@@ -139,6 +142,7 @@ export function reliefTile({ xyz, faces, floorCount }, x, z) {
     const u = (xyz[a] + xyz[b] + xyz[c]) / 3,
       v = (xyz[a + 1] + xyz[b + 1] + xyz[c + 1]) / 3;
     if (u < x || u >= x + 64 || v < z || v >= z + 64) continue;
+    if (edgeOnly && !beyondRooms(u, v)) continue;
     const k = faces[j + 3],
       wall = k === 2 || k === 3;
     const kind = wall ? 0 : k === 4 || k === 1 ? 2 : k === 15 ? 6 : k === 13 ? 5 : 4;

@@ -4,6 +4,7 @@ import { groups, routes } from './catalog.js';
 import { visible, jumpTo } from './markers.js';
 import { go } from './route.js';
 import { finished } from './storage.js';
+import { fitTier, flyDelta } from './spectator.js';
 import { navigation } from './walk.js';
 
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
@@ -92,7 +93,10 @@ export async function explore(tier, model, start, heights, back) {
     eye,
     yaw,
     pitch,
-    mode = 'Walk',
+    mode = 'Fly',
+    focusPoint,
+    fitting = false,
+    speedFactor = 1,
     zoom = 11;
   let stickX = 0,
     stickZ = 0,
@@ -151,9 +155,9 @@ export async function explore(tier, model, start, heights, back) {
         : phase === 'loading'
           ? tr('Загрузка комнат…')
           : phase === 'missing'
-            ? tr('Часть комнат недоступна. Проверь соединение и открой прогулку снова.')
+            ? tr('Часть комнат недоступна. Проверь соединение и открой сцену снова.')
             : phase === 'unsupported'
-              ? tr('Для прогулки нужен WebGL 2 и поддержка gzip. Рельеф остаётся доступен.')
+              ? tr('Для свободной камеры нужен WebGL 2 и поддержка gzip. Рельеф остаётся доступен.')
               : tr('Не удалось загрузить сцену. Проверь соединение и попробуй снова.');
   }
   function schedule(moving = false) {
@@ -172,32 +176,133 @@ export async function explore(tier, model, start, heights, back) {
     tools.hidden = !open;
     $('exOptions').setAttribute('aria-expanded', String(open));
     card.hidden = true;
-    if (open) reset();
-    else canvas.focus();
+    if (open) {
+      unlock();
+      reset();
+    } else canvas.focus();
+  }
+  function unlock() {
+    if (document.pointerLockElement === canvas) document.exitPointerLock();
+  }
+  async function lock() {
+    if (document.pointerLockElement === canvas) {
+      unlock();
+      return;
+    }
+    if (!canvas.requestPointerLock || mode === 'Orbit') return;
+    canvas.focus();
+    try {
+      await canvas.requestPointerLock();
+    } catch {
+      lockError();
+    }
+  }
+  function lockError() {
+    $('exTip').textContent = tr('Захват недоступен · Тяни мышью для поворота');
+  }
+  on(document, 'pointerlockerror', lockError);
+  on(document, 'pointerlockchange', () => {
+    const locked = document.pointerLockElement === canvas;
+    d.classList.toggle('locked', locked);
+    $('exTip').textContent = locked ? tr('Esc — отпустить мышь') : tip();
+    reset();
+  });
+  function tip() {
+    return mode === 'Orbit'
+      ? tr('Масштаб колесом · WASD для сдвига')
+      : mode === 'Fly'
+        ? tr('WASD · E/Q высота · Shift ускорение · L мышь')
+        : tr('Обзор перетаскиванием · WASD для движения');
   }
   function setMode(next) {
-    if (next === 'Walk' && mode !== 'Walk') foot = nav.snap(foot[0], foot[2], foot[1]);
+    if (mode !== next) {
+      reset();
+      fitting = false;
+      if (next === 'Walk') {
+        const p = focusPoint || position(foot);
+        foot = nav.snap(p.x, p.z, p.y);
+        pitch = -0.12;
+        yaw = nav.heading(foot);
+        autoFace = true;
+      } else if (next === 'Orbit') {
+        unlock();
+        const center = !focusPoint && eye && world?.pick(0, 0);
+        const target = focusPoint || position(center || foot);
+        foot = [target.x, target.y, target.z];
+        pitch = -0.82;
+        zoom = 11;
+      } else if (mode === 'Orbit' && eye) {
+        foot = [eye[0], eye[1] - 1.53, eye[2]];
+      }
+    }
     mode = next;
-    pitch = mode === 'Orbit' ? -0.82 : -0.12;
     for (const name of ['Walk', 'Fly', 'Orbit'])
       $('ex' + name).setAttribute('aria-pressed', String(name === mode));
-    $('exLift').hidden = mode !== 'Fly' && !(mode === 'Orbit' && $('exStick').checked);
-    $('exTip').textContent =
-      mode === 'Orbit'
-        ? tr('Масштаб колесом · WASD для сдвига')
-        : tr('Обзор перетаскиванием · WASD для движения');
+    $('exLift').hidden = mode === 'Walk' || (mode === 'Orbit' && pad.hidden);
+    $('exLock').hidden = !canvas.requestPointerLock || mode === 'Orbit';
+    $('exSpeed').hidden = mode !== 'Fly';
+    $('exTip').textContent = tip();
     options(false);
     schedule();
   }
   function visit(p) {
-    foot = nav.snap(p.x, p.z, p.y);
-    pitch = mode === 'Orbit' ? -0.82 : -0.12;
-    yaw = nav.heading(foot);
-    autoFace = true;
-    if ($('exSlice').checked && +$('exHeight').value < foot[1] + 1.7)
-      $('exHeight').value = foot[1] + 2.5;
+    fitting = false;
+    focusPoint = p;
+    zoom = 11;
+    pitch = mode === 'Walk' ? -0.12 : -0.88;
+    foot = mode === 'Walk' ? nav.snap(p.x, p.z, p.y) : [p.x, p.y, p.z];
+    yaw = mode === 'Walk' ? nav.heading(foot) : 0.32;
+    if (mode === 'Fly') {
+      const offset = flyDelta(yaw, pitch, 0, -1, 0, zoom);
+      foot = foot.map((v, i) => v + offset[i]);
+      foot[1] -= 0.83;
+    }
+    autoFace = mode === 'Walk';
+    if ($('exSlice').checked && +$('exHeight').value < p.y + 1.7) $('exHeight').value = p.y + 2.5;
     options(false);
     schedule();
+  }
+  function fit() {
+    setMode('Orbit');
+    focusPoint = null;
+    fitting = true;
+    yaw = 0;
+    $('exSlice').checked = false;
+    $('exHeight').disabled = true;
+    refit();
+  }
+  function refit() {
+    if (fitting && canvas.clientHeight)
+      ({ foot, zoom, pitch } = fitTier(model, canvas.clientWidth / canvas.clientHeight));
+    schedule();
+  }
+  function dolly(delta, event) {
+    fitting = false;
+    focusPoint = null;
+    if (mode === 'Orbit') {
+      const next = clamp(zoom * Math.exp(delta), 3, 1800);
+      if (event && world) {
+        const box = canvas.getBoundingClientRect();
+        const at = world.pick(
+          (2 * (event.clientX - box.left)) / box.width - 1,
+          1 - (2 * (event.clientY - box.top)) / box.height,
+        );
+        if (at) {
+          for (const i of [0, 2]) foot[i] += (at[i] - foot[i]) * (1 - next / zoom);
+        }
+      }
+      zoom = next;
+    } else if (mode === 'Fly') {
+      const v = flyDelta(
+        yaw,
+        pitch,
+        0,
+        -Math.sign(delta),
+        0,
+        Math.abs(delta) * Math.max(8, Math.abs(foot[1])) * speedFactor,
+      );
+      foot = foot.map((n, i) => n + v[i]);
+    }
   }
   function toMap(p) {
     d.close();
@@ -206,6 +311,7 @@ export async function explore(tier, model, start, heights, back) {
     else jumpTo(tier, p.x, p.z, p.group, p.id);
   }
   function select(p) {
+    unlock();
     selected = p;
     options(false);
     card.querySelector('b').textContent = p.title || tr('Точка на карте');
@@ -230,15 +336,34 @@ export async function explore(tier, model, start, heights, back) {
     const k = (code) => Number(keys.has(code));
     const side = k('KeyD') - k('KeyA') + stickX,
       forward = k('KeyW') - k('KeyS') - stickZ;
-    const rise = k('KeyE') - k('KeyQ') + lift;
+    const rise = Math.max(k('KeyE'), k('Space')) - k('KeyQ') + lift;
     const turn = k('ArrowRight') - k('ArrowLeft'),
       tilt = k('ArrowUp') - k('ArrowDown');
     if (!(side || forward || rise || turn || tilt)) return false;
+    fitting = false;
+    focusPoint = null;
     autoFace = false;
     card.hidden = true;
     yaw += turn * dt * 1.9;
     pitch += tilt * dt * 1.4;
-    const speed = mode === 'Walk' ? 2.9 : mode === 'Orbit' ? zoom * 0.68 : 6.8;
+    const speed =
+      mode === 'Walk'
+        ? 2.9
+        : mode === 'Orbit'
+          ? zoom * 0.68
+          : speedFactor * Math.max(7, Math.abs(foot[1]) * 0.75);
+    if (mode === 'Fly') {
+      const velocity = flyDelta(
+        yaw,
+        pitch,
+        side,
+        forward,
+        rise,
+        speed * dt * (k('ShiftLeft') || k('ShiftRight') ? 3 : 1),
+      );
+      foot = foot.map((v, i) => v + velocity[i]);
+      return true;
+    }
     const amount =
       (speed * dt * (k('ShiftLeft') || k('ShiftRight') ? 2 : 1)) /
       Math.max(1, Math.hypot(side, forward));
@@ -248,27 +373,27 @@ export async function explore(tier, model, start, heights, back) {
     else {
       foot[0] += dx;
       foot[2] += dz;
-      if (mode === 'Fly') foot[1] += amount * (rise + forward * Math.sin(pitch));
-      else zoom *= Math.exp(-rise * dt * 1.5);
+      zoom *= Math.exp(-rise * dt * 1.5);
     }
     return true;
   }
   function frame(now) {
     pending = 0;
     if (!world || !d.open) return;
-    const dt = clamp((now - clock) / 1000, 0.01, 0.09);
+    const dt = clamp((now - clock) / 1000, 0, 0.09);
     clock = now;
     if (move(dt)) schedule(true);
     const orbit = mode === 'Orbit';
-    zoom = clamp(zoom, 3, 35);
+    zoom = clamp(zoom, 3, 1800);
     pitch = orbit ? clamp(pitch, -1.54, -0.16) : clamp(pitch, -1.51, 1.51);
     if (mode !== 'Walk') {
-      foot[0] = clamp(foot[0], -32, 380);
-      foot[2] = clamp(foot[2], -32, 405);
-      foot[1] = clamp(foot[1], -35, 35);
+      const margin = mode === 'Fly' ? Math.max(32, foot[1]) : 32;
+      foot[0] = clamp(foot[0], -margin, 348 + margin);
+      foot[2] = clamp(foot[2], -margin, 373 + margin);
+      foot[1] = clamp(foot[1], -35, 1800);
     }
     const [x, y, z] = foot;
-    if (autoFace && ready && d.dataset.state === 'ready' && !orbit) {
+    if (autoFace && ready && d.dataset.state === 'ready' && mode === 'Walk') {
       yaw = world.face([x, y + 1.53, z], yaw);
       autoFace = false;
     }
@@ -279,7 +404,19 @@ export async function explore(tier, model, start, heights, back) {
           z + Math.cos(yaw) * zoom * Math.cos(pitch),
         ]
       : [x, y + 1.53, z];
-    const cut = $('exSlice').checked ? +$('exHeight').value : orbit ? y + 2.15 : 70;
+    const wide = orbit ? zoom > 43 : mode === 'Fly' && eye[1] > 34;
+    const aerial = mode === 'Fly' && eye[1] > 4;
+    const cut = $('exSlice').checked
+      ? +$('exHeight').value
+      : wide
+        ? 70
+        : orbit
+          ? y + 2.15
+          : aerial && pitch < -0.25
+            ? Math.max(2.8, Math.min(eye[1] - 0.4, (focusPoint?.y ?? 0) + 2.8))
+            : 70;
+    d.classList.toggle('fitted', fitting);
+    $('exLamp').disabled = wide;
     $('exLevel').value = $('exSlice').checked ? metres(cut) : '';
     world.draw(
       eye,
@@ -289,16 +426,22 @@ export async function explore(tier, model, start, heights, back) {
       $('exLamp').getAttribute('aria-pressed') === 'true',
       orbit,
       active,
+      wide,
+      aerial,
     );
     const live = hero(),
       p = position(foot);
     $('exHero').hidden = !live;
-    $('exName').textContent = world.simplified(x, z) ? tr('Упрощённая геометрия') : tierName;
+    $('exName').textContent = wide
+      ? tierName
+      : world.simplified(x, z)
+        ? tr('Упрощённая геометрия')
+        : tierName;
     $('exCoords').value = [
       (english ? compass : compassRu)[((Math.round((yaw * 4) / Math.PI) % 8) + 8) % 8],
       'X ' + x.toFixed(1),
       'Z ' + z.toFixed(1),
-      'Y ' + y.toFixed(1),
+      'Y ' + (mode === 'Fly' ? eye[1] : y).toFixed(1),
     ].join('  ');
     $('exGoal').querySelector('span').textContent = goal.title + ' · ' + metres(distance(goal, p));
     const items = live ? [live, ...points] : points;
@@ -318,7 +461,11 @@ export async function explore(tier, model, start, heights, back) {
     g.textAlign = 'center';
     g.textBaseline = 'middle';
     const use = items
-      .filter((a) => a.y <= cut && distance(a, p) < (orbit ? zoom * 1.65 : 18))
+      .filter(
+        (a) =>
+          a.y <= cut &&
+          (wide ? a.step != null || a.hero : distance(a, p) < (orbit ? zoom * 1.65 : 18)),
+      )
       .sort((a, b) => Number(b === goal) - Number(a === goal) || distance(a, p) - distance(b, p));
     for (const a of use) {
       const q = world.project(a.x, a.y + (a.step != null ? 1.1 : 0.48), a.z);
@@ -367,7 +514,12 @@ export async function explore(tier, model, start, heights, back) {
   on(document, 'visibilitychange', reset);
   on(d, 'keydown', (e) => {
     if (e.target.matches('input') || e.altKey || e.metaKey || e.ctrlKey) return;
-    if (/^(Key[WASDEQ]|Arrow(Up|Down|Left|Right)|Shift(Left|Right))$/.test(e.code)) {
+    if (e.code === 'KeyL' && !e.repeat) {
+      lock();
+      return;
+    }
+    if (e.code === 'Space' && e.target !== canvas) return;
+    if (/^(Space|Key[WASDEQ]|Arrow(Up|Down|Left|Right)|Shift(Left|Right))$/.test(e.code)) {
       e.preventDefault();
       keys.add(e.code);
       schedule(true);
@@ -380,8 +532,7 @@ export async function explore(tier, model, start, heights, back) {
     'wheel',
     (e) => {
       e.preventDefault();
-      if (mode === 'Orbit') zoom *= Math.exp(clamp(e.deltaY / 650, -0.4, 0.4));
-      else if (mode === 'Fly') foot[1] -= Math.sign(e.deltaY) * 0.6;
+      if (mode !== 'Walk') dolly(clamp((e.deltaY * (e.deltaMode ? 16 : 1)) / 520, -0.45, 0.45), e);
       else if (world)
         foot = world.step(
           foot,
@@ -397,6 +548,11 @@ export async function explore(tier, model, start, heights, back) {
     { passive: false },
   );
   on(canvas, 'pointerdown', (e) => {
+    if (document.pointerLockElement === canvas) {
+      const target = hit(canvas.clientWidth / 2, canvas.clientHeight / 2);
+      if (target) select(target);
+      return;
+    }
     canvas.setPointerCapture(e.pointerId);
     canvas.focus();
     touches.set(e.pointerId, {
@@ -407,6 +563,14 @@ export async function explore(tier, model, start, heights, back) {
     if (touches.size > 1) for (const p of touches.values()) p.drag = true;
     options(false);
   });
+  on(canvas, 'mousemove', (e) => {
+    if (document.pointerLockElement !== canvas || !(e.movementX || e.movementY)) return;
+    focusPoint = null;
+    autoFace = false;
+    yaw += e.movementX * 0.0026;
+    pitch -= e.movementY * 0.0026;
+    schedule(true);
+  });
   on(canvas, 'pointermove', (e) => {
     const a = touches.get(e.pointerId);
     if (!a) return;
@@ -414,17 +578,19 @@ export async function explore(tier, model, start, heights, back) {
       dy = e.clientY - a.y;
     if (!a.drag && Math.hypot(dx, dy) < 4) return;
     a.drag = true;
+    fitting = false;
+    focusPoint = null;
     autoFace = false;
     const b = [...touches.values()].find((t) => a !== t);
     if (b) {
       const delta = Math.hypot(b.x - a.x, b.y - a.y) - Math.hypot(b.x - e.clientX, b.y - e.clientY);
-      if (mode === 'Orbit') zoom *= Math.exp(delta * 0.006);
-      else if (mode === 'Fly') foot[1] -= delta * 0.026;
-    } else if (mode === 'Orbit' && (e.buttons === 2 || e.shiftKey)) {
-      const s = zoom * 0.002;
+      dolly(clamp(delta * 0.006, -0.45, 0.45));
+    }
+    if (mode === 'Orbit' && (b || e.buttons === 2 || e.shiftKey)) {
+      const s = ((zoom * 1.35) / canvas.clientHeight) * (b ? 0.5 : 1);
       foot[0] -= (dx * Math.cos(yaw) - dy * Math.sin(yaw)) * s;
       foot[2] -= (dx * Math.sin(yaw) + dy * Math.cos(yaw)) * s;
-    } else {
+    } else if (!b) {
       yaw += dx * 0.005;
       pitch -= dy * 0.005;
     }
@@ -443,7 +609,7 @@ export async function explore(tier, model, start, heights, back) {
         lastTap &&
         p - lastTap.time < 360 &&
         Math.hypot(e.clientX - lastTap.x, e.clientY - lastTap.y) < 24;
-    if (a.drag && !dbl) return;
+    if (a.drag && (!dbl || e.button !== 0)) return;
     const target = hit(e.clientX - box.left, e.clientY - box.top);
     if (target) {
       if (dbl) {
@@ -490,6 +656,13 @@ export async function explore(tier, model, start, heights, back) {
       lift = 0;
     });
   }
+  click('exFit', fit);
+  click('exLock', lock);
+  click('exSpeed', () => {
+    speedFactor = speedFactor === 1 ? 3 : speedFactor === 3 ? 0.35 : 1;
+    $('exSpeed').textContent = speedFactor + '×';
+    canvas.focus();
+  });
   click('exOptions', () => options(tools.hidden));
   click('exHide', () => options(false));
   click('exLamp', () => {
@@ -520,20 +693,30 @@ export async function explore(tier, model, start, heights, back) {
   for (const m of ['Walk', 'Fly', 'Orbit']) click('ex' + m, () => setMode(m));
   function exit() {
     d.close();
-    if ($('relief').open) back({ u: foot[0], h: foot[1], v: foot[2] });
+    const p = focusPoint || position(foot);
+    if ($('relief').open)
+      back(
+        focusPoint === origin && start ? start : { u: p.x, h: nav.snap(p.x, p.z, p.y)[1], v: p.z },
+      );
   }
   click('exExit', exit);
   on(d, 'cancel', (e) => {
     e.preventDefault();
+    if (document.pointerLockElement === canvas) {
+      unlock();
+      return;
+    }
     if (!tools.hidden || !card.hidden) options(false);
     else exit();
   });
-  const observer = new ResizeObserver(() => schedule());
+  const observer = new ResizeObserver(refit);
   observer.observe(canvas);
   const watch = setInterval(() => {
     if (atlasState.live || !$('exHero').hidden) schedule();
   }, 650);
   on(d, 'close', () => {
+    unlock();
+    d.classList.remove('locked', 'fitted');
     ctrl.abort();
     cancelAnimationFrame(pending);
     clearInterval(watch);
@@ -556,7 +739,8 @@ export async function explore(tier, model, start, heights, back) {
   $('exGoal').hidden = !showGoal;
   showStatus('loading');
   d.showModal();
-  setMode('Walk');
+  $('exSpeed').textContent = '1×';
+  setMode('Fly');
   visit(origin);
   try {
     const { dungeon } = await import('./dungeon.js');

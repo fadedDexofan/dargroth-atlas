@@ -309,3 +309,52 @@ footer.exBar {
     height: 86px;
   }
 }
+.exActions {
+  position: absolute;
+  left: var(--exGap);
+  top: calc(var(--exGap) + var(--exSize) + 6px);
+  display: flex;
+  gap: 6px;
+}
+#exGoal[hidden] + .exActions {
+  top: var(--exGap);
+}
+#explorer .exActions button {
+  background: #101c20e8;
+  border-color: #597074;
+  border-radius: 10px;
+  font-size: 13px;
+  padding: 0 8px;
+}
+#explorer.locked .exView::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  border: 2px solid var(--warm);
+  box-shadow: 0 0 3px #000;
+  width: 6px;
+  height: 6px;
+  pointer-events: none;
+}
+@media (pointer: coarse), (max-width: 420px) {
+  #exLock {
+    display: none;
+  }
+}
+@media (max-width: 840px) {
+  #exTip {
+    display: none;
+  }
+}
+
+#explorer.fitted #exPad,
+#explorer.fitted #exLift {
+  display: none;
+}
+#explorer.fitted #exFit {
+  border-color: var(--gold);
+  color: var(--gold);
+}

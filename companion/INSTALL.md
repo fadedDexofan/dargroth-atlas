@@ -1,6 +1,6 @@
 # Dargroth Live
 
-Experimental companion for Spark in the Dark 0.4 (Unity Mono). Tested with simulated data only. The [published ZIP](https://github.com/fadedDexofan/dargroth-atlas/releases/tag/v0.8.0) embeds Atlas 0.8.0. For 0.10.0, [build from source](https://github.com/fadedDexofan/dargroth-atlas/blob/main/CONTRIBUTING.md).
+Experimental companion for Spark in the Dark 0.4 (Unity Mono). Tested with simulated data only. The [published ZIP](https://github.com/fadedDexofan/dargroth-atlas/releases/tag/v0.8.0) embeds Atlas 0.8.0. For 0.11.0, [build from source](https://github.com/fadedDexofan/dargroth-atlas/blob/main/CONTRIBUTING.md).
 
 1. Close the game. Install [MelonLoader 0.7.3](https://github.com/LavaGang/MelonLoader/releases/tag/v0.7.3).
 2. Copy only `Mods/Dargroth.Live.dll` into the game's `Mods` folder. Replace any older copy.
@@ -10,7 +10,7 @@ If the map won’t load, check port 19747 and look for `Dargroth` in `MelonLoade
 
 ## Установка
 
-[Готовый мод](https://github.com/fadedDexofan/dargroth-atlas/releases/tag/v0.8.0) содержит карту 0.8.0. Для версии 0.10.0 нужна [сборка из исходников](https://github.com/fadedDexofan/dargroth-atlas/blob/main/CONTRIBUTING.md). Работа в игре пока не проверена.
+[Готовый мод](https://github.com/fadedDexofan/dargroth-atlas/releases/tag/v0.8.0) содержит карту 0.8.0. Для версии 0.11.0 нужна [сборка из исходников](https://github.com/fadedDexofan/dargroth-atlas/blob/main/CONTRIBUTING.md). Работа в игре пока не проверена.
 
 1. Закрой игру и установи [MelonLoader 0.7.3](https://github.com/LavaGang/MelonLoader/releases/tag/v0.7.3).
 2. Скопируй из архива только `Mods/Dargroth.Live.dll` в папку `Mods` игры. При обновлении замени старую DLL.

@@ -3,7 +3,7 @@
     <TargetFramework>net472</TargetFramework>
     <LangVersion>latest</LangVersion>
     <Deterministic>true</Deterministic>
-    <Version>0.10.0</Version>
+    <Version>0.11.0</Version>
     <AssemblyName>Dargroth.Live</AssemblyName>
   </PropertyGroup>
   <ItemGroup>

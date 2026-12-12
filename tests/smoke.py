@@ -174,6 +174,7 @@ def test_site(page: Page, url: str, server: ProjectServer) -> str:
     expect(page.locator('#guide')).to_have_attribute('aria-expanded','false')
     expect(page.locator('#info')).to_contain_text('Сундук')
     page.click('#info .objectsBar button:last-child')
+    page.click('#exExit')
     expect(page.locator('#object3')).to_have_text('Сундук')
     page.click('#top3')
     expect(page.locator('#top3')).to_have_attribute('aria-pressed','true')
@@ -183,6 +184,7 @@ def test_site(page: Page, url: str, server: ProjectServer) -> str:
     for tier in range(4):
         page.select_option('#tier', index=tier)
         page.click('#reliefBtn')
+        page.click('#exExit')
         page.click('#plus3')
         expect(page.locator('#terrain')).to_be_visible()
         page.click('#settings3')
