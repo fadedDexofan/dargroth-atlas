@@ -1,0 +1,66 @@
+import { english } from './language.js';
+import { translate } from './language.js';
+// All URLs resolve relative to this module, including on /owner/project/ deployments.
+async function load(name) {
+  const url = new URL('../data/v0.4/' + name + '.json', import.meta.url);
+  const r = await fetch(url);
+  if (!r.ok) throw Error(name + ' · HTTP ' + r.status);
+  return r.json();
+}
+const [places, heroes, collections, equipment, ...geometry] = await Promise.all(
+  [
+    'places',
+    'heroes',
+    'collections',
+    'items',
+    'geometry-1',
+    'geometry-2',
+    'geometry-3',
+    'geometry-4',
+  ].map(load),
+).catch((error) => {
+  document.getElementById('status').textContent = translate(
+    'Не удалось открыть данные атласа. Обнови страницу при подключении к сети.',
+  );
+  throw error;
+});
+// Preserve the published v1 order even when the JSON rows are rearranged.
+places.routes = places.routes.map((rows, n) => {
+  const index = new Map(rows.map((row) => [row[6], row]));
+  const order = places.routeOrder[n];
+  if (
+    index.size !== rows.length ||
+    order.length !== rows.length ||
+    new Set(order).size !== rows.length ||
+    order.some((id) => !index.has(id))
+  )
+    throw Error('Inconsistent route index');
+  return order.map((id) => index.get(id));
+});
+export const { routes, groups, poi, origins, bounds } = places;
+export const { presets, guideData } = heroes;
+export const { archiveRows, honors, creatures } = collections;
+export const data = geometry.map((t) => t.data);
+export const plans = geometry.map((t) => t.plans);
+export const outlines = geometry.map((t) => t.outlines);
+export const terrainMask = geometry.map((t) => t.terrainMask);
+
+export { equipment };
+
+if (english) {
+  const convert = (row, indices) => {
+    for (const i of indices) row[i] = translate(row[i]);
+  };
+  for (const group of groups) convert(group, [0]);
+  for (const markers of poi) for (const m of markers) convert(m, [4]);
+  for (const row of routes.flat()) convert(row, [2, 3, 4]);
+  for (const row of archiveRows) convert(row, [1, 2]);
+  for (const row of honors) convert(row, [1, 2]);
+  for (const row of creatures) convert(row, [1]);
+  for (const t of guideData.traits) {
+    t.name = translate(t.name);
+    t.description = translate(t.description);
+  }
+  for (const key of Object.values(presets))
+    for (const t of [...key.skills, ...key.specs]) t.name = translate(t.name);
+}

@@ -1,0 +1,61 @@
+import { translate } from './language.js';
+import { initLab } from './lab.js';
+import { initGestures } from './gestures.js';
+import { initTracker } from './tracker.js';
+import { initLibrary } from './library.js';
+import { initRelief } from './relief.js';
+import { $, standalone, info, atlasState } from './ui.js';
+import { draw, build, resize } from './map.js';
+import { startLive } from './live.js';
+import { initSharing } from './sharing.js';
+
+import { routeUI } from './route.js';
+import { prefix } from './storage.js';
+try {
+  atlasState.veil = localStorage.getItem(prefix + 'veil') === '1';
+} catch {}
+$('veil').checked = !!atlasState.veil;
+$('veil').onchange = () => {
+  atlasState.veil = $('veil').checked;
+  atlasState.beacon = null;
+  try {
+    localStorage.setItem(prefix + 'veil', atlasState.veil ? '1' : '0');
+  } catch {}
+  info.hidden = true;
+  routeUI();
+  atlasState.renderProgress(true);
+};
+$('language').onclick = () => {
+  const url = new URL(location.href);
+  url.searchParams.set('lang', url.searchParams.get('lang') === 'en' ? 'ru' : 'en');
+  location.href = url.href;
+};
+initLab();
+initGestures();
+initTracker();
+initLibrary();
+initRelief();
+$('names').onchange = draw;
+build();
+resize();
+window.onresize = resize;
+startLive();
+initSharing();
+
+if (standalone && 'serviceWorker' in navigator) {
+  const badge = $('offlineStatus');
+  const status = () => {
+    badge.textContent = navigator.onLine ? translate('Доступно офлайн') : translate('Без сети');
+  };
+  navigator.serviceWorker
+    .register(new URL('../sw.js', import.meta.url))
+    .then(() => navigator.serviceWorker.ready)
+    .then(() => {
+      status();
+      window.addEventListener('online', status);
+      window.addEventListener('offline', status);
+    })
+    .catch(() => {
+      badge.textContent = translate('Офлайн-кэш недоступен');
+    });
+}

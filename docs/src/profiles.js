@@ -1,0 +1,189 @@
+import { translate } from './language.js';
+import { prefix, read, save } from './storage.js';
+import { atlasState, standalone, planClass } from './ui.js';
+import { applyPlan, validGoals, validOrder, validWishes, selectClass } from './planner.js';
+import { presets, guideData } from './catalog.js';
+import { validConfig, emptyConfig } from './config.js';
+import { routeUI } from './route.js';
+
+export function snapshot() {
+  const cls = planClass();
+  if (!cls) return null;
+  return {
+    format: 'atlas-04-plan-1',
+    class: cls,
+    order: atlasState.plan,
+    goals: atlasState.goals,
+    targets: atlasState.targets,
+    wishes: atlasState.bookWishes,
+    pins: read('pins', []),
+    config: read('config', emptyConfig()),
+  };
+}
+export function validPlan(a) {
+  return (
+    a &&
+    a.format === 'atlas-04-plan-1' &&
+    Object.keys(presets).includes(a.class) &&
+    a.targets &&
+    typeof a.targets === 'object' &&
+    !Array.isArray(a.targets) &&
+    Object.entries(a.targets).every(
+      ([k, v]) => /^[a-zA-Z]\w{0,90}$/.test(k) && Number.isInteger(v) && v > 0 && v <= 10,
+    ) &&
+    validOrder(a.order) &&
+    validGoals(a.goals) &&
+    validWishes(a.wishes) &&
+    Array.isArray(a.pins) &&
+    a.pins.length <= 512 &&
+    a.pins.every((k) => typeof k === 'string' && /^[tbsclra]\/\w{1,100}$/.test(k)) &&
+    (a.config === undefined || validConfig(a.config))
+  );
+}
+export function usePlan(a) {
+  if (!validPlan(a)) throw Error('plan');
+  if (!standalone && planClass() !== a.class)
+    return alert(translate('Открой героя того же класса, что и в плане (') + a.class + ').');
+  if (
+    !confirm(
+      translate('Заменить цели и порядок этапов для ') +
+        a.class +
+        translate('? Прогресс и заметки сохранятся.'),
+    )
+  )
+    return;
+  if (standalone) {
+    document.getElementById('classPick').value = a.class;
+    selectClass();
+  }
+  for (const [k, v] of Object.entries({
+    order: a.order,
+    targets: a.targets,
+    goals: a.goals,
+    wishes: a.wishes,
+    pins: a.pins,
+    config: a.config ?? emptyConfig(),
+  }))
+    save(k, v);
+  applyPlan();
+  atlasState.oldTier = -1;
+  routeUI();
+  atlasState.renderProgress(true);
+  if (!atlasState.storageAvailable) alert(translate('Нет доступа к хранилищу браузера.'));
+  return true;
+}
+export const shelfKey = prefix + 'atlas.shelf';
+export function shelf() {
+  try {
+    return JSON.parse(localStorage.getItem(shelfKey) || '[]').filter((x) => validPlan(x.plan));
+  } catch {
+    return [];
+  }
+}
+export function updateShelf(list) {
+  try {
+    localStorage.setItem(shelfKey, JSON.stringify(list));
+    return true;
+  } catch {
+    return false;
+  }
+}
+const safeInt = (x) => Number.isInteger(x) && x >= 0;
+const listing = (o, fn) =>
+  o && typeof o === 'object' && !Array.isArray(o) && Object.entries(o).every(([k, v]) => fn(k, v));
+function allowed(k, v) {
+  if (k === shelfKey.slice(prefix.length))
+    return (
+      Array.isArray(v) &&
+      v.every((e) => typeof e?.name === 'string' && e.name.length <= 64 && validPlan(e.plan))
+    );
+  if (k === 'atlas04class') return Object.keys(presets).includes(v);
+  const parts = /^sid-live04\.(?:plan-(?:Warrior|Thief|BlackSmith|Hunter)|-?\d+)\.([\w-]+)$/.exec(k);
+  if (!parts) return false;
+  const name = parts[1];
+  switch (name) {
+    case 'notes':
+    case 'trail':
+      return (
+        Array.isArray(v) &&
+        v.every(
+          (r) =>
+            Array.isArray(r) &&
+            r.length === (name === 'notes' ? 4 : 3) &&
+            Number.isInteger(r[0]) &&
+            Number.isFinite(r[1]) &&
+            Number.isFinite(r[2]) &&
+            (name === 'trail' || typeof r[3] === 'string'),
+        )
+      );
+    case 'done':
+      return listing(v, (id, x) => /^\d+_\d+$/.test(id) && typeof x === 'boolean');
+    case 'archive':
+      return listing(
+        v,
+        (id, x) => /^[a-zA-Z][\w-]*$/.test(id) && (typeof x === 'boolean' || [0, 1, 2].includes(x)),
+      );
+    case 'config':
+      return validConfig(v);
+    case 'order':
+      return validOrder(v);
+    case 'wishes':
+      return validWishes(v);
+    case 'goals':
+      return validGoals(v);
+    case 'pins':
+      return (
+        Array.isArray(v) && v.every((x) => typeof x === 'string' && /^[tbsclra]\/\w{1,100}$/.test(x))
+      );
+    case 'targets':
+      return listing(v, (id, x) => /^[a-zA-Z]\w{0,90}$/.test(id) && safeInt(x) && x <= 10);
+    default:
+      return (
+        name.startsWith('count-') &&
+        guideData.traits.some((t) => t.id === name.slice(6) && !t.book && safeInt(v) && v <= t.goal)
+      );
+  }
+}
+function stored() {
+  const entries = [];
+  for (let j = 0; j < localStorage.length; j++) {
+    const key = localStorage.key(j);
+    if (!key.startsWith(prefix)) continue;
+    const k = key.slice(prefix.length);
+    if (!k.startsWith('sid-live04.') && !['atlas04class', 'atlas.shelf'].includes(k)) continue;
+    const val = localStorage.getItem(key);
+    const value = k === 'atlas04class' ? val : JSON.parse(val);
+    if (allowed(k, value)) entries.push([k, value]);
+  }
+  return entries;
+}
+export function backup() {
+  if (atlasState.live) save('trail', atlasState.track);
+  return { format: 'dargroth-local-1', entries: stored() };
+}
+export function restore(data) {
+  if (
+    data?.format !== 'dargroth-local-1' ||
+    !Array.isArray(data.entries) ||
+    !data.entries.length ||
+    !data.entries.every(
+      (row) => Array.isArray(row) && row.length === 2 && typeof row[0] === 'string' && allowed(...row),
+    )
+  )
+    throw Error('invalid backup');
+  if (!confirm(translate('Восстановить данные? Совпадающие записи будут заменены.'))) return;
+  const old = new Map();
+  try {
+    for (const [k, v] of data.entries) {
+      const key = prefix + k;
+      if (!old.has(key)) old.set(key, localStorage.getItem(key));
+      localStorage.setItem(key, k === 'atlas04class' ? v : JSON.stringify(v));
+    }
+  } catch (e) {
+    for (const [key] of old) localStorage.removeItem(key);
+    for (const [key, value] of old) if (value !== null) localStorage.setItem(key, value);
+    throw e;
+  }
+  atlasState.restoring = true;
+  location.reload();
+}

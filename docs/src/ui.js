@@ -1,0 +1,70 @@
+import { routes } from './catalog.js';
+
+const atlasState = {
+  tier: 0,
+  width: null,
+  height: null,
+  offsetX: null,
+  offsetY: null,
+  zoom: null,
+  angle: 0,
+  paths: [],
+  pin: false,
+  notes: [],
+  dirty: false,
+  fitMode: 1,
+  storageAvailable: true,
+  pressPoint: null,
+  live: null,
+  profile: 'offline',
+  track: [],
+  lastFrame: -1,
+  lastAdvance: 0,
+  automatic: {},
+  lastEvent: '',
+  lastSave: 0,
+  plan: null,
+  manual: null,
+  goals: [],
+  bookWishes: [],
+  targets: {},
+  renderProgress: () => {},
+  step: 0,
+  oldTier: -1,
+  done: {},
+  spots: [],
+  beacon: null,
+};
+const $ = (id) => document.getElementById(id),
+  c = $('map'),
+  g = c.getContext('2d');
+const fingers = new Map(),
+  dist = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1]);
+const standalone = location.origin !== 'http://127.0.0.1:19747';
+const originalRoutes = routes.map((a) => a.slice()),
+  defaults = originalRoutes.map((a) => a.map((_, j) => j));
+const planClass = () => (standalone ? $('classPick').value : atlasState.live?.progress?.class);
+const rr = $('route'),
+  key = (j) => atlasState.tier + '_' + (atlasState.plan?.[atlasState.tier]?.[j] ?? j);
+const cycle = {};
+const enabled = new Set([0, 2, 3, 10]),
+  panel = document.querySelector('aside'),
+  info = $('info');
+export {
+  atlasState,
+  $,
+  g,
+  enabled,
+  c,
+  fingers,
+  dist,
+  key,
+  standalone,
+  rr,
+  info,
+  panel,
+  defaults,
+  originalRoutes,
+  planClass,
+  cycle,
+};
