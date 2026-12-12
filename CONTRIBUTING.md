@@ -1,23 +1,29 @@
-# Разработка Dargroth Atlas
+# Working on Dargroth Atlas
 
-Запусти `python3 start.py` из корня проекта. Для сайта не нужны npm-зависимости. GitHub Pages публикует папку `docs` из ветки `main`. Проверяй ссылки и под адресом проекта, и в корне локального сервера.
+## Website
 
-## Структура
+Use Python 3.9+ and Node.js 22. No frontend build or npm install is required.
 
-- `docs/index.html` содержит разметку. В `docs/styles/` лежат стили карты, трекера и каталога.
-- `docs/src/main.js` запускает интерфейс. `catalog.js` читает данные версии 0.4. В `ui.js` находятся общее состояние и элементы страницы.
-- `map.js`, `markers.js`, `gestures.js`, `route.js` и `relief.js` отвечают за карту, её слои и маршрут.
-- `planner.js`, `tracker.js`, `sharing.js`, `storage.js`, `library.js` и `live.js` отвечают за планы, прогресс и интеграцию.
-- `docs/data/v0.4/` хранит геометрию и дополнительные срезы четырёх ярусов, места, маршруты, героев и коллекции. У этапов есть уникальный ID в поле 6. Массив routeOrder сохраняет исходную нумерацию v1 для совместимости с планами и отметками. При изменении числа шагов понадобится миграция.
-- `lab.js`, `mechanics.js` и `config.js` отвечают за сравнение, справочник и расчёт. В `profiles.js` находятся проверка входных данных, личные копии и именованные билды. В `language.js` и `en.json` находится английская локализация.
-- `docs/sw.js` кэширует перечисленные статические ресурсы. При добавлении файла обнови перечень. Для новой несовместимой схемы данных обнови версию каталога и ключ кэша.
-- `companion/` содержит C# для Unity Mono и MelonLoader. Сборка включает те же модули и данные, что используются на сайте. После обновления фронтенда пересобери DLL для пользователей Live.
-- [Инструкция игрока](GUIDE.md) · [Следующие задачи](ROADMAP.md) · [Экспорт с Mac](tools/README.md).
+```sh
+git clone https://github.com/fadedDexofan/dargroth-atlas.git
+cd dargroth-atlas
+python3 start.py
+```
 
-## Проверки
+Check [Russian](http://127.0.0.1:8080/) and [English](http://127.0.0.1:8080/?lang=en). GitHub Pages serves `main/docs` under `/dargroth-atlas/`. Keep URLs relative.
+
+- Start at `docs/src/main.js`. Map rendering uses `map.js`, `markers.js`, `interiors.js`, `relief.js` and `surface.js`.
+- `catalog.js` loads `docs/data/v0.4/`. Update `en.json` alongside Russian UI text. [Rebuild scene layers](tools/README.md) only when the underlying data changes.
+- `profiles.js` separates shareable plans from private backups. Preserve route IDs, `routeOrder` and storage keys. Test old plans before changing either format.
+- List new web assets in `docs/sw.js`. Check their content types in `companion/WebAssets.cs` and rebuild Live after UI changes.
+
+## Checks
+
+From the repository root, with [uv](https://docs.astral.sh/uv/) installed, run
 
 ```sh
 node --test tests/*.test.mjs
+python3 tests/export_message.py
 uv run --with playwright==1.62.0 python -m playwright install chromium firefox webkit
 for browser in chromium firefox webkit
 do
@@ -25,16 +31,16 @@ do
 done
 ```
 
-Тест открывает сайт под префиксом /spark-atlas/, проверяет все классы, поиск, каталог, четыре яруса, офлайн-перезагрузку и передачу плана в чистый мобильный профиль. Дополнительно проверяются режим уменьшения спойлеров и восстановление копии в английском интерфейсе. В .github/workflows/check.yml заданы тесты на push и pull request. Для собственного Chromium можно задать переменную окружения CHROMIUM.
+The browser suite starts a local server under a subpath and covers offline reload, plan transfer, backups and simulated Live data. Set `CHROMIUM` to use a local Chromium executable.
 
-## Сборка мода
+For a layout review, run `BROWSER=webkit uv run --with playwright==1.62.0 python tests/ui_review.py > review.jsonl`. Repeat with Chromium and Firefox. Inspect `issues`, `clips` and any Russian text in English views across seven widths. The language picker keeps its native label.
 
-На машине с .NET SDK замени путь к Managed на свой.
+## Build Live
+
+Use the .NET SDK and the Managed directory from your own Unity Mono installation of Spark in the Dark 0.4.
 
 ```sh
-dotnet build companion/Dargroth.Live.csproj -c Release -p:GameManaged="/path/to/sid.app/Contents/Resources/Data/Managed"
+python3 tools/package_live.py --managed "/path/to/sid.app/Contents/Resources/Data/Managed"
 ```
 
-Для сборки ZIP с инструкцией и контрольной суммой используй `python3 tools/package_live.py --managed "/path/to/sid.app/Contents/Resources/Data/Managed"`. Готовый архив появится в dist/. При наличии собранной DLL можно передать `--dll` с путём к ней вместо `--managed`.
-
-Скопируй только Dargroth.Live.dll из companion/bin/Release/net472 в Mods. Пакет рассчитан на MelonLoader 0.7.3. Файлы игры и Cartography здесь не поставляются. Не добавляй к публичному репозиторию дампы сцен, сторонние DLL, пользовательские сохранения и логи.
+Build from the checkout you intend to release. The optional `--dll` flag packages a prebuilt binary under the checkout’s version without verifying its contents. Use it only for a verified build of that same revision. The ZIP in `dist/` includes the DLL, instructions and its SHA-256 checksum. Follow the [installation guide](companion/INSTALL.md) to test in game. Keep game binaries, scene exports, logs and saves out of Git.

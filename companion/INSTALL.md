@@ -1,18 +1,25 @@
 # Dargroth Live
 
-Мод для Spark in the Dark 0.4 с Unity Mono. Для обычной [карты](https://fadeddexofan.github.io/dargroth-atlas/) он не требуется. Версия Live экспериментальная. Обмен данными проверен на имитаторе, запуск внутри игры ещё не подтверждён.
+Experimental companion for Spark in the Dark 0.4 (Unity Mono). Tested with simulated data only. The [published ZIP](https://github.com/fadedDexofan/dargroth-atlas/releases/tag/v0.8.0) embeds Atlas 0.8.0. For 0.9.0, [build from source](https://github.com/fadedDexofan/dargroth-atlas/blob/main/CONTRIBUTING.md).
+
+1. Close the game. Install [MelonLoader 0.7.3](https://github.com/LavaGang/MelonLoader/releases/tag/v0.7.3).
+2. Copy only `Mods/Dargroth.Live.dll` into the game's `Mods` folder. Replace any older copy.
+3. Start the game, load a character and open [the local map](http://127.0.0.1:19747/?lang=en) on the same computer. Use **Share → Open in mod** on the website to import a plan for the same class.
+
+If the map won’t load, check port 19747 and look for `Dargroth` in `MelonLoader/Latest.log`. Other programs on this computer can read the local state. Keep it private. To uninstall, close the game and remove only `Dargroth.Live.dll`.
 
 ## Установка
 
-1. Закрой игру. Установи [MelonLoader 0.7.3](https://github.com/LavaGang/MelonLoader/releases/tag/v0.7.3), если его ещё нет.
-2. Скачай архив Dargroth Live из [Releases](https://github.com/fadedDexofan/dargroth-atlas/releases) или [собери мод из исходников](https://github.com/fadedDexofan/dargroth-atlas/blob/main/CONTRIBUTING.md). В каждой DLL своя версия карты. Номер сборки указан в названии архива.
-3. Из архива скопируй только `Mods/Dargroth.Live.dll` в папку `Mods` игры. При обновлении замени прежнюю DLL.
-4. Запусти игру и на том же компьютере открой [локальную карту](http://127.0.0.1:19747/). Загрузи героя. В главном меню карта ждёт загрузки персонажа.
+[Готовый мод](https://github.com/fadedDexofan/dargroth-atlas/releases/tag/v0.8.0) содержит карту 0.8.0. Для версии 0.9.0 нужна [сборка из исходников](https://github.com/fadedDexofan/dargroth-atlas/blob/main/CONTRIBUTING.md). Работа в игре пока не проверена.
 
-Чтобы перенести план с сайта, выбери **Обмен → Открыть в моде**. Подтверди импорт после загрузки героя нужного класса. Личные отметки и история перемещений остаются в браузере по исходному адресу.
+1. Закрой игру и установи [MelonLoader 0.7.3](https://github.com/LavaGang/MelonLoader/releases/tag/v0.7.3).
+2. Скопируй из архива только `Mods/Dargroth.Live.dll` в папку `Mods` игры. При обновлении замени старую DLL.
+3. Запусти игру, загрузи героя и открой [локальную карту](http://127.0.0.1:19747/) на том же компьютере. Для переноса плана с сайта выбери **Обмен → Открыть в моде**. Класс героя должен совпадать.
 
-## Если карта не открывается
+## Диагностика
 
-Проверь, что в папке `Mods` одна копия DLL и порт 19747 свободен. В `MelonLoader/Latest.log` найди строки с `Dargroth` или `Atlas HTTP`. [Страница состояния](http://127.0.0.1:19747/state) доступна только при запущенной игре. Она содержит данные героя, не публикуй её содержимое целиком.
+Сервер слушает только `127.0.0.1:19747`. В главном меню [страница состояния](http://127.0.0.1:19747/state) возвращает `{"live":false}`. После загрузки там видны данные героя. Их могут читать другие локальные приложения. Не публикуй снимок целиком.
 
-Чтобы удалить мод, закрой игру и удали `Dargroth.Live.dll` из `Mods`.
+Если карта не открывается, проверь порт, наличие одной копии DLL и строки `Dargroth`, `Atlas HTTP`, `Snapshot`, `Journal`, `Progress` в `MelonLoader/Latest.log`.
+
+Для удаления закрой игру и удали только `Dargroth.Live.dll`.

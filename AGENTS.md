@@ -1,6 +1,6 @@
 # Dargroth Atlas
 
-This repository contains an unofficial map and run planner for Spark in the Dark 0.4. The current Atlas release is 0.9.0. See README.md for setup, GUIDE.md for player features, MECHANICS.md for formulas and assumptions, and ROADMAP.md for remaining work.
+This repository contains an unofficial map and run planner for Spark in the Dark 0.4. The website runs 0.9.0. Check the release tag before describing a published Live build. See README.md for setup, GUIDE.md for player features, MECHANICS.md for formulas and assumptions, and ROADMAP.md for remaining work.
 
 ## Project layout
 

@@ -1,33 +1,19 @@
 # Dargroth Atlas
 
-Неофициальная карта четырёх ярусов Даргрота для **Spark in the Dark 0.4**. В браузере можно спланировать билд, пройти по сюжетным подсказкам и отметить, что осталось найти.
+[Open the map](https://fadeddexofan.github.io/dargroth-atlas/?lang=en) · [На русском](README.ru.md)
 
-**[Открыть карту](https://fadeddexofan.github.io/dargroth-atlas/)** · [Open in English](https://fadeddexofan.github.io/dargroth-atlas/?lang=en) · [Руководство](GUIDE.md)
+An unofficial map of all four tiers in **Spark in the Dark 0.4**. Pick a class, plan a build and keep a separate checklist for each run. No mod or account required.
 
-[![Первый ярус Даргрота и маршрут от лагеря Багровых Мечей](.github/images/route.webp)](https://fadeddexofan.github.io/dargroth-atlas/)
+[![Tier I with the route from the Crimson Swords camp](.github/images/route-en.webp)](https://fadeddexofan.github.io/dargroth-atlas/?lang=en)
 
-Нажми на шаг маршрута, чтобы найти его на карте. Приблизь комнату, чтобы увидеть ящики, сундуки и предметы. Если проходы накладываются друг на друга, открой [вид в 3D](.github/images/rooms.webp) и опусти срез по высоте.
+Select a route step to find it on the map. Zoom in for items and containers. Where passages overlap, switch to [3D](.github/images/rooms.webp) and lower **View → Cutoff Y**. Doors and loot can vary between runs.
 
-Карта собрана по сценам игры. В конкретном забеге двери, предметы и содержимое сундуков могут отличаться. Чтобы скрыть будущие шаги маршрута, включи **Слои → Меньше спойлеров**.
+- **Layers → Fewer spoilers** hides upcoming steps. The current hint can still reveal story details.
+- **Share → Copy link** copies a link to your build and route. To transfer progress and notes, use **Guide → My builds → Download backup**. Keep that file private.
+- **[Dargroth Live](companion/INSTALL.md)** tracks your character on a separate local map. The latest published mod embeds Atlas 0.8.0. The website runs 0.9.0. Live has only been tested with simulated game data.
 
-## Забеги и сохранения
+## Run locally
 
-В меню **Забеги** можно завести несколько прохождений за один класс. Прогресс хранится в браузере. Перед сменой устройства скачай резервную копию в разделе **Справочник → Мои билды**.
+Extract the [source archive](https://github.com/fadedDexofan/dargroth-atlas/archive/refs/heads/main.zip) and run `python3 start.py` in its root directory. Open [the English map](http://127.0.0.1:8080/?lang=en). The browser saves progress separately for each address.
 
-Чтобы поделиться билдом и маршрутом, открой **Обмен**. В ссылку попадут цели и настройки плана. Заметки, пройденные шаги и история перемещений останутся у тебя.
-
-## Локальный запуск
-
-Скачай [исходники](https://github.com/fadedDexofan/dargroth-atlas/archive/refs/heads/main.zip), распакуй архив и выполни из папки проекта команду
-
-```sh
-python3 start.py
-```
-
-Откроется [локальная карта](http://127.0.0.1:8080/). Для запуска достаточно Python 3. У сайта и локальной карты раздельные сохранения.
-
-## Карта с позицией героя
-
-[Dargroth Live](companion/INSTALL.md) — экспериментальный мод для MelonLoader 0.7.3. Он открывает отдельную карту на компьютере с игрой и передаёт ей позицию героя, характеристики и события забега. Связь с картой проверена на имитаторе. Проверка в игре на macOS и Windows ещё нужна.
-
-[Формулы и допущения](MECHANICS.md) · [Разработка и сборка](CONTRIBUTING.md) · [Что осталось проверить](ROADMAP.md)
+[Player guide (RU)](GUIDE.md) · [Calculations (RU)](MECHANICS.md) · [Development](CONTRIBUTING.md) · [Known limitations (RU)](ROADMAP.md)
