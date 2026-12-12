@@ -358,3 +358,19 @@ footer.exBar {
   border-color: var(--gold);
   color: var(--gold);
 }
+
+#explorer #exMini,
+#explorer.fitted #exScene {
+  cursor: crosshair;
+}
+#explorer #exPlan {
+  color: var(--mint);
+}
+@media (max-width: 360px) {
+  #explorer #exFit svg {
+    display: none;
+  }
+  #explorer .exActions button {
+    padding: 0 6px;
+  }
+}

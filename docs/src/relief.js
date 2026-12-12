@@ -1,7 +1,7 @@
 import { explore } from './explore.js';
 import { translate } from './language.js';
 import { $, atlasState, info, key } from './ui.js';
-import { terrainMask, data, surveys, routes, groups, interiors } from './catalog.js';
+import { terrainMask, data, surveys, routes, groups, interiors, pointInfo } from './catalog.js';
 import { jumpTo, visible } from './markers.js';
 import { world } from './map.js';
 import { go as goStep } from './route.js';
@@ -243,8 +243,9 @@ function initRelief() {
       ctx.stroke();
     }
   }
-  function fromRow([group, u, v, h, title, possible, active, , , id]) {
-    return { group, u, v, h, title, id, possible: possible || !active };
+  function fromRow(row) {
+    const [group, u, v, h, title, , , , , id] = row;
+    return { group, u, v, h, title, id, row };
   }
   function nearest(x, y) {
     let best = Infinity,
@@ -271,9 +272,9 @@ function initRelief() {
       selection?.title || translate(selection ? 'Точка на карте' : 'Выбери место или метку');
     $('read3').textContent = selection
       ? [
-          selection.possible ? translate('Возможная точка') : '',
+          selection.row ? pointInfo(layer, selection.row, atlasState.veil).flag : '',
           'X ' + selection.u.toFixed(1),
-          '↓ ' + selection.v.toFixed(1),
+          'Z ' + selection.v.toFixed(1),
           'Y ' + selection.h.toFixed(2) + translate(' м'),
         ]
           .filter(Boolean)

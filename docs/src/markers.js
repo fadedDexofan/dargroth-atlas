@@ -3,7 +3,7 @@ import { panel, $, info, enabled, atlasState, cycle, g, dist, rr } from './ui.js
 import { draw, build, focus, project } from './map.js';
 import { routeUI } from './route.js';
 import { layoutPoints, paintPoints } from './interiors.js';
-import { groups, poi } from './catalog.js';
+import { groups, poi, pointInfo } from './catalog.js';
 
 panel.classList.add('hide');
 $('show').onclick = () => {
@@ -113,7 +113,7 @@ function pick(preferred) {
   let index = 0;
   function card() {
     const row = hits[index];
-    const [j, u, v, h, title, possible, active, kind, name, id] = row;
+    const [j, u, v, h, title, , , kind, name, id] = row;
     atlasState.inspected = row;
     info.replaceChildren();
     function make(parent, tag, text, cls) {
@@ -132,20 +132,9 @@ function pick(preferred) {
     };
     const heading = make(info, 'h3', title);
     heading.style.color = groups[j][1];
-    const status = !active
-      ? 'Выключено в исходной сцене'
-      : possible
-        ? 'Возможная точка'
-        : 'Объект сцены';
-    make(info, 'div', translate(status) + ' · Y ' + h + translate(' м'));
-    if (j === 7) make(info, 'div', translate('Содержимое зависит от забега'));
-    if (j === 15)
-      make(
-        info,
-        'div',
-        translate('Предмет есть в данных карты. В твоём забеге его может не быть.'),
-      );
-    if (j === 1) make(info, 'div', translate('Безопасность сна проверяй в игре'));
+    const { hint, flag } = pointInfo(atlasState.tier, row, atlasState.veil);
+    if (flag) make(info, 'div', flag, 'pointFlag');
+    if (hint) make(info, 'p', hint, 'pointHint');
     const bar = make(info, 'div', '', 'objectsBar');
     if (hits.length > 1) {
       for (const delta of [-1, 1]) {
@@ -170,7 +159,23 @@ function pick(preferred) {
     open.onclick = () => $('reliefBtn').click();
     const details = make(info, 'details', '');
     make(details, 'summary', translate('Координаты и ID'));
-    make(details, 'div', 'X ' + u + ' · ↓ ' + v + ' · #' + id + ' · ' + kind + ' · ' + name);
+    make(
+      details,
+      'div',
+      'X ' +
+        u +
+        ' · Z ' +
+        v +
+        ' · Y ' +
+        h +
+        translate(' м') +
+        ' · #' +
+        id +
+        ' · ' +
+        kind +
+        ' · ' +
+        name,
+    );
     info.scrollTop = 0;
     draw();
   }

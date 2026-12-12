@@ -1,4 +1,4 @@
-# Что считает Atlas 0.11.0
+# Что считает Atlas 0.12.0
 
 Модель для Spark in the Dark 0.4. Входные данные взяты из пресетов, шаблонов и локализации этой версии. [Формулы](https://github.com/fadedDexofan/dargroth-atlas/blob/main/docs/src/mechanics.js) восстановлены по методам игры. [Тесты](https://github.com/fadedDexofan/dargroth-atlas/blob/main/tests/mechanics.test.mjs) проверяют модель. Сверка с запущенной игрой ещё нужна.
 

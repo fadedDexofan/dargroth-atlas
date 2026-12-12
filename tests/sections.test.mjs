@@ -1,0 +1,69 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { sectionCaps } from '../docs/src/sections.js';
+import { miniTarget } from '../docs/src/spectator.js';
+
+function face(x, X, z, angle, kind = 0) {
+  const c = Math.cos(angle),
+    s = Math.sin(angle);
+  const point = (u, y) => [u * c - z * s, y, z * c + u * s];
+  return {
+    xyz: [...point(x, 0), ...point(X, 0), ...point(x, 4), ...point(X, 4)],
+    faces: [0, 1, 2, 2, 3, 1],
+    kind,
+  };
+}
+
+function covered({ xyz, indices }, x, z) {
+  for (let j = 0; j < indices.length; j += 3) {
+    const edges = [0, 1, 2].map((k) => {
+      const a = indices[j + k] * 3,
+        b = indices[j + ((k + 1) % 3)] * 3;
+      return (x - xyz[a]) * (xyz[b + 2] - xyz[a + 2]) - (z - xyz[a + 2]) * (xyz[b] - xyz[a]);
+    });
+    if (edges.every((v) => v >= -1e-6) || edges.every((v) => v <= 1e-6)) return true;
+  }
+  return false;
+}
+
+test('wall tops meet across batches, keep the opening and respect the chosen height', () => {
+  for (const angle of [0, 0.37, Math.PI / 4, 1.31, Math.PI / 2, 2.5]) {
+    const parts = [
+      face(-2, 2, 0, angle),
+      face(2, -2, 0.5, angle),
+      face(3, 5, 0, angle),
+      face(5, 3, 0.5, angle),
+    ];
+    for (const y of [0.25, 1.1, 2.15, 2.8, 3.75]) {
+      const caps = sectionCaps(parts, y);
+      const at = (x, z) =>
+        covered(
+          caps,
+          x * Math.cos(angle) - z * Math.sin(angle),
+          x * Math.sin(angle) + z * Math.cos(angle),
+        );
+      assert.ok(
+        caps.xyz.every((n, i) => Number.isFinite(n) && (i % 3 !== 1 || Math.abs(n - y) < 1e-6)),
+      );
+      assert.ok(caps.indices.every((i) => i * 3 < caps.xyz.length));
+      for (const x of [-1.8, -0.1, 1.76, 3.1, 4.2]) assert.ok(at(x, 0.25), [angle, y, x].join());
+      assert.equal(at(2.5, 0.25), false);
+      assert.equal(at(1, -1), false);
+    }
+    assert.equal(sectionCaps(parts, 6).indices.length, 0);
+  }
+});
+test('parallel walls across a corridor, floors and plinths do not become a roof', () => {
+  const part = [face(-2, 2, 0, 0), face(-2, 2, 1.45, 0), face(-2, 2, 0.35, 0, 2)];
+  const caps = sectionCaps(part, 2);
+  assert.ok(!covered(caps, 0.1, 0.35) && !covered(caps, 0, 0.7));
+  const pillar = sectionCaps([face(-1, 1, 0, 0, 3), face(-1, 1, 0.9, 0, 3)], 1.8);
+  assert.ok(covered(pillar, 0.1, 0.49));
+});
+test('the north-up mini-map covers 25 metres at every screen size', () => {
+  const start = [50, -2, 23];
+  assert.deepEqual(miniTarget(start, 0.5, 0.5), { x: 50, y: -2, z: 23 });
+  assert.deepEqual(miniTarget(start, 0.25, 0.25), { x: 43.75, y: -2, z: 16.75 });
+  assert.deepEqual(miniTarget(start, 1, 0.5), { x: 62.5, y: -2, z: 23 });
+  assert.equal(miniTarget(start, 0.95, 0.95), null);
+});

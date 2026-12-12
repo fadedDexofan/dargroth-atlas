@@ -3,7 +3,7 @@ export const textChecks = {
   '0_1': [['Прочесть записку Звонаря', ['n1017'], 2]],
   '1_3': [
     [
-      'Найти любую страницу дневника группы 11',
+      'Найти страницу дневника адепта Четырёх Башен',
       ['n110', 'n111', 'n112', 'n113', 'n114', 'n116', 'n117', 'n118', 'n119'],
       1,
       true,
@@ -24,7 +24,14 @@ export function checkTexts(step, found) {
   return (textChecks[step] || []).map(([title, ids, threshold, any]) => {
     const count = found ? ids.filter((id) => found[id] >= threshold).length : null;
     const target = any ? 1 : ids.length;
-    return { title, ids, threshold, target, count, complete: count === null ? null : count >= target };
+    return {
+      title,
+      ids,
+      threshold,
+      target,
+      count,
+      complete: count === null ? null : count >= target,
+    };
   });
 }
 export const signals = {
@@ -56,7 +63,7 @@ export function questFacts(step, live) {
   const flag = (label, value) => rows.push([label, typeof value === 'boolean' ? value : null]);
   const event = (name) => live?.events?.includes(name);
   if (step === '1_3') {
-    flag('Дневник группы 11 найден', q.diary11);
+    flag('Найдена страница дневника адепта', q.diary11);
     flag('Разговор с Айгредом завершён', q.aygredSpoken);
     flag('Проклятие Айгреда действует', q.aygredCurse);
   }
@@ -111,7 +118,11 @@ export const branches = {
     ],
   ],
   '1_6': [
-    ['standard', 'Благословение', 'Без печати и полного «Завета» доступен обычный ответ у саркофага.'],
+    [
+      'standard',
+      'Благословение',
+      'Без печати и полного «Завета» доступен обычный ответ у саркофага.',
+    ],
     [
       'double',
       'Усиленное благословение',

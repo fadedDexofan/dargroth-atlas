@@ -1,3 +1,4 @@
+import { sectionCaps } from './sections.js';
 import { reliefTile, beyondRooms } from './walk.js';
 import { fov, furnitureBatches } from './spectator.js';
 import * as T from './three.js';
@@ -41,7 +42,7 @@ float noise(vec2 p){
  return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1)),f.x),f.y);
 }
 void main(){
- if(pos.y>cut)discard;
+ if(pos.y>cut+.0001)discard;
  vec3 n=normalize(cross(dFdx(pos),dFdy(pos)));
  vec3 an=abs(n);
  vec2 uv=an.y>max(an.z,an.x)?pos.xz:(an.x>an.z?pos.zy:pos.xy);
@@ -56,7 +57,8 @@ void main(){
  if(m==4){base=vec3(.43,.285,.17);block=vec2(2.4,.24);tone*=.79+.34*noise(uv*vec2(2.,72.));}
  if(m==5){base=vec3(.30,.32,.305);}
  if(m==6){base=vec3(.575,.49,.36);}
- if(m==0||m==2||m==3||m==4){
+ if(m==7){base=vec3(.72,.65,.51);block=vec2(.86,.7);tone=.9+rough*.52;}
+ if(m==0||m==2||m==3||m==4||m==7){
   vec2 tile=(uv+.023*noise(uv*9.))/block;
   tile.x+=.5*mod(floor(tile.y),2.);
   vec2 edge=(.5-abs(fract(tile)-.5))*block;
@@ -85,6 +87,7 @@ void main(){
  }
  vec3 fire=vec3(1.,.47,.155)*warmth;
  vec3 col=(cold+fire)*base*tone;
+ if(m==7)col=(vec3(.67,.69,.71)+fire*.25)*base*tone;
  if(m==5)col+=vec3(.72,.46,.23)*pow(max(0.,dot(normalize(eye+normalize(L)),n)),18.);
  col+=vec3(.065,.1,.115)*pow(1.-abs(dot(n,eye)),3.);
  col=pow(1.-exp(-col*1.43),vec3(.83));
@@ -195,6 +198,7 @@ export function dungeon(canvas, tier, terrain, invalidate, status) {
     const mesh = new T.Mesh(g, material);
     scene.add(mesh);
     owner?.push(mesh);
+    return mesh;
   }
   // At tier scale draw the surveyed walls and floor without loading every room.
   const overview = new T.ShaderMaterial({
@@ -206,7 +210,7 @@ export function dungeon(canvas, tier, terrain, invalidate, status) {
     varying float mat;
     uniform float cut;
     void main(){
-      if(pos.y>cut)discard;
+      if(pos.y>cut+.0001)discard;
       vec3 n=normalize(cross(dFdx(pos),dFdy(pos)));
       float key=dot(n,normalize(vec3(-.58,.83,.4)));
       float height=smoothstep(-9.,5.,pos.y);
@@ -284,7 +288,8 @@ export function dungeon(canvas, tier, terrain, invalidate, status) {
       // Furniture has its own layer even when room geometry is unavailable.
       if (kind === 4 || kind === 5) continue;
       const indices = Uint32Array.from({ length: v.length / 3 }, (_, i) => i);
-      add(new Float32Array(v), indices, kind, tile.meshes);
+      const surface = add(new Float32Array(v), indices, kind, tile.meshes);
+      if (kind === 0) surface.sectionKind = 0;
     }
   }
   function simplified(x, z) {
@@ -306,7 +311,10 @@ export function dungeon(canvas, tier, terrain, invalidate, status) {
       ).arrayBuffer();
       if (stop.signal.aborted) return;
       const parts = [];
-      rooms(buf, tier, (v, f, k) => add(v, f, k, parts));
+      rooms(buf, tier, (v, f, k) => {
+        const mesh = add(v, f, k, parts);
+        mesh.sectionKind = k;
+      });
       tile.meshes = parts;
       if (beyondRooms(tile.x, tile.z) || beyondRooms(tile.x + 64, tile.z + 64))
         fromPlan(tile, true);
@@ -351,6 +359,57 @@ export function dungeon(canvas, tier, terrain, invalidate, status) {
     wanted = tiles.filter((t) => t.dist < reach + 9).sort((a, b) => a.dist - b.dist);
     pump();
   }
+  let planHeight = 2.97;
+  function trimPlan(height) {
+    const top = Math.min(2.97, Math.max(0, height));
+    if (planHeight === top) return;
+    const g = plan[0].geometry;
+    const { position, kind } = g.attributes;
+    for (let i = 0; i < kind.count; i++) if (kind.array[i] === 3) position.array[3 * i + 1] = top;
+    position.needsUpdate = true;
+    planHeight = top;
+  }
+  let lid,
+    lastCut,
+    sectionKey = '';
+  function closeWalls(cut, eye) {
+    const layers = [];
+    // Keep one neighbourhood while panning, rather than rebuilding on every
+    // change in distance to a single batch at the edge of the view.
+    const cx = Math.round(eye[0] / 12) * 12,
+      cz = Math.round(eye[2] / 12) * 12;
+    if (cut < 45 && eye[1] > cut) {
+      for (const mesh of scene.children) {
+        if (![0, 3, 4].includes(mesh.sectionKind)) continue;
+        const sphere = mesh.geometry.boundingSphere;
+        if (
+          Math.abs(sphere.center.y - cut) > sphere.radius ||
+          Math.hypot(sphere.center.x - cx, sphere.center.z - cz) > sphere.radius + 48
+        )
+          continue;
+        layers.push(mesh);
+      }
+    }
+    const key = layers.map((m) => m.id).join(',');
+    if (lastCut !== cut || key !== sectionKey) {
+      if (lid) unload(lid);
+      lid = null;
+      lastCut = cut;
+      sectionKey = key;
+      if (layers.length) {
+        const { xyz, indices } = sectionCaps(
+          layers.map((m) => ({
+            xyz: m.geometry.attributes.position.array,
+            faces: m.geometry.index.array,
+            kind: m.sectionKind,
+          })),
+          cut,
+        );
+        if (indices.length) lid = add(xyz, indices, 7);
+      }
+    }
+    if (lid) lid.visible = true;
+  }
   function draw(eye, yaw, pitch, cut, torch, orbit, active, wide = false, aerial = false) {
     const w = canvas.clientWidth,
       h = canvas.clientHeight;
@@ -376,6 +435,7 @@ export function dungeon(canvas, tier, terrain, invalidate, status) {
     if (wide) {
       scene.background.setRGB(0.005, 0.012, 0.017);
       if (!plan.length) buildPlan();
+      trimPlan(cut);
       lastKey = '';
       wanted = [];
       if (tiles.length) pump();
@@ -391,6 +451,7 @@ export function dungeon(canvas, tier, terrain, invalidate, status) {
     for (const m of scene.children) {
       const s = m.geometry.boundingSphere;
       m.visible =
+        m !== lid &&
         m.material !== overview &&
         s.center.distanceTo(camera.position) < s.radius + reach &&
         s.center.y - s.radius < cut;
@@ -408,6 +469,7 @@ export function dungeon(canvas, tier, terrain, invalidate, status) {
       renderer.render(scene, lightCamera);
       scene.overrideMaterial = null;
     }
+    closeWalls(cut, eye);
     renderer.setRenderTarget(frame);
     renderer.render(scene, camera);
     renderer.setRenderTarget(null);
@@ -420,7 +482,7 @@ export function dungeon(canvas, tier, terrain, invalidate, status) {
         scene.children.filter((m) => m.visible),
         false,
       )
-      .find((t) => t.point.y <= u.cut.value);
+      .find((t) => t.point.y <= u.cut.value + 0.0001);
     return hit?.point.toArray();
   }
   function project(x, y, z) {

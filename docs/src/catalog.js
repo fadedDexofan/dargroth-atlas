@@ -1,5 +1,4 @@
-import { english } from './language.js';
-import { translate } from './language.js';
+import { english, translate } from './language.js';
 // All URLs resolve relative to this module, including on /owner/project/ deployments.
 async function load(name) {
   const url = new URL('../data/v0.4/' + name + '.json', import.meta.url);
@@ -52,7 +51,7 @@ export const outlines = geometry.map((t) => t.outlines);
 export const terrainMask = geometry.map((t) => t.terrainMask);
 
 export { equipment, interiors };
-groups.push(['Предметы сцены', '#a4e1ef', '◇']);
+groups.push(['Предметы', '#a4e1ef', '◇']);
 for (const [i, layer] of interiors.entries()) {
   for (const row of poi[i]) {
     if (row[0] !== 7) continue;
@@ -65,6 +64,15 @@ for (const [i, layer] of interiors.entries()) {
     )
       row[4] = 'Шкаф';
     else if (/Chest.*Broken/.test(row[8])) row[4] = 'Повреждённый сундук';
+  }
+  for (const row of layer.items) {
+    const name = row[8];
+    if (/^Distillery.*Handle/.test(name)) row[4] = 'Ручка крана';
+    else if (/^Lamp_Yellow/.test(name)) row[4] = 'Жёлтая лампа';
+    else if (/^Lamp_White/.test(name)) row[4] = 'Белая лампа';
+    else if (/^Lamp_Blue/.test(name)) row[4] = 'Синяя лампа';
+    else if (/^Diary_.*blood/.test(name)) row[4] = 'Окровавленный дневник';
+    else if (/^Flask_/.test(name)) row[4] = 'Фляга';
   }
   poi[i].push(...layer.items);
 }
@@ -121,4 +129,37 @@ export function localizeProgress(p) {
     row.description = t?.description || translate(row.description) || '';
   }
   return p;
+}
+
+// Use the scene ID only for the join. Titles are localized and not unique.
+export function pointInfo(tier, row, hideStory) {
+  const [group, , , , , chance, active, , name, id] = row;
+  let hint = '';
+  if (!hideStory) {
+    // The archive keeper is both a conversation and a later hand-in.
+    hint = routes[tier]
+      .filter((r) => r[5] === id)
+      .map((r) => r[4])
+      .join(' ');
+    if (!hint && group === 13) {
+      const clues = [
+        [/Statuehallheroes_Plate/, 'Положи пластину на пьедестал с тем же именем в Зале Героев.'],
+        [/AvallorTomb_WatchersSeal/, 'Отнеси обе печати к гробнице Аваллора.'],
+        [/Triangle_Door_Key/, 'Принеси ключ к двери храма Соола.'],
+        [/Battery_FullRed.*Workbench/, 'Осмотри верстак и шкаф рядом с ним.'],
+        [/Battery_FullRed.*DeadBody/, 'Обыщи тело.'],
+        [/Battery_FullRed.*Rope/, 'За лазом с верёвкой осмотри шкаф и сейф.'],
+        [/Battery_FullRed.*Grill/, 'Ищи капсулу за решёткой.'],
+      ];
+      const clue = clues.find(([pattern]) => pattern.test(name));
+      if (clue) hint = translate(clue[1]);
+    }
+  }
+  if (!hint && group === 7) hint = translate('Добыча меняется от забега к забегу.');
+  const flag = !active
+    ? translate('Появляется не всегда')
+    : chance || group === 15
+      ? translate('Возможное место')
+      : '';
+  return { hint, flag };
 }

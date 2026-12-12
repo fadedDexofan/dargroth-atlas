@@ -92,3 +92,10 @@ export function furnitureBatches({ shapes, instances }) {
   }
   return batches.values();
 }
+
+// The HUD plan stays north-up as the camera turns. Inputs are CSS fractions.
+export const miniSpan = 25;
+export function miniTarget([x, y, z], u, v) {
+  if (Math.hypot(u - 0.5, v - 0.5) > 0.5) return null;
+  return { x: x + (u - 0.5) * miniSpan, y, z: z + (v - 0.5) * miniSpan };
+}

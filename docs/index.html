@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Даргрот • Атлас 0.11.0</title>
+    <title>Даргрот • Атлас 0.12.0</title>
     <link rel="stylesheet" href="./styles/atlas.css" />
     <link rel="stylesheet" href="./styles/tracker.css" />
     <link rel="stylesheet" href="./styles/library.css" />
@@ -22,7 +22,7 @@
           <path d="M20 1 37 22 20 43 3 22zM4 13l16 9 16-9M4 31l16-9 16 9" />
           <path d="M20 6 25 22 20 38 15 22z" fill="currentColor" />
         </svg>
-        <div>ДАРГРОТ<small>ATLAS　/　0.11</small></div>
+        <div>ДАРГРОТ<small>ATLAS　/　0.12</small></div>
       </div>
       <div id="destinations">
         <button id="guide" title="Маршрут" aria-label="Маршрут">
@@ -193,14 +193,12 @@
             <label><input id="furniture" type="checkbox" checked /> Обстановка</label>
             <label><input id="autoLoot" type="checkbox" checked /> Предметы при приближении</label>
             <small
-              >Приблизь карту, чтобы увидеть предметы и контейнеры. В твоём забеге их может не быть.</small
+              >Приблизь карту, чтобы увидеть вещи, сундуки и шкафы.</small
             >
           </div>
           <div id="groups"></div>
           <div class="help">
-            Медные линии обозначают проёмы. Приблизь карту, чтобы увидеть ступени. Стены показаны
-            на высоте 1,1 м. Пунктиром отмечены возможные места появления. Число с точкой
-            объединяет соседние метки.
+            Медные линии обозначают проёмы. Срез стен проходит на высоте 1,1 м. Пунктир отмечает возможные места находок. Число на метке показывает, сколько объектов рядом.
           </div>
           <small id="meta"></small>
         </aside>
@@ -208,7 +206,7 @@
     </div>
     <footer>
       <span class="low">● Ниже</span><span>● Основная высота</span><span class="high">● Выше</span>
-      <span id="tip">Высота Y в метрах · План зависит от забега</span
+      <span id="tip">Y — высота в метрах</span
       ><span id="offlineStatus" role="status"></span>
     </footer>
     <dialog class="library" id="library">
@@ -365,7 +363,7 @@
       <input type="file" hidden accept=".json" id="planFile" />
     </dialog>
     <dialog class="library" id="lab">
-      <div class="tools"><b>Даргрот · 0.11.0</b><button id="labClose">Закрыть</button></div>
+      <div class="tools"><b>Даргрот · 0.12.0</b><button id="labClose">Закрыть</button></div>
       <div id="labTabs"></div>
       <div id="labBody"></div>
     </dialog>
@@ -385,11 +383,12 @@
         <canvas id="exLabels" aria-hidden="true"></canvas>
         <button id="exGoal" title="Перейти к текущей цели"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v5M12 17v5M2 12h5M17 12h5M20 12a8 8 0 1 1-16 0 8 8 0 1 1 16 0" /></svg><span></span></button>
         <div class="exActions">
-          <button id="exFit"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/></svg>Весь ярус</button>
+          <button id="exPlan" title="Вернуться на карту" aria-label="Вернуться на карту">2D</button>
+          <button id="exFit" title="Нажми на комнату, чтобы перенестись"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/></svg>Весь ярус</button>
           <button id="exSpeed" title="Скорость полёта" aria-label="Скорость полёта">1×</button>
           <button id="exLock" title="Захватить мышь (L)" aria-label="Захватить мышь (L)"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="2" width="14" height="20" rx="7"/><path d="M12 6v4"/></svg></button>
         </div>
-        <button id="exMini" aria-label="Моё положение на карте" title="Моё положение на карте"><canvas width="276" height="276"></canvas></button>
+        <button id="exMini" aria-label="Нажми на мини-карту, чтобы переместиться" title="Нажми на мини-карту, чтобы переместиться"><canvas width="276" height="276"></canvas></button>
         <div id="exStatus" role="status"></div>
         <div id="exPad" aria-label="Движение"><i></i></div>
         <div id="exLift" hidden>
@@ -402,15 +401,16 @@
           <label><input type="checkbox" id="exStick" /> Джойстик</label>
           <label><input type="checkbox" id="exSlice" /> Срез по высоте <output id="exLevel"></output></label>
           <input type="range" id="exHeight" min="-35" max="30" step="0.25" value="3" aria-label="Срез по высоте" />
-          <p>Тяни, чтобы осмотреться. Для движения используй WASD или джойстик. Стрелки поворачивают камеру.</p>
-          <p>В полёте E и Q меняют высоту, Shift ускоряет. L захватывает мышь, Esc отпускает. Колесо или два пальца приближают и отдаляют. Двойное нажатие переносит к месту.</p>
-          <p>Ходьба ограничена навигационной сеткой. Двери и предметы могут отличаться в твоём забеге.</p>
+          <p>Нажми на пол или мини-карту, чтобы переместиться. Для дальнего перехода нажми «Весь ярус» и выбери комнату.</p>
+          <p>Движение — WASD или джойстик. Тяни, чтобы повернуть камеру. В полёте E и Q меняют высоту, Shift ускоряет. L захватывает мышь, Esc отпускает.</p>
+          <p>Камера перемещается независимо от героя.</p>
           <div class="exLine"><button id="exHome">В начало</button><button id="exHero" hidden>К герою</button><button id="exMap">На карту</button></div>
         </div>
         <div id="exCard" hidden>
           <div class="exLine"><b></b><button id="exDismiss" aria-label="Закрыть"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M6 18 18 6" /></svg></button></div>
+          <small id="exMeta"></small>
           <p></p>
-          <div class="exLine"><button id="exVisit">Перейти</button><button id="exLocate">На карте</button></div>
+          <div class="exLine"><button id="exVisit">К метке</button><button id="exLocate">На карте</button></div>
         </div>
       </div>
       <footer class="exBar"><b id="exName"></b><span id="exTip"></span><output id="exCoords"></output></footer>

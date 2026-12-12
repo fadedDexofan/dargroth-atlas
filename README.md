@@ -8,11 +8,11 @@ An unofficial map of all four tiers in **Spark in the Dark 0.4**. Pick a class, 
 
 Select a route step to find it on the map. Zoom in for items and containers. Where passages overlap, switch to [3D](.github/images/rooms.webp) and lower **View and controls → Height cutoff**. Doors and loot can vary between runs.
 
-**3D** opens a free camera over the selected location or current objective. Press **L** for mouse look, **Esc** to release. Fly with **WASD**, rise or descend with **E/Q** and hold **Shift** to accelerate. On a phone, move with the joystick and drag to look around. **Full tier** frames the whole map. Tap the mini-map to return to the plan. WebGL 2 is required. Rooms are cached as you visit them.
+**3D** opens a free camera over the selected location or current objective. Press **L** for mouse look, **Esc** to release. Fly with **WASD**, rise or descend with **E/Q** and hold **Shift** to accelerate. On a phone, move with the joystick and drag to look around. Click the floor or mini-map to move the camera. For a distant room, choose **Full tier** and click the room. **2D** returns to the plan. WebGL 2 is required. Rooms are cached as you visit them.
 
 - **Layers → Fewer spoilers** hides upcoming steps. The current hint can still reveal story details.
 - **Share → Copy link** copies a link to your build and route. To transfer progress and notes, use **Guide → My builds → Download backup**. Keep that file private.
-- **[Dargroth Live](companion/INSTALL.md)** tracks your character on a separate local map. The latest published mod embeds Atlas 0.8.0. The website runs 0.11.0. Live has only been tested with simulated game data.
+- **[Dargroth Live](companion/INSTALL.md)** tracks your character on a separate local map. The latest published mod embeds Atlas 0.8.0. The website runs 0.12.0. Live has only been tested with simulated game data.
 
 ## Run locally
 

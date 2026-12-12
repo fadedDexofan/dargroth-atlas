@@ -42,7 +42,7 @@ function requirements() {
   if (left.length && !finished(current)) {
     const row = document.createElement('div');
     row.className = 'needs';
-    row.textContent = translate('Проверить перед этапом  ');
+    row.textContent = translate('Сначала') + ' ';
     for (const n of left) {
       const a = document.createElement('button'),
         j = atlasState.plan ? atlasState.plan[atlasState.tier].indexOf(n) : n;
@@ -60,7 +60,11 @@ function requirements() {
       row.textContent =
         (book.read == null ? '—' : book.read ? translate('Прочитана') : translate('Не прочитана')) +
         ' · ' +
-        (book.held == null ? '—' : book.held ? translate('В инвентаре') : translate('Нет в инвентаре'));
+        (book.held == null
+          ? '—'
+          : book.held
+            ? translate('В инвентаре')
+            : translate('Нет в инвентаре'));
       $('detail').append(row);
     }
   }
@@ -87,7 +91,9 @@ function routeUI() {
   $('bar').style.width = (100 * complete) / steps.length + '%';
   $('guide').setAttribute(
     'aria-expanded',
-    String(innerWidth < 850 ? rr.classList.contains('mobile') : !rr.classList.contains('collapsed')),
+    String(
+      innerWidth < 850 ? rr.classList.contains('mobile') : !rr.classList.contains('collapsed'),
+    ),
   );
   $('brief').textContent =
     (complete === steps.length
@@ -129,7 +135,8 @@ function routeUI() {
     const check = document.createElement('button');
     check.id = 'stageChecks';
     check.textContent = translate('Открыть этап');
-    check.onclick = () => window.dispatchEvent(new CustomEvent('story-open', { detail: currentId }));
+    check.onclick = () =>
+      window.dispatchEvent(new CustomEvent('story-open', { detail: currentId }));
     $('detail').append(check);
   }
   $('complete').classList.toggle('done', finished(key(atlasState.step)));
@@ -292,27 +299,25 @@ function routeHit() {
 export function storyHint(id) {
   const q = atlasState.live?.quest;
   const checks = {
-    '0_12': translate('Колокол привлекает существ. Сначала проверь путь к выходу.'),
+    '0_12': translate('Удар по колоколу выманивает тварей со II яруса.'),
     '1_3': translate(
-      'Для дополнительной реплики Айгреда игра проверяет любую запись группы 11 — дневник адепта Четырёх Башен. Сам череп эту проверку не заменяет.',
+      'Чтобы спросить Айгреда о брате, найди страницу дневника адепта Четырёх Башен. Одного черепа недостаточно.',
     ),
     '1_6': translate(
-      'Для отдельной реплики собери шесть частей «Завета Аваллора». При действующем благословении пьедестала диалог меняется. Восстановление гробницы и получение награды отслеживаются отдельно.',
+      'Собери шесть частей «Завета Аваллора» до разговора с духом. Если действует благословение пьедестала, у духа будут другие ответы.',
     ),
     '2_6': translate(
-      'Для диалога Тераликсор проверяет, нашёл ли герой записи № 3007 и прочёл ли все три книги серии. Условия отдельных реплик не гарантируют получение наследия.',
+      'Найди «Записи Главного Архитектора» и прочти все три тома «Великого Инженера». Это откроет дополнительные реплики, но само по себе не гарантирует награду.',
     ),
     '1_7': translate('Погребение Йарги и разговор с Айгредом — отдельные события.'),
-    '2_7': translate(
-      'Проверь ключ Архитектора и питание Врат. До перехода реши, нужна ли награда Тераликсора.',
-    ),
+    '2_7': translate('Если хочешь получить наследие Тераликсора, поговори с ним до перехода.'),
     '3_8': translate(
-      'Перед первой беседой можно открыть реплику, прочитав книгу № 401 или 408. Книга № 419 даёт отдельную тему. Верни Граллион отдельно. Это снимет проклятие Айгреда и сохранит награду за пять книг.',
+      'До первой беседы прочти «Запретный архив» или «Последнюю копию». Книга «Три голоса» открывает ещё одну тему. Возврат Граллиона снимает проклятие Айгреда и сохраняет награду за пять книг.',
     ),
     '3_14': translate(
-      'Сначала верни Граллион, если проклят Айгредом. Верни пять книг и разбуди статую. После запечатывания доступна одна награда. Усиление воли, снятие подходящей черты и очищение проклятия расходуют общий выбор.',
+      'Если Айгред проклял тебя, сначала верни Граллион. За пять книг можно выбрать только одну награду — усилить волю, убрать подходящую черту или снять проклятие.',
     ),
-    '3_15': translate('Перед спуском проверь обе сферы и получение награды за книги.'),
+    '3_15': translate('Здесь заканчивается маршрут версии 0.4.'),
   };
   let text = checks[id] || '';
   if (typeof q?.diary11 === 'boolean' && id === '1_3')

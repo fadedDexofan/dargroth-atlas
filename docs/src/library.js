@@ -191,7 +191,11 @@ function initLibrary() {
             groups[j][0] +
             '  ·  #' +
             id +
-            (!active ? translate(' · выключено') : chance ? translate(' · возможное место') : ''),
+            (!active
+              ? ' · ' + translate('Появляется не всегда')
+              : chance
+                ? ' · ' + translate('Возможное место')
+                : ''),
         );
         make(row, 'button', translate('На карте')).onclick = () => {
           box.close();
@@ -199,11 +203,7 @@ function initLibrary() {
         };
       }
       summary.textContent =
-        translate('Показано ') +
-        list.childElementCount +
-        translate(' из ') +
-        flat.length +
-        translate(' отметок сцен');
+        translate('Показано ') + list.childElementCount + translate(' из ') + flat.length;
     }
     if (!list.childElementCount)
       make(list, 'article', translate('Совпадений нет. Попробуй изменить фильтр.'));
@@ -224,9 +224,7 @@ function initLibrary() {
           ? translate('Нажимай на статус, чтобы изменить отметку. ')
           : translate('Статусы берутся из инвентаря героя. ')) +
         translate('Часть записей появляется случайно.')
-      : translate(
-          'Поиск по названию, ID или имени объекта Unity. Для поиска по всей карте выбери «Все ярусы».',
-        );
+      : translate('Для поиска на других ярусах выбери «Все ярусы».');
     options(
       type,
       view

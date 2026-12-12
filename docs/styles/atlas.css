@@ -1022,3 +1022,16 @@ dialog p {
     display: none;
   }
 }
+
+#info .pointHint {
+  line-height:1.5;
+  margin:6px 0 10px;
+}
+#info .pointFlag, #exMeta {
+  color:var(--sub);
+  font-size:13px;
+}
+#exMeta {
+  display:block;
+  margin:0 0 10px;
+}
