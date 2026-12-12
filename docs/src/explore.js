@@ -1,0 +1,570 @@
+import { $, atlasState, key } from './ui.js';
+import { translate as tr, english } from './language.js';
+import { groups, routes } from './catalog.js';
+import { visible, jumpTo } from './markers.js';
+import { go } from './route.js';
+import { finished } from './storage.js';
+import { navigation } from './walk.js';
+
+const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+const metres = (n) => n.toFixed(1) + tr(' м');
+const distance = (p, q) => Math.hypot(p.x - q.x, p.y - q.y, p.z - q.z);
+const position = ([x, y, z]) => ({ x, y, z });
+const compass = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
+const compassRu = ['С', 'СВ', 'В', 'ЮВ', 'Ю', 'ЮЗ', 'З', 'СЗ'];
+
+function minimap(model) {
+  const map = document.createElement('canvas');
+  map.width = map.height = 1920;
+  const c = map.getContext('2d');
+  c.setTransform(4, 0, 0, 4, 200, 200);
+  c.beginPath();
+  for (let j = 0; j < model.faces.length && model.faces[j] * 3 < model.floorCount; j += 4) {
+    for (let i = 0; i < 3; i++) {
+      const k = model.faces[j + i] * 3;
+      if (!i) c.moveTo(model.xyz[k], model.xyz[k + 1]);
+      else c.lineTo(model.xyz[k], model.xyz[k + 1]);
+    }
+    c.closePath();
+  }
+  c.fillStyle = '#556967';
+  c.fill();
+  const g = $('exMini').firstElementChild.getContext('2d');
+  return (p, yaw, points) => {
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.fillStyle = '#0d1b20';
+    g.fillRect(0, 0, 276, 276);
+    g.translate(138, 138);
+    g.drawImage(map, 200 + p.x * 4 - 50, 200 + p.z * 4 - 50, 100, 100, -138, -138, 276, 276);
+    for (const a of points) {
+      if (a.step == null && !a.hero) continue;
+      g.fillStyle = a.color;
+      g.beginPath();
+      g.arc((a.x - p.x) * 11.04, (a.z - p.z) * 11.04, 8, 0, Math.PI * 2);
+      g.fill();
+    }
+    g.fillStyle = '#ffe2aa';
+    g.textAlign = 'center';
+    g.font = 'bold 25px system-ui';
+    g.fillText(tr('С'), 0, -105);
+    g.rotate(yaw);
+    g.fillStyle = '#92f6da30';
+    g.beginPath();
+    g.moveTo(0, 0);
+    g.arc(0, 0, 95, -2.22, -0.92);
+    g.fill();
+    g.fillStyle = '#a8fee2';
+    g.strokeStyle = '#132329';
+    g.lineWidth = 4;
+    g.beginPath();
+    g.moveTo(0, -23);
+    g.lineTo(-15, 16);
+    g.lineTo(0, 9);
+    g.lineTo(15, 16);
+    g.closePath();
+    g.stroke();
+    g.fill();
+  };
+}
+
+export async function explore(tier, model, start, heights, back) {
+  const d = $('explorer'),
+    canvas = $('exScene'),
+    labels = $('exLabels'),
+    g = labels.getContext('2d');
+  const tools = $('exTools'),
+    card = $('exCard'),
+    note = $('exStatus'),
+    pad = $('exPad');
+  const ctrl = new AbortController();
+  const on = (el, name, fn, opts = {}) =>
+    el.addEventListener(name, fn, { ...opts, signal: ctrl.signal });
+  const click = (id, fn) => on($(id), 'click', fn);
+  const keys = new Set(),
+    touches = new Map();
+  let pending = 0,
+    settle = 0,
+    active = false,
+    clock = 0,
+    world,
+    selected,
+    foot,
+    eye,
+    yaw,
+    pitch,
+    mode = 'Walk',
+    zoom = 11;
+  let stickX = 0,
+    stickZ = 0,
+    lift = 0,
+    lastTap = 0,
+    autoFace = true,
+    targets = [],
+    ready = false;
+  const nav = navigation(model),
+    mini = minimap(model);
+  const objectives = routes[tier].map(([x, z, title, hint], step) => ({
+    x,
+    z,
+    y: heights[step],
+    title,
+    hint,
+    step,
+    color: finished(key(step)) ? '#95dbbf' : '#ffd28c',
+    text: String(step + 1),
+  }));
+  const goal = objectives[atlasState.step] || objectives[0];
+  const showGoal = $('number').checked;
+  const points = objectives.filter(
+    (a) => showGoal && (!atlasState.veil || a === goal || finished(key(a.step))),
+  );
+  for (const [group, x, z, y, title, chance, enabled, , , id] of visible(
+    10,
+    tier,
+    $('loot3').checked,
+  )) {
+    const [, color, text] = groups[group];
+    points.push({ x, z, y, title, group, id, color, text, possible: chance || !enabled });
+  }
+  function hero() {
+    const live = atlasState.live;
+    return live?.tier === tier + 1 && live.point
+      ? {
+          x: live.point[0],
+          y: live.y,
+          z: live.point[1],
+          title: tr('Герой'),
+          text: '●',
+          color: '#86ffcf',
+          hero: true,
+        }
+      : null;
+  }
+  const origin = start ? { x: start.u, y: start.h, z: start.v } : goal;
+  function showStatus(phase) {
+    if (ctrl.signal.aborted) return;
+    note.hidden = phase === 'ready';
+    d.dataset.state = phase;
+    note.textContent =
+      phase === 'ready'
+        ? ''
+        : phase === 'loading'
+          ? tr('Загрузка комнат…')
+          : phase === 'missing'
+            ? tr('Часть комнат недоступна. Проверь соединение и открой прогулку снова.')
+            : phase === 'unsupported'
+              ? tr('Для прогулки нужен WebGL 2 и поддержка gzip. Рельеф остаётся доступен.')
+              : tr('Не удалось загрузить сцену. Проверь соединение и попробуй снова.');
+  }
+  function schedule(moving = false) {
+    if (!d.open || ctrl.signal.aborted) return;
+    if (moving) {
+      active = true;
+      clearTimeout(settle);
+      settle = setTimeout(() => {
+        active = false;
+        schedule();
+      }, 170);
+    }
+    if (!pending) pending = requestAnimationFrame(frame);
+  }
+  function options(open) {
+    tools.hidden = !open;
+    $('exOptions').setAttribute('aria-expanded', String(open));
+    card.hidden = true;
+    if (open) reset();
+    else canvas.focus();
+  }
+  function setMode(next) {
+    if (next === 'Walk' && mode !== 'Walk') foot = nav.snap(foot[0], foot[2], foot[1]);
+    mode = next;
+    pitch = mode === 'Orbit' ? -0.82 : -0.12;
+    for (const name of ['Walk', 'Fly', 'Orbit'])
+      $('ex' + name).setAttribute('aria-pressed', String(name === mode));
+    $('exLift').hidden = mode !== 'Fly' && !(mode === 'Orbit' && $('exStick').checked);
+    $('exTip').textContent =
+      mode === 'Orbit'
+        ? tr('Масштаб колесом · WASD для сдвига')
+        : tr('Обзор перетаскиванием · WASD для движения');
+    options(false);
+    schedule();
+  }
+  function visit(p) {
+    foot = nav.snap(p.x, p.z, p.y);
+    pitch = mode === 'Orbit' ? -0.82 : -0.12;
+    yaw = nav.heading(foot);
+    autoFace = true;
+    if ($('exSlice').checked && +$('exHeight').value < foot[1] + 1.7)
+      $('exHeight').value = foot[1] + 2.5;
+    options(false);
+    schedule();
+  }
+  function toMap(p) {
+    d.close();
+    $('relief').close();
+    if (p.step != null && atlasState.tier === tier) go(p.step);
+    else jumpTo(tier, p.x, p.z, p.group, p.id);
+  }
+  function select(p) {
+    selected = p;
+    options(false);
+    card.querySelector('b').textContent = p.title || tr('Точка на карте');
+    const detail =
+      p.hint ||
+      (p.hero ? '' : p.group != null ? tr(p.possible ? 'Возможная точка' : 'Объект сцены') : '');
+    card.querySelector('p').textContent = [
+      detail,
+      p.group === 7
+        ? tr('Содержимое зависит от забега')
+        : p.group === 15
+          ? tr('Предмет есть в данных карты. В твоём забеге его может не быть.')
+          : '',
+      'Y ' + metres(p.y),
+    ]
+      .filter(Boolean)
+      .join(' · ');
+    card.hidden = false;
+    schedule();
+  }
+  function move(dt) {
+    const k = (code) => Number(keys.has(code));
+    const side = k('KeyD') - k('KeyA') + stickX,
+      forward = k('KeyW') - k('KeyS') - stickZ;
+    const rise = k('KeyE') - k('KeyQ') + lift;
+    const turn = k('ArrowRight') - k('ArrowLeft'),
+      tilt = k('ArrowUp') - k('ArrowDown');
+    if (!(side || forward || rise || turn || tilt)) return false;
+    autoFace = false;
+    card.hidden = true;
+    yaw += turn * dt * 1.9;
+    pitch += tilt * dt * 1.4;
+    const speed = mode === 'Walk' ? 2.9 : mode === 'Orbit' ? zoom * 0.68 : 6.8;
+    const amount =
+      (speed * dt * (k('ShiftLeft') || k('ShiftRight') ? 2 : 1)) /
+      Math.max(1, Math.hypot(side, forward));
+    const dx = amount * (Math.cos(yaw) * side + Math.sin(yaw) * forward);
+    const dz = amount * (Math.sin(yaw) * side - Math.cos(yaw) * forward);
+    if (mode === 'Walk') foot = world.step(foot, nav.advance(foot, dx, dz));
+    else {
+      foot[0] += dx;
+      foot[2] += dz;
+      if (mode === 'Fly') foot[1] += amount * (rise + forward * Math.sin(pitch));
+      else zoom *= Math.exp(-rise * dt * 1.5);
+    }
+    return true;
+  }
+  function frame(now) {
+    pending = 0;
+    if (!world || !d.open) return;
+    const dt = clamp((now - clock) / 1000, 0.01, 0.09);
+    clock = now;
+    if (move(dt)) schedule(true);
+    const orbit = mode === 'Orbit';
+    zoom = clamp(zoom, 3, 35);
+    pitch = orbit ? clamp(pitch, -1.54, -0.16) : clamp(pitch, -1.51, 1.51);
+    if (mode !== 'Walk') {
+      foot[0] = clamp(foot[0], -32, 380);
+      foot[2] = clamp(foot[2], -32, 405);
+      foot[1] = clamp(foot[1], -35, 35);
+    }
+    const [x, y, z] = foot;
+    if (autoFace && ready && d.dataset.state === 'ready' && !orbit) {
+      yaw = world.face([x, y + 1.53, z], yaw);
+      autoFace = false;
+    }
+    eye = orbit
+      ? [
+          x - Math.sin(yaw) * zoom * Math.cos(pitch),
+          y + 0.7 - zoom * Math.sin(pitch),
+          z + Math.cos(yaw) * zoom * Math.cos(pitch),
+        ]
+      : [x, y + 1.53, z];
+    const cut = $('exSlice').checked ? +$('exHeight').value : orbit ? y + 2.15 : 70;
+    $('exLevel').value = $('exSlice').checked ? metres(cut) : '';
+    world.draw(
+      eye,
+      yaw,
+      pitch,
+      cut,
+      $('exLamp').getAttribute('aria-pressed') === 'true',
+      orbit,
+      active,
+    );
+    const live = hero(),
+      p = position(foot);
+    $('exHero').hidden = !live;
+    $('exName').textContent = world.simplified(x, z) ? tr('Упрощённая геометрия') : tierName;
+    $('exCoords').value = [
+      (english ? compass : compassRu)[((Math.round((yaw * 4) / Math.PI) % 8) + 8) % 8],
+      'X ' + x.toFixed(1),
+      'Z ' + z.toFixed(1),
+      'Y ' + y.toFixed(1),
+    ].join('  ');
+    $('exGoal').querySelector('span').textContent = goal.title + ' · ' + metres(distance(goal, p));
+    const items = live ? [live, ...points] : points;
+    mini(p, yaw, $('exPins').checked ? items : []);
+    const w = canvas.clientWidth,
+      h = canvas.clientHeight,
+      ratio = Math.min(devicePixelRatio, 2);
+    if (labels.width !== Math.floor(w * ratio) || labels.height !== Math.floor(h * ratio)) {
+      labels.width = w * ratio;
+      labels.height = h * ratio;
+    }
+    g.setTransform(ratio, 0, 0, ratio, 0, 0);
+    g.clearRect(0, 0, w, h);
+    targets = [];
+    if (!$('exPins').checked) return;
+    g.font = 'bold 13px system-ui';
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    const use = items
+      .filter((a) => a.y <= cut && distance(a, p) < (orbit ? zoom * 1.65 : 18))
+      .sort((a, b) => Number(b === goal) - Number(a === goal) || distance(a, p) - distance(b, p));
+    for (const a of use) {
+      const q = world.project(a.x, a.y + (a.step != null ? 1.1 : 0.48), a.z);
+      if (!q) continue;
+      const [u, v] = q;
+      if (targets.some((t) => Math.hypot(t.u - u, t.v - v) < 31)) continue;
+      if (a.group != null && !orbit && !world.clear(eye, a)) continue;
+      targets.push({ u, v, a });
+      g.lineWidth = 2;
+      g.fillStyle = '#0b181df5';
+      g.strokeStyle = a.color;
+      g.beginPath();
+      g.arc(u, v, a === goal ? 15 : 12, 0, 2 * Math.PI);
+      g.fill();
+      g.stroke();
+      g.fillStyle = a.color;
+      g.fillText(a.text, u, v);
+      if (targets.length >= 22) break;
+    }
+  }
+  function hit(x, y) {
+    const a = targets.find((t) => Math.hypot(x - t.u, y - t.v) < 21)?.a;
+    if (a) return a;
+    const p = world?.pick((2 * x) / canvas.clientWidth - 1, 1 - (2 * y) / canvas.clientHeight);
+    if (!p) return null;
+    const q = position(p);
+    let near = null,
+      best = 1.05;
+    if ($('exPins').checked)
+      for (const item of points) {
+        const r = distance(q, item);
+        if (r < best) {
+          best = r;
+          near = item;
+        }
+      }
+    return near || q;
+  }
+  function reset() {
+    keys.clear();
+    touches.clear();
+    stickX = stickZ = lift = 0;
+    pad.firstElementChild.style.transform = '';
+  }
+  on(window, 'blur', reset);
+  on(document, 'visibilitychange', reset);
+  on(d, 'keydown', (e) => {
+    if (e.target.matches('input') || e.altKey || e.metaKey || e.ctrlKey) return;
+    if (/^(Key[WASDEQ]|Arrow(Up|Down|Left|Right)|Shift(Left|Right))$/.test(e.code)) {
+      e.preventDefault();
+      keys.add(e.code);
+      schedule(true);
+    }
+  });
+  on(d, 'keyup', (e) => keys.delete(e.code));
+  on(canvas, 'contextmenu', (e) => e.preventDefault());
+  on(
+    canvas,
+    'wheel',
+    (e) => {
+      e.preventDefault();
+      if (mode === 'Orbit') zoom *= Math.exp(clamp(e.deltaY / 650, -0.4, 0.4));
+      else if (mode === 'Fly') foot[1] -= Math.sign(e.deltaY) * 0.6;
+      else if (world)
+        foot = world.step(
+          foot,
+          nav.advance(
+            foot,
+            -Math.sign(e.deltaY) * 0.52 * Math.sin(yaw),
+            Math.sign(e.deltaY) * 0.52 * Math.cos(yaw),
+          ),
+        );
+      autoFace = false;
+      schedule(true);
+    },
+    { passive: false },
+  );
+  on(canvas, 'pointerdown', (e) => {
+    canvas.setPointerCapture(e.pointerId);
+    canvas.focus();
+    touches.set(e.pointerId, {
+      x: e.clientX,
+      y: e.clientY,
+      drag: e.button !== 0 || !tools.hidden || !card.hidden,
+    });
+    if (touches.size > 1) for (const p of touches.values()) p.drag = true;
+    options(false);
+  });
+  on(canvas, 'pointermove', (e) => {
+    const a = touches.get(e.pointerId);
+    if (!a) return;
+    const dx = e.clientX - a.x,
+      dy = e.clientY - a.y;
+    if (!a.drag && Math.hypot(dx, dy) < 4) return;
+    a.drag = true;
+    autoFace = false;
+    const b = [...touches.values()].find((t) => a !== t);
+    if (b) {
+      const delta = Math.hypot(b.x - a.x, b.y - a.y) - Math.hypot(b.x - e.clientX, b.y - e.clientY);
+      if (mode === 'Orbit') zoom *= Math.exp(delta * 0.006);
+      else if (mode === 'Fly') foot[1] -= delta * 0.026;
+    } else if (mode === 'Orbit' && (e.buttons === 2 || e.shiftKey)) {
+      const s = zoom * 0.002;
+      foot[0] -= (dx * Math.cos(yaw) - dy * Math.sin(yaw)) * s;
+      foot[2] -= (dx * Math.sin(yaw) + dy * Math.cos(yaw)) * s;
+    } else {
+      yaw += dx * 0.005;
+      pitch -= dy * 0.005;
+    }
+    a.x = e.clientX;
+    a.y = e.clientY;
+    schedule(true);
+  });
+  on(canvas, 'pointercancel', (e) => touches.delete(e.pointerId));
+  on(canvas, 'pointerup', (e) => {
+    const a = touches.get(e.pointerId);
+    touches.delete(e.pointerId);
+    if (!a) return;
+    const box = canvas.getBoundingClientRect();
+    const p = performance.now(),
+      dbl =
+        lastTap &&
+        p - lastTap.time < 360 &&
+        Math.hypot(e.clientX - lastTap.x, e.clientY - lastTap.y) < 24;
+    if (a.drag && !dbl) return;
+    const target = hit(e.clientX - box.left, e.clientY - box.top);
+    if (target) {
+      if (dbl) {
+        visit(target);
+        lastTap = null;
+      } else {
+        select(target);
+        lastTap = { time: p, x: e.clientX, y: e.clientY };
+      }
+    }
+  });
+  function stick(e) {
+    const box = pad.getBoundingClientRect();
+    const x = e.clientX - box.left - box.width / 2,
+      y = e.clientY - box.top - box.height / 2;
+    const scale = Math.max(box.width * 0.31, Math.hypot(x, y));
+    stickX = x / scale;
+    stickZ = y / scale;
+    pad.firstElementChild.style.transform =
+      'translate(' + stickX * 30 + 'px,' + stickZ * 30 + 'px)';
+    schedule(true);
+  }
+  on(pad, 'pointerdown', (e) => {
+    pad.setPointerCapture(e.pointerId);
+    stick(e);
+  });
+  on(pad, 'pointermove', (e) => {
+    if (pad.hasPointerCapture(e.pointerId)) stick(e);
+  });
+  on(pad, 'lostpointercapture', () => {
+    stickX = stickZ = 0;
+    pad.firstElementChild.style.transform = '';
+  });
+  for (const [id, n] of [
+    ['exUp', 1],
+    ['exDown', -1],
+  ]) {
+    on($(id), 'pointerdown', (e) => {
+      $(id).setPointerCapture(e.pointerId);
+      lift = n;
+      schedule(true);
+    });
+    on($(id), 'lostpointercapture', () => {
+      lift = 0;
+    });
+  }
+  click('exOptions', () => options(tools.hidden));
+  click('exHide', () => options(false));
+  click('exLamp', () => {
+    $('exLamp').setAttribute(
+      'aria-pressed',
+      String($('exLamp').getAttribute('aria-pressed') !== 'true'),
+    );
+    schedule();
+  });
+  click('exPins', () => schedule());
+  click('exSlice', () => {
+    $('exHeight').disabled = !$('exSlice').checked;
+    schedule();
+  });
+  on($('exHeight'), 'input', () => schedule());
+  click('exStick', () => {
+    pad.hidden = !$('exStick').checked;
+    $('exLift').hidden = mode === 'Walk' || (mode === 'Orbit' && pad.hidden);
+  });
+  click('exMini', () => toMap(position(foot)));
+  click('exMap', () => toMap(position(foot)));
+  click('exVisit', () => visit(selected));
+  click('exLocate', () => toMap(selected));
+  click('exDismiss', () => options(false));
+  click('exGoal', () => visit(goal));
+  click('exHome', () => visit(origin));
+  click('exHero', () => visit(hero() || goal));
+  for (const m of ['Walk', 'Fly', 'Orbit']) click('ex' + m, () => setMode(m));
+  function exit() {
+    d.close();
+    if ($('relief').open) back({ u: foot[0], h: foot[1], v: foot[2] });
+  }
+  click('exExit', exit);
+  on(d, 'cancel', (e) => {
+    e.preventDefault();
+    if (!tools.hidden || !card.hidden) options(false);
+    else exit();
+  });
+  const observer = new ResizeObserver(() => schedule());
+  observer.observe(canvas);
+  const watch = setInterval(() => {
+    if (atlasState.live || !$('exHero').hidden) schedule();
+  }, 650);
+  on(d, 'close', () => {
+    ctrl.abort();
+    cancelAnimationFrame(pending);
+    clearInterval(watch);
+    clearTimeout(settle);
+    observer.disconnect();
+    world?.dispose();
+    canvas.width = labels.width = 1;
+  });
+  on(canvas, 'webglcontextlost', (e) => {
+    e.preventDefault();
+    showStatus('unsupported');
+  });
+  $('exStick').checked = navigator.maxTouchPoints > 0 || matchMedia('(pointer:coarse)').matches;
+  pad.hidden = !$('exStick').checked;
+  $('exSlice').checked = false;
+  $('exHeight').disabled = true;
+  $('exHeight').value = 3;
+  const tierName = $('tier').selectedOptions[0].textContent;
+  $('exName').textContent = tierName;
+  $('exGoal').hidden = !showGoal;
+  showStatus('loading');
+  d.showModal();
+  setMode('Walk');
+  visit(origin);
+  try {
+    const { dungeon } = await import('./dungeon.js');
+    if (ctrl.signal.aborted) return;
+    world = dungeon(canvas, tier + 1, model, () => schedule(), showStatus);
+    await world.start();
+    ready = true;
+  } catch (e) {
+    showStatus(e.message === 'WebGL 2' ? 'unsupported' : 'error');
+  }
+}

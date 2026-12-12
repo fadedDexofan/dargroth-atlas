@@ -35,6 +35,10 @@ The browser suite starts a local server under a subpath and covers offline reloa
 
 For a layout review, run `BROWSER=webkit uv run --with playwright==1.62.0 python tests/ui_review.py > review.jsonl`. Repeat with Chromium and Firefox. Inspect `issues`, `clips` and any Russian text in English views across seven widths. The language picker keeps its native label.
 
+Run `uv run --with playwright==1.62.0 python tests/explorer.py` for the Chromium WebGL journeys. These cover movement on four tiers, a container round trip, offline reopening and touch input. The automated tests use SwiftShader.
+
+The local Three.js subset includes its MIT notice. To regenerate it, run `sh tools/build_three.sh` from the repository root with npm installed. Keep the generated module in Git so the site needs no CDN. When changing room packs, bump the cache version in `docs/sw.js`.
+
 ## Build Live
 
 Use the .NET SDK and the Managed directory from your own Unity Mono installation of Spark in the Dark 0.4.

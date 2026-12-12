@@ -1,0 +1,148 @@
+"""WebGL journeys via Chromium and SwiftShader. Run from the repository root."""
+
+import os
+import threading
+
+from playwright.sync_api import expect, sync_playwright
+from smoke import PREFIX, ProjectHandler, ProjectServer
+
+
+def open_scene(page):
+    page.locator('#steps button').first.wait_for(state='attached')
+    page.click('#reliefBtn')
+    page.click('#explore3')
+    expect(page.locator('#explorer')).to_have_attribute(
+        'data-state', 'ready', timeout=35000
+    )
+    expect(page.locator('#exCoords')).to_contain_text('Y ')
+
+
+def main():
+    errors = []
+    with (
+        ProjectServer(('127.0.0.1', 0), ProjectHandler) as server,
+        sync_playwright() as pw,
+    ):
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        url = f'http://127.0.0.1:{server.server_port}{PREFIX}'
+        browser = pw.chromium.launch(
+            executable_path=os.getenv('CHROMIUM'),
+            args=[
+                '--enable-unsafe-swiftshader',
+                '--use-angle=swiftshader',
+                '--disable-dev-shm-usage',
+            ],
+        )
+        page = browser.new_page(viewport={'width': 900, 'height': 560})
+        page.on('pageerror', lambda e: errors.append(str(e)))
+        page.on(
+            'console',
+            lambda msg: errors.append(msg.text) if 'Shader Error' in msg.text else None,
+        )
+        page.set_default_timeout(14000)
+        page.goto(url + '?lang=en')
+        page.evaluate('navigator.serviceWorker.ready')
+        for tier in range(4):
+            page.select_option('#tier', index=tier)
+            open_scene(page)
+            expect(page.locator('#exWalk')).to_have_text('Walk')
+            initial = page.inner_text('#exCoords')
+            page.keyboard.down('w')
+            expect(page.locator('#exCoords')).not_to_have_text(initial)
+            page.keyboard.up('w')
+            page.click('#exFly')
+            initial = page.inner_text('#exCoords')
+            page.keyboard.down('e')
+            expect(page.locator('#exCoords')).not_to_have_text(initial)
+            page.keyboard.up('e')
+            page.click('#exOrbit')
+            page.click('#exGoal')
+            expect(page.locator('#exOrbit')).to_have_attribute('aria-pressed', 'true')
+            page.click('#exOptions')
+            page.check('#exSlice')
+            page.locator('#exHeight').press('ArrowRight')
+            expect(page.locator('#exLevel')).to_contain_text('3.3')
+            page.click('#exHide')
+            page.click('#exLamp')
+            page.click('#exWalk')
+            page.click('#exExit')
+            expect(page.locator('#relief')).to_be_visible()
+            page.click('#reliefClose')
+            print('walk, fly, orbit, height, return', tier + 1, flush=True)
+        page.select_option('#tier', index=0)
+        page.click('#directory')
+        page.select_option('#which', '')
+        page.fill('#term', '181008')
+        page.locator('#libRows button').first.click()
+        open_scene(page)
+        page.click('#exOrbit')
+        page.click('#exOptions')
+        page.check('#exPins')
+        page.click('#exHide')
+        # Projected marker for a known container must reopen its original card.
+        page.wait_for_function("""() => {
+          const c=document.querySelector('#exLabels'),g=c.getContext('2d');
+          const x=Math.round(c.width/2),y=Math.round(c.height/2);
+          return g.getImageData(x-30,y-30,60,60).data.some((v,i)=>i%4===3&&v>0);
+        }""")
+        box = page.locator('#exScene').bounding_box()
+        page.mouse.click(box['x'] + box['width'] / 2, box['y'] + box['height'] / 2)
+        expect(page.locator('#exCard')).to_be_visible()
+        print('card', page.inner_text('#exCard'), flush=True)
+        page.click('#exLocate')
+        expect(page.locator('#info details')).to_contain_text('#181008')
+        print('container round-trip', flush=True)
+        page.click('#close')
+        # Revisit a previously loaded mesh with no HTTP origin.
+        server.offline = True
+        page.reload()
+        open_scene(page)
+        page.click('#exMini')
+        expect(page.locator('#relief')).not_to_be_visible()
+        server.offline = False
+        print('cached walk and mini-map', flush=True)
+        page.close()
+        mobile = browser.new_page(
+            viewport={'width': 375, 'height': 667}, has_touch=True, is_mobile=True
+        )
+        mobile.on('pageerror', lambda e: errors.append(str(e)))
+        mobile.goto(url)
+        open_scene(mobile)
+        expect(mobile.locator('#exPad')).to_be_visible()
+        expect(mobile.locator('#exWalk')).to_have_text('Пешком')
+        for width, height in [
+            (320, 568),
+            (375, 667),
+            (430, 932),
+            (844, 390),
+            (768, 1024),
+            (1366, 768),
+            (1920, 1080),
+        ]:
+            mobile.set_viewport_size({'width': width, 'height': height})
+            assert mobile.evaluate("""() => [...document.querySelectorAll('#explorer header button')].every(b=>{
+            const r=b.getBoundingClientRect();return r.left>=0 && r.right<=innerWidth+.1 && b.scrollWidth<=b.clientWidth+1})"""), (
+                width
+            )
+        mobile.set_viewport_size({'width': 375, 'height': 667})
+        mobile.tap('#exFly')
+        expect(mobile.locator('#exUp')).to_be_visible()
+        coord = mobile.inner_text('#exCoords')
+        rect = mobile.locator('#exPad').bounding_box()
+        cdp = mobile.context.new_cdp_session(mobile)
+        touch = {'x': rect['x'] + rect['width'] / 2, 'y': rect['y'] + 10}
+        cdp.send(
+            'Input.dispatchTouchEvent', {'type': 'touchStart', 'touchPoints': [touch]}
+        )
+        expect(mobile.locator('#exCoords')).not_to_have_text(coord)
+        cdp.send('Input.dispatchTouchEvent', {'type': 'touchEnd', 'touchPoints': []})
+        mobile.tap('#exExit')
+        mobile.tap('#reliefClose')
+        print('touch controls and widths', flush=True)
+        assert not errors, errors
+        browser.close()
+        server.shutdown()
+
+
+if __name__ == '__main__':
+    main()

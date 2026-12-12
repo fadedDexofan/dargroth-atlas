@@ -1,0 +1,311 @@
+#explore3 {
+  color: var(--gold);
+  gap: 6px;
+  background: #3a3327;
+  border-color: #756046;
+}
+#explore3 svg {
+  width: 17px;
+  height: 17px;
+}
+#explorer {
+  width: 100vw;
+  max-width: 100vw;
+  height: 100dvh;
+  max-height: 100dvh;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  color: var(--warm);
+  background: #10191d;
+  overflow: hidden;
+  --exGap: 12px;
+  --exSize: 42px;
+}
+#explorer[open] {
+  display: flex;
+  flex-direction: column;
+}
+#explorer button {
+  height: var(--exSize);
+  min-height: var(--exSize);
+  min-width: var(--exSize);
+  gap: 6px;
+  padding: 0 10px;
+}
+#explorer svg {
+  width: 19px;
+  height: 19px;
+}
+.exBar,
+.exLine,
+.exModes {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.exLine {
+  justify-content: space-between;
+}
+.exBar {
+  padding: 8px max(10px, env(safe-area-inset-right)) 8px max(10px, env(safe-area-inset-left));
+  background: #132125;
+  z-index: 1;
+}
+header.exBar {
+  border-bottom: 1px solid var(--hair);
+  padding-top: max(8px, env(safe-area-inset-top));
+}
+.exModes {
+  margin: auto;
+  gap: 2px;
+  background: #0c161a;
+  border-radius: 9px;
+  padding: 2px;
+}
+#explorer .exModes button {
+  background: transparent;
+  border-color: transparent;
+  min-width: 82px;
+  color: var(--sub);
+}
+#explorer button[aria-pressed='true'],
+#explorer #exOptions[aria-expanded='true'] {
+  color: var(--gold);
+  background: #38332a;
+  border-color: #826a4d;
+}
+.exView {
+  position: relative;
+  isolation: isolate;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+#exScene,
+#exLabels {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  outline: none;
+}
+#exScene {
+  cursor: grab;
+}
+#exScene:active {
+  cursor: grabbing;
+}
+#exLabels {
+  pointer-events: none;
+}
+#exTools,
+#exStatus,
+#exCard,
+#explorer #exMini,
+#explorer #exGoal {
+  position: absolute;
+  box-sizing: border-box;
+  background: #101c20ed;
+  box-shadow: 0 5px 20px #050a0e50;
+  border: 1px solid #597074;
+  border-radius: 12px;
+}
+#explorer #exGoal {
+  left: var(--exGap);
+  top: var(--exGap);
+  max-width: min(47%, 360px);
+  color: var(--gold);
+  background: #171c1de0;
+  border-color: #756046;
+}
+#exGoal svg {
+  flex-shrink: 0;
+}
+#exGoal span,
+#exName {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#explorer #exMini {
+  top: var(--exGap);
+  right: var(--exGap);
+  width: 130px;
+  height: 130px;
+  padding: 0;
+  border-radius: 50%;
+  overflow: hidden;
+}
+#exMini canvas {
+  width: 100%;
+  height: 100%;
+}
+#exStatus {
+  top: 28%;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 10px 16px;
+  text-align: center;
+  max-width: 90%;
+  width: max-content;
+}
+#exTools,
+#exCard {
+  padding: 10px 14px 14px;
+  width: min(calc(100% - 2 * var(--exGap)), 330px);
+  max-height: calc(100% - 2 * var(--exGap));
+  overflow: auto;
+  overscroll-behavior: contain;
+  z-index: 3;
+}
+#exTools {
+  right: var(--exGap);
+  top: var(--exGap);
+}
+#exTools label {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 34px;
+}
+#exTools input[type='range'] {
+  width: 100%;
+}
+#exTools p,
+#exCard p {
+  color: #c0ceca;
+  font-size: 13px;
+  line-height: 1.5;
+  margin: 10px 0;
+}
+#exCard {
+  bottom: var(--exGap);
+  left: 50%;
+  transform: translateX(-50%);
+}
+#exCard b {
+  font:
+    normal 20px Georgia,
+    serif;
+  color: var(--gold);
+}
+#exCard .exLine:last-child button {
+  flex: 1;
+}
+#explorer #exVisit {
+  color: #111d22;
+  background: var(--gold);
+}
+#exPad,
+#exLift {
+  position: absolute;
+  bottom: calc(var(--exGap) + 8px);
+  touch-action: none;
+  user-select: none;
+}
+#exPad {
+  left: calc(var(--exGap) + 8px);
+  border-radius: 50%;
+  width: 108px;
+  height: 108px;
+  background: #101a20a0;
+  border: 1px solid #e3dbb375;
+  display: grid;
+  place-items: center;
+}
+#exPad i {
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  background: #ecd1a5ad;
+  border: 1px solid var(--gold);
+}
+#exLift {
+  right: calc(var(--exGap) + 8px);
+  display: grid;
+  gap: 7px;
+}
+#exLift button {
+  touch-action: none;
+}
+footer.exBar {
+  border-top: 1px solid var(--hair);
+  padding-bottom: max(8px, env(safe-area-inset-bottom));
+  font-size: 12px;
+  justify-content: space-between;
+}
+#exName {
+  font:
+    normal 17px Georgia,
+    serif;
+}
+#exTip {
+  color: var(--sub);
+}
+#exCoords {
+  color: var(--mint);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+@media (max-width: 720px), (max-height: 480px) {
+  #explorer {
+    --exGap: 8px;
+    --exSize: 40px;
+  }
+  #exTip,
+  #exExit span {
+    display: none;
+  }
+  #explorer #exMini {
+    width: 92px;
+    height: 92px;
+  }
+  #explorer .exModes button {
+    min-width: 0;
+    padding: 0 8px;
+  }
+  #explorer header button {
+    padding: 0 6px;
+  }
+  .exBar {
+    gap: 4px;
+    padding-left: max(5px, env(safe-area-inset-left));
+    padding-right: max(5px, env(safe-area-inset-right));
+  }
+  #exName {
+    font-size: 14px;
+  }
+  #explorer #exGoal {
+    max-width: calc(100% - 124px);
+  }
+}
+@media (max-width: 400px) {
+  #explorer .exModes button {
+    font-size: 12px;
+    padding: 0 5px;
+  }
+  #explorer {
+    --exSize: 37px;
+  }
+  #explore3 svg {
+    display: none;
+  }
+  #relief .scenePreset button {
+    padding: 0 7px;
+    font-size: 12px;
+  }
+}
+@media (max-height: 430px) {
+  #explorer #exMini {
+    width: 74px;
+    height: 74px;
+  }
+  #exPad {
+    width: 86px;
+    height: 86px;
+  }
+}

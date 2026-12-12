@@ -1,0 +1,408 @@
+import { reliefTile } from './walk.js';
+import * as T from './three.js';
+
+const vertexShader = `
+varying vec3 pos;
+attribute float kind;
+varying float mat;
+void main(){
+ pos=position;
+ mat=kind;
+ gl_Position=projectionMatrix*viewMatrix*vec4(pos,1.);
+}`;
+
+// World-space stone courses and planks. No game textures or UVs are used.
+const fragmentShader = `
+varying vec3 pos;
+varying float mat;
+uniform float cut, light, reach;
+uniform vec3 lamp;
+uniform sampler2D occluders;
+uniform mat4 lightVP;
+float shadow(vec3 p,vec3 n){
+ vec4 s=lightVP*vec4(p+n*.025,1.);
+ if(s.w<=0.)return 1.;
+ vec3 v=s.xyz/s.w*.5+.5;
+ if(v.z>=1.||max(abs(v.x-.5),abs(v.y-.5))>.49)return 1.;
+ float lit=0.;
+ for(int i=-1;i<=1;i++)for(int j=-1;j<=1;j++){
+  float depth=texture2D(occluders,v.xy+vec2(float(i),float(j))/768.).r;
+  lit+=step(v.z-.00032,depth);
+ }
+ return .22+lit*.0866667;
+}
+float hash(vec2 p){
+ vec3 q=fract(vec3(p.xyx)*vec3(.1031,.11369,.13787));
+ q+=dot(q,q.yzx+19.19);return fract((q.x+q.y)*q.z);
+}
+float noise(vec2 p){
+ vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
+ return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1)),f.x),f.y);
+}
+void main(){
+ if(pos.y>cut)discard;
+ vec3 n=normalize(cross(dFdx(pos),dFdy(pos)));
+ vec3 an=abs(n);
+ vec2 uv=an.y>max(an.z,an.x)?pos.xz:(an.x>an.z?pos.zy:pos.xy);
+ vec3 base=vec3(.49,.48,.445);
+ float rough=noise(uv*5.)*.25+noise(uv*24.)*.14+noise(uv*71.)*.12;
+ float tone=.73+rough;
+ vec2 block=vec2(1.12,.49);
+ int m=int(mat+.5);
+ if(m==1){base=vec3(.37,.395,.395);tone*=.74+.32*noise(uv*1.4);}
+ if(m==2){base=vec3(.435,.43,.39); block=vec2(.88,.74);}
+ if(m==3){base=vec3(.59,.56,.485);block=vec2(1.8,.66);}
+ if(m==4){base=vec3(.43,.285,.17);block=vec2(2.4,.24);tone*=.79+.34*noise(uv*vec2(2.,72.));}
+ if(m==5){base=vec3(.30,.32,.305);}
+ if(m==6){base=vec3(.575,.49,.36);}
+ if(m==0||m==2||m==3||m==4){
+  vec2 tile=(uv+.023*noise(uv*9.))/block;
+  tile.x+=.5*mod(floor(tile.y),2.);
+  vec2 edge=(.5-abs(fract(tile)-.5))*block;
+  float d=min(edge.x,edge.y),w=clamp(length(fwidth(uv))*.38,.003,.08);
+  float mortar=smoothstep(.009-w,.009+w,d);
+  float rim=1.-smoothstep(.008,.033,d);
+  tone*=.85+.25*hash(floor(tile));
+  tone*=mix(.47,1.+rim*.25,mortar);
+ }
+ vec3 toEye=cameraPosition-pos;
+ float dist=length(toEye);
+ vec3 L=lamp-pos;
+ float r=length(L);
+ vec3 eye=normalize(toEye);
+ float lambert=max(0.,dot(n,normalize(L)));
+ float sky=clamp(n.y*.46+.54,.13,1.);
+ float bounce=.5+.5*sin(pos.x*.59+pos.z*.31+sin(pos.z*.67));
+ vec3 cold=mix(vec3(.085,.145,.18),vec3(.32,.54,.63),sky)*(.38+.86*bounce);
+ float warmth=light*(.095+1.18*lambert)/(1.+.235*r*r);
+ if(light>0.&&r<15.)warmth*=shadow(pos,n);
+ float vein=noise(uv*1.6)+noise(uv*3.7)*.38;
+ tone*=.69+.43*vein;
+ if(m!=4&&m!=5){
+  float moss=smoothstep(.68,1.12,vein)*(.5+.5*sin(pos.y*1.4));
+  base=mix(base,base*vec3(.53,.71,.54),moss);
+ }
+ vec3 fire=vec3(1.,.47,.155)*warmth;
+ vec3 col=(cold+fire)*base*tone;
+ if(m==5)col+=vec3(.72,.46,.23)*pow(max(0.,dot(normalize(eye+normalize(L)),n)),18.);
+ col+=vec3(.065,.1,.115)*pow(1.-abs(dot(n,eye)),3.);
+ col=pow(1.-exp(-col*1.43),vec3(.83));
+ float haze=pow(smoothstep(.6,reach,dist),.64);
+ gl_FragColor=vec4(mix(col,vec3(.063,.11,.136),haze),1.);
+}`;
+
+// Depth discontinuities give contact shadows without a light per room.
+const postShader = `
+varying vec2 v;
+uniform sampler2D image,depth;
+uniform vec2 pixel;
+float z(vec2 p){return .045/(1.-texture2D(depth,p).r*(1.-.045/120.));}
+void main(){
+ float a=z(v),shade=0.;
+ float radius=clamp(90./a,3.,32.);
+ for(int i=0;i<12;i++){
+  float j=float(i);
+  vec2 s=vec2(cos(j*2.4),sin(j*2.4))*pixel*(.18+j*.075)*radius;
+  float d=a-z(v+s);
+  shade+=smoothstep(.02,.135,d)*(1.-smoothstep(.2,1.7,d));
+ }
+ vec2 p=v-.5;
+ vec3 color=texture2D(image,v).rgb*(1.-shade*.062)*(1.-.99*dot(p,p));
+ gl_FragColor=vec4(color,1.);
+}`;
+
+function rooms(buffer, tier, add) {
+  const bytes = new DataView(buffer);
+  if (bytes.getUint32(0) !== 0x41545831 || bytes.getUint32(4, true) !== tier) throw Error('ATX');
+  let pos = 8;
+  while (pos < buffer.byteLength) {
+    const kind = bytes.getInt16(pos + 4, true),
+      n = bytes.getUint16(pos + 6, true),
+      m = bytes.getUint32(pos + 8, true);
+    pos += 12;
+    const verts = new Int16Array(buffer, pos, n * 3);
+    pos += verts.byteLength;
+    const indices = new Uint16Array(buffer, pos, m * 3);
+    pos += indices.byteLength;
+    const xyz = new Float32Array(verts.length);
+    for (let i = 0; i < verts.length; i++) xyz[i] = verts[i] * 0.02;
+    add(xyz, indices, kind);
+  }
+}
+
+const asset = (name) => new URL('../data/v0.4/' + name, import.meta.url);
+export function dungeon(canvas, tier, terrain, invalidate, status) {
+  const context = canvas.getContext('webgl2', { alpha: false, antialias: false });
+  if (!context || !window.DecompressionStream) throw Error('WebGL 2');
+  const renderer = new T.WebGLRenderer({ canvas, context, alpha: false, antialias: false });
+  const scene = new T.Scene(),
+    camera = new T.PerspectiveCamera(68, 1, 0.045, 120);
+  scene.background = new T.Color(0.063, 0.11, 0.136);
+  const lamp = new T.Vector3(),
+    ray = new T.Raycaster();
+  const u = {
+    lamp: { value: lamp },
+    light: { value: 4 },
+    cut: { value: 80 },
+    reach: { value: 31 },
+  };
+  const shadowMap = new T.WebGLRenderTarget(768, 768, {
+    depthTexture: new T.DepthTexture(768, 768),
+  });
+  const lightCamera = new T.PerspectiveCamera(113, 1, 0.09, 15);
+  u.occluders = { value: shadowMap.depthTexture };
+  u.lightVP = { value: new T.Matrix4() };
+  const shadowMaterial = new T.ShaderMaterial({
+    side: T.DoubleSide,
+    uniforms: { cut: u.cut },
+    vertexShader,
+    fragmentShader:
+      'varying vec3 pos; uniform float cut; void main(){if(pos.y>cut)discard;gl_FragColor=vec4(1.);}',
+  });
+  const material = new T.ShaderMaterial({
+    side: T.DoubleSide,
+    uniforms: u,
+    vertexShader,
+    fragmentShader,
+  });
+  const frame = new T.WebGLRenderTarget(1, 1, { depthTexture: new T.DepthTexture(1, 1) });
+  const post = new T.Scene(),
+    flat = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1),
+    pixel = new T.Vector2();
+  const quad = new T.Mesh(
+    new T.PlaneGeometry(2, 2),
+    new T.ShaderMaterial({
+      uniforms: {
+        image: { value: frame.texture },
+        depth: { value: frame.depthTexture },
+        pixel: { value: pixel },
+      },
+      vertexShader: 'varying vec2 v; void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}',
+      fragmentShader: postShader,
+    }),
+  );
+  post.add(quad);
+  function add(xyz, index, kind, owner) {
+    const g = new T.BufferGeometry();
+    g.setAttribute('position', new T.Float32BufferAttribute(xyz, 3));
+    g.setAttribute(
+      'kind',
+      new T.Float32BufferAttribute(new Float32Array(xyz.length / 3).fill(kind), 1),
+    );
+    g.setIndex(new T.BufferAttribute(index, 1));
+    g.computeBoundingSphere();
+    const mesh = new T.Mesh(g, material);
+    scene.add(mesh);
+    owner?.push(mesh);
+  }
+  const floor = new Float32Array(terrain.floorCount),
+    indices = [];
+  for (let i = 0; i < floor.length; i += 3) {
+    floor[i] = terrain.xyz[i];
+    floor[i + 1] = terrain.xyz[i + 2] - 0.11;
+    floor[i + 2] = terrain.xyz[i + 1];
+  }
+  for (let i = 0; i < terrain.faces.length && terrain.faces[i] * 3 < floor.length; i += 4)
+    indices.push(terrain.faces[i], terrain.faces[i + 1], terrain.faces[i + 2]);
+  add(floor, new Uint32Array(indices), 2);
+  const stop = new AbortController();
+  let tiles = [],
+    lastKey = '',
+    busy = 0,
+    wanted = [],
+    failed = false;
+  async function get(name) {
+    const r = await fetch(asset(name), { signal: stop.signal });
+    if (!r.ok) throw Error(name);
+    return r;
+  }
+  const start = async () => {
+    tiles = (await (await get('rooms-' + tier + '.json')).json()).map(([name, x, z]) => ({
+      name,
+      x,
+      z,
+    }));
+    lastKey = '';
+    invalidate();
+  };
+  function unload(mesh) {
+    scene.remove(mesh);
+    mesh.geometry.dispose();
+  }
+  function fromPlan(tile) {
+    tile.meshes = [];
+    for (const [kind, v] of reliefTile(terrain, tile.x, tile.z)) {
+      const indices = Uint32Array.from({ length: v.length / 3 }, (_, i) => i);
+      add(new Float32Array(v), indices, kind, tile.meshes);
+    }
+  }
+  function simplified(x, z) {
+    return tiles.some(
+      (t) =>
+        (t.error || t.name === 'relief') && x >= t.x && x < t.x + 64 && z >= t.z && z < t.z + 64,
+    );
+  }
+  async function load(tile) {
+    busy++;
+    tile.loading = true;
+    try {
+      const r = await get(tile.name);
+      const buf = await new Response(
+        r.body.pipeThrough(new DecompressionStream('gzip')),
+      ).arrayBuffer();
+      if (stop.signal.aborted) return;
+      const parts = [];
+      rooms(buf, tier, (v, f, k) => add(v, f, k, parts));
+      tile.meshes = parts;
+    } catch {
+      if (!stop.signal.aborted) {
+        tile.error = true;
+        fromPlan(tile);
+      }
+    } finally {
+      busy--;
+      tile.loading = false;
+      if (!stop.signal.aborted) {
+        pump();
+        invalidate();
+      }
+    }
+  }
+  function pump() {
+    for (const tile of wanted) {
+      if (busy >= 3) break;
+      if (tile.loading || tile.meshes) continue;
+      if (tile.error || tile.name === 'relief') fromPlan(tile);
+      else load(tile);
+    }
+    failed = wanted.some((t) => t.error);
+    status(failed ? 'missing' : wanted.some((t) => !t.meshes) ? 'loading' : 'ready');
+  }
+  function stream(x, z, reach) {
+    const key = [Math.floor(x / 3), Math.floor(z / 3), reach].join();
+    if (key === lastKey || !tiles.length) return;
+    lastKey = key;
+    for (const t of tiles) {
+      t.dist = Math.hypot(
+        Math.max(0, Math.abs(t.x + 32 - x) - 32),
+        Math.max(0, Math.abs(t.z + 32 - z) - 32),
+      );
+      if (t.meshes && t.dist > reach + 27) {
+        t.meshes.forEach(unload);
+        delete t.meshes;
+      }
+    }
+    wanted = tiles.filter((t) => t.dist < reach + 9).sort((a, b) => a.dist - b.dist);
+    pump();
+  }
+  function draw(eye, yaw, pitch, cut, torch, orbit, active) {
+    const w = canvas.clientWidth,
+      h = canvas.clientHeight;
+    if (!w || !h) return;
+    const ratio = Math.min(devicePixelRatio, 1.7, Math.sqrt((active ? 650000 : 1500000) / (w * h)));
+    const W = Math.floor(w * ratio),
+      H = Math.floor(h * ratio);
+    if (canvas.width !== W || canvas.height !== H) {
+      renderer.setSize(W, H, false);
+      frame.setSize(W, H);
+      pixel.set(1 / W, 1 / H);
+    }
+    camera.aspect = w / h;
+    camera.updateProjectionMatrix();
+    camera.position.set(...eye);
+    camera.rotation.set(pitch, -yaw, 0, 'YXZ');
+    const reach = orbit ? 68 : 35;
+    u.cut.value = cut;
+    u.reach.value = reach;
+    lamp.set(-0.36, 0.29, -0.28).applyQuaternion(camera.quaternion).add(camera.position);
+    u.light.value = torch ? (orbit ? 31 : 4.1) : 0;
+    stream(eye[0], eye[2], reach);
+    for (const m of scene.children) {
+      const s = m.geometry.boundingSphere;
+      m.visible =
+        s.center.distanceTo(camera.position) < s.radius + reach && s.center.y - s.radius < cut;
+    }
+    if (torch) {
+      lightCamera.position.copy(lamp);
+      lightCamera.quaternion.copy(camera.quaternion);
+      lightCamera.updateMatrixWorld();
+      u.lightVP.value.multiplyMatrices(
+        lightCamera.projectionMatrix,
+        lightCamera.matrixWorldInverse,
+      );
+      scene.overrideMaterial = shadowMaterial;
+      renderer.setRenderTarget(shadowMap);
+      renderer.render(scene, lightCamera);
+      scene.overrideMaterial = null;
+    }
+    renderer.setRenderTarget(frame);
+    renderer.render(scene, camera);
+    renderer.setRenderTarget(null);
+    renderer.render(post, flat);
+  }
+  function pick(x, y) {
+    ray.setFromCamera({ x, y }, camera);
+    const hit = ray
+      .intersectObjects(
+        scene.children.filter((m) => m.visible),
+        false,
+      )
+      .find((t) => t.point.y <= u.cut.value);
+    return hit?.point.toArray();
+  }
+  function project(x, y, z) {
+    const p = new T.Vector3(x, y, z).project(camera);
+    if (p.z < 0 || p.z > 1 || Math.abs(p.x) > 1 || Math.abs(p.y) > 1) return null;
+    return [((p.x + 1) * canvas.clientWidth) / 2, ((1 - p.y) * canvas.clientHeight) / 2];
+  }
+  function dispose() {
+    stop.abort();
+    scene.children.slice().forEach(unload);
+    material.dispose();
+    quad.geometry.dispose();
+    quad.material.dispose();
+    shadowMap.dispose();
+    shadowMaterial.dispose();
+    frame.dispose();
+    renderer.dispose();
+  }
+  function openDistance(origin, dir, max) {
+    ray.set(origin, dir);
+    ray.far = max;
+    const hits = ray.intersectObjects(
+      scene.children.filter((m) => m.visible),
+      false,
+    );
+    ray.far = Infinity;
+    return hits.find((h) => h.point.y <= u.cut.value)?.distance ?? max;
+  }
+  function face(eye, yaw) {
+    const origin = new T.Vector3(...eye);
+    const spaces = Array.from({ length: 20 }, (_, i) => {
+      const a = yaw + (i * Math.PI) / 10;
+      return openDistance(origin, new T.Vector3(Math.sin(a), -0.07, -Math.cos(a)).normalize(), 14);
+    });
+    const scores = spaces.map(
+      (v, i) =>
+        v +
+        0.46 * (spaces[(i + 1) % 20] + spaces[(i + 19) % 20]) +
+        1.7 * Math.cos((i * Math.PI) / 10),
+    );
+    return yaw + (scores.indexOf(Math.max(...scores)) * Math.PI) / 10;
+  }
+  function clear(eye, p) {
+    const origin = new T.Vector3(...eye),
+      dir = new T.Vector3(p.x, p.y + 0.48, p.z).sub(origin);
+    const d = dir.length();
+    return openDistance(origin, dir.normalize(), d) >= d - 0.68;
+  }
+  function step(from, to) {
+    const origin = new T.Vector3(...from);
+    origin.y += 0.92;
+    const delta = new T.Vector3(to[0] - from[0], 0, to[2] - from[2]);
+    const d = delta.length();
+    if (d < 0.0001) return to;
+    return openDistance(origin, delta.normalize(), d + 0.1) >= d + 0.1 ? to : from;
+  }
+  return { simplified, start, draw, pick, project, dispose, face, clear, step };
+}

@@ -8,9 +8,11 @@ An unofficial map of all four tiers in **Spark in the Dark 0.4**. Pick a class, 
 
 Select a route step to find it on the map. Zoom in for items and containers. Where passages overlap, switch to [3D](.github/images/rooms.webp) and lower **View → Cutoff Y**. Doors and loot can vary between runs.
 
+**3D → Explore** starts at the selected location or current objective. Walk with WASD or the touch joystick. Switch to Fly to cross walls, or Orbit to see rooms from above. Tap the mini-map to return to the plan. [First-person view](.github/images/explore.webp) · Requires WebGL 2. Rooms are cached as you visit them.
+
 - **Layers → Fewer spoilers** hides upcoming steps. The current hint can still reveal story details.
 - **Share → Copy link** copies a link to your build and route. To transfer progress and notes, use **Guide → My builds → Download backup**. Keep that file private.
-- **[Dargroth Live](companion/INSTALL.md)** tracks your character on a separate local map. The latest published mod embeds Atlas 0.8.0. The website runs 0.9.0. Live has only been tested with simulated game data.
+- **[Dargroth Live](companion/INSTALL.md)** tracks your character on a separate local map. The latest published mod embeds Atlas 0.8.0. The website runs 0.10.0. Live has only been tested with simulated game data.
 
 ## Run locally
 

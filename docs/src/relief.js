@@ -1,3 +1,4 @@
+import { explore } from './explore.js';
 import { translate } from './language.js';
 import { $, atlasState, info, key } from './ui.js';
 import { terrainMask, data, surveys, routes, groups, interiors } from './catalog.js';
@@ -354,6 +355,11 @@ function initRelief() {
       { u, v, h: routeY[j], title, step: j },
       Math.max(14, Math.min(30, canvas.clientWidth / 30)),
     );
+  };
+  $('explore3').onclick = () => {
+    settings(false);
+    const start = selection || (scale > 6 ? { u: ox, v: oy, h: nearest(ox, oy) } : null);
+    explore(layer, model, start, routeY, (point) => focus(point, Math.max(14, scale)));
   };
   $('home3').onclick = home;
   $('iso3').onclick = () => {

@@ -21,6 +21,7 @@ namespace Dargroth {
   public bool TryRead(string path,out byte[] content,out string mime) {
    if(path=="/")path="/index.html";
    switch(Path.GetExtension(path)) {
+    case ".bin": mime="application/octet-stream";break;
     case ".js": mime="text/javascript; charset=utf-8";break;
     case ".css": mime="text/css; charset=utf-8";break;
     case ".json": mime="application/json; charset=utf-8";break;

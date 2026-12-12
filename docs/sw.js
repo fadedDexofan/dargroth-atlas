@@ -1,11 +1,11 @@
 // Scope both the key and interception to this project on a shared github.io origin.
 const root = self.registration.scope;
-const cacheKey = 'dargroth:' + root + ':7';
+const cacheKey = 'dargroth:' + root + ':8';
 const assets = [
   './',
   'index.html',
   'icon.svg',
-  ...['atlas', 'tracker', 'library', 'lab'].map((n) => 'styles/' + n + '.css'),
+  ...['atlas', 'tracker', 'library', 'lab', 'explore'].map((n) => 'styles/' + n + '.css'),
   ...[
     'interiors',
     'catalog',
@@ -24,6 +24,10 @@ const assets = [
     'config',
     'profiles',
     'relief',
+    'walk',
+    'explore',
+    'dungeon',
+    'three',
     'surface',
     'route',
     'sharing',
@@ -47,6 +51,10 @@ const assets = [
     'survey-2',
     'survey-3',
     'survey-4',
+    'rooms-1',
+    'rooms-2',
+    'rooms-3',
+    'rooms-4',
   ].map((n) => 'data/v0.4/' + n + '.json'),
 ];
 const known = new Set(assets.map((item) => new URL(item, root).href));
@@ -63,7 +71,7 @@ self.addEventListener('activate', (e) =>
   e.waitUntil(
     (async () => {
       await self.clients.claim();
-      for (const version of [1, 2, 3, 4, 5, 6])
+      for (const version of [1, 2, 3, 4, 5, 6, 7])
         await caches.delete('dargroth:' + root + ':' + version);
     })(),
   ),
@@ -74,10 +82,18 @@ self.addEventListener('fetch', (e) => {
   const url = new URL(req.url);
   url.search = '';
   url.hash = '';
-  if (!known.has(url.href)) return;
+  // Room packs are optional. A visit should not force every phone to fetch all tiers.
+  const pack =
+    url.href.startsWith(root) &&
+    /^data\/v0\.4\/rooms-[1-4]--?\d+--?\d+\.bin$/.test(url.href.slice(root.length));
+  if (!pack && !known.has(url.href)) return;
   e.respondWith(
     (async () => {
       const cache = await caches.open(cacheKey);
+      if (pack) {
+        const existing = await cache.match(url.href);
+        if (existing) return existing;
+      }
       try {
         const res = await fetch(req);
         if (res.ok && !res.redirected) await cache.put(url.href, res.clone()).catch(() => {});

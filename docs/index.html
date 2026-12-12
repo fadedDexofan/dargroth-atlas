@@ -3,10 +3,11 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Даргрот • Атлас 0.9.0</title>
+    <title>Даргрот • Атлас 0.10.0</title>
     <link rel="stylesheet" href="./styles/atlas.css" />
     <link rel="stylesheet" href="./styles/tracker.css" />
     <link rel="stylesheet" href="./styles/library.css" />
+    <link rel="stylesheet" href="./styles/explore.css" />
     <link rel="icon" href="./icon.svg" />
     <meta name="theme-color" content="#10191d" />
     <script type="module" src="./src/main.js"></script>
@@ -21,7 +22,7 @@
           <path d="M20 1 37 22 20 43 3 22zM4 13l16 9 16-9M4 31l16-9 16 9" />
           <path d="M20 6 25 22 20 38 15 22z" fill="currentColor" />
         </svg>
-        <div>ДАРГРОТ<small>ATLAS　/　0.9</small></div>
+        <div>ДАРГРОТ<small>ATLAS　/　0.10</small></div>
       </div>
       <div id="destinations">
         <button id="guide" title="Маршрут" aria-label="Маршрут">
@@ -248,6 +249,7 @@
         <div class="scenePreset">
           <button id="iso3" aria-pressed="true">Объём</button>
           <button id="top3" aria-pressed="false">Сверху</button>
+          <button id="explore3" title="Открыть 3D-прогулку"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 3 21l9-5 9 5-9-19ZM12 3v13" /></svg>Прогулка</button>
         </div>
         <div class="sceneRail">
           <button id="north3" aria-label="Сбросить поворот" title="Сбросить поворот">
@@ -363,9 +365,50 @@
       <input type="file" hidden accept=".json" id="planFile" />
     </dialog>
     <dialog class="library" id="lab">
-      <div class="tools"><b>Даргрот · 0.9.0</b><button id="labClose">Закрыть</button></div>
+      <div class="tools"><b>Даргрот · 0.10.0</b><button id="labClose">Закрыть</button></div>
       <div id="labTabs"></div>
       <div id="labBody"></div>
+    </dialog>
+    <dialog id="explorer" aria-label="Прогулка по ярусу">
+      <header class="exBar">
+        <button id="exExit" aria-label="Вернуться к рельефу" title="Вернуться к рельефу"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 5l-7 7 7 7" /></svg><span>Рельеф</span></button>
+        <div class="exModes">
+          <button id="exWalk">Пешком</button>
+          <button id="exFly">Полёт</button>
+          <button id="exOrbit">Обзор</button>
+        </div>
+        <button id="exLamp" aria-label="Фонарь" title="Фонарь" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 8h10l2 11H5L7 8ZM9 8V5a3 3 0 0 1 6 0v3M5 22h14M12 12v3" /></svg></button>
+        <button id="exOptions" aria-label="Вид и управление" title="Вид и управление" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h4m4 0h10M3 17h10m4 0h4M7 5v4h4V5zM13 15v4h4v-4z" /></svg></button>
+      </header>
+      <div class="exView">
+        <canvas id="exScene" tabindex="0" aria-label="Прогулка по ярусу"></canvas>
+        <canvas id="exLabels" aria-hidden="true"></canvas>
+        <button id="exGoal" title="Перейти к текущей цели"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v5M12 17v5M2 12h5M17 12h5M20 12a8 8 0 1 1-16 0 8 8 0 1 1 16 0" /></svg><span></span></button>
+        <button id="exMini" aria-label="Моё положение на карте" title="Моё положение на карте"><canvas width="276" height="276"></canvas></button>
+        <div id="exStatus" role="status"></div>
+        <div id="exPad" aria-label="Движение"><i></i></div>
+        <div id="exLift" hidden>
+          <button id="exUp" aria-label="Подняться"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 15l7-7 7 7" /></svg></button>
+          <button id="exDown" aria-label="Опуститься"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9l7 7 7-7" /></svg></button>
+        </div>
+        <div id="exTools" hidden>
+          <div class="exLine"><b>Вид и управление</b><button id="exHide" aria-label="Закрыть"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M6 18 18 6" /></svg></button></div>
+          <label><input type="checkbox" id="exPins" checked /> Метки</label>
+          <label><input type="checkbox" id="exStick" /> Джойстик</label>
+          <label><input type="checkbox" id="exSlice" /> Срез по высоте <output id="exLevel"></output></label>
+          <input type="range" id="exHeight" min="-35" max="30" step="0.25" value="3" aria-label="Срез по высоте" />
+          <p>Тяни, чтобы осмотреться. Для движения используй WASD или джойстик. Стрелки поворачивают камеру.</p>
+          <p>В полёте E и Q меняют высоту. В обзоре колесо или два пальца меняют масштаб. Двойное нажатие переносит к месту.</p>
+          <p>Ходьба ограничена навигационной сеткой. Двери и предметы могут отличаться в твоём забеге.</p>
+          <div class="exLine"><button id="exHome">В начало</button><button id="exHero" hidden>К герою</button><button id="exMap">На карту</button></div>
+        </div>
+        <div id="exCard" hidden>
+          <div class="exLine"><b></b><button id="exDismiss" aria-label="Закрыть"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M6 18 18 6" /></svg></button></div>
+          <p></p>
+          <div class="exLine"><button id="exVisit">Перейти</button><button id="exLocate">На карте</button></div>
+        </div>
+      </div>
+      <footer class="exBar"><b id="exName"></b><span id="exTip"></span><output id="exCoords"></output></footer>
     </dialog>
   </body>
 </html>
