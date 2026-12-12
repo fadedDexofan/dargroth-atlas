@@ -170,7 +170,7 @@ function initLibrary() {
         list.childElementCount;
     } else {
       for (const [n, j, u, v, h, title, chance, active, kind, object, id] of flat) {
-        if (atlasState.veil && [4, 10, 11, 13].includes(j)) continue;
+        if (atlasState.veil && [4, 10, 11, 13, 15].includes(j)) continue;
         if (
           (k !== '' && j !== +k) ||
           (f !== '' && n !== +f) ||
@@ -195,7 +195,7 @@ function initLibrary() {
         );
         make(row, 'button', translate('На карте')).onclick = () => {
           box.close();
-          jumpTo(n, u, v, j);
+          jumpTo(n, u, v, j, id);
         };
       }
       summary.textContent =
@@ -244,7 +244,7 @@ function initLibrary() {
             ['', translate('Все типы')],
             ...groups
               .map(([n], j) => [j, n])
-              .filter(([j]) => !atlasState.veil || ![4, 10, 11, 13].includes(j)),
+              .filter(([j]) => !atlasState.veil || ![4, 10, 11, 13, 15].includes(j)),
           ],
     );
     options(

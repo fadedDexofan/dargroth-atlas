@@ -168,17 +168,27 @@ def test_site(page: Page, url: str, server: ProjectServer) -> str:
     page.click('#close')
     page.click('#directory')
     page.select_option('#which', '')
-    expect(page.locator('#libRows article')).to_have_count(2788)
-    page.fill('#term', 'сундук')
+    expect(page.locator('#libRows article')).to_have_count(3539)
+    page.fill('#term', '181008')
     page.locator('#libRows button').first.click()
     expect(page.locator('#guide')).to_have_attribute('aria-expanded','false')
+    expect(page.locator('#info')).to_contain_text('Сундук')
+    page.click('#info .objectsBar button:last-child')
+    expect(page.locator('#object3')).to_have_text('Сундук')
+    page.click('#top3')
+    expect(page.locator('#top3')).to_have_attribute('aria-pressed','true')
+    page.click('#locate3')
+    assert '#181008' in page.locator('#info details').text_content()
+    page.click('#close')
     for tier in range(4):
         page.select_option('#tier', index=tier)
         page.click('#reliefBtn')
         page.click('#plus3')
         expect(page.locator('#terrain')).to_be_visible()
+        page.click('#settings3')
         page.uncheck('#points3')
         page.uncheck('#walls3')
+        page.click('#closeSettings3')
         page.wait_for_function('''() => {
           const c=document.querySelector('#terrain');
           return c.width>300 && c.getContext('2d').getImageData(0,0,c.width,c.height).data.some(v=>v);
@@ -187,17 +197,19 @@ def test_site(page: Page, url: str, server: ProjectServer) -> str:
           await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
           const {width:w,height:h}=c, box=c.getBoundingClientRect();
           const pixels=c.getContext('2d').getImageData(0,0,w,h).data;
-          for(let y=20;y<h-50;y+=3)for(let x=30;x<w-30;x+=3){
+          for(let y=Math.ceil(90*h/c.clientHeight);y<h-60;y+=3)for(let x=60;x<w-95;x+=3){
             const i=4*(y*w+x)+3;
-            if(pixels[i] && pixels[i+12] && pixels[i-12] && pixels[i-12*w] && pixels[i+12*w])
+            if(pixels[i-3]>150 && pixels[i]===255 && pixels[i+12] && pixels[i-12] && pixels[i-12*w] && pixels[i+12*w])
               return [box.left+1+x*c.clientWidth/w,box.top+1+y*c.clientHeight/h];
           }
         }''')
         assert xy, tier
         page.mouse.click(*xy)
         expect(page.locator('#read3')).to_contain_text('Y ')
+        page.click('#settings3')
         page.check('#walls3')
         page.check('#points3')
+        page.click('#closeSettings3')
         page.click('#locate3')
         expect(page.locator('#relief')).not_to_be_visible()
         assert page.locator('#tier').evaluate('el => el.selectedIndex') == tier

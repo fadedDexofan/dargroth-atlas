@@ -7,12 +7,13 @@ async function load(name) {
   if (!r.ok) throw Error(name + ' · HTTP ' + r.status);
   return r.json();
 }
-const [places, heroes, collections, equipment, ...geometry] = await Promise.all(
+const [places, heroes, collections, equipment, interiors, ...geometry] = await Promise.all(
   [
     'places',
     'heroes',
     'collections',
     'items',
+    'interiors',
     'geometry-1',
     'geometry-2',
     'geometry-3',
@@ -50,13 +51,29 @@ export const plans = geometry.map((t) => t.plans);
 export const outlines = geometry.map((t) => t.outlines);
 export const terrainMask = geometry.map((t) => t.terrainMask);
 
-export { equipment };
+export { equipment, interiors };
+groups.push(['Предметы сцены', '#a4e1ef', '◇']);
+for (const [i, layer] of interiors.entries()) {
+  for (const row of poi[i]) {
+    if (row[0] !== 7) continue;
+    if (/JewelryBox/.test(row[8])) row[4] = 'Шкатулка';
+    else if (/Safe/.test(row[8])) row[4] = 'Сейф';
+    else if (
+      /Cupboard|Shelves.*_container|container_(Short|Full|TwoDoors|OneSection|SmallDoor)/.test(
+        row[8],
+      )
+    )
+      row[4] = 'Шкаф';
+    else if (/Chest.*Broken/.test(row[8])) row[4] = 'Повреждённый сундук';
+  }
+  poi[i].push(...layer.items);
+}
 
 if (english) {
   const convert = (row, indices) => {
     for (const i of indices) row[i] = translate(row[i]);
   };
-  const symbols = ['◆', 'B', 'W', 'E', '?', 'P', 'M', '▪', '!', '×', '★', 'K', 'D', 'A', 'T'];
+  const symbols = ['◆', 'B', 'W', 'E', '?', 'P', 'M', '▪', '!', '×', '★', 'K', 'D', 'A', 'T', '◇'];
   groups.forEach((group, i) => {
     convert(group, [0]);
     group[2] = symbols[i] ?? group[2];

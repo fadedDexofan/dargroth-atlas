@@ -33,6 +33,7 @@ const atlasState = {
   oldTier: -1,
   done: {},
   spots: [],
+  bins: [],
   beacon: null,
 };
 const $ = (id) => document.getElementById(id),
@@ -69,4 +70,6 @@ export {
   cycle,
 };
 // GitHub Pages projects on one account share a localStorage origin.
-export const prefix = !standalone ? '' : 'dargroth:' + new URL('../', import.meta.url).pathname + ':';
+export const prefix = !standalone
+  ? ''
+  : 'dargroth:' + new URL('../', import.meta.url).pathname + ':';

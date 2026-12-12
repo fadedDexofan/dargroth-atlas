@@ -1,8 +1,14 @@
-# Dargroth Atlas 0.8.0
+# Dargroth Atlas 0.9.0
 
-[Открыть атлас](https://fadeddexofan.github.io/dargroth-atlas/) · [Open in English](https://fadeddexofan.github.io/dargroth-atlas/?lang=en) · [Инструкция](GUIDE.md)
+[Руководство игрока](GUIDE.md) · [Расчёты](MECHANICS.md) · [Установка Live](companion/INSTALL.md)
+
+Репозиторий временно закрыт, GitHub Pages отключён. Распакуй архив и запусти из корня проекта команду `python3 start.py`. Атлас откроется в браузере на [127.0.0.1:8080](http://127.0.0.1:8080/). Для остановки нажми Ctrl+C. Зависимости устанавливать не нужно.
+
+Браузер хранит прогресс отдельно для каждого адреса и порта. Для переноса между адресами используй резервную копию. Ссылка на локальный план требует работающего атласа на том же адресе у получателя. Для обмена удобнее файл плана JSON.
 
 Неофициальный атлас Spark in the Dark 0.4. Работает в браузере. Игрок может собрать билд, поделиться маршрутом и вести коллекции без запуска игры. Опциональный мод показывает состояние героя через локальный HTTP-сервер.
+
+В 0.9.0 на всех ярусах появились 2 407 моделей обстановки. При приближении видны 751 предмет и 672 контейнера из активных участков сцен без явных признаков случайного размещения. По метке можно перейти в 3D, рассмотреть комнату сверху или под углом и вернуться к тому же объекту. Доступность в конкретном забеге и содержимое контейнеров нужно проверять в игре.
 
 В 0.8.0 на четырёх ярусах добавлены срезы стен, поверхности пола, лестницы и рельеф с высотами отдельных вершин. В 3D выбери точку и нажми «На карте». В коллекции 23 записки связаны с местами на карте. Исправлено повторное нажатие после касания маркера в WebKit.
 
@@ -14,9 +20,11 @@
 
 ## English quick start
 
-Open **Runs** for separate playthroughs of one class. **Guide → Item list** combines selected armor, target grimoires and saved items. **Route → Walkthrough** opens the current story step. Use the EN button or append `?lang=en` to the published URL. Select a class, set trait and skill goals, and save named builds for comparison. Share a plan by link. Keep the local backup private, as it can include personal notes and movement history. The site works without the game once cached. Live mode is experimental and runs on the same computer as the game. It has been tested with a simulator only.
+Run `python3 start.py` from the project directory. [Open in English](http://127.0.0.1:8080/?lang=en). Zoom into rooms for placed items, container markers and furniture. Tap a marker to inspect it in 3D. Contents and availability can vary by run.
 
-## Развернуть на GitHub Pages
+Open **Runs** for separate playthroughs of one class. **Guide → Item list** combines selected armor, target grimoires and saved items. **Route → Walkthrough** opens the current story step. Use the EN button or append `?lang=en` to the local URL. Select a class, set trait and skill goals, and save named builds for comparison. Share a plan by link. Keep the local backup private, as it can include personal notes and movement history. The site works without the game once cached. Live mode is experimental and runs on the same computer as the game. It has been tested with a simulator only.
+
+## Для будущей публикации на GitHub Pages
 
 1. Помести содержимое проекта в корень репозитория. В ветке main должен быть файл `docs/index.html`. Сохрани файл `docs/.nojekyll`.
 2. Открой Settings → Pages. Выбери Deploy from a branch → main → /docs → Save.

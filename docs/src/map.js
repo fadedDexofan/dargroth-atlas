@@ -1,7 +1,8 @@
 import { translate } from './language.js';
 import { atlasState, $, g, enabled, c } from './ui.js';
-import { bounds, data, outlines, plans, surveys } from './catalog.js';
-import { sync, visible, dots, spotlight } from './markers.js';
+import { bounds, data, outlines, plans, surveys, interiors } from './catalog.js';
+import { paintInteriors } from './interiors.js';
+import { sync, dots, spotlight } from './markers.js';
 import { behind, avatar } from './live.js';
 import { numbers } from './route.js';
 
@@ -191,10 +192,17 @@ function floorplan() {
   g.lineCap = 'square';
   if (section) {
     g.lineJoin = 'round';
+    if (atlasState.zoom >= 4) {
+      g.save();
+      g.translate(0.28, 0.35);
+      pen(section, '#372c2052', 0.45);
+      g.restore();
+    }
     pen(section, '#f7e8bd', 0.18);
-    g.fillStyle = ink;
+    g.fillStyle = atlasState.zoom < 5 ? ink : '#243336';
     g.fill(section, 'evenodd');
-    pen(section, '#18272c', Math.max(0.06, 0.78 / atlasState.zoom));
+    pen(section, '#18272c', Math.max(0.08, 0.78 / atlasState.zoom));
+    if (atlasState.zoom > 9) pen(section, '#677672', 0.036);
   }
   for (let p of [jamb]) {
     pen(p, '#fff3ce', 0.98);
@@ -263,7 +271,7 @@ function printNames() {
   g.textBaseline = 'middle';
   let taken = [
     ...atlasState.spots,
-    ...visible().map((o) => project(o[1], o[2])),
+    ...atlasState.bins.map((o) => [o.u, o.v]),
     ...atlasState.notes.filter((v) => v[0] === atlasState.tier).map((v) => project(v[1], v[2])),
   ].map(([X, Y]) => [X, Y, 15, 15]);
   let count = 0;
@@ -377,6 +385,19 @@ function paint() {
   g.lineJoin = 'round';
   g.lineWidth = 0.72 / atlasState.zoom;
   floorplan();
+  if (planMode && $('furniture').checked && !atlasState.veil) {
+    paintInteriors(
+      g,
+      interiors[atlasState.tier].props,
+      atlasState.zoom,
+      $('heightFilter').selectedIndex,
+      (u, v, size) => {
+        const [x, y] = project(u, v),
+          r = size * atlasState.zoom;
+        return x > -r && y > -r && x < w + r && y < h + r;
+      },
+    );
+  }
   g.restore();
   behind();
   numbers();

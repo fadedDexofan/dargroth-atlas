@@ -14,8 +14,10 @@ $('closeRoute').onclick = () => $('guide').click();
 document.addEventListener('keydown', (e) => {
   if (document.querySelector('dialog[open]') || e.ctrlKey || e.altKey || e.metaKey) return;
   if (e.key === 'Escape') {
-    if (!info.hidden) info.hidden = true;
-    else if (!document.querySelector('aside').classList.contains('hide')) $('show').click();
+    if (!info.hidden) {
+      info.hidden = true;
+      draw();
+    } else if (!document.querySelector('aside').classList.contains('hide')) $('show').click();
     else if ($('route').classList.contains('mobile')) $('guide').click();
     else if (atlasState.pin) $('marker').click();
   }

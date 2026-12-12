@@ -2,6 +2,7 @@ import { translate } from './language.js';
 import { panel, $, info, enabled, atlasState, cycle, g, dist, rr } from './ui.js';
 import { draw, build, focus, project } from './map.js';
 import { routeUI } from './route.js';
+import { layoutPoints, paintPoints } from './interiors.js';
 import { groups, poi } from './catalog.js';
 
 panel.classList.add('hide');
@@ -13,16 +14,23 @@ $('show').onclick = () => {
 };
 $('clear').onclick = () => {
   enabled.clear();
+  $('autoLoot').checked = false;
   sync();
   draw();
 };
+$('furniture').onchange = draw;
+$('autoLoot').onchange = () => {
+  info.hidden = true;
+  draw();
+};
 function sync() {
+  $('autoLoot').disabled = $('furniture').disabled = !!atlasState.veil;
   routeUI();
 
   info.hidden = true;
   $('groups').replaceChildren();
   groups.forEach(([name, color, symbol], j) => {
-    if (atlasState.veil && [4, 10, 11, 13].includes(j)) return;
+    if (atlasState.veil && [4, 10, 11, 13, 15].includes(j)) return;
     let count = poi[atlasState.tier].filter((o) => o[0] === j).length;
     let el = document.createElement('label');
     el.innerHTML =
@@ -58,89 +66,113 @@ function sync() {
       atlasState.zoom = Math.max(atlasState.zoom, 14);
       focus(pt[1], pt[2]);
       atlasState.pressPoint = [atlasState.width / 2, atlasState.height / 2];
-      pick();
+      pick(pt[9]);
       atlasState.pressPoint = null;
     };
     $('groups').append(el);
   });
 }
-function visible() {
+function visible(zoom = atlasState.zoom, tier = atlasState.tier, auto = $('autoLoot').checked) {
+  const detail = zoom >= 6 && auto && !atlasState.veil;
   let F = $('heightFilter').selectedIndex;
-  return poi[atlasState.tier]
+  return poi[tier]
     .filter(
-      ([j, u, v, Y]) =>
-        !(atlasState.veil && [4, 10, 11, 13].includes(j)) &&
-        enabled.has(j) &&
+      ([j, u, v, Y, , chance, active]) =>
+        !(atlasState.veil && [4, 10, 11, 13, 15].includes(j)) &&
+        (enabled.has(j) || (detail && (j === 7 || j === 15) && active && !chance)) &&
         (!F || F === (Y < -1.6 ? 2 : Y > 1.6 ? 3 : 1)),
     )
     .sort((a, b) => b[0] - a[0]);
 }
 function dots() {
-  g.save();
-  g.textAlign = 'center';
-  g.textBaseline = 'middle';
-  for (let [j, u, v, Y, l, r] of visible()) {
-    let [X, H] = project(u, v);
-    if (X < -12 || H < -12 || X > atlasState.width + 12 || H > atlasState.height + 12) continue;
-    if (atlasState.spots.some(([a, b]) => Math.hypot(X - a, H - b) < 24)) continue;
-    let [, color, symbol] = groups[j],
-      R = j === 7 || j === 8 || j === 6 || j === 12 ? Math.min(9, 4 + atlasState.zoom * 0.45) : 10;
-    g.beginPath();
-    g.arc(X, H, R, 0, Math.PI * 2);
-    g.lineWidth = 2;
-    g.fillStyle = '#0d171f';
-    g.fill();
-    g.strokeStyle = color;
-    g.setLineDash(r ? [3, 2] : []);
-    g.stroke();
-    g.fillStyle = color;
-    g.font = 'bold ' + Math.round(R * 1.3) + 'px system-ui';
-    g.fillText(symbol, X, H + 0.5);
-  }
-  g.restore();
+  const nav = $('plus').parentElement;
+  const left = nav.offsetLeft - 14,
+    top = nav.offsetTop - 14;
+  atlasState.bins = layoutPoints(
+    visible(),
+    project,
+    atlasState.width,
+    atlasState.height,
+    atlasState.spots,
+    atlasState.zoom,
+    (x, y) => x > left && y > top,
+  );
+  paintPoints(g, atlasState.bins, groups);
 }
-function pick() {
-  let d = (o) => dist(atlasState.pressPoint, project(o[1], o[2])),
-    hits = visible()
-      .filter((o) => d(o) < 14)
-      .sort((a, b) => d(a) - d(b));
+function pick(preferred) {
+  const distance = (o) => dist(atlasState.pressPoint, project(o[1], o[2]));
+  const bin =
+    !preferred && atlasState.bins.find((b) => dist(atlasState.pressPoint, [b.u, b.v]) < 14);
+  const hits = bin ? bin.rows.slice() : visible().filter((o) => distance(o) < 14);
+  hits.sort(
+    (a, b) => Number(b[9] === preferred) - Number(a[9] === preferred) || distance(a) - distance(b),
+  );
   info.hidden = !hits.length;
   if (!hits.length) return;
   panel.classList.add('hide');
-  info.innerHTML = '<button id="close">×</button>';
-  $('close').ariaLabel = translate('Закрыть');
-  $('close').onclick = () => (info.hidden = true);
-  for (let [j, u, v, Y, l, r, ok, k, n, id] of hits) {
-    let el = document.createElement('section'),
-      hd = document.createElement('h3');
-    hd.textContent = l;
-    hd.style.color = groups[j][1];
-    el.append(hd);
-    for (let txt of [
-      !ok
-        ? translate('Выключено в исходной сцене')
-        : r
-          ? translate('Возможная точка')
-          : translate('Объект сцены'),
-      j === 7
-        ? translate('Содержимое зависит от забега')
-        : j === 1
-          ? translate('Безопасность сна проверяй в игре')
-          : '',
-      k + ' · ' + n,
-      'X ' + u + '   ↓ ' + v + translate('   ·   высота ') + Y + '   ·   #' + id,
-    ]) {
-      if (txt) {
-        let div = document.createElement('div');
-        div.textContent = txt;
-        el.append(div);
+  let index = 0;
+  function card() {
+    const row = hits[index];
+    const [j, u, v, h, title, possible, active, kind, name, id] = row;
+    atlasState.inspected = row;
+    info.replaceChildren();
+    function make(parent, tag, text, cls) {
+      const el = document.createElement(tag);
+      if (cls) el.className = cls;
+      el.textContent = text;
+      parent.append(el);
+      return el;
+    }
+    const close = make(info, 'button', '×');
+    close.id = 'close';
+    close.ariaLabel = translate('Закрыть');
+    close.onclick = () => {
+      info.hidden = true;
+      draw();
+    };
+    const heading = make(info, 'h3', title);
+    heading.style.color = groups[j][1];
+    const status = !active
+      ? 'Выключено в исходной сцене'
+      : possible
+        ? 'Возможная точка'
+        : 'Объект сцены';
+    make(info, 'div', translate(status) + ' · Y ' + h + translate(' м'));
+    if (j === 7) make(info, 'div', translate('Содержимое зависит от забега'));
+    if (j === 15)
+      make(info, 'div', translate('Предмет исходной сцены. В забеге может отсутствовать.'));
+    if (j === 1) make(info, 'div', translate('Безопасность сна проверяй в игре'));
+    const bar = make(info, 'div', '', 'objectsBar');
+    if (hits.length > 1) {
+      for (const delta of [-1, 1]) {
+        if (delta === 1) make(bar, 'span', index + 1 + ' / ' + hits.length);
+        const b = make(bar, 'button', delta < 0 ? '‹' : '›');
+        b.ariaLabel = translate(delta < 0 ? 'Предыдущий объект' : 'Следующий объект');
+        b.onclick = () => {
+          index = (index + delta + hits.length) % hits.length;
+          card();
+        };
       }
     }
-    info.append(el);
+    const zoom = make(bar, 'button', '+');
+    zoom.ariaLabel = zoom.title = translate('Приблизить');
+    zoom.onclick = () => {
+      atlasState.fitMode = 0;
+      atlasState.zoom = Math.min(160, Math.max(24, atlasState.zoom * 2));
+      focus(u, v, atlasState.width / 2, (atlasState.height - info.offsetHeight) / 2);
+    };
+    const open = make(bar, 'button', '3D');
+    open.ariaLabel = translate('Рельеф 3D');
+    open.onclick = () => $('reliefBtn').click();
+    const details = make(info, 'details', '');
+    make(details, 'summary', translate('Координаты и ID'));
+    make(details, 'div', 'X ' + u + ' · ↓ ' + v + ' · #' + id + ' · ' + kind + ' · ' + name);
+    info.scrollTop = 0;
+    draw();
   }
-  info.scrollTop = 0;
+  card();
   const [x, y] = atlasState.pressPoint;
-  if (x < info.offsetLeft + info.offsetWidth + 20 && y > info.offsetTop - 20) {
+  if (x < info.offsetLeft + info.offsetWidth + 20 && y > info.offsetTop - 34) {
     const [u, v] = hits[0].slice(1, 3);
     atlasState.fitMode = 0;
     if (info.offsetTop > 90) focus(u, v, atlasState.width / 2, info.offsetTop / 2);
@@ -148,8 +180,14 @@ function pick() {
   }
 }
 function spotlight() {
-  if (!atlasState.beacon || atlasState.tier !== atlasState.beacon[0]) return;
-  const [X, Y] = project(atlasState.beacon[1], atlasState.beacon[2]);
+  const coords =
+    !info.hidden && atlasState.inspected
+      ? atlasState.inspected.slice(1, 3)
+      : atlasState.beacon?.[0] === atlasState.tier
+        ? atlasState.beacon.slice(1, 3)
+        : null;
+  if (!coords) return;
+  const [X, Y] = project(...coords);
   g.save();
   g.strokeStyle = '#fff5b4';
   g.lineWidth = 2;
@@ -158,12 +196,22 @@ function spotlight() {
   g.stroke();
   g.restore();
 }
-function jumpTo(n, u, v, group) {
+function jumpTo(n, u, v, group, id) {
+  info.hidden = true;
   $('follow').checked = false;
   atlasState.tier = n;
   $('tier').selectedIndex = n;
   $('heightFilter').selectedIndex = 0;
-  if (group != null) enabled.add(group);
+  if (
+    group != null &&
+    !(
+      [7, 15].includes(group) &&
+      !atlasState.veil &&
+      $('autoLoot').checked &&
+      poi[n].some((row) => row[0] === group && row[9] === id && row[6] && !row[5])
+    )
+  )
+    enabled.add(group);
   rr.classList.add('collapsed');
   rr.classList.remove('mobile');
   panel.classList.add('hide');
@@ -175,7 +223,7 @@ function jumpTo(n, u, v, group) {
   focus(u, v);
   if (group != null) {
     atlasState.pressPoint = project(u, v);
-    pick();
+    pick(id);
   }
 }
 export { sync, visible, dots, spotlight, pick, jumpTo };

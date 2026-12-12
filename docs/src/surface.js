@@ -1,6 +1,6 @@
 // Orthographic depth buffer. The same depth serves rendering and picking,
 // including on WebViews without WebGL. Coordinates in metres: right, down, Y.
-export function terrain(data, mask, survey) {
+export function terrain(data, mask, survey, props = []) {
   const xyz = [],
     faces = [];
   function point(u, v, h) {
@@ -52,7 +52,58 @@ export function terrain(data, mask, survey) {
     for (let k = 0; k < 3; k++) faces.push(start + survey.caps[i + k] * 2);
     faces.push(3);
   }
-  return { xyz: Float32Array.from(xyz), faces: Uint32Array.from(faces), floorCount, wallStart };
+  const propStart = faces.length;
+  for (const [kind, x, z, y, w, d, h, angle] of props) {
+    const a = (angle * Math.PI) / 180,
+      cos = Math.cos(a),
+      sin = Math.sin(a);
+    // Build small, oriented solids from collider centres, extents and rotations.
+    function box(u, v, bottom, width, depth, height, material) {
+      const k = xyz.length / 3;
+      for (const level of [bottom, bottom + height]) {
+        for (const [du, dv] of [
+          [-1, -1],
+          [1, -1],
+          [1, 1],
+          [-1, 1],
+        ]) {
+          const i = u + (du * width) / 2,
+            j = v + (dv * depth) / 2;
+          point(x + i * cos - j * sin, z + i * sin + j * cos, y + level);
+        }
+      }
+      for (let i = 0; i < 4; i++) {
+        const q = k + i,
+          b = k + ((i + 1) % 4);
+        faces.push(q, b, b + 4, material + 1, q, b + 4, q + 4, material + 1);
+      }
+      faces.push(k + 4, k + 5, k + 6, material, k + 4, k + 6, k + 7, material);
+    }
+    if (kind === 'table' || kind === 'seat') {
+      const top = Math.min(h, 12);
+      box(0, 0, h - top, w, d, top, 5);
+      for (const u of [-0.38, 0.38])
+        for (const v of [-0.38, 0.38]) {
+          const base = Math.max(-95, Math.min(-y, 0));
+          box(w * u, d * v, base, 8, 8, h - top - base, 5);
+        }
+    } else if (kind === 'bed') {
+      box(0, 0, 0, w, d, h, 9);
+      box(0, -0.32 * d, h, 0.76 * w, d * 0.24, 6, 11);
+    } else if (kind === 'chest' || kind === 'safe' || kind === 'jewel') {
+      box(0, 0, 0, w, d, h, 7);
+      for (const t of [-0.3, 0.3]) box(0, d * t, h, w + 1, d * 0.085, 3, 13);
+    } else {
+      box(0, 0, 0, w, d, h, kind === 'statue' ? 15 : 5);
+    }
+  }
+  return {
+    xyz: Float32Array.from(xyz),
+    faces: Uint32Array.from(faces),
+    floorCount,
+    wallStart,
+    propStart,
+  };
 }
 
 function tint(r, g, b, f = 1) {
@@ -67,8 +118,36 @@ const ramp = Array.from({ length: 4001 }, (_, i) => {
   return tint(232, 216, 179, 1 + h * 0.052);
 });
 
-export function raster(ctx, model, view, cut, walls) {
-  const { xyz, faces, wallStart } = model;
+const materials = [
+  0,
+  tint(215, 153, 88),
+  tint(50, 76, 82),
+  tint(129, 159, 158),
+  tint(201, 182, 147),
+  tint(167, 119, 76),
+  tint(100, 66, 44),
+  tint(197, 108, 47),
+  tint(117, 61, 35),
+  tint(99, 143, 139),
+  tint(64, 92, 91),
+  tint(235, 224, 198),
+  tint(181, 164, 139),
+  tint(255, 207, 121),
+  tint(146, 96, 55),
+  tint(144, 151, 144),
+  tint(83, 92, 89),
+];
+function shade(rgb, f) {
+  return (
+    ((rgb & 255) * f) |
+    0 |
+    ((((rgb >> 8) & 255) * f) << 8) |
+    ((((rgb >> 16) & 255) * f) << 16) |
+    0xff000000
+  );
+}
+export function raster(ctx, model, view, cut, walls, furniture = true) {
+  const { xyz, faces, wallStart, propStart } = model;
   const { width: w, height: h } = ctx.canvas;
   const { X, Y, cos, sin, tilt, rise, stretch, scale, ox, oy } = view;
   const pixels = ctx.createImageData(w, h),
@@ -84,7 +163,12 @@ export function raster(ctx, model, view, cut, walls) {
     screen[i + 1] = Y + scale * (t * tilt - height * rise);
     screen[i + 2] = t * rise + height * tilt;
   }
-  for (let i = 0; i < (walls ? faces.length : wallStart); i += 4) {
+  const end = furniture ? faces.length : propStart;
+  for (let i = 0; i < end; i += 4) {
+    if (!walls && i >= wallStart && i < propStart) {
+      i = propStart - 4;
+      continue;
+    }
     const a = 3 * faces[i],
       b = 3 * faces[i + 1],
       c = 3 * faces[i + 2],
@@ -113,14 +197,13 @@ export function raster(ctx, model, view, cut, walls) {
     const za = screen[a + 2],
       zb = screen[b + 2] - za,
       zc = screen[c + 2] - za;
-    const solid =
-      kind === 4
-        ? tint(211, 193, 154)
-        : kind === 3
-          ? tint(116, 151, 152)
-          : kind === 2
-            ? tint(47, 77, 85, 1 + 0.23 * Math.abs((bx - ax) / (Math.hypot(bx - ax, by - ay) || 1)))
-            : tint(209, 141, 77);
+    const side = kind === 2 || (kind >= 6 && kind % 2 === 0);
+    const light = side
+      ? 0.68 + 0.32 * Math.abs((bx - ax) / (Math.hypot(bx - ax, by - ay) || 1))
+      : 1;
+    const solid = side ? shade(materials[kind], light) : materials[kind];
+    const slant =
+      kind === 0 ? Math.max(0.72, 1 - 0.24 * Math.abs(ux * (hb - ha) + vx * (hc - ha)) * scale) : 1;
     for (let y = top; y <= bottom; y++) {
       let u = ux * (left - ax) + uy * (y - ay),
         v = vx * (left - ax) + vy * (y - ay);
@@ -132,23 +215,48 @@ export function raster(ctx, model, view, cut, walls) {
           z = za + u * zb + v * zc;
         if (z < depth[j]) continue;
         depth[j] = z;
-        color[j] = kind
+        let pixel = kind
           ? solid
           : ramp[Math.min(4000, Math.max(0, Math.round(2000 + height * 100)))];
+        // Map-space stone joints stay aligned when the view rotates or pans.
+        if (scale > 7 && (kind === 0 || kind === 4 || kind === 3)) {
+          const U = (x - X) / scale,
+            V = ((y - Y) / scale) * tilt + z * rise;
+          const sx = ox + U * cos + V * sin,
+            sy = oy - U * sin + V * cos;
+          const block = kind === 3 ? 1 : 2;
+          const tx = sx / block,
+            ty = sy / block;
+          const edge =
+            Math.min(Math.abs(tx - Math.round(tx)), Math.abs(ty - Math.round(ty))) * block * scale;
+          const noise = (Math.imul(Math.floor(tx), 3457) ^ Math.imul(Math.floor(ty), 7717)) & 7;
+          pixel = shade(pixel, slant * (edge < 0.65 ? 0.85 : 1 - 0.005 * noise));
+        }
+        color[j] = pixel;
       }
     }
   }
-  // A fine edge at depth breaks, never at internal triangle boundaries.
-  if (scale > 4) {
-    const delta = 0.16 * stretch + 1 / (scale * tilt);
-    for (let i = w; i < depth.length; i++) {
-      const d = depth[i];
-      if (
-        d !== -Infinity &&
-        (Math.abs(d - depth[i - w]) > delta || Math.abs(d - depth[i - 1]) > delta)
-      )
-        color[i] = ((color[i] >>> 1) & 0x7f7f7f) + 0xff101a1c;
-    }
+  // Compare reconstructed heights, not screen depth. This keeps a flat floor
+  // smooth across triangle seams and adds contact shadows next to higher objects.
+  if (scale > 3) {
+    const radius = Math.min(28, Math.max(2, Math.round(scale * 0.72)));
+    const taps = [1, Math.ceil(radius * 0.35), radius];
+    for (let y = 0; y < h; y++)
+      for (let x = 0; x < w; x++) {
+        const i = y * w + x,
+          d = depth[i];
+        if (!Number.isFinite(d)) continue;
+        let shadeFactor = 1;
+        for (const r of taps) {
+          const delta = stretch * 0.1 + (r / scale) * 0.34;
+          if (x >= r && (depth[i - r] - d) * tilt > delta) shadeFactor -= 0.075;
+          if (y >= r && (depth[i - r * w] - d) * tilt + (r / scale) * rise > delta)
+            shadeFactor -= 0.09;
+        }
+        if (x && y && (depth[i - w] === -Infinity || depth[i - 1] === -Infinity))
+          shadeFactor *= 0.8;
+        if (shadeFactor < 1) color[i] = shade(color[i], shadeFactor);
+      }
   }
   ctx.putImageData(pixels, 0, 0);
   return (x, y) => {

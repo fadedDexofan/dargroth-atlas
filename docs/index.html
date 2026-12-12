@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Даргрот • Атлас 0.8.0</title>
+    <title>Даргрот • Атлас 0.9.0</title>
     <link rel="stylesheet" href="./styles/atlas.css" />
     <link rel="stylesheet" href="./styles/tracker.css" />
     <link rel="stylesheet" href="./styles/library.css" />
@@ -21,7 +21,7 @@
           <path d="M20 1 37 22 20 43 3 22zM4 13l16 9 16-9M4 31l16-9 16 9" />
           <path d="M20 6 25 22 20 38 15 22z" fill="currentColor" />
         </svg>
-        <div>ДАРГРОТ<small>ATLAS　/　0.7</small></div>
+        <div>ДАРГРОТ<small>ATLAS　/　0.9</small></div>
       </div>
       <div id="destinations">
         <button id="guide" title="Маршрут" aria-label="Маршрут">
@@ -61,7 +61,8 @@
           <option value="Hunter">Охотник</option>
           <option value="Thief">Вор</option></select
         ><button id="runButton" title="Забеги" aria-label="Забеги">
-          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 21V4l8-2 8 3v15l-8-3zM12 2v15" /></svg
+          <svg aria-hidden="true" viewBox="0 0 24 24">
+            <path d="M4 21V4l8-2 8 3v15l-8-3zM12 2v15" /></svg
           ><span>Забеги</span>
         </button>
       </div>
@@ -128,7 +129,9 @@
           <div id="hint" role="status"></div>
           <nav>
             <button id="plus" title="Приблизить" aria-label="Приблизить">
-              <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 12h14M12 5v14" /></svg></button
+              <svg aria-hidden="true" viewBox="0 0 24 24">
+                <path d="M5 12h14M12 5v14" />
+              </svg></button
             ><button id="minus" title="Отдалить" aria-label="Отдалить">
               <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 12h14" /></svg></button
             ><button id="all" title="Весь ярус" aria-label="Весь ярус">
@@ -140,7 +143,9 @@
                 <path d="M19 8a8 8 0 1 0 1 7M20 3v6h-6" />
               </svg></button
             ><button id="center" title="Сбросить поворот" aria-label="Сбросить поворот">
-              <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 2 4 21l8-5 8 5zM12 2v14" /></svg>
+              <svg aria-hidden="true" viewBox="0 0 24 24">
+                <path d="M12 2 4 21l8-5 8 5zM12 2v14" />
+              </svg>
             </button>
           </nav>
           <div id="scale"></div>
@@ -183,9 +188,19 @@
           <div class="line">
             <button id="clear">Скрыть все</button><button id="png">Скачать PNG</button>
           </div>
+          <div class="sceneOptions">
+            <label><input id="furniture" type="checkbox" checked /> Обстановка</label>
+            <label><input id="autoLoot" type="checkbox" checked /> Предметы при приближении</label>
+            <small
+              >На крупном плане видны предметы и контейнеры из активных частей сцены. Состав забега
+              может отличаться.</small
+            >
+          </div>
           <div id="groups"></div>
           <div class="help">
-            Медные линии обозначают проёмы, ступени показаны при приближении. Стены и опоры взяты из среза на высоте 1,1 м. Пунктиром отмечены возможные объекты. Выключи «Цели», чтобы увидеть метки под номерами.
+            Медные линии обозначают проёмы, ступени показаны при приближении. Стены и опоры взяты из
+            среза на высоте 1,1 м. Пунктиром отмечены возможные объекты. Цифра с точкой объединяет
+            близкие объекты.
           </div>
           <small id="meta"></small>
         </aside>
@@ -211,26 +226,94 @@
       <small id="libHint"></small>
     </dialog>
     <dialog id="relief" class="library" aria-labelledby="reliefTitle">
-      <div class="tools"><b id="reliefTitle"></b><button id="reliefClose">Закрыть</button></div>
-      <div class="tools">
-        <label
-          >Высота ×<output id="stretchOut">2</output>
-          <input type="range" min="1" max="6" step=".5" value="2" id="stretch" /></label
-        ><label
-          >Срез Y ≤ <output id="cutOut">10</output> м
-          <input type="range" min="-16" max="10" step=".5" value="10" id="cut" /></label
-        ><label><input type="checkbox" checked id="walls3" /> Стены</label>
-        <label><input type="checkbox" checked id="points3" /> Метки</label>
-        <button id="home3">Обзор</button><button id="minus3">−</button><button id="plus3">+</button>
+      <div class="sceneTop">
+        <div class="sceneHead"><small id="reliefTitle"></small><b id="sceneName"></b></div>
+        <button id="goal3" aria-label="Текущая цель" title="Текущая цель">
+          <svg aria-hidden="true" viewBox="0 0 24 24">
+            <path d="M12 2v5M12 17v5M2 12h5M17 12h5M20 12a8 8 0 1 1-16 0 8 8 0 1 1 16 0" /></svg
+          ><span>К цели</span>
+        </button>
+        <button id="settings3" aria-label="Настройки рельефа" title="Настройки рельефа">
+          <svg aria-hidden="true" viewBox="0 0 24 24">
+            <path
+              d="M3 6h8m4 0h6M3 18h3m4 0h11M3 12h12m4 0h2M11 4h4v4h-4zM6 16h4v4H6zM15 10h4v4h-4z"
+            /></svg
+          ><span>Вид</span>
+        </button>
+        <button id="reliefClose" aria-label="Закрыть" title="Закрыть">
+          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 5l14 14M19 5 5 19" /></svg>
+        </button>
       </div>
-      <canvas id="terrain"></canvas>
-      <div class="tools readout"><output id="read3"></output><button id="locate3">На карте</button></div>
-      <small
-        >Тяни для вращения, двумя пальцами меняй масштаб и положение. Мышью — колесо и Shift с перетаскиванием.</small
-      >
-      <small
-        >Бирюзовый ниже −1,6 м · Песочный основной · Янтарный выше 1,6 м. Стены показаны до среза 1,1 м.</small
-      >
+      <div id="sceneFrame">
+        <canvas id="terrain" tabindex="0" aria-label="Рельеф 3D"></canvas>
+        <div class="scenePreset">
+          <button id="iso3" aria-pressed="true">Объём</button>
+          <button id="top3" aria-pressed="false">Сверху</button>
+        </div>
+        <div class="sceneRail">
+          <button id="north3" aria-label="Сбросить поворот" title="Сбросить поворот">
+            <svg aria-hidden="true" viewBox="0 0 24 24">
+              <path d="M12 2 4 21l8-5 8 5zM12 2v14" />
+            </svg>
+          </button>
+          <button id="move3" aria-label="Перемещение" title="Перемещение">
+            <svg aria-hidden="true" viewBox="0 0 24 24">
+              <path d="M12 2v20M2 12h20M8 6l4-4 4 4M8 18l4 4 4-4M6 8l-4 4 4 4M18 8l4 4-4 4" />
+            </svg>
+          </button>
+          <button id="plus3" aria-label="Приблизить" title="Приблизить">
+            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 12h14M12 5v14" /></svg>
+          </button>
+          <button id="minus3" aria-label="Отдалить" title="Отдалить">
+            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 12h14" /></svg>
+          </button>
+          <button id="home3" aria-label="Весь ярус" title="Весь ярус">
+            <svg aria-hidden="true" viewBox="0 0 24 24">
+              <path d="M9 4H4v5m11-5h5v5M4 15v5h5m6 0h5v-5" />
+            </svg>
+          </button>
+        </div>
+        <div id="scenePanel" hidden>
+          <div class="line">
+            <b>Настройки рельефа</b
+            ><button id="closeSettings3" aria-label="Закрыть" title="Закрыть">
+              <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 5l14 14M19 5 5 19" /></svg>
+            </button>
+          </div>
+          <label
+            >Высота ×<output id="stretchOut">1.5</output
+            ><input type="range" min="1" max="5" step=".5" value="1.5" id="stretch"
+          /></label>
+          <label
+            >Срез Y ≤ <output id="cutOut">10</output> м<input
+              type="range"
+              min="-16"
+              max="10"
+              step=".5"
+              value="10"
+              id="cut"
+          /></label>
+          <label><input type="checkbox" checked id="walls3" /> Стены</label>
+          <label><input type="checkbox" checked id="decor3" /> Обстановка</label>
+          <label><input type="checkbox" checked id="points3" /> Метки</label>
+          <label><input type="checkbox" checked id="loot3" /> Предметы и контейнеры</label>
+          <small
+            >Бирюзовый ниже −1,6 м · Песочный основной · Янтарный выше 1,6 м. Стены показаны до
+            среза 1,1 м.</small
+          >
+          <small
+            >Тяни для вращения, двумя пальцами меняй масштаб и положение. Мышью — колесо и Shift с
+            перетаскиванием.</small
+          >
+        </div>
+        <div id="scale3"></div>
+        <span id="pitch3"></span>
+      </div>
+      <div class="readout">
+        <div><strong id="object3"></strong><output id="read3"></output></div>
+        <button id="more3" hidden></button>
+        <button id="locate3" class="primary">На карте</button>
+      </div>
     </dialog>
     <dialog id="tracker" aria-labelledby="trackerTitle">
       <div class="row"><b id="trackerTitle"></b><button id="closeTracker">Закрыть</button></div>
@@ -266,8 +349,8 @@
         <button id="closeShare">Закрыть</button>
       </div>
       <p>
-        В ссылку входят класс, цели, маршрут, закрепления, параметры расчёта и список вещей. Название
-        забега, отметки и счётчики остаются у тебя.
+        В ссылку входят класс, цели, маршрут, закрепления, параметры расчёта и список вещей.
+        Название забега, отметки и счётчики остаются у тебя.
       </p>
       <input type="text" readonly id="shareUrl" aria-label="Ссылка на план" />
       <p id="shareInfo" role="status"></p>
@@ -281,7 +364,7 @@
       <input type="file" hidden accept=".json" id="planFile" />
     </dialog>
     <dialog class="library" id="lab">
-      <div class="tools"><b>Даргрот · 0.8.0</b><button id="labClose">Закрыть</button></div>
+      <div class="tools"><b>Даргрот · 0.9.0</b><button id="labClose">Закрыть</button></div>
       <div id="labTabs"></div>
       <div id="labBody"></div>
     </dialog>

@@ -5,7 +5,10 @@ import { terrain, raster } from '../docs/src/surface.js';
 
 const read = (name) =>
   JSON.parse(readFileSync(new URL('../docs/data/v0.4/' + name + '.json', import.meta.url)));
+import { layoutPoints } from '../docs/src/interiors.js';
+
 const places = read('places');
+const interiors = read('interiors');
 const archive = new Set(read('collections').archiveRows.map(([key]) => key));
 
 for (let n = 1; n <= 4; n++) {
@@ -28,9 +31,23 @@ for (let n = 1; n <= 4; n++) {
     for (const row of places.poi[n - 1].filter((r) => r[7] === 'Note')) {
       assert.ok(archive.has(survey.notes[row[9]]));
     }
-    const { xyz, faces } = terrain(geo.data, geo.terrainMask, survey);
+    const { props, items } = interiors[n - 1];
+    const existing = new Set(places.poi[n - 1].map((row) => row[9]));
+    assert.ok(items.length > 0 && props.length > 0);
+    for (const row of items) {
+      assert.equal(row[0], 15);
+      assert.deepEqual(row.slice(5, 7), [0, 1]);
+      assert.ok(row.slice(1, 4).every(Number.isFinite));
+      assert.ok(!existing.has(row[9]));
+      existing.add(row[9]);
+    }
+    assert.ok(props.every((row) => row.length === 9 && row.slice(4, 7).every((x) => x > 0)));
+    const { xyz, faces, propStart } = terrain(geo.data, geo.terrainMask, survey, props);
+    assert.ok(faces.length > propStart);
     assert.ok(xyz.every(Number.isFinite));
-    assert.ok(faces.every((x, i) => (i % 4 === 3 ? x <= 4 : x < xyz.length / 3)));
+    assert.ok(
+      faces.every((x, i) => (i % 4 === 3 ? x <= (i < propStart ? 4 : 16) : x < xyz.length / 3)),
+    );
   });
 }
 
@@ -66,4 +83,26 @@ test('surface picking interpolates slopes, resolves overlapping floors and clips
   assert.equal(pick(70, 70), null);
   assert.equal(pick(90, 0), null);
   assert.equal(raster(ctx, model, view, -3, false)(10, 10), null);
+});
+
+test('nearby markers remain selectable and leave room for the route and controls', () => {
+  const rows = [
+    [7, 60, 60],
+    [15, 61, 61],
+    [7, 150, 68],
+    [7, 180, 178],
+  ];
+  const project = (x, y) => [x, y];
+  const blocked = (x, y) => x > 160 && y > 140;
+  const bins = layoutPoints(rows, project, 220, 220, [[60, 31]], 18, blocked);
+  assert.equal(bins.length, 3);
+  assert.deepEqual(
+    bins.flatMap((b) => b.rows),
+    rows,
+  );
+  for (const { u, v, x, y } of bins) {
+    assert.ok(Math.hypot(u - 60, v - 31) >= 30);
+    assert.ok(!blocked(u, v));
+    assert.ok(Math.hypot(u - x, v - y) > 12);
+  }
 });

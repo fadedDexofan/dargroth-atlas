@@ -1,42 +1,45 @@
 import { translate } from './language.js';
-import { $, atlasState } from './ui.js';
-import { terrainMask, data, surveys, routes, groups } from './catalog.js';
+import { $, atlasState, info, key } from './ui.js';
+import { terrainMask, data, surveys, routes, groups, interiors } from './catalog.js';
 import { jumpTo, visible } from './markers.js';
+import { world } from './map.js';
+import { go as goStep } from './route.js';
+import { finished } from './storage.js';
 import { terrain, raster } from './surface.js';
+import { layoutPoints, paintPoints } from './interiors.js';
 
 function initRelief() {
   const d = $('relief'),
     canvas = $('terrain'),
     ctx = canvas.getContext('2d');
-  let yaw,
-    pitch,
-    scale,
-    ox,
-    oy,
-    dx,
-    dy,
-    model,
-    pick,
-    ratio,
-    selection,
-    layer,
-    raf = 0,
-    targets = [];
+  const surface = document.createElement('canvas'),
+    solid = surface.getContext('2d');
   const pointers = new Map();
-  function schedule() {
+  let layer, model, ox, oy, scale, yaw, pitch, ratio, pick, targets, selection, routeY, start;
+  let raf = 0,
+    viewKey = '',
+    move = false,
+    settle,
+    interacting = false;
+  function schedule(active = false) {
+    if (active === true) {
+      interacting = true;
+      clearTimeout(settle);
+      settle = setTimeout(() => {
+        interacting = false;
+        schedule();
+      }, 130);
+    }
     if (!raf)
       raf = requestAnimationFrame(() => {
         raf = 0;
-        if (d.open) render();
+        if (d.open && model) render();
       });
   }
   function render() {
-    const W = canvas.clientWidth,
-      H = canvas.clientHeight;
-    if (!W || !H) return;
-    ratio = Math.min(2, devicePixelRatio, Math.sqrt(1800000 / (W * H)));
-    canvas.width = W * ratio;
-    canvas.height = H * ratio;
+    const w = canvas.clientWidth,
+      h = canvas.clientHeight;
+    if (!w || !h) return;
     const cut = +$('cut').value,
       stretch = +$('stretch').value;
     $('cutOut').value = cut;
@@ -45,179 +48,366 @@ function initRelief() {
       sin = Math.sin(yaw),
       tilt = Math.sin(pitch),
       rise = Math.cos(pitch);
-    const X = W / 2 + dx,
-      Y = H / 2 + dy;
-    pick = raster(
-      ctx,
-      model,
-      { X: X * ratio, Y: Y * ratio, cos, sin, tilt, rise, stretch, scale: scale * ratio, ox, oy },
-      cut,
-      $('walls3').checked,
+    ratio = Math.min(
+      interacting ? 1 : Math.max(1.5, devicePixelRatio),
+      2,
+      Math.sqrt((interacting ? 620000 : 2400000) / (w * h)),
     );
-    ctx.scale(ratio, ratio);
-    const project = (u, v, h) => [
-      X + scale * ((u - ox) * cos - (v - oy) * sin),
-      Y + scale * (((u - ox) * sin + (v - oy) * cos) * tilt - h * stretch * rise),
+    const W = Math.round(w * ratio),
+      H = Math.round(h * ratio);
+    const decor = $('decor3').checked && !atlasState.veil && scale >= 3;
+    const id = [
+      W,
+      H,
+      w,
+      h,
+      ox,
+      oy,
+      pitch,
+      yaw,
+      scale,
+      cut,
+      stretch,
+      $('walls3').checked,
+      decor,
+    ].join('/');
+    if (id !== viewKey) {
+      if (surface.width !== W || surface.height !== H) {
+        surface.width = W;
+        surface.height = H;
+      }
+      pick = raster(
+        solid,
+        model,
+        { X: W / 2, Y: H / 2, cos, sin, tilt, rise, stretch, scale: scale * ratio, ox, oy },
+        cut,
+        $('walls3').checked,
+        decor,
+      );
+      viewKey = id;
+    }
+    if (canvas.width !== W || canvas.height !== H) {
+      canvas.width = W;
+      canvas.height = H;
+    }
+    ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+    ctx.clearRect(0, 0, w + 1, h + 1);
+    const project = (u, v, y = 0) => [
+      w / 2 + scale * ((u - ox) * cos - (v - oy) * sin),
+      h / 2 + scale * (((u - ox) * sin + (v - oy) * cos) * tilt - y * stretch * rise),
     ];
+    const length = [0.5, 1, 2, 5, 10, 20, 50, 100, 200].find((n) => n * scale >= 45) || 200;
+    const extent = Math.hypot(w, h) / (scale * tilt);
+    ctx.lineWidth = 1;
+    ctx.strokeStyle = '#9cc3b216';
+    ctx.beginPath();
+    const line = (a, b) => {
+      ctx.moveTo(...a);
+      ctx.lineTo(...b);
+    };
+    for (let i = -Math.ceil(extent / length); i <= Math.ceil(extent / length); i++) {
+      const x = (Math.round(ox / length) + i) * length,
+        y = (Math.round(oy / length) + i) * length;
+      line(project(x, oy - extent), project(x, oy + extent));
+      line(project(ox - extent, y), project(ox + extent, y));
+    }
+    ctx.stroke();
+    ctx.drawImage(surface, 0, 0, W / ratio, H / ratio);
+    $('scale3').textContent = length + translate(' м');
+    $('scale3').style.width = length * scale + 'px';
+    $('sceneFrame').style.setProperty('--ruler', length * scale + 'px');
+    $('pitch3').textContent = Math.round((pitch * 180) / Math.PI) + '°';
+    $('north3').firstElementChild.style.transform = 'rotate(' + yaw + 'rad)';
+    $('top3').setAttribute('aria-pressed', String(pitch === Math.PI / 2));
+    $('iso3').setAttribute('aria-pressed', String(pitch !== Math.PI / 2));
     targets = [];
-    function marker(u, v, h, text, color, title, group, force = false) {
-      if (h > cut) return;
-      const [x, y] = project(u, v, h);
-      if (
-        x < 0 ||
-        y < 0 ||
-        x > W ||
-        y > H ||
-        (!force && targets.some((p) => Math.hypot(x - p.x, y - p.y) < 24))
-      )
-        return;
-      targets.push({ x, y, u, v, h, title, group });
-      ctx.fillStyle = '#101e24';
-      ctx.strokeStyle = color;
-      ctx.lineWidth = 1.6;
+    const reserved = [];
+    const controls = [...d.querySelectorAll('.scenePreset,.sceneRail,#scale3,#pitch3')].map(
+      (el) => [
+        el.offsetLeft - 14,
+        el.offsetLeft + el.offsetWidth + 14,
+        el.offsetTop - 14,
+        el.offsetTop + el.offsetHeight + 14,
+      ],
+    );
+    const blocked = (x, y) => controls.some(([l, r, t, b]) => x >= l && x <= r && y >= t && y <= b);
+    function badge(p, active) {
+      const [x, y] = project(p.u, p.v, p.h);
+      if (p.h > cut || x < 0 || x > w || y < 0 || y > h) return;
+      let a = x,
+        b = y;
+      for (let i = 0; i < 48; i++) {
+        if (
+          a > 15 &&
+          b > 15 &&
+          a < w - 15 &&
+          b < h - 15 &&
+          !blocked(a, b) &&
+          !reserved.some(([u, v]) => Math.hypot(a - u, b - v) < 31)
+        )
+          break;
+        const r = 32 + Math.floor(i / 10) * 16;
+        a = x + Math.cos(i * 2.4) * r;
+        b = y + Math.sin(i * 2.4) * r;
+      }
+      if (blocked(a, b) || a < 14 || a > w - 14 || b < 14 || b > h - 14) return;
+      if (a !== x || b !== y) {
+        ctx.beginPath();
+        const dist = Math.hypot(x - a, y - b);
+        const span = reserved.some(([u, v]) => Math.hypot(x - u, y - v) < 15)
+          ? Math.max(0, 1 - 16 / dist)
+          : 1;
+        line([a, b], [a + (x - a) * span, b + (y - b) * span]);
+        ctx.strokeStyle = '#182329';
+        ctx.lineWidth = 3;
+        ctx.stroke();
+        ctx.strokeStyle = '#f2d299';
+        ctx.lineWidth = 1;
+        ctx.stroke();
+      }
+      ctx.fillStyle = active ? p.color : '#13292e';
+      ctx.strokeStyle = active ? '#122126' : p.color;
+      ctx.lineWidth = 2;
       ctx.beginPath();
-      ctx.arc(x, y, 11, 0, 2 * Math.PI);
+      ctx.arc(a, b, active ? 14 : 12, 0, 7);
       ctx.fill();
       ctx.stroke();
-      ctx.fillStyle = color;
+      ctx.font = 'bold 12px system-ui';
+      ctx.fillStyle = active ? '#112327' : p.color;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.font = 'bold 12px system-ui';
-      ctx.fillText(text, x, y);
+      ctx.fillText(p.text, a, b + 0.5);
+      targets.push({ x: a, y: b, items: [p] });
+      reserved.push([a, b]);
     }
     if ($('points3').checked) {
       if ($('number').checked) {
-        for (const [j, [u, v, title]] of routes[layer].entries()) {
-          if (atlasState.veil && j !== atlasState.step) continue;
-          marker(
-            u,
-            v,
-            routeY[j],
-            String(j + 1),
-            j === atlasState.step ? '#8dffdc' : '#f7d599',
-            title,
+        const order = routes[layer]
+          .map((_, j) => j)
+          .sort((a, b) => Number(b === atlasState.step) - Number(a === atlasState.step));
+        for (const j of order) {
+          if (atlasState.veil && j !== atlasState.step && !finished(key(j))) continue;
+          const [u, v, title] = routes[layer][j];
+          badge(
+            {
+              u,
+              v,
+              h: routeY[j],
+              title,
+              step: j,
+              text: String(j + 1),
+              color: finished(key(j)) ? '#82dfbd' : '#ffce80',
+            },
+            j === atlasState.step,
           );
         }
       }
-      for (const [group, u, v, h, title] of visible()) {
-        marker(u, v, h, groups[group][2], groups[group][1], title, group);
+      const rows = visible(scale, layer, $('loot3').checked).filter(
+        (row) => row[3] <= cut && ($('loot3').checked || ![7, 15].includes(row[0])),
+      );
+      const bins = layoutPoints(rows, project, w, h, reserved, scale, blocked);
+      paintPoints(ctx, bins, groups);
+      for (const b of bins) {
+        const items = b.rows.map(fromRow);
+        targets.push({ x: b.u, y: b.v, items });
+        if (b.x !== b.u || b.y !== b.v) targets.unshift({ x: b.x, y: b.y, items });
+        reserved.push([b.u, b.v]);
       }
+      for (const [n, u, v, title] of atlasState.notes)
+        if (n === layer)
+          badge({ u, v, title, h: nearest(u, v), text: '✦', color: '#f39863' }, false);
     }
     const live = atlasState.live;
     if (live?.tier === layer + 1)
-      marker(...live.point, live.y, '●', '#38ffbc', translate('Герой'), undefined, true);
+      badge(
+        {
+          u: live.point[0],
+          v: live.point[1],
+          h: live.y,
+          title: translate('Герой'),
+          text: '●',
+          color: '#48ffc8',
+        },
+        true,
+      );
     if (selection && selection.h <= cut) {
       const [x, y] = project(selection.u, selection.v, selection.h);
-      ctx.strokeStyle = '#fff';
-      ctx.lineWidth = 2;
       ctx.beginPath();
-      ctx.arc(x, y, 14, 0, Math.PI * 2);
+      ctx.arc(x, y, 17, 0, Math.PI * 2);
+      ctx.strokeStyle = '#142631';
+      ctx.lineWidth = 4;
+      ctx.stroke();
+      ctx.strokeStyle = '#ffedbc';
+      ctx.lineWidth = 2;
       ctx.stroke();
     }
-    const length = [0.5, 1, 2, 5, 10, 20, 50, 100].find((n) => n * scale >= 38) || 100;
-    ctx.fillStyle = '#0a161be8';
-    ctx.fillRect(7, H - 46, Math.max(82, length * scale + 20), 39);
-    ctx.fillStyle = '#cfe5de';
-    ctx.textAlign = 'left';
-    ctx.font = '12px system-ui';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(
-      length + translate(' м') + ' · ' + Math.round((pitch * 180) / Math.PI) + '°',
-      16,
-      H - 31,
-    );
-    ctx.fillRect(16, H - 19, length * scale, 2);
   }
-  function home() {
-    yaw = -0.38;
-    pitch = 0.97;
-    dx = dy = 0;
-    let left = Infinity,
-      top = Infinity,
-      right = -Infinity,
-      bottom = -Infinity;
-    const { xyz, floorCount } = model;
-    for (let i = 0; i < floorCount; i += 3) {
-      const x = xyz[i] * Math.cos(yaw) - xyz[i + 1] * Math.sin(yaw);
-      const y = xyz[i] * Math.sin(yaw) + xyz[i + 1] * Math.cos(yaw);
-      left = Math.min(left, x);
-      right = Math.max(right, x);
-      top = Math.min(top, y);
-      bottom = Math.max(bottom, y);
+  function fromRow([group, u, v, h, title, possible, active, , , id]) {
+    return { group, u, v, h, title, id, possible: possible || !active };
+  }
+  function nearest(x, y) {
+    let best = Infinity,
+      value = 0;
+    for (let k = 0; k < model.floorCount; k += 3) {
+      const dist = (model.xyz[k] - x) ** 2 + (model.xyz[k + 1] - y) ** 2;
+      if (dist < best) {
+        best = dist;
+        value = model.xyz[k + 2];
+      }
     }
-    ox = ((left + right) * Math.cos(yaw) + (top + bottom) * Math.sin(yaw)) / 2;
-    oy = ((top + bottom) * Math.cos(yaw) - (left + right) * Math.sin(yaw)) / 2;
-    scale =
-      0.92 *
-      Math.min(
-        canvas.clientWidth / (right - left),
-        canvas.clientHeight / ((bottom - top) * Math.sin(pitch) + 18),
-      );
-    schedule();
+    return value;
   }
-  let routeY = [];
-  function select(point) {
-    selection = point;
-    $('locate3').disabled = !point;
-    $('read3').textContent = point
+  let stack = [],
+    index = 0;
+  function select(points = [], j = 0) {
+    stack = points;
+    index = j;
+    selection = stack[j];
+    $('more3').hidden = points.length < 2;
+    $('more3').textContent = j + 1 + ' / ' + points.length + ' ›';
+    $('locate3').disabled = !selection;
+    $('object3').textContent =
+      selection?.title || translate(selection ? 'Точка на карте' : 'Выбери место или метку');
+    $('read3').textContent = selection
       ? [
-          point.title,
-          'X ' + point.u.toFixed(1),
-          '↓ ' + point.v.toFixed(1),
-          'Y ' + point.h.toFixed(2) + translate(' м'),
+          selection.possible ? translate('Возможная точка') : '',
+          'X ' + selection.u.toFixed(1),
+          '↓ ' + selection.v.toFixed(1),
+          'Y ' + selection.h.toFixed(2) + translate(' м'),
         ]
           .filter(Boolean)
           .join(' · ')
-      : translate('Выбери точку на поверхности');
+      : translate('Вращай карту или приближай комнаты');
     schedule();
   }
+  $('more3').onclick = () => select(stack, (index + 1) % stack.length);
+  function home() {
+    yaw = -0.48;
+    pitch = 0.87;
+    $('cut').value = 10;
+    const cos = Math.cos(yaw),
+      sin = Math.sin(yaw);
+    let l = Infinity,
+      t = Infinity,
+      r = -Infinity,
+      b = -Infinity;
+    const { xyz, floorCount } = model;
+    for (let i = 0; i < floorCount; i += 3) {
+      const u = xyz[i] * cos - xyz[i + 1] * sin,
+        v = xyz[i] * sin + xyz[i + 1] * cos;
+      l = Math.min(l, u);
+      r = Math.max(r, u);
+      t = Math.min(t, v);
+      b = Math.max(b, v);
+    }
+    ox = ((l + r) * cos + (t + b) * sin) / 2;
+    oy = ((t + b) * cos - (l + r) * sin) / 2;
+    scale = Math.min(
+      (canvas.clientWidth - 64) / (r - l),
+      (canvas.clientHeight - 40) / ((b - t) * Math.sin(pitch) + 18),
+    );
+    scale = Math.max(0.25, scale);
+    select();
+  }
+  function focus(point, zoom) {
+    scale = zoom;
+    const offset = (point.h * +$('stretch').value) / Math.tan(pitch);
+    ox = point.u - offset * Math.sin(yaw);
+    oy = point.v - offset * Math.cos(yaw);
+    if (point.h > +$('cut').value) $('cut').value = 10;
+    select([point]);
+  }
+  function settings(open) {
+    $('scenePanel').hidden = !open;
+    $('settings3').setAttribute('aria-expanded', String(open));
+  }
+  $('closeSettings3').onclick = () => settings(false);
+  $('settings3').onclick = () => settings($('scenePanel').hidden);
   $('reliefBtn').onclick = () => {
     layer = atlasState.tier;
     $('reliefTitle').textContent = translate('Рельеф · Ярус ') + (layer + 1);
-    $('cut').value = 10;
-    model = terrain(data[layer], terrainMask[layer], surveys[layer]);
-    // A route can lack a scene object. Use the nearest reviewed navigation vertex.
-    routeY = routes[layer].map(([x, y]) => {
-      let nearest = Infinity,
-        height = 0;
-      for (let k = 0; k < model.floorCount; k += 3) {
-        const dist = (model.xyz[k] - x) ** 2 + (model.xyz[k + 1] - y) ** 2;
-        if (dist < nearest) {
-          nearest = dist;
-          height = model.xyz[k + 2];
-        }
-      }
-      return height;
-    });
+    $('sceneName').textContent = $('tier').selectedOptions[0].textContent.split(' · ').pop();
+    model = terrain(data[layer], terrainMask[layer], surveys[layer], interiors[layer].props);
+    routeY = routes[layer].map(([u, v]) => nearest(u, v));
+    viewKey = '';
+    settings(false);
+    move = false;
+    $('move3').setAttribute('aria-pressed', 'false');
+    $('decor3').checked = $('furniture').checked;
+    $('loot3').checked = $('autoLoot').checked;
+    $('decor3').disabled = $('loot3').disabled = atlasState.veil;
     d.showModal();
-    select(null);
     home();
+    if (!info.hidden && atlasState.inspected)
+      focus(fromRow(atlasState.inspected), Math.max(21, atlasState.zoom));
+    else if (!atlasState.fitMode) {
+      const [u, v] = world(atlasState.width / 2, atlasState.height / 2);
+      yaw = atlasState.angle - 0.38;
+      focus({ u, v, h: nearest(u, v) }, atlasState.zoom);
+    }
+  };
+  $('goal3').onclick = () => {
+    const j = atlasState.step,
+      [u, v, title] = routes[layer][j];
+    settings(false);
+    focus(
+      { u, v, h: routeY[j], title, step: j },
+      Math.max(14, Math.min(30, canvas.clientWidth / 30)),
+    );
+  };
+  $('home3').onclick = home;
+  $('iso3').onclick = () => {
+    pitch = 0.8;
+    yaw = -0.48;
+    schedule();
+  };
+  $('top3').onclick = () => {
+    pitch = Math.PI / 2;
+    yaw = 0;
+    schedule();
+  };
+  $('north3').onclick = () => {
+    yaw = 0;
+    schedule();
+  };
+  $('move3').onclick = () => {
+    move = !move;
+    $('move3').setAttribute('aria-pressed', String(move));
   };
   $('reliefClose').onclick = () => d.close();
+  d.oncancel = (e) => {
+    if (!$('scenePanel').hidden) {
+      e.preventDefault();
+      settings(false);
+    }
+  };
   d.onclose = () => {
     if (!d.open) {
       pointers.clear();
       model = pick = null;
+      viewKey = '';
+      surface.width = canvas.width = 1;
     }
-  };
-  $('home3').onclick = () => {
-    $('cut').value = 10;
-    select(null);
-    home();
   };
   function go() {
     if (!selection) return;
     d.close();
-    jumpTo(layer, selection.u, selection.v, selection.group);
+    if (selection.step != null && layer === atlasState.tier) goStep(selection.step);
+    else jumpTo(layer, selection.u, selection.v, selection.group, selection.id);
   }
   $('locate3').onclick = go;
+  function pan(dx, dy) {
+    const a = dx / scale,
+      b = dy / (scale * Math.sin(pitch));
+    ox -= a * Math.cos(yaw) + b * Math.sin(yaw);
+    oy -= b * Math.cos(yaw) - a * Math.sin(yaw);
+  }
   function magnify(f, x = canvas.clientWidth / 2, y = canvas.clientHeight / 2) {
-    const next = Math.min(80, Math.max(0.25, scale * f)),
+    const next = Math.min(160, Math.max(0.22, scale * f)),
       k = next / scale;
-    dx = k * dx + (1 - k) * (x - canvas.clientWidth / 2);
-    dy = k * dy + (1 - k) * (y - canvas.clientHeight / 2);
     scale = next;
-    schedule();
+    pan((1 - k) * (x - canvas.clientWidth / 2), (1 - k) * (y - canvas.clientHeight / 2));
+    schedule(true);
   }
   $('plus3').onclick = () => magnify(1.5);
   $('minus3').onclick = () => magnify(1 / 1.5);
@@ -225,34 +415,32 @@ function initRelief() {
     e.preventDefault();
     magnify(Math.exp(-e.deltaY * 0.0018), e.offsetX, e.offsetY);
   };
-  let start;
   canvas.onpointerdown = (e) => {
+    settings(false);
     canvas.setPointerCapture(e.pointerId);
     pointers.set(e.pointerId, [e.offsetX, e.offsetY]);
-    start = pointers.size === 1 ? [e.offsetX, e.offsetY] : null;
+    start = pointers.size === 1 && e.button === 0 ? [e.offsetX, e.offsetY] : null;
   };
   canvas.onpointermove = (e) => {
     const old = pointers.get(e.pointerId);
     if (!old) return;
     const x = e.offsetX - old[0],
       y = e.offsetY - old[1];
-    if (start && Math.hypot(e.offsetX - start[0], e.offsetY - start[1]) > 5) start = null;
+    if (start && Math.hypot(e.offsetX - start[0], e.offsetY - start[1]) <= 5) return;
+    start = null;
     const other = [...pointers.values()].find((p) => p !== old);
     if (other) {
       const a = Math.hypot(old[0] - other[0], old[1] - other[1]);
       const b = Math.hypot(e.offsetX - other[0], e.offsetY - other[1]);
       if (a > 2 && b > 2) magnify(b / a, (other[0] + old[0]) / 2, (other[1] + old[1]) / 2);
-      dx += x / 2;
-      dy += y / 2;
-    } else if (e.shiftKey || e.buttons === 2) {
-      dx += x;
-      dy += y;
-    } else {
+      pan(x / 2, y / 2);
+    } else if (move || e.shiftKey || e.buttons === 2) pan(x, y);
+    else {
       yaw += x * 0.008;
-      pitch = Math.max(0.12, Math.min(Math.PI / 2, pitch + y * 0.007));
+      pitch = Math.max(0.2, Math.min(Math.PI / 2, pitch + y * 0.007));
     }
     pointers.set(e.pointerId, [e.offsetX, e.offsetY]);
-    schedule();
+    schedule(true);
   };
   canvas.oncontextmenu = (e) => e.preventDefault();
   canvas.onpointercancel = (e) => {
@@ -267,16 +455,43 @@ function initRelief() {
     const target = targets
       .slice()
       .reverse()
-      .find((p) => Math.hypot(p.x - x, p.y - y) < 13);
+      .find((p) => Math.hypot(p.x - x, p.y - y) < 14);
     const pos = pick(x * ratio, y * ratio);
-    select(target || (pos ? { u: pos[0], v: pos[1], h: pos[2] } : null));
+    select(target?.items || (pos ? [{ u: pos[0], v: pos[1], h: pos[2] }] : []));
   };
   canvas.ondblclick = go;
-  $('stretch').oninput = $('walls3').onchange = $('points3').onchange = schedule;
-  $('cut').oninput = () => select(null);
-  new ResizeObserver(schedule).observe(canvas);
+  canvas.onkeydown = (e) => {
+    const keys = {
+      ArrowUp: [0, 45],
+      ArrowDown: [0, -45],
+      ArrowLeft: [45, 0],
+      ArrowRight: [-45, 0],
+    };
+    if (Object.hasOwn(keys, e.key)) {
+      e.preventDefault();
+      pan(...keys[e.key]);
+      schedule(true);
+    }
+    if (e.key === '+' || e.key === '=') magnify(1.5);
+    if (e.key === '-') magnify(1 / 1.5);
+    if (e.key === 'Home') home();
+  };
+  $('stretch').oninput =
+    $('walls3').onchange =
+    $('points3').onchange =
+    $('loot3').onchange =
+    $('decor3').onchange =
+      () => schedule(true);
+  $('cut').oninput = () => {
+    select();
+    schedule(true);
+  };
+  new ResizeObserver(() => schedule()).observe(canvas);
   setInterval(() => {
-    if (d.open && atlasState.live) schedule();
+    if (d.open && atlasState.live) {
+      if (layer !== atlasState.tier) d.close();
+      else schedule();
+    }
   }, 300);
 }
 export { initRelief };

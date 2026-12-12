@@ -863,7 +863,7 @@ dialog p {
   #info {
     bottom: 4px;
     left: 4px;
-    max-height: 41%;
+    max-height: min(57%, 260px);
     width: calc(100% - 58px);
     padding: 9px;
   }

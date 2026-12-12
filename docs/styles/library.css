@@ -66,26 +66,6 @@
 #libRows .yes {
   color: #8deac9;
 }
-#relief {
-  width: min(96vw, 1280px);
-  height: 94dvh;
-}
-#terrain {
-  flex: 1;
-  min-height: 0;
-  position: static;
-  width: 100%;
-  touch-action: none;
-  background: #0b151c;
-  cursor: grab;
-}
-#terrain:active {
-  cursor: grabbing;
-}
-#relief input {
-  vertical-align: middle;
-  accent-color: #69d9b9;
-}
 @media (max-width: 600px) {
   .library {
     padding: 10px;
@@ -113,111 +93,336 @@
   font-size: 12px;
 }
 
-#terrain {
-  background: radial-gradient(ellipse at center, #233c3f, #0c181e 88%);
-  border: 1px solid #30484c;
-  border-radius: 8px;
-}
-#relief input[type='checkbox'] {
-  width: 17px;
-  height: 17px;
-}
-#relief label {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-}
-#relief .tools {
-  flex-wrap: wrap;
-}
-#relief .readout {
-  flex-wrap: nowrap;
-}
-#read3 {
-  flex: 1;
-  font-size: 14px;
-  color: #a0e6d5;
-  font-variant-numeric: tabular-nums;
-}
-#locate3:disabled {
-  opacity: 0.5;
-}
 #libRows .locateNote {
   display: block;
   margin-top: 6px;
   color: var(--mint);
 }
-@media (max-width: 600px) {
-  #relief[open] {
-    gap: 7px;
-    font-size: 13px;
-  }
-  #relief small {
-    font-size: 11px;
-  }
-  #relief label {
-    min-height: 35px;
-    gap: 3px;
-  }
-  #read3 {
-    font-size: 12px;
-  }
+.sceneOptions {
+  padding: 8px 0 12px;
+  border-block: 1px solid var(--hair);
 }
-@media (max-height: 540px) {
-  #relief small {
+.sceneOptions small {
+  color: var(--sub);
+  display: block;
+  line-height: 1.45;
+}
+#info .objectsBar {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin: 9px 0 5px;
+}
+#info .objectsBar button {
+  min-width: var(--control-height);
+  padding: 3px;
+  font-size: 18px;
+}
+#info .objectsBar button:last-child {
+  font-size: 14px;
+  color: var(--mint);
+  flex: 1;
+}
+#info .objectsBar span {
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+#info details {
+  color: var(--sub);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+#info details summary {
+  padding: 6px 0;
+  list-style: none;
+}
+#info summary::-webkit-details-marker {
+  display: none;
+}
+#info summary::before {
+  content: '';
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin: 0 9px 1px 2px;
+  border: solid currentColor;
+  border-width: 1.5px 1.5px 0 0;
+  transform: rotate(45deg);
+}
+#info details[open] summary::before {
+  transform: rotate(135deg);
+}
+#relief {
+  width: 100vw;
+  max-width: 100vw;
+  height: 100dvh;
+  max-height: 100dvh;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: #0d191e;
+  --rail: var(--control-height);
+}
+#relief[open] {
+  gap: 0;
+}
+.sceneTop,
+.readout {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  background: #142327;
+  padding: 10px max(16px, env(safe-area-inset-right)) 10px max(16px, env(safe-area-inset-left));
+}
+.sceneTop {
+  border-bottom: 1px solid var(--hair);
+  padding-top: max(10px, env(safe-area-inset-top));
+}
+.sceneTop button,
+.sceneRail button,
+#closeSettings3 {
+  min-width: var(--rail);
+  height: var(--rail);
+  gap: 7px;
+}
+.sceneTop button > svg,
+.sceneRail button > svg {
+  width: 19px;
+  height: 19px;
+}
+.sceneHead,
+.readout > div {
+  flex: 1;
+  min-width: 0;
+}
+.sceneHead small {
+  display: block;
+  text-transform: uppercase;
+  color: var(--mint);
+  letter-spacing: 1.5px;
+  font-size: 10px;
+  font-weight: 650;
+}
+.sceneHead b {
+  font:
+    normal 22px Georgia,
+    serif;
+  display: block;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  color: var(--gold);
+}
+#sceneFrame {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  isolation: isolate;
+  background: radial-gradient(ellipse, #253a3c, #0d181d 84%);
+}
+#terrain {
+  position: absolute;
+  inset: 0;
+  display: block;
+  touch-action: none;
+  width: 100%;
+  height: 100%;
+  cursor: grab;
+}
+#terrain:active {
+  cursor: grabbing;
+}
+#terrain:focus-visible {
+  outline: 1px solid var(--mint);
+  outline-offset: -2px;
+}
+.scenePreset,
+.sceneRail,
+#scenePanel {
+  display: flex;
+  position: absolute;
+  top: 14px;
+  padding: 3px;
+  background: #102126f5;
+  box-shadow: 0 3px 14px #03080a40;
+  border: 1px solid var(--control-edge);
+  border-radius: 11px;
+}
+.scenePreset {
+  left: 14px;
+}
+.sceneRail {
+  right: 14px;
+  flex-direction: column;
+}
+.sceneRail button,
+.scenePreset button {
+  background: transparent;
+  border-color: transparent;
+  min-width: var(--rail);
+  color: var(--sub);
+}
+.sceneRail button {
+  width: var(--rail);
+  padding: 3px;
+}
+.sceneRail button + button {
+  border-top: 1px solid #354448;
+}
+.scenePreset button {
+  padding: 0 14px;
+}
+#north3 svg {
+  color: var(--gold);
+}
+.scenePreset button[aria-pressed='true'],
+.sceneRail button[aria-pressed='true'],
+#settings3[aria-expanded='true'] {
+  background: #263f41;
+  border-color: #4c716c;
+  color: #a4ead2;
+}
+#scenePanel {
+  display: block;
+  right: calc(var(--rail) + 36px);
+  width: min(315px, calc(100% - var(--rail) - 50px));
+  max-height: calc(100% - 28px);
+  overflow: auto;
+  padding: 12px 15px;
+  overscroll-behavior: contain;
+}
+#scenePanel[hidden],
+#more3[hidden] {
+  display: none;
+}
+#scenePanel label {
+  display: flex;
+  align-items: center;
+  min-height: var(--rail);
+  gap: 7px;
+  border-top: 1px solid var(--hair);
+  font-size: 13px;
+}
+#scenePanel input[type='range'] {
+  flex: 1;
+  width: 50px;
+  min-width: 40px;
+}
+#scenePanel input[type='checkbox'] {
+  width: 17px;
+  height: 17px;
+}
+#scenePanel small {
+  display: block;
+  margin-top: 9px;
+}
+#scenePanel b {
+  font: 18px Georgia;
+  color: var(--gold);
+}
+#scenePanel .line {
+  padding-bottom: 6px;
+}
+#scale3,
+#pitch3 {
+  position: absolute;
+  pointer-events: none;
+  bottom: 14px;
+  font: 12px system-ui;
+  color: #d9ede6;
+  background: #102126cc;
+  text-align: center;
+  padding: 4px;
+}
+#scale3 {
+  left: 14px;
+  border: 1px solid #afc7bc;
+  border-top: none;
+}
+#pitch3 {
+  left: calc(26px + var(--ruler, 65px));
+  border-radius: 4px;
+}
+.readout {
+  border-top: 1px solid var(--hair);
+  min-height: 72px;
+  padding-bottom: max(10px, env(safe-area-inset-bottom));
+}
+.readout strong {
+  color: var(--gold);
+  font: normal 18px Georgia;
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#read3 {
+  font-size: 13px;
+  color: var(--sub);
+  font-variant-numeric: tabular-nums;
+}
+#locate3 {
+  min-width: 105px;
+}
+@media (max-width: 620px) {
+  .sceneTop,
+  .readout {
+    padding-inline: 9px;
+    gap: 5px;
+  }
+  .sceneHead b {
+    font-size: 17px;
+  }
+  .sceneTop button > span {
     display: none;
   }
-  #relief[open] {
-    gap: 4px;
-    padding: 6px;
+  .readout strong {
+    font-size: 15px;
   }
-}
-#plus3,
-#minus3 {
-  min-width: var(--control-height);
-  font-size: 19px;
-}
-#relief label {
-  min-height: var(--control-height);
-}
-#relief .tools:nth-child(2) {
-  font-size: 13px;
-  gap: 6px;
-}
-@media (max-width: 600px) {
-  #relief .tools:nth-child(2) {
-    display: flex;
-    justify-content: space-between;
+  #read3 {
+    font-size: 11px;
   }
-  #relief label:nth-child(-n + 2) {
-    flex: 0 0 calc(50% - 3px);
+  #locate3 {
     min-width: 0;
   }
-  #home3 {
-    flex: 1;
+  .sceneTop button {
+    padding: 4px;
   }
-  #relief input[type='range'] {
-    min-width: 25px;
-    flex: 1;
-    width: 40px;
+  .sceneRail {
+    right: 6px;
   }
-  #relief .tools:nth-child(2) {
-    font-size: 12px;
-    gap: 4px;
+  .scenePreset {
+    left: 6px;
   }
-  #relief .tools:nth-child(2) button {
-    padding-inline: 6px;
+  .scenePreset button {
+    padding: 0 10px;
+  }
+  #scenePanel {
+    right: 6px;
+    width: calc(100% - 12px);
+    z-index: 3;
+  }
+  #info .objectsBar button {
+    min-width: 37px;
   }
 }
-@media (max-width: 365px) {
-  #relief .tools:nth-child(2) {
-    font-size: 11px;
-    gap: 2px;
+@media (max-height: 480px) {
+  .sceneRail {
+    flex-direction: row;
+    right: 6px;
   }
-  #relief .tools:nth-child(2) button {
-    padding-inline: 3px;
+  .sceneTop,
+  .readout {
+    padding-block: 4px;
+    min-height: 0;
   }
-  #relief small {
-    font-size: 10px;
+  #scenePanel {
+    right: 6px;
+    z-index: 3;
+  }
+  .scenePreset {
+    left: 6px;
   }
 }
