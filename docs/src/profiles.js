@@ -166,12 +166,26 @@ export function restore(data) {
     data?.format !== 'dargroth-local-1' ||
     !Array.isArray(data.entries) ||
     !data.entries.length ||
+    new Set(data.entries.map((row) => row?.[0])).size !== data.entries.length ||
     !data.entries.every(
       (row) => Array.isArray(row) && row.length === 2 && typeof row[0] === 'string' && allowed(...row),
     )
   )
     throw Error('invalid backup');
-  if (!confirm(translate('Восстановить данные? Совпадающие записи будут заменены.'))) return;
+  const profiles = new Set(
+    data.entries
+      .map(([key]) => key.split('.'))
+      .filter((parts) => parts[0] === 'sid-live04')
+      .map((parts) => parts[1]),
+  );
+  const replaced = data.entries.filter(([key]) => localStorage.getItem(prefix + key) !== null).length;
+  const summary = [
+    translate('Профилей в копии') + ' · ' + profiles.size,
+    translate('Записей к восстановлению') + ' · ' + data.entries.length,
+    translate('Из них будут заменены') + ' · ' + replaced,
+    translate('Восстановить данные? Совпадающие записи будут заменены.'),
+  ];
+  if (!confirm(summary.join('\n'))) return;
   const old = new Map();
   try {
     for (const [k, v] of data.entries) {

@@ -64,3 +64,22 @@ if (english) {
   for (const key of Object.values(presets))
     for (const t of [...key.skills, ...key.specs]) t.name = translate(t.name);
 }
+
+// Match the selected browser language even if Unity is running in another one.
+const names = new Map(
+  Object.values(presets)
+    .flatMap((p) => [...p.skills, ...p.specs])
+    .map((t) => [t.id, t.name]),
+);
+const traitsById = new Map(guideData.traits.map((t) => [t.id, t]));
+export function localizeProgress(p) {
+  for (const k of ['skills', 'specs', 'traits', 'books']) if (!Array.isArray(p[k])) p[k] = [];
+  for (const row of [...p.skills, ...p.specs])
+    row.name = names.get(row.id) || translate(row.name) || row.id;
+  for (const row of p.traits) {
+    const t = traitsById.get(row.id);
+    row.name = t?.name || translate(row.name) || row.id;
+    row.description = t?.description || translate(row.description) || '';
+  }
+  return p;
+}

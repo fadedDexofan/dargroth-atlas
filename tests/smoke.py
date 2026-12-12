@@ -123,6 +123,14 @@ def test_backup(page: Page, url: str) -> None:
     assert data['format'] == 'dargroth-local-1'
     assert dict(data['entries'])['atlas.shelf'][0]['plan']['config']['armor'] == armor
     assert any('.count-' in k and v == 1 for k, v in data['entries'])
+    before = page.evaluate('JSON.stringify(localStorage)')
+    broken = {**data, 'entries': data['entries'] + [data['entries'][0]]}
+    with page.expect_event('dialog') as warning:
+        page.locator('#labBody input[type=file]').set_input_files(
+            {'name': 'duplicate.json', 'mimeType': 'application/json', 'buffer': json.dumps(broken).encode()}
+        )
+    assert warning.value.type == 'alert'
+    assert page.evaluate('JSON.stringify(localStorage)') == before
     page.evaluate('localStorage.clear()')
     with page.expect_navigation():
         page.locator('#labBody input[type=file]').set_input_files(
@@ -137,6 +145,112 @@ def test_backup(page: Page, url: str) -> None:
     for i in (2, 3):
         page.locator('#labTabs button').nth(i).click()
         expect(page.locator('#labBody')).not_to_be_empty()
+
+
+def test_story(page: Page, url: str) -> None:
+    page.set_default_timeout(7000)
+    page.goto(url)
+    expect(page.locator('#status')).to_have_text('Планировщик')
+    page.select_option('#tier', index=2)
+    page.locator('#steps button').nth(1).click()
+    page.click('#stageChecks')
+    record = page.locator('[data-stage="2_1"] [data-entry="n3007"]')
+    record.click()
+    expect(record).to_have_text('Найдено')
+    second = page.locator('[data-stage="2_6"]')
+    second.locator('summary').click()
+    expect(second.locator('[data-entry="n3007"]')).to_have_text('Найдено')
+    for n in range(305, 308):
+        book = second.locator(f'[data-entry="b{n}"]')
+        book.click()
+        book.click()
+    expect(second.locator('.satisfied')).to_have_count(2)
+    page.click('#labClose')
+    expect(page.locator('#steps input').nth(6)).not_to_be_checked()
+    page.click('#journalBtn')
+    page.fill('#term','n3007')
+    expect(page.locator('#libRows article button')).to_have_text('Найдено')
+    page.click('#libClose')
+    page.click('#sendPlan')
+    fragment = urlsplit(page.input_value('#shareUrl')).fragment[5:]
+    shared = base64.urlsafe_b64decode(fragment + '===')
+    assert b'n3007' not in shared and b'b307' not in shared
+    page.click('#closeShare')
+    page.select_option('#classPick','Hunter')
+    page.click('#labButton')
+    page.locator('#labTabs button').nth(3).click()
+    page.select_option('#labBody select',index=2)
+    expect(record).to_have_text('Не найдено')
+    page.goto(url + '?lang=en')
+    expect(page.locator('#status')).to_have_text('Planner')
+    page.select_option('#classPick','BlackSmith')
+    page.click('#labButton')
+    page.locator('#labTabs button').nth(3).click()
+    page.select_option('#labBody select',index=2)
+    expect(second.locator('.satisfied')).to_have_count(2)
+    expect(second).to_contain_text('Great Engineer')
+
+
+def test_live(page: Page) -> None:
+    """Replay local game frames without opening a port or needing Unity."""
+    page.set_default_timeout(7500)
+    origin = 'http://127.0.0.1:19747/'
+    frame = {
+        'live': True, 'id': 72, 'tier': 2, 'frame': 0, 'x': 0, 'y': 0, 'z': 0,
+        'dx': 1, 'dz': 0, 'events': ['YargeeBurried'], 'links': None,
+        'hp': 10, 'maxHp': 24, 'sp': 3, 'maxSp': 4, 'kills': 0, 'secrets': 0,
+        'total': 10, 'locks': 0, 'artifacts': 1,
+        'quest': {}, 'progress': None, 'journal': None,
+    }
+
+    def serve(route):
+        path = urlsplit(route.request.url).path.lstrip('/') or 'index.html'
+        if path == 'state':
+            frame['frame'] += 1
+            route.fulfill(json=frame.copy())
+        else:
+            file = (ROOT / path).resolve()
+            if ROOT in file.parents and file.is_file():
+                route.fulfill(path=file)
+            else:
+                route.fulfill(status=404)
+
+    page.route(origin + '**', serve)
+    page.goto(origin + '?lang=en')
+    expect(page.locator('#status')).to_contain_text('72')
+    burial = page.locator('#steps input').nth(7)
+    expect(burial).to_be_checked()
+    expect(burial).to_be_disabled()
+    page.locator('#steps button').nth(3).click()
+    page.click('#stageChecks')
+    card = page.locator('[data-stage="1_3"]')
+    expect(card.locator('[data-entry=n110]')).to_have_text('—')
+    expect(card.locator('.textEntry b').first).to_have_text('—')
+    frame.update(quest={'diary11': False}, journal={'found': {}, 'supplies': {'Монеты': 12}})
+    expect(card.locator('.textEntry b').first).to_have_text('No')
+    frame['quest'] = {'diary11': True}
+    frame['journal']['found']['n110'] = 1
+    expect(card.locator('.textEntry b').first).to_have_text('Yes')
+    expect(card.locator('.satisfied')).to_have_count(1)
+    expect(card.locator('button[data-entry]')).to_have_count(0)
+    page.click('#labClose')
+    expect(page.locator('#steps input').nth(3)).not_to_be_checked()
+    frame['progress'] = {'class': 'Hunter', 'limit': 3, 'used': 0, 'queued': 0}
+    page.click('#showTracker')
+    page.locator('#tabsLive button').nth(7).click()
+    expect(page.locator('#cards')).to_contain_text('Coins')
+    frame.update(x=4, z=5)
+    expect(page.locator('#status')).to_have_attribute('title', 'X 4   Y 0   Z 5')
+    frame.update(id=73, events=[], x=1, z=1, quest=None, journal=None)
+    expect(page.locator('#status')).to_contain_text('73')
+    expect(page.locator('#tracker')).not_to_be_visible()
+    expect(burial).not_to_be_checked()
+    assert len(page.evaluate("JSON.parse(localStorage.getItem('sid-live04.72.trail'))")) >= 2
+    frame.update(events=['YargeeBurried'])
+    expect(burial).to_be_checked()
+    frame.update(live=False)
+    expect(burial).not_to_be_checked()
+    expect(page.locator('#status')).to_have_attribute('title','')
 
 
 def main() -> None:
@@ -161,10 +275,25 @@ def main() -> None:
         assert guest.url == url
         guest.click('#showTracker')
         expect(guest.locator('#cards .chosen')).to_have_count(1)
+        guest.click('#closeTracker')
+        legacy = json.loads(base64.urlsafe_b64decode(urlsplit(link).fragment[5:] + '==='))
+        del legacy['config']
+        legacy['class'] = 'Warrior'
+        guest.locator('#planFile').set_input_files(
+            {'name':'legacy.json','mimeType':'application/json','buffer':json.dumps(legacy).encode()}
+        )
+        expect(guest.locator('#classPick')).to_have_value('Warrior')
         guest.close()
         lab = browser.new_page(viewport={'width': 390, 'height': 844})
         lab.on('pageerror', lambda err: errors.append(str(err)))
         test_backup(lab, url)
+        story = browser.new_page()
+        story.on('pageerror', lambda err: errors.append(str(err)))
+        test_story(story, url)
+        story.close()
+        live = browser.new_page()
+        live.on('pageerror', lambda err: errors.append(str(err)))
+        test_live(live)
         assert not errors, errors
         browser.close()
     server.shutdown()

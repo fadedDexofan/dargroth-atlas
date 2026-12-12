@@ -75,3 +75,48 @@ test('stable identity and data integrity', () => {
     assert.ok(geo.terrainMask.every((n) => n >= 0 && n < geo.data.length));
   }
 });
+
+import { automaticSteps, checkTexts, questFacts, textChecks } from '../docs/src/story.js';
+test('story links resolve to catalog records in v0.4', () => {
+  const archive = new Set(json('collections').archiveRows.map(([id]) => id));
+  const routes = json('places').routes;
+  const translations = json('en');
+  for (const [id, groups] of Object.entries(textChecks)) {
+    const [tier, step] = id.split('_');
+    assert.ok(routes[tier][step]);
+    for (const [label, keys] of groups) {
+      assert.ok(translations[label]);
+      for (const key of keys) assert.ok(archive.has(key), key);
+    }
+  }
+});
+test('diary, note, series and poem gates distinguish possession from reading', () => {
+  const ready = (step, data) => checkTexts(step, data).map((o) => o.complete);
+  assert.deepEqual(ready('1_3', null), [null]);
+  assert.deepEqual(ready('1_3', { n115: 2 }), [false]);
+  assert.deepEqual(ready('1_3', { n119: 1 }), [true]);
+  assert.deepEqual(ready('0_1', { n1017: 1 }), [false]);
+  assert.deepEqual(ready('2_6', { n3007: 1, b305: 2, b306: 2, b307: 1 }), [true, false]);
+  assert.deepEqual(ready('2_6', { b305: 2, b306: 2, b307: 2 }), [false, true]);
+  assert.deepEqual(
+    ready('1_6', Object.fromEntries([12, 13, 14, 15, 16, 17].map((i) => ['p3-' + i, 1]))),
+    [true],
+  );
+  assert.deepEqual(ready('3_8', { b408: 2, b419: 1 }), [true, false]);
+});
+test('story results are separate from prerequisites and unknowns', () => {
+  assert.deepEqual(automaticSteps(['YargeeBurried', 'AvallorPedestalActivated']), { '1_7': true });
+  assert.deepEqual(automaticSteps(null), {});
+  assert.deepEqual(
+    questFacts('1_6', { events: ['AvallorTombRepaired'] }).map((r) => r[1]),
+    [false, true, null],
+  );
+  assert.deepEqual(
+    questFacts('1_3', { quest: { aygredCurse: false } }).map((r) => r[1]),
+    [null, null, false],
+  );
+  assert.deepEqual(
+    questFacts('3_14', { quest: { active: true, returned: 5 } }).map((r) => r[1]),
+    [true, true, null, null],
+  );
+});

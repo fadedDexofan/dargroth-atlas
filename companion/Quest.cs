@@ -13,14 +13,18 @@ namespace Dargroth {
   public string Read(MainChar hero,int floor) {
    var data = new List<string>();
    if(hero.Inventory!=null){
-    data.Add("\"diary11\":"+Bool(hero.Inventory.HasDiaryId(11)));
+    if(hero.Inventory.Notes!=null)data.Add("\"diary11\":"+Bool(hero.Inventory.HasDiaryId(11)));
+    data.Add("\"aygredSpoken\":"+Bool(hero.IsMemoryGroupKnown(2030)||hero.IsMemoryGroupKnown(2033)));
+    data.Add("\"avallorReward\":"+Bool(hero.IsMemoryGroupKnown(2009)||hero.IsMemoryGroupKnown(2012)||hero.IsMemoryGroupKnown(2015)));
+    data.Add("\"aygredCurse\":"+Bool(hero.Character.HasBuff("Aygred_curse")));
+    data.Add("\"yargeeCurse\":"+Bool(hero.Character.HasBuff("Yargee_curse")));
     var gear = new List<string>();
     if(hero.Inventory.InventoryList!=null) foreach(var item in hero.Inventory.InventoryList){
      var id=item?.ItemName;
      if(!string.IsNullOrEmpty(id)&&(id.StartsWith("ring_",StringComparison.Ordinal)||id.StartsWith("talisman_",StringComparison.Ordinal)||id.StartsWith("artifact_",StringComparison.Ordinal)))
       gear.Add(Progress.Q(id));
     }
-    data.Add("\"items\":["+string.Join(",",gear)+"]");
+    if(hero.Inventory.InventoryList!=null)data.Add("\"items\":["+string.Join(",",gear)+"]");
    }
    if(floor!=4){statue=null;retryAt=0;}
    else {

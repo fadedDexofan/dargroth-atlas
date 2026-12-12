@@ -1,0 +1,95 @@
+// Version 0.4. These predicates describe independent dialogue checks, not quest completion.
+export const textChecks = {
+  '0_1': [['Прочесть записку Звонаря', ['n1017'], 2]],
+  '1_3': [
+    [
+      'Найти любую страницу дневника группы 11',
+      ['n110', 'n111', 'n112', 'n113', 'n114', 'n116', 'n117', 'n118', 'n119'],
+      1,
+      true,
+    ],
+  ],
+  '1_6': [['Собрать «Завет Аваллора»', ['p3-12', 'p3-13', 'p3-14', 'p3-15', 'p3-16', 'p3-17'], 1]],
+  '2_1': [['Найти записи Главного Архитектора', ['n3007'], 1]],
+  '2_6': [
+    ['Найти записи Главного Архитектора', ['n3007'], 1],
+    ['Прочесть серию «Великий Инженер»', ['b305', 'b306', 'b307'], 2],
+  ],
+  '3_8': [
+    ['Прочесть одну из двух книг об архиве', ['b401', 'b408'], 2, true],
+    ['Прочесть «Три голоса»', ['b419'], 2],
+  ],
+};
+export function checkTexts(step, found) {
+  return (textChecks[step] || []).map(([title, ids, threshold, any]) => {
+    const count = found ? ids.filter((id) => found[id] >= threshold).length : null;
+    const target = any ? 1 : ids.length;
+    return { title, ids, threshold, target, count, complete: count === null ? null : count >= target };
+  });
+}
+export const signals = {
+  Page: '0_0',
+  BellNote: '0_1',
+  SavedComrade: '0_2',
+  AstralColliderActivated: '0_9',
+  SoolObeliskActivated: '0_11',
+  GreatBellActivated: '0_12',
+  Paladin: '1_4',
+  WarriorAltarOath: '1_5',
+  AvallorTombRepaired: '1_6',
+  YargeeBurried: '1_7',
+  ForgeHeartActivated: '2_3',
+  StellarAnvilRepaired: '2_5',
+  TeralixorLegacyReceived: '2_6',
+  HolyBeaconActivated: '3_7',
+  ThreeHeadedBooksSealed: '3_14',
+};
+export function automaticSteps(events) {
+  return Object.fromEntries(
+    (events ?? []).filter((e) => Object.hasOwn(signals, e)).map((e) => [signals[e], true]),
+  );
+}
+// False is meaningful. Never interpret an unavailable section as a failed condition.
+export function questFacts(step, live) {
+  const q = live?.quest ?? {},
+    rows = [];
+  const flag = (label, value) => rows.push([label, typeof value === 'boolean' ? value : null]);
+  const event = (name) => live?.events?.includes(name);
+  if (step === '1_3') {
+    flag('Дневник группы 11 найден', q.diary11);
+    flag('Разговор с Айгредом завершён', q.aygredSpoken);
+    flag('Проклятие Айгреда действует', q.aygredCurse);
+  }
+  if (step === '1_6') {
+    flag('Пьедестал Аваллора активирован', event('AvallorPedestalActivated'));
+    flag('Гробница восстановлена', event('AvallorTombRepaired'));
+    flag('Награда Аваллора получена', q.avallorReward);
+  }
+  if (step === '1_7') {
+    flag('Йарги погребён', event('YargeeBurried'));
+    flag('Проклятие Йарги действует', q.yargeeCurse);
+  }
+  if (['2_6', '2_7'].includes(step)) {
+    flag('Сердце Кузни запущено', event('ForgeHeartActivated'));
+    flag('Наследие получено', event('TeralixorLegacyReceived'));
+  }
+  if (step === '3_8') {
+    flag('Граллион в инвентаре', q.items?.includes('artifact_grallion_book'));
+    flag('Граллион возвращён', q.grallionReturned);
+  }
+  if (step === '3_14') {
+    flag('Статуя активна', q.active);
+    flag('Возвращены все пять книг', Number.isInteger(q.returned) ? q.returned === 5 : null);
+    flag('Книги запечатаны', q.sealed ?? event('ThreeHeadedBooksSealed'));
+    flag('Награда использована', q.rewardUsed);
+    if (q.sealed === true && q.rewardUsed === false) {
+      flag('Можно очистить проклятие Айгреда', q.aygredCurse);
+      flag('Можно очистить проклятие Йарги', q.yargeeCurse);
+      flag(
+        'Можно снять отрицательную черту',
+        live?.progress?.traits?.some((t) => t.negative && t.state === 'owned'),
+      );
+    }
+  }
+  return rows;
+}

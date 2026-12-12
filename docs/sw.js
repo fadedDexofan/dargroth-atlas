@@ -1,6 +1,6 @@
 // Scope both the key and interception to this project on a shared github.io origin.
 const root = self.registration.scope;
-const cacheKey = 'dargroth:' + root + ':1';
+const cacheKey = 'dargroth:' + root + ':2';
 const assets = [
   './',
   'index.html',
@@ -24,6 +24,7 @@ const assets = [
     'route',
     'sharing',
     'storage',
+    'story',
     'tracker',
     'ui',
   ].map((n) => 'src/' + n + '.js'),
@@ -49,7 +50,14 @@ self.addEventListener('install', (e) =>
     })(),
   ),
 );
-self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));
+self.addEventListener('activate', (e) =>
+  e.waitUntil(
+    (async () => {
+      await self.clients.claim();
+      await caches.delete('dargroth:' + root + ':1');
+    })(),
+  ),
+);
 self.addEventListener('fetch', (e) => {
   const req = e.request;
   if (req.method !== 'GET') return;
@@ -63,6 +71,7 @@ self.addEventListener('fetch', (e) => {
       try {
         const res = await fetch(req);
         if (res.ok && !res.redirected) await cache.put(url.href, res.clone()).catch(() => {});
+        if (res.status >= 500) return (await cache.match(url.href)) || res;
         return res;
       } catch (error) {
         const stored = await cache.match(url.href);

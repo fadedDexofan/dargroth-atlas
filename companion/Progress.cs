@@ -69,8 +69,8 @@ namespace Dargroth {
     if(mc.Inventory?.InventoryList!=null)
      foreach(var item in mc.Inventory.InventoryList)
       if(item!=null&&item.ItemName==book){carried=true;break;}
-    books.Add("{\"id\":"+Q(book)+",\"read\":"+B(p?.ReadGrimoireIds?.Contains(book)==true)+
-      ",\"held\":"+B(carried)+",\"success\":"+Q(HeroTraitCatalog.GetId(good))+
+    books.Add("{\"id\":"+Q(book)+",\"read\":"+(p?.ReadGrimoireIds==null?"null":B(p.ReadGrimoireIds.Contains(book)))+
+      ",\"held\":"+(mc.Inventory?.InventoryList==null?"null":B(carried))+",\"success\":"+Q(HeroTraitCatalog.GetId(good))+
       ",\"failure\":"+Q(HeroTraitCatalog.GetId(bad))+"}");
    }
    foreach(var t in Traits){

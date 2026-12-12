@@ -161,3 +161,37 @@
     margin-left: 0;
   }
 }
+
+#stageChecks {
+  margin: 7px 0 0;
+  font-size: 12px;
+  padding: 4px 9px;
+}
+#lab .textCheck {
+  background: #101d23;
+  padding: 10px 14px;
+  margin: 10px 0;
+  border-left: 3px solid #d2a562;
+  border-radius: 3px;
+}
+#lab .textCheck.satisfied {
+  border-color: #86e6c5;
+}
+#lab .textEntry {
+  font-size: 14px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 4px 10px;
+  padding: 6px 0;
+}
+#lab .textEntry + .textEntry {
+  border-top: 1px solid #314147;
+}
+#lab .textEntry button {
+  margin: 0;
+  min-height: 34px;
+}
+#lab .positive {
+  color: #9fedce;
+}

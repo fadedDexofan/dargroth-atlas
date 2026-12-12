@@ -6,22 +6,9 @@ import { switchHero, save } from './storage.js';
 import { routeUI } from './route.js';
 import { startPlanner } from './planner.js';
 
-const signals = {
-  Page: '0_0',
-  BellNote: '0_1',
-  SavedComrade: '0_2',
-  AstralColliderActivated: '0_9',
-  SoolObeliskActivated: '0_11',
-  GreatBellActivated: '0_12',
-  Paladin: '1_4',
-  WarriorAltarOath: '1_5',
-  AvallorTombRepaired: '1_6',
-  ForgeHeartActivated: '2_3',
-  StellarAnvilRepaired: '2_5',
-  TeralixorLegacyReceived: '2_6',
-  HolyBeaconActivated: '3_7',
-  ThreeHeadedBooksSealed: '3_14',
-};
+import { automaticSteps } from './story.js';
+import { localizeProgress } from './catalog.js';
+
 function mapPoint(t, X, Z) {
   let [ox, oz] = origins[t - 1];
   return [X - ox, oz - Z];
@@ -117,7 +104,14 @@ function update(s) {
     offline(translate('Ожидание героя'));
     return;
   }
-  if (atlasState.lastFrame !== s.frame) {
+  if (
+    !Number.isInteger(s.id) ||
+    !Number.isInteger(s.tier) ||
+    !origins[s.tier - 1] ||
+    ![s.x, s.z, s.dx, s.dz, s.frame].every(Number.isFinite)
+  )
+    throw Error('Invalid position');
+  if (atlasState.lastFrame !== s.frame || atlasState.profile !== String(s.id)) {
     atlasState.lastFrame = s.frame;
     atlasState.lastAdvance = Date.now();
   }
@@ -126,14 +120,25 @@ function update(s) {
     return;
   }
   const first = !atlasState.live || atlasState.live.id !== s.id || atlasState.live.tier !== s.tier;
+  const previous = atlasState.live;
+  const newHero = atlasState.profile !== String(s.id);
+  if (newHero && previous) save('trail', atlasState.track);
+  if (newHero) {
+    for (const id of ['lab', 'tracker', 'library', 'share']) $(id).close();
+    atlasState.beacon = null;
+    $('info').hidden = true;
+    atlasState.lastSave = 0;
+  }
+  s.events = Array.isArray(s.events) ? s.events : null;
+  if (s.progress) s.progress = localizeProgress(s.progress);
   atlasState.live = s;
   s.point = mapPoint(s.tier, s.x, s.z);
   if (atlasState.profile !== String(s.id)) switchHero(String(s.id));
-  if (first) window.dispatchEvent(new Event('hero-ready'));
-  let signature = s.events.join(',') + JSON.stringify([s.progress?.books, s.quest]);
+  if (s.progress?.class && (first || !previous?.progress?.class))
+    window.dispatchEvent(new Event('hero-ready'));
+  const signature = JSON.stringify([s.events, s.progress?.books, s.quest, s.journal?.found]);
   if (signature !== atlasState.lastEvent) {
-    atlasState.automatic = {};
-    for (const event of s.events) if (signals[event]) atlasState.automatic[signals[event]] = true;
+    atlasState.automatic = automaticSteps(s.events);
     atlasState.lastEvent = signature;
     routeUI();
   }
@@ -169,13 +174,22 @@ function update(s) {
     translate('   ·   Артефакты ') +
     s.artifacts;
   atlasState.renderProgress();
+  if ($('lab').open) window.dispatchEvent(new Event('live-update'));
   $('status').title = 'X ' + s.x + '   Y ' + s.y + '   Z ' + s.z;
-  $('linkCount').textContent = s.links === null ? '—' : s.links.length;
+  $('linkCount').textContent = s.links?.length ?? '—';
   draw();
 }
 function offline(msg) {
-  atlasState.live = null;
+  if (atlasState.live) {
+    save('trail', atlasState.track);
+    atlasState.live = null;
+    atlasState.automatic = {};
+    atlasState.lastEvent = '';
+    $('status').title = '';
+    routeUI();
+  }
   atlasState.renderProgress();
+  if ($('lab').open) window.dispatchEvent(new Event('live-update'));
   $('status').textContent = msg;
   $('metrics').textContent = '';
   $('linkCount').textContent = '—';
@@ -207,7 +221,7 @@ function startLive() {
   };
   $('links').onchange = $('trail').onchange = draw;
   $('resetTrack').onclick = () => {
-    if (confirm(translate('Удалить след этого героя?'))) {
+    if (atlasState.live && confirm(translate('Удалить след этого героя?'))) {
       atlasState.track = [];
       save('trail', atlasState.track);
       draw();

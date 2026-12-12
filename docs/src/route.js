@@ -1,6 +1,7 @@
 import { translate } from './language.js';
 import { key, atlasState, $, rr, info, panel, g, dist } from './ui.js';
 import { finished, toggleStep } from './storage.js';
+import { textChecks } from './story.js';
 import { routes } from './catalog.js';
 import { draw, build, focus, resize, project } from './map.js';
 
@@ -57,9 +58,9 @@ function requirements() {
       const row = document.createElement('div');
       row.className = 'needs';
       row.textContent =
-        (book.read ? translate('Прочитана') : translate('Не прочитана')) +
+        (book.read == null ? '—' : book.read ? translate('Прочитана') : translate('Не прочитана')) +
         ' · ' +
-        (book.held ? translate('В инвентаре') : translate('Нет в инвентаре'));
+        (book.held == null ? '—' : book.held ? translate('В инвентаре') : translate('Нет в инвентаре'));
       $('detail').append(row);
     }
   }
@@ -108,6 +109,14 @@ function routeUI() {
     summary.textContent = translate('Условия и последствия');
     box.append(summary, document.createTextNode(tip));
     $('detail').append(box);
+  }
+  const currentId = key(atlasState.step);
+  if (tip || textChecks[currentId]) {
+    const check = document.createElement('button');
+    check.id = 'stageChecks';
+    check.textContent = translate('Открыть этап');
+    check.onclick = () => window.dispatchEvent(new CustomEvent('story-open', { detail: currentId }));
+    $('detail').append(check);
   }
   $('complete').disabled = !!atlasState.automatic[key(atlasState.step)];
   $('complete').textContent = atlasState.automatic[key(atlasState.step)]
@@ -248,12 +257,18 @@ export function storyHint(id) {
     '1_3': translate(
       'Для дополнительной реплики Айгреда игра проверяет любую запись группы 11 — дневник адепта Четырёх Башен. Сам череп эту проверку не заменяет.',
     ),
+    '1_6': translate(
+      'Для отдельной реплики собери шесть частей «Завета Аваллора». При действующем благословении пьедестала диалог меняется. Восстановление гробницы и получение награды отслеживаются отдельно.',
+    ),
+    '2_6': translate(
+      'Для диалога Тераликсор проверяет, нашёл ли герой записи № 3007 и прочёл ли все три книги серии. Условия отдельных реплик не гарантируют получение наследия.',
+    ),
     '1_7': translate('Погребение Йарги и разговор с Айгредом — отдельные события.'),
     '2_7': translate(
       'Проверь ключ Архитектора и питание Врат. До перехода реши, нужна ли награда Тераликсора.',
     ),
     '3_8': translate(
-      'Возврат Граллиона — отдельная ветка. Граллион не входит в пять книг для запечатывания.',
+      'Перед первой беседой можно открыть реплику, прочитав книгу № 401 или 408. Книга № 419 даёт отдельную тему. Граллион возвращается отдельно от пяти книг.',
     ),
     '3_14': translate(
       'Верни пять книг и разбуди статую. После запечатывания доступна одна награда. Усиление воли, снятие подходящей черты и очищение проклятия расходуют общий выбор.',
@@ -261,7 +276,7 @@ export function storyHint(id) {
     '3_15': translate('Перед спуском проверь обе сферы и получение награды за книги.'),
   };
   let text = checks[id] || '';
-  if (q && id === '1_3')
+  if (typeof q?.diary11 === 'boolean' && id === '1_3')
     text += q.diary11 ? translate(' ✓ Дневник найден.') : translate(' Дневник пока не найден.');
   if (q && id === '3_8' && q.grallionReturned) text += translate(' ✓ Граллион возвращён.');
   if (q && id === '3_14' && q.returned != null)
@@ -271,9 +286,9 @@ export function storyHint(id) {
       '/5' +
       (q.rewardUsed
         ? translate(' · Награда получена')
-        : q.sealed
+        : q.sealed === true && q.rewardUsed === false
           ? translate(' · Можно выбрать награду')
-          : q.active && q.returned === 5
+          : q.sealed === false && q.active && q.returned === 5
             ? translate(' · Можно запечатать')
             : '');
   return text;

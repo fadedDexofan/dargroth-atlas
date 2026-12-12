@@ -205,7 +205,7 @@ function initTracker() {
           : translate('Итоги по данным игры · GetTotalStatistics')
         : translate('Нет данных журнала');
     for (const [k, v] of Object.entries(atlasState.live?.journal?.supplies || {}))
-      card(7, 'r/' + Object.keys(atlasState.live.journal.supplies).indexOf(k), k, v);
+      card(7, 'r/' + Object.keys(atlasState.live.journal.supplies).indexOf(k), translate(k), v);
     for (const [k, v] of Object.entries(atlasState.live?.journal?.total || {}))
       card(
         8,
@@ -326,7 +326,8 @@ function initTracker() {
         books[b.id] || b.id,
         standalone
           ? translate('План')
-          : got?.name || (b.read ? translate('Прочитана') : translate('Не прочитана')),
+          : got?.name ||
+              (b.read == null ? '—' : b.read ? translate('Прочитана') : translate('Не прочитана')),
         '',
         null,
         [
@@ -411,7 +412,7 @@ function initTracker() {
         typeof v === 'boolean' ? (v ? translate('Да') : translate('Нет')) : v,
       );
     if (!standalone && d.open && tab === 5)
-      for (const event of atlasState.live.events)
+      for (const event of atlasState.live.events ?? [])
         el(grid, 'article', '✓  ' + (heroMilestones[event] || event));
     if (d.open && !grid.childElementCount) el(grid, 'article', translate('Пока нет записей'));
     if (focus)

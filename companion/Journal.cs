@@ -32,7 +32,11 @@ namespace Dargroth {
    if(bestiary!=null&&bestiary.BestiaryCharacters!=null)
     foreach(var v in bestiary.BestiaryCharacters)
      if(v!=null&&v.Name!=null)beasts.Add(Progress.Q(v.Name)+":["+v.KilledNumber+","+(bestiary.IsCreatureCompleted(v.Name)?"true":"false")+"]");
-   return "{\"beasts\":{"+string.Join(",",beasts)+"},\"ach\":{"+string.Join(",",achievements)+"},\"found\":{"+string.Join(",",found)+"},\"supplies\":{"+string.Join(",",supplies)+"},\"total\":"+Progress.RunStats(hero.GetTotalStatistics())+"}";
+   string Section(bool known,List<string> rows)=>known?"{"+string.Join(",",rows)+"}":"null";
+   return "{\"beasts\":"+Section(bestiary!=null&&bestiary.BestiaryCharacters!=null,beasts)+
+     ",\"ach\":"+Section(manager!=null&&manager.AchievementList!=null,achievements)+
+     ",\"found\":"+Section(inv.Books!=null&&inv.Notes!=null&&inv.Poems!=null,found)+
+     ",\"supplies\":"+Section(true,supplies)+",\"total\":"+Progress.RunStats(hero.GetTotalStatistics())+"}";
   }
  }
 }

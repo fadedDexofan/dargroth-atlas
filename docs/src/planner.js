@@ -45,6 +45,7 @@ function startPlanner() {
     } catch {}
     if (!presets[$('classPick').value]) $('classPick').value = 'BlackSmith';
     $('classPick').onchange = selectClass;
+    $('classPick').disabled = false;
     $('status').textContent = translate('Планировщик');
     selectClass();
   } else $('classPick').hidden = true;

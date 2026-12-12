@@ -1,11 +1,12 @@
 import { translate } from './language.js';
 import { $, atlasState, standalone, originalRoutes, planClass } from './ui.js';
-import { equipment, presets, guideData, poi } from './catalog.js';
+import { checkTexts, questFacts } from './story.js';
+import { equipment, presets, guideData, poi, archiveRows } from './catalog.js';
 import { compute, skillCost, armorValues } from './mechanics.js';
 import { read, save, finished } from './storage.js';
 import { snapshot, usePlan, shelf, updateShelf, backup, restore } from './profiles.js';
 import { emptyConfig } from './config.js';
-import { go, beforeStep, storyHint } from './route.js';
+import { go, beforeStep, storyHint, routeUI } from './route.js';
 import { jumpTo } from './markers.js';
 import { lang, english } from './language.js';
 
@@ -277,9 +278,16 @@ function profilePage(root, refresh) {
   file.hidden = true;
   file.accept = '.json';
   click(top, translate('Скачать резервную копию'), () => {
+    let fileData;
+    try {
+      fileData = backup();
+      if (!fileData.entries.length) return alert(translate('Пока нет записей'));
+    } catch {
+      return alert(translate('Не удалось создать копию. Проверь хранилище браузера.'));
+    }
     const link = document.createElement('a');
     link.download = 'Dargroth-private.json';
-    link.href = URL.createObjectURL(new Blob([JSON.stringify(backup())], { type: 'application/json' }));
+    link.href = URL.createObjectURL(new Blob([JSON.stringify(fileData)], { type: 'application/json' }));
     link.click();
     setTimeout(() => URL.revokeObjectURL(link.href), 2000);
   });
@@ -321,7 +329,7 @@ function profilePage(root, refresh) {
     click(row, translate('Удалить'), () => {
       if (confirm(translate('Удалить выбранный билд?'))) {
         list.splice(i, 1);
-        updateShelf(list);
+        if (!updateShelf(list)) return alert(translate('Нет доступа к хранилищу браузера.'));
         refresh();
       }
     });
@@ -428,7 +436,74 @@ function visit(n, original) {
   $('tier').onchange();
   go(atlasState.plan?.[n]?.indexOf(original) ?? original);
 }
-function storyPage(root) {
+
+const textNames = new Map(archiveRows.map(([key, name]) => [key, name]));
+const textStatus = [translate('Не найдено'), translate('Найдено'), translate('Просмотрено')];
+
+function renderConditions(container, id, found) {
+  const checks = checkTexts(id, found);
+  for (const { title, ids, threshold, target } of checks) {
+    const group = element(container, 'section', '', 'textCheck');
+    function refresh() {
+      const current = checkTexts(id, found).find((c) => c.title === title);
+      heading.textContent =
+        (current.complete ? '✓ ' : '') +
+        translate(title) +
+        ' · ' +
+        (current.count === null ? '—' : Math.min(current.count, target) + ' / ' + target);
+      group.classList.toggle('satisfied', !!current.complete);
+    }
+    const heading = element(group, 'b');
+
+    refresh();
+    for (const key of ids) {
+      const row = element(group, 'div', '', 'textEntry');
+      const titleNode = element(row, 'span', textNames.get(key));
+      titleNode.title = key;
+      const state = element(row, standalone ? 'button' : 'span');
+      state.dataset.entry = key;
+      const show = () => {
+        const value = found?.[key] ?? 0;
+        state.textContent = found ? textStatus[value] : '—';
+        state.classList.toggle('positive', !!found && value >= threshold);
+        if (standalone) state.setAttribute('aria-label', textNames.get(key) + ' · ' + state.textContent);
+      };
+      show();
+      if (standalone)
+        state.onclick = () => {
+          found[key] = ((found[key] || 0) + 1) % 3;
+          save('archive', found);
+          if (!atlasState.storageAvailable) alert(translate('Нет доступа к хранилищу браузера.'));
+          // A note can be referenced by several stages. Keep them in sync without moving focus.
+          for (const sibling of container
+            .closest('#labBody')
+            .querySelectorAll('[data-entry="' + key + '"]')) {
+            if (sibling !== state) sibling.dispatchEvent(new Event('archive-changed'));
+          }
+          show();
+          refresh();
+        };
+      state.addEventListener('archive-changed', () => {
+        show();
+        refresh();
+      });
+    }
+  }
+  if (!standalone) {
+    for (const [label, value] of questFacts(id, atlasState.live)) {
+      const line = element(container, 'div', '', 'textEntry');
+      element(line, 'span', translate(label));
+      element(
+        line,
+        'b',
+        value === null ? '—' : value ? translate('Да') : translate('Нет'),
+        value ? 'positive' : '',
+      );
+    }
+  }
+}
+let refreshLab = null;
+function storyPage(root, _, selected) {
   const head = element(root, 'div', '', 'labRow');
   const floor = field(head, translate('Ярус '), 'select');
   options(
@@ -438,12 +513,17 @@ function storyPage(root) {
   );
   const recommend = click(head, translate('Следующая цель'), () => {}, 'primary');
   const list = element(root, 'div');
-  function render() {
-    const n = +floor.value,
-      order = atlasState.plan?.[n] || originalRoutes[n].map((_, j) => j);
-    list.replaceChildren();
+  const cards = new Map();
+  let signature = '';
+  function render(keep = false) {
+    const n = +floor.value;
+    const order = atlasState.plan?.[n] || originalRoutes[n].map((_, j) => j);
     const pending = (j) => (beforeStep[n + '_' + j] || []).filter((p) => !finished(n + '_' + p));
     const next = order.find((j) => !finished(n + '_' + j) && !pending(j).length);
+    const saved = keep ? new Map([...cards].map(([key, c]) => [key, c.open])) : new Map();
+    const scroll = root.scrollTop;
+    list.replaceChildren();
+    cards.clear();
     recommend.disabled = next === undefined;
     recommend.onclick = () => visit(n, next);
     element(
@@ -454,55 +534,101 @@ function storyPage(root) {
       ),
       'faint',
     );
+    element(
+      list,
+      'p',
+      standalone
+        ? translate(
+            'Статусы текстов общие с «Коллекциями». Нажимай на них, чтобы менять отметки. Галочка этапа ставится отдельно.',
+          )
+        : translate('Данные игры обновляются автоматически. Прочерк означает, что сведений пока нет.'),
+      'faint',
+    );
+    const found = standalone ? read('archive', {}) : atlasState.live?.journal?.found;
     for (const [ix, j] of order.entries()) {
-      const step = originalRoutes[n][j],
-        done = finished(n + '_' + j);
-      if (atlasState.veil && !done && next !== j) continue;
+      const id = n + '_' + j,
+        step = originalRoutes[n][j],
+        done = finished(id);
+      if (atlasState.veil && !done && next !== j && selected !== id) continue;
       const card = element(list, 'details', '', 'subCard');
+      card.dataset.stage = id;
+      cards.set(id, card);
       card.classList.toggle('priority', next === j);
-      const line = element(
-        card,
-        'summary',
-        (done ? '✓ ' : next === j ? '◆ ' : '') + (ix + 1) + ' · ' + step[2],
-      );
-      if (next === j) card.open = true;
-      const needs = beforeStep[n + '_' + j] || [];
+      element(card, 'summary', (done ? '✓ ' : next === j ? '◆ ' : '') + (ix + 1) + ' · ' + step[2]);
+      card.open = saved.get(id) ?? (selected ? selected === id : next === j);
+      const needs = beforeStep[id] || [];
       if (needs.length)
         element(
           card,
           'p',
           needs
-            .map((m) => (finished(n + '_' + m) ? '✓ ' : '○ ') + originalRoutes[n][m][2])
+            .map(
+              (m) =>
+                (finished(n + '_' + m) ? '✓ ' : '○ ') +
+                (atlasState.veil && !finished(n + '_' + m) ? '•••' : originalRoutes[n][m][2]),
+            )
             .join(' + ') +
             ' → ' +
             step[2],
           'faint',
         );
       element(card, 'p', step[4]);
-      const hint = storyHint(n + '_' + j);
+      const hint = storyHint(id);
       if (hint) element(card, 'p', hint, 'faint');
-      click(card, translate('На карте'), () => visit(n, j));
+      renderConditions(card, id, found);
+      const actions = element(card, 'div', '', 'labRow');
+      click(actions, translate('На карте'), () => visit(n, j));
+      if (atlasState.automatic[id]) element(actions, 'small', translate('✓ Игра'), 'positive');
+      else if (standalone || atlasState.live)
+        click(actions, done ? translate('Снять отметку') : translate('Отметить'), () => {
+          atlasState.done[id] = !atlasState.done[id];
+          save('done', atlasState.done);
+          routeUI();
+          render(true);
+        });
     }
+    root.scrollTop = keep ? scroll : 0;
+    if (!keep && selected) cards.get(selected)?.scrollIntoView({ block: 'nearest' });
   }
-  floor.onchange = render;
+  floor.onchange = () => {
+    selected = null;
+    render();
+  };
+  const hash = () =>
+    JSON.stringify([
+      atlasState.lastEvent,
+      atlasState.live?.progress?.traits
+        ?.filter((t) => t.negative && t.state === 'owned')
+        .map((t) => t.id),
+    ]);
+  signature = hash();
+  refreshLab = () => {
+    const key = hash();
+    if (key !== signature) {
+      signature = key;
+      render(true);
+    }
+  };
   render();
 }
 const pages = [buildPage, profilePage, indexPage, storyPage];
-function openPage(n) {
+function openPage(n, selected = null) {
+  refreshLab = null;
   if (!$('lab').open) $('lab').showModal();
   Array.from($('labTabs').children).forEach((x, i) => x.classList.toggle('on', n === i));
   const root = $('labBody');
   root.replaceChildren();
   root.scrollTop = 0;
-  pages[n](root, () => openPage(n));
+  pages[n](root, () => openPage(n), selected);
 }
 export function initLab() {
-  [
-    translate('Расчёт'),
-    translate('Мои билды'),
-    translate('Предметы'),
-    translate('Прохождение'),
-  ].forEach((t, i) => click($('labTabs'), t, () => openPage(i)));
+  [translate('Расчёт'), translate('Мои билды'), translate('Предметы'), translate('Прохождение')].forEach(
+    (t, i) => click($('labTabs'), t, () => openPage(i)),
+  );
+  window.addEventListener('story-open', (e) => openPage(3, e.detail));
+  window.addEventListener('live-update', () => {
+    if ($('lab').open) refreshLab?.();
+  });
   $('labButton').onclick = () => openPage(0);
   $('labClose').onclick = () => $('lab').close();
 }

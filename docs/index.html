@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Даргрот • Атлас 0.4</title>
+    <title>Даргрот • Атлас 0.6.0</title>
     <link rel="stylesheet" href="./styles/atlas.css" />
     <link rel="stylesheet" href="./styles/tracker.css" />
     <link rel="stylesheet" href="./styles/library.css" />
@@ -15,7 +15,7 @@
   <body>
     <noscript>Включи JavaScript для загрузки карты.</noscript>
     <header>
-      <strong>ДАРГРОТ <small>0.4 / ATLAS</small></strong
+      <strong>ДАРГРОТ <small>0.4 / ATLAS 0.6.0</small></strong
       ><select id="tier" aria-label="Ярус">
         <option>1 · Врата Даргрота</option>
         <option>2 · Обитель Стражи</option>
@@ -78,7 +78,7 @@
     </header>
     <div id="tele">
       <b id="status">Загрузка атласа…</b
-      ><select id="classPick" aria-label="Класс">
+      ><select id="classPick" disabled aria-label="Класс">
         <option value="BlackSmith">Кузнец</option>
         <option value="Warrior">Воин</option>
         <option value="Hunter">Охотник</option>
@@ -163,7 +163,7 @@
       <button id="closeShare">Закрыть</button>
     </dialog>
     <dialog class="library" id="lab">
-      <div class="tools"><b>Даргрот · 0.4</b><button id="labClose">Закрыть</button></div>
+      <div class="tools"><b>Даргрот · 0.6.0</b><button id="labClose">Закрыть</button></div>
       <div id="labTabs"></div>
       <div id="labBody"></div>
     </dialog>
