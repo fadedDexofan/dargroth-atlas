@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Даргрот • Атлас 0.7.1</title>
+    <title>Даргрот • Атлас 0.8.0</title>
     <link rel="stylesheet" href="./styles/atlas.css" />
     <link rel="stylesheet" href="./styles/tracker.css" />
     <link rel="stylesheet" href="./styles/library.css" />
@@ -185,10 +185,7 @@
           </div>
           <div id="groups"></div>
           <div class="help">
-            «План + NavMesh» показывает сетку ИИ поверх пола. Медные штрихи обозначают проёмы, квадраты —
-            опоры. Нажми на число для обхода точек слоя. Сними «Цели», чтобы рассмотреть значки под
-            цифрами. Учтены и возможные точки. Пунктир — зависит от генерации или состояния сцены. Нажми
-            на значок для подробностей.
+            Медные линии обозначают проёмы, ступени показаны при приближении. Стены и опоры взяты из среза на высоте 1,1 м. Пунктиром отмечены возможные объекты. Выключи «Цели», чтобы увидеть метки под номерами.
           </div>
           <small id="meta"></small>
         </aside>
@@ -213,7 +210,7 @@
       <div id="libRows"></div>
       <small id="libHint"></small>
     </dialog>
-    <dialog id="relief" class="library">
+    <dialog id="relief" class="library" aria-labelledby="reliefTitle">
       <div class="tools"><b id="reliefTitle"></b><button id="reliefClose">Закрыть</button></div>
       <div class="tools">
         <label
@@ -222,16 +219,17 @@
         ><label
           >Срез Y ≤ <output id="cutOut">10</output> м
           <input type="range" min="-16" max="10" step=".5" value="10" id="cut" /></label
-        ><button id="home3">Обзор</button><button id="minus3">−</button><button id="plus3">+</button>
+        ><label><input type="checkbox" checked id="walls3" /> Стены</label>
+        <label><input type="checkbox" checked id="points3" /> Метки</label>
+        <button id="home3">Обзор</button><button id="minus3">−</button><button id="plus3">+</button>
       </div>
       <canvas id="terrain"></canvas>
+      <div class="tools readout"><output id="read3"></output><button id="locate3">На карте</button></div>
       <small
-        >Тяни для вращения · Shift + тяни для сдвига · Колесо меняет масштаб · Двойной щелчок открывает
-        место на карте</small
+        >Тяни для вращения, двумя пальцами меняй масштаб и положение. Мышью — колесо и Shift с перетаскиванием.</small
       >
       <small
-        >Средняя высота полигонов NavMesh · Бирюзовый ниже −1,6 м · Песочный основной · Янтарный выше 1,6
-        м. Схема без стен.</small
+        >Бирюзовый ниже −1,6 м · Песочный основной · Янтарный выше 1,6 м. Стены показаны до среза 1,1 м.</small
       >
     </dialog>
     <dialog id="tracker" aria-labelledby="trackerTitle">
@@ -283,7 +281,7 @@
       <input type="file" hidden accept=".json" id="planFile" />
     </dialog>
     <dialog class="library" id="lab">
-      <div class="tools"><b>Даргрот · 0.7.1</b><button id="labClose">Закрыть</button></div>
+      <div class="tools"><b>Даргрот · 0.8.0</b><button id="labClose">Закрыть</button></div>
       <div id="labTabs"></div>
       <div id="labBody"></div>
     </dialog>

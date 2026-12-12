@@ -17,6 +17,10 @@ const [places, heroes, collections, equipment, ...geometry] = await Promise.all(
     'geometry-2',
     'geometry-3',
     'geometry-4',
+    'survey-1',
+    'survey-2',
+    'survey-3',
+    'survey-4',
   ].map(load),
 ).catch((error) => {
   document.getElementById('status').textContent = translate(
@@ -40,6 +44,7 @@ places.routes = places.routes.map((rows, n) => {
 export const { routes, groups, poi, origins, bounds } = places;
 export const { presets, guideData } = heroes;
 export const { archiveRows, honors, creatures } = collections;
+export const surveys = geometry.splice(4);
 export const data = geometry.map((t) => t.data);
 export const plans = geometry.map((t) => t.plans);
 export const outlines = geometry.map((t) => t.outlines);
@@ -67,6 +72,19 @@ if (english) {
   }
   for (const key of Object.values(presets))
     for (const t of [...key.skills, ...key.specs]) t.name = translate(t.name);
+}
+
+// Scene Note.Id matches the journal. Never match by title (several pages
+// can share one title), or assume an inactive spawn is present in a run.
+const titles = new Map(archiveRows.map(([id, name]) => [id, name]));
+export const notePoints = new Map();
+for (const [tier, survey] of surveys.entries()) {
+  for (const row of poi[tier]) {
+    const key = survey.notes[row[9]];
+    if (row[7] !== 'Note' || !titles.has(key)) continue;
+    row[4] = translate('Записка') + ' · ' + titles.get(key);
+    notePoints.set(key, [tier, row[1], row[2], row[0]]);
+  }
 }
 
 // Match the selected browser language even if Unity is running in another one.

@@ -1,7 +1,8 @@
 import { translate } from './language.js';
 import { $, atlasState } from './ui.js';
-import { terrainMask, data } from './catalog.js';
-import { jumpTo } from './markers.js';
+import { terrainMask, data, surveys, routes, groups } from './catalog.js';
+import { jumpTo, visible } from './markers.js';
+import { terrain, raster } from './surface.js';
 
 function initRelief() {
   const d = $('relief'),
@@ -14,11 +15,14 @@ function initRelief() {
     oy,
     dx,
     dy,
-    faces = [],
-    visibleFaces = [],
-    held,
+    model,
+    pick,
+    ratio,
+    selection,
+    layer,
     raf = 0,
-    layer = 0;
+    targets = [];
+  const pointers = new Map();
   function schedule() {
     if (!raf)
       raf = requestAnimationFrame(() => {
@@ -26,139 +30,187 @@ function initRelief() {
         if (d.open) render();
       });
   }
-  const vertices = (p, h) => p.map(([u, v]) => projection(u, v, h));
-  function projection(u, v, h) {
-    const U = u - ox,
-      V = v - oy,
-      c = Math.cos(yaw),
-      s = Math.sin(yaw),
-      t = U * s + V * c;
-    return [
-      canvas.clientWidth / 2 + dx + scale * (U * c - V * s),
-      canvas.clientHeight / 2 +
-        dy +
-        scale * (t * Math.sin(pitch) - h * Math.cos(pitch) * +$('stretch').value),
-      t * Math.cos(pitch) + h * Math.sin(pitch) * +$('stretch').value,
-    ];
-  }
   function render() {
     const W = canvas.clientWidth,
-      H = canvas.clientHeight,
-      r = Math.min(2, devicePixelRatio);
+      H = canvas.clientHeight;
     if (!W || !H) return;
-    canvas.width = W * r;
-    canvas.height = H * r;
-    ctx.scale(r, r);
-    const cut = +$('cut').value;
+    ratio = Math.min(2, devicePixelRatio, Math.sqrt(1800000 / (W * H)));
+    canvas.width = W * ratio;
+    canvas.height = H * ratio;
+    const cut = +$('cut').value,
+      stretch = +$('stretch').value;
     $('cutOut').value = cut;
-    $('stretchOut').value = $('stretch').value;
-    ctx.strokeStyle = '#182932';
-    ctx.lineWidth = 1;
-    for (let n = -100; n <= 450; n += 10)
-      for (const axis of [0, 1]) {
-        const a = projection(axis ? n : -100, axis ? -100 : n, 0),
-          b = projection(axis ? n : 450, axis ? 450 : n, 0);
-        ctx.beginPath();
-        ctx.moveTo(a[0], a[1]);
-        ctx.lineTo(b[0], b[1]);
-        ctx.stroke();
-      }
-    visibleFaces = [];
-    for (const f of faces) {
-      if (f.h > cut) continue;
-      const [X, Y, D] = projection(f.u, f.v, f.h),
-        m = scale * 22;
-      if (X < -m || X > W + m || Y < -m || Y > H + m) continue;
-      const poly = new Path2D();
-      vertices(f.p, f.h).forEach(([xx, yy], j) => (j ? poly.lineTo(xx, yy) : poly.moveTo(xx, yy)));
-      poly.closePath();
-      visibleFaces.push({
-        f,
-        D,
-        poly,
-      });
-    }
-    visibleFaces.sort((a, b) => a.D - b.D);
-    ctx.lineWidth = 0.65;
-    for (const { f, poly } of visibleFaces) {
-      ctx.fillStyle = ctx.strokeStyle = f.color;
-      ctx.fill(poly);
-      ctx.stroke(poly);
-    }
-    if (atlasState.live && atlasState.live.tier === layer + 1 && atlasState.live.y <= cut) {
-      const [X, Y] = projection(...atlasState.live.point, atlasState.live.y);
+    $('stretchOut').value = stretch;
+    const cos = Math.cos(yaw),
+      sin = Math.sin(yaw),
+      tilt = Math.sin(pitch),
+      rise = Math.cos(pitch);
+    const X = W / 2 + dx,
+      Y = H / 2 + dy;
+    pick = raster(
+      ctx,
+      model,
+      { X: X * ratio, Y: Y * ratio, cos, sin, tilt, rise, stretch, scale: scale * ratio, ox, oy },
+      cut,
+      $('walls3').checked,
+    );
+    ctx.scale(ratio, ratio);
+    const project = (u, v, h) => [
+      X + scale * ((u - ox) * cos - (v - oy) * sin),
+      Y + scale * (((u - ox) * sin + (v - oy) * cos) * tilt - h * stretch * rise),
+    ];
+    targets = [];
+    function marker(u, v, h, text, color, title, group, force = false) {
+      if (h > cut) return;
+      const [x, y] = project(u, v, h);
+      if (
+        x < 0 ||
+        y < 0 ||
+        x > W ||
+        y > H ||
+        (!force && targets.some((p) => Math.hypot(x - p.x, y - p.y) < 24))
+      )
+        return;
+      targets.push({ x, y, u, v, h, title, group });
+      ctx.fillStyle = '#101e24';
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 1.6;
       ctx.beginPath();
-      ctx.arc(X, Y, 7, 0, Math.PI * 2);
-      ctx.fillStyle = '#2afac4';
-      ctx.strokeStyle = '#112b34';
-      ctx.lineWidth = 3;
+      ctx.arc(x, y, 11, 0, 2 * Math.PI);
       ctx.fill();
       ctx.stroke();
+      ctx.fillStyle = color;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.font = 'bold 12px system-ui';
+      ctx.fillText(text, x, y);
     }
-    ctx.fillStyle = '#b7d4cf';
-    ctx.font = '13px system-ui';
+    if ($('points3').checked) {
+      if ($('number').checked) {
+        for (const [j, [u, v, title]] of routes[layer].entries()) {
+          if (atlasState.veil && j !== atlasState.step) continue;
+          marker(
+            u,
+            v,
+            routeY[j],
+            String(j + 1),
+            j === atlasState.step ? '#8dffdc' : '#f7d599',
+            title,
+          );
+        }
+      }
+      for (const [group, u, v, h, title] of visible()) {
+        marker(u, v, h, groups[group][2], groups[group][1], title, group);
+      }
+    }
+    const live = atlasState.live;
+    if (live?.tier === layer + 1)
+      marker(...live.point, live.y, '●', '#38ffbc', translate('Герой'), undefined, true);
+    if (selection && selection.h <= cut) {
+      const [x, y] = project(selection.u, selection.v, selection.h);
+      ctx.strokeStyle = '#fff';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(x, y, 14, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    const length = [0.5, 1, 2, 5, 10, 20, 50, 100].find((n) => n * scale >= 38) || 100;
+    ctx.fillStyle = '#0a161be8';
+    ctx.fillRect(7, H - 46, Math.max(82, length * scale + 20), 39);
+    ctx.fillStyle = '#cfe5de';
+    ctx.textAlign = 'left';
+    ctx.font = '12px system-ui';
+    ctx.textBaseline = 'middle';
     ctx.fillText(
-      translate('10 м · шаг сетки     /     наклон ') + Math.round((pitch * 180) / Math.PI) + '°',
-      14,
-      24,
+      length + translate(' м') + ' · ' + Math.round((pitch * 180) / Math.PI) + '°',
+      16,
+      H - 31,
     );
+    ctx.fillRect(16, H - 19, length * scale, 2);
   }
   function home() {
     yaw = -0.38;
     pitch = 0.97;
     dx = dy = 0;
-    const xs = faces.map((f) => f.u),
-      ys = faces.map((f) => f.v);
-    ox = (Math.min(...xs) + Math.max(...xs)) / 2;
-    oy = (Math.min(...ys) + Math.max(...ys)) / 2;
-    scale = 1;
-    const pts = faces.map((f) => projection(f.u, f.v, f.h));
-    const width = canvas.clientWidth,
-      height = canvas.clientHeight;
+    let left = Infinity,
+      top = Infinity,
+      right = -Infinity,
+      bottom = -Infinity;
+    const { xyz, floorCount } = model;
+    for (let i = 0; i < floorCount; i += 3) {
+      const x = xyz[i] * Math.cos(yaw) - xyz[i + 1] * Math.sin(yaw);
+      const y = xyz[i] * Math.sin(yaw) + xyz[i + 1] * Math.cos(yaw);
+      left = Math.min(left, x);
+      right = Math.max(right, x);
+      top = Math.min(top, y);
+      bottom = Math.max(bottom, y);
+    }
+    ox = ((left + right) * Math.cos(yaw) + (top + bottom) * Math.sin(yaw)) / 2;
+    oy = ((top + bottom) * Math.cos(yaw) - (left + right) * Math.sin(yaw)) / 2;
     scale =
-      0.93 *
+      0.92 *
       Math.min(
-        width / (2 * Math.max(...pts.map((p) => Math.abs(p[0] - width / 2))) + 15),
-        height / (2 * Math.max(...pts.map((p) => Math.abs(p[1] - height / 2))) + 15),
+        canvas.clientWidth / (right - left),
+        canvas.clientHeight / ((bottom - top) * Math.sin(pitch) + 18),
       );
+    schedule();
+  }
+  let routeY = [];
+  function select(point) {
+    selection = point;
+    $('locate3').disabled = !point;
+    $('read3').textContent = point
+      ? [
+          point.title,
+          'X ' + point.u.toFixed(1),
+          '↓ ' + point.v.toFixed(1),
+          'Y ' + point.h.toFixed(2) + translate(' м'),
+        ]
+          .filter(Boolean)
+          .join(' · ')
+      : translate('Выбери точку на поверхности');
     schedule();
   }
   $('reliefBtn').onclick = () => {
     layer = atlasState.tier;
     $('reliefTitle').textContent = translate('Рельеф · Ярус ') + (layer + 1);
     $('cut').value = 10;
-    faces = terrainMask[layer].map((index) => {
-      const [y, area, ...verts] = data[layer][index],
-        h = y / 100,
-        p = [];
-      let u = 0,
-        v = 0;
-      for (let j = 0; j < verts.length; j += 2) {
-        const a = verts[j] / 100,
-          b = verts[j + 1] / 100;
-        p.push([a, b]);
-        u += a;
-        v += b;
+    model = terrain(data[layer], terrainMask[layer], surveys[layer]);
+    // A route can lack a scene object. Use the nearest reviewed navigation vertex.
+    routeY = routes[layer].map(([x, y]) => {
+      let nearest = Infinity,
+        height = 0;
+      for (let k = 0; k < model.floorCount; k += 3) {
+        const dist = (model.xyz[k] - x) ** 2 + (model.xyz[k + 1] - y) ** 2;
+        if (dist < nearest) {
+          nearest = dist;
+          height = model.xyz[k + 2];
+        }
       }
-      const color =
-        h < -1.6
-          ? 'hsl(186,40%,' + Math.max(24, 65 + 3 * h) + '%)'
-          : h > 1.6
-            ? 'hsl(33,84%,' + Math.min(80, 46 + 3 * h) + '%)'
-            : 'hsl(42,35%,' + (75 + 4 * h) + '%)';
-      return {
-        h,
-        p,
-        u: u / p.length,
-        v: v / p.length,
-        color,
-      };
+      return height;
     });
     d.showModal();
+    select(null);
     home();
   };
   $('reliefClose').onclick = () => d.close();
-  $('home3').onclick = home;
+  d.onclose = () => {
+    if (!d.open) {
+      pointers.clear();
+      model = pick = null;
+    }
+  };
+  $('home3').onclick = () => {
+    $('cut').value = 10;
+    select(null);
+    home();
+  };
+  function go() {
+    if (!selection) return;
+    d.close();
+    jumpTo(layer, selection.u, selection.v, selection.group);
+  }
+  $('locate3').onclick = go;
   function magnify(f, x = canvas.clientWidth / 2, y = canvas.clientHeight / 2) {
     const next = Math.min(80, Math.max(0.25, scale * f)),
       k = next / scale;
@@ -173,39 +225,55 @@ function initRelief() {
     e.preventDefault();
     magnify(Math.exp(-e.deltaY * 0.0018), e.offsetX, e.offsetY);
   };
+  let start;
   canvas.onpointerdown = (e) => {
     canvas.setPointerCapture(e.pointerId);
-    held = [e.clientX, e.clientY];
+    pointers.set(e.pointerId, [e.offsetX, e.offsetY]);
+    start = pointers.size === 1 ? [e.offsetX, e.offsetY] : null;
   };
   canvas.onpointermove = (e) => {
-    if (!held) return;
-    const x = e.clientX - held[0],
-      y = e.clientY - held[1];
-    held = [e.clientX, e.clientY];
-    if (e.shiftKey || e.buttons === 2) {
+    const old = pointers.get(e.pointerId);
+    if (!old) return;
+    const x = e.offsetX - old[0],
+      y = e.offsetY - old[1];
+    if (start && Math.hypot(e.offsetX - start[0], e.offsetY - start[1]) > 5) start = null;
+    const other = [...pointers.values()].find((p) => p !== old);
+    if (other) {
+      const a = Math.hypot(old[0] - other[0], old[1] - other[1]);
+      const b = Math.hypot(e.offsetX - other[0], e.offsetY - other[1]);
+      if (a > 2 && b > 2) magnify(b / a, (other[0] + old[0]) / 2, (other[1] + old[1]) / 2);
+      dx += x / 2;
+      dy += y / 2;
+    } else if (e.shiftKey || e.buttons === 2) {
       dx += x;
       dy += y;
     } else {
       yaw += x * 0.008;
       pitch = Math.max(0.12, Math.min(Math.PI / 2, pitch + y * 0.007));
     }
+    pointers.set(e.pointerId, [e.offsetX, e.offsetY]);
     schedule();
   };
   canvas.oncontextmenu = (e) => e.preventDefault();
-  canvas.onpointerup = canvas.onpointercancel = () => (held = null);
-  canvas.ondblclick = (e) => {
-    ctx.save();
-    ctx.resetTransform();
-    for (let j = visibleFaces.length - 1; j >= 0; j--) {
-      const { f, poly } = visibleFaces[j];
-      if (!ctx.isPointInPath(poly, e.offsetX, e.offsetY)) continue;
-      d.close();
-      jumpTo(layer, f.u, f.v);
-      break;
-    }
-    ctx.restore();
+  canvas.onpointercancel = (e) => {
+    pointers.delete(e.pointerId);
+    start = null;
   };
-  $('stretch').oninput = $('cut').oninput = schedule;
+  canvas.onpointerup = (e) => {
+    pointers.delete(e.pointerId);
+    if (!start || !pick) return;
+    const [x, y] = start;
+    start = null;
+    const target = targets
+      .slice()
+      .reverse()
+      .find((p) => Math.hypot(p.x - x, p.y - y) < 13);
+    const pos = pick(x * ratio, y * ratio);
+    select(target || (pos ? { u: pos[0], v: pos[1], h: pos[2] } : null));
+  };
+  canvas.ondblclick = go;
+  $('stretch').oninput = $('walls3').onchange = $('points3').onchange = schedule;
+  $('cut').oninput = () => select(null);
   new ResizeObserver(schedule).observe(canvas);
   setInterval(() => {
     if (d.open && atlasState.live) schedule();

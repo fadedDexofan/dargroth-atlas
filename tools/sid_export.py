@@ -220,7 +220,11 @@ def export(root:Path,level:int,folder:Path,visual:bool)->None:
             keys=[k for k in grouped if k[0]==fn]
             print(f'{fn} · {len(keys)}',flush=True)
             try:
-                src=scene if fn==name else load(root/('Resources' if fn=='unity_builtin_extra' else '')/fn)
+                path = root / ('Resources' if fn == 'unity_builtin_extra' else '') / fn
+                # macOS stores Unity defaults beside Data in Contents/Resources.
+                if fn == 'unity default resources' and not path.is_file():
+                    path = root.parent / fn
+                src = scene if fn == name else load(path)
             except Exception as e:
                 issue(fn,e)
                 continue

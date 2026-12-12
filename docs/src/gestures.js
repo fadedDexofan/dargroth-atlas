@@ -43,6 +43,9 @@ function initGestures() {
     e.preventDefault();
     zoom(Math.exp(-e.deltaY * 0.0015), e.offsetX, e.offsetY);
   };
+  // pointerup handles the tap. WebKit may send a subsequent click to
+  // the newly opened route sheet, even to its completion button.
+  c.addEventListener('touchend', (e) => e.preventDefault(), { passive: false });
   c.onpointerdown = (e) => {
     $('follow').checked = false;
     c.setPointerCapture(e.pointerId);

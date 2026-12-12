@@ -99,6 +99,34 @@ def test_control_layout(browser, engine: str, url: str) -> None:
     page.close()
 
 
+def test_route_taps(page: Page, url: str) -> None:
+    """A tap on a painted number must only open its own step."""
+    page.goto(url)
+    page.locator('#steps button').first.wait_for(state='attached')
+    for tier, count in enumerate((14, 9, 8, 16)):
+        page.select_option('#tier', index=tier)
+        page.wait_for_function("""async count => {
+            const {atlasState} = await import('./src/ui.js');
+            return atlasState.spots.length === count;
+        }""", arg=count)
+        for index in range(count):
+            # Selecting a step can move nearby numbers on the next paint.
+            x, y = page.evaluate("""async index => {
+                const {atlasState} = await import('./src/ui.js');
+                await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+                const [x,y] = atlasState.spots.find(s => s[2] === index);
+                const rect = document.querySelector('#map').getBoundingClientRect();
+                return [rect.left + x, rect.top + y];
+            }""", index)
+            page.touchscreen.tap(x, y)
+            # Let the browser finish dispatching any compatibility click.
+            page.evaluate('() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))')
+            assert page.is_visible('#closeRoute'), (tier, index)
+            assert page.locator('#steps button').nth(index).get_attribute('aria-current') == 'step', (tier, index)
+            assert page.locator('#steps input:checked').count() == 0, (tier, index)
+            page.tap('#closeRoute')
+
+
 def test_site(page: Page, url: str, server: ProjectServer) -> str:
     requested: list[str] = []
     page.on('request', lambda req: requested.append(req.url))
@@ -132,7 +160,12 @@ def test_site(page: Page, url: str, server: ProjectServer) -> str:
     for cat, n in [('', 263), ('ach', 36), ('beasts', 18)]:
         page.select_option('#kind', cat)
         expect(page.locator('#libRows article')).to_have_count(n)
-    page.click('#libClose')
+    page.select_option('#kind', '')
+    expect(page.locator('.locateNote')).to_have_count(23)
+    page.fill('#term', 'n1017')
+    page.click('.locateNote')
+    expect(page.locator('#info')).to_contain_text('Звонаря')
+    page.click('#close')
     page.click('#directory')
     page.select_option('#which', '')
     expect(page.locator('#libRows article')).to_have_count(2788)
@@ -144,7 +177,30 @@ def test_site(page: Page, url: str, server: ProjectServer) -> str:
         page.click('#reliefBtn')
         page.click('#plus3')
         expect(page.locator('#terrain')).to_be_visible()
-        page.click('#reliefClose')
+        page.uncheck('#points3')
+        page.uncheck('#walls3')
+        page.wait_for_function('''() => {
+          const c=document.querySelector('#terrain');
+          return c.width>300 && c.getContext('2d').getImageData(0,0,c.width,c.height).data.some(v=>v);
+        }''')
+        xy = page.locator('#terrain').evaluate('''async c => {
+          await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
+          const {width:w,height:h}=c, box=c.getBoundingClientRect();
+          const pixels=c.getContext('2d').getImageData(0,0,w,h).data;
+          for(let y=20;y<h-50;y+=3)for(let x=30;x<w-30;x+=3){
+            const i=4*(y*w+x)+3;
+            if(pixels[i] && pixels[i+12] && pixels[i-12] && pixels[i-12*w] && pixels[i+12*w])
+              return [box.left+1+x*c.clientWidth/w,box.top+1+y*c.clientHeight/h];
+          }
+        }''')
+        assert xy, tier
+        page.mouse.click(*xy)
+        expect(page.locator('#read3')).to_contain_text('Y ')
+        page.check('#walls3')
+        page.check('#points3')
+        page.click('#locate3')
+        expect(page.locator('#relief')).not_to_be_visible()
+        assert page.locator('#tier').evaluate('el => el.selectedIndex') == tier
     page.click('#sendPlan')
     link = page.input_value('#shareUrl')
     assert link.startswith(url + '#plan=')
@@ -417,6 +473,11 @@ def main() -> None:
         engine = os.getenv('BROWSER','chromium')
         browser = getattr(p,engine).launch(executable_path=os.getenv('CHROMIUM') if engine=='chromium' else None)
         test_control_layout(browser, engine, url)
+        taps = browser.new_page(viewport={'width': 430, 'height': 727}, has_touch=True,
+                                is_mobile=engine != 'firefox', device_scale_factor=3)
+        taps.on('pageerror', lambda err: errors.append(str(err)))
+        test_route_taps(taps, url)
+        taps.close()
         runs = browser.new_page()
         runs.on('pageerror', lambda err: errors.append(str(err)))
         test_runs(runs, url)

@@ -1,6 +1,6 @@
 import { translate } from './language.js';
 import { atlasState, $, g, enabled, c } from './ui.js';
-import { bounds, data, outlines, plans } from './catalog.js';
+import { bounds, data, outlines, plans, surveys } from './catalog.js';
 import { sync, visible, dots, spotlight } from './markers.js';
 import { behind, avatar } from './live.js';
 import { numbers } from './route.js';
@@ -53,7 +53,7 @@ function fit(full) {
   atlasState.offsetX = atlasState.offsetY = 0;
   focus(l + b / 2, t + d / 2);
 }
-let lines, planMode, overlay, highlight;
+let tiles, section, treads, lines, planMode, overlay, highlight;
 function build() {
   const F = $('heightFilter').selectedIndex,
     raw = $('dim').selectedIndex === 2;
@@ -87,22 +87,39 @@ function build() {
     }
     atlasState.paths.push([k + palette[k], p]);
   }
+  tiles = section = null;
+  treads = null;
+  if (planMode) {
+    const survey = surveys[atlasState.tier];
+    function contour(path, points) {
+      path.moveTo(points[0] / 100, points[1] / 100);
+      for (let j = 2; j < points.length; j += 2) path.lineTo(points[j] / 100, points[j + 1] / 100);
+      path.closePath();
+    }
+    if (F < 2) {
+      tiles = new Path2D();
+      for (const ring of survey.tiles) contour(tiles, ring);
+      section = new Path2D();
+      for (const ring of survey.walls) contour(section, ring);
+    }
+    treads = new Path2D();
+    for (const [h, ...ring] of survey.stairs) {
+      if (!F || F === (h < -160 ? 2 : h > 160 ? 3 : 1)) contour(treads, ring);
+    }
+  }
   lines = null;
   if (planMode && F < 2) {
-    let [wall, door, col, hid, tile, jamb, pass, tip] = (lines = Array.from(
+    let [, , , hid, , jamb, pass, tip] = (lines = Array.from(
       {
         length: 8,
       },
       () => new Path2D(),
     ));
     plans[atlasState.tier].slice(1).forEach((set, idx) => {
+      if (idx === 0 || idx === 2) return;
       for (let f of set) {
         let [u, v, b, d] = f.map((v) => v / 100),
           p = lines[idx];
-        if (idx === 2) {
-          p.rect(u - 0.62, v - 0.62, 1.24, 1.24);
-          continue;
-        }
         if (idx === 1) {
           const X = (u + b) / 2,
             Y = (v + d) / 2,
@@ -141,6 +158,10 @@ function floorplan() {
     g.stroke(p);
   }
   for (let [key, p] of atlasState.paths) {
+    if (tiles && key[0] === '1') {
+      g.fillStyle = '#cbbd9e';
+      g.fill(tiles, 'evenodd');
+    }
     if (planMode) {
       pen(p, '#070f14', Math.max(0.68, 2 / atlasState.zoom));
       pen(p, '#62787a', Math.max(0.4, 0.95 / atlasState.zoom));
@@ -159,17 +180,27 @@ function floorplan() {
     g.fillStyle = '#0a968477';
     g.fill(overlay);
   }
+  if (treads && atlasState.zoom >= 3) {
+    g.fillStyle = '#bd895e';
+    g.fill(treads);
+    pen(treads, '#594332', Math.min(0.1, 0.8 / atlasState.zoom));
+  }
   if (!lines) return;
-  let [wall, door, col, hid, tile, jamb, pass, tip] = lines;
+  let [, , , hid, , jamb, pass, tip] = lines;
   g.lineJoin = 'round';
   g.lineCap = 'square';
-  for (let p of [wall, jamb]) {
+  if (section) {
+    g.lineJoin = 'round';
+    pen(section, '#f7e8bd', 0.18);
+    g.fillStyle = ink;
+    g.fill(section, 'evenodd');
+    pen(section, '#18272c', Math.max(0.06, 0.78 / atlasState.zoom));
+  }
+  for (let p of [jamb]) {
     pen(p, '#fff3ce', 0.98);
     pen(p, ink, Math.max(0.77, 1.1 / atlasState.zoom));
   }
-  g.fillStyle = ink;
-  g.fill(col);
-  if (atlasState.zoom > 6) pen(col, '#fff2cd', 0.1);
+
   g.lineCap = 'butt';
   pen(pass, '#e4d6b4', 1.15);
   pen(pass, '#a44d20', Math.max(0.19, 1.2 / atlasState.zoom));

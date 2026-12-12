@@ -1,6 +1,6 @@
 # Dargroth Atlas
 
-This repository contains a public, unofficial map and run planner for Spark in the Dark 0.4. The current Atlas release is 0.7.1. See README.md for setup, GUIDE.md for player features, MECHANICS.md for formulas and assumptions, and ROADMAP.md for remaining work.
+This repository contains a public, unofficial map and run planner for Spark in the Dark 0.4. The current Atlas release is 0.8.0. See README.md for setup, GUIDE.md for player features, MECHANICS.md for formulas and assumptions, and ROADMAP.md for remaining work.
 
 ## Project layout
 
@@ -15,7 +15,7 @@ This repository contains a public, unofficial map and run planner for Spark in t
 Run from the repository root. No npm dependencies are needed for the site.
 
 ```sh
-node --test tests/mechanics.test.mjs
+node --test tests/*.test.mjs
 python -m pip install playwright==1.62.0
 python -m playwright install chromium
 BROWSER=chromium python tests/smoke.py

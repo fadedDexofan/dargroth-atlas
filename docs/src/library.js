@@ -1,6 +1,6 @@
 import { translate } from './language.js';
 import { $, standalone, atlasState } from './ui.js';
-import { poi, honors, creatures, archiveRows, groups } from './catalog.js';
+import { poi, notePoints, honors, creatures, archiveRows, groups } from './catalog.js';
 import { save, read } from './storage.js';
 import { jumpTo } from './markers.js';
 
@@ -137,6 +137,13 @@ function initLibrary() {
             .filter(Boolean)
             .join('  ·  '),
         );
+        const point = notePoints.get(key);
+        if (point && !atlasState.veil) {
+          make(cell, 'button', translate('На карте'), 'locateNote').onclick = () => {
+            box.close();
+            jumpTo(...point);
+          };
+        }
         const btn = make(
           row,
           standalone ? 'button' : 'span',
@@ -244,7 +251,10 @@ function initLibrary() {
       filter,
       view
         ? [['', translate('Все статусы')], ...labels.map((l, j) => [j, l])]
-        : [['', translate('Все ярусы')], ...[0, 1, 2, 3].map((n) => [n, translate('Ярус ') + (n + 1)])],
+        : [
+            ['', translate('Все ярусы')],
+            ...[0, 1, 2, 3].map((n) => [n, translate('Ярус ') + (n + 1)]),
+          ],
     );
     if (!view) filter.value = atlasState.tier;
     initialHint = $('libHint').textContent;
