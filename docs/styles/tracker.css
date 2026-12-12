@@ -1,0 +1,166 @@
+#tracker {
+  background: #111e23;
+  color: #eee2c7;
+  border: 1px solid #57706f;
+  border-radius: 12px;
+  width: min(1060px, 96vw);
+  height: min(830px, 94dvh);
+  padding: 18px;
+  overflow: hidden;
+  font-variant-numeric: tabular-nums;
+}
+#tracker[open] {
+  display: flex;
+  flex-direction: column;
+  gap: 13px;
+}
+#tracker::backdrop {
+  background: #020a0dbe;
+}
+#trackerTitle {
+  font: 24px Georgia;
+  color: #efcf97;
+}
+#tracker .row,
+#tabsLive {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+}
+#tabsLive {
+  flex-wrap: wrap;
+}
+#closeTracker,
+#tracker .count {
+  margin-left: auto;
+}
+#tracker .count {
+  color: #edd09c;
+  text-align: right;
+}
+#cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(306px, 100%), 1fr));
+  gap: 10px;
+  overflow: auto;
+  align-content: start;
+  scrollbar-color: #476361 transparent;
+}
+#cards article {
+  background: #1b2c31;
+  border: 1px solid #33464b;
+  padding: 13px;
+  border-radius: 9px;
+  overflow-wrap: anywhere;
+}
+#cards button {
+  border: none;
+  padding: 0;
+  background: none;
+  font-size: 22px;
+  color: #97abaa;
+  line-height: 1;
+}
+#cards button[aria-pressed='true'],
+#showTracker {
+  color: #ffcf77;
+}
+#cards .detail,
+#explain {
+  white-space: pre-line;
+  color: #bdd0d1;
+  line-height: 1.5;
+  font-size: 13px;
+}
+#tracker .accent,
+#tracker .red {
+  display: block;
+  color: #7cdebf;
+  margin: 8px 0 5px;
+  font-size: 13px;
+}
+#tracker .red {
+  color: #ffac95;
+}
+#cards .meter {
+  height: 5px;
+  border-radius: 6px;
+  overflow: hidden;
+  background: #0c191c;
+  margin: 13px 0 9px;
+}
+#cards .meter div {
+  height: 100%;
+  background: #60c9af;
+}
+#pins {
+  display: flex;
+  max-width: 100%;
+  gap: 6px;
+  overflow-x: auto;
+}
+#pins button {
+  white-space: nowrap;
+  color: #91efd2;
+}
+@media (max-width: 650px) {
+  #tracker {
+    padding: 9px;
+    gap: 8px;
+  }
+  #tabsLive button {
+    font-size: 12px;
+    padding: 6px;
+  }
+  #trackerTitle {
+    font-size: 18px;
+  }
+}
+.planning #tele > label,
+.planning #resetTrack,
+.planning #loc,
+.planning #metrics {
+  display: none;
+}
+#cards .pick {
+  display: block;
+  font-size: 13px;
+  line-height: 1.2;
+  color: #9de6d6;
+  padding: 6px 9px;
+  border: 1px solid #49726e;
+  margin-top: 8px;
+}
+#cards .chosen {
+  color: #142128;
+  background: #90deca;
+}
+#cards input[type='number'] {
+  width: 70px;
+  font: inherit;
+  color: inherit;
+  background: #10191d;
+  border: 1px solid #54716f;
+  padding: 4px;
+  border-radius: 4px;
+}
+#cards.order {
+  display: flex;
+  flex-direction: column;
+}
+#cards.order article {
+  padding: 6px 12px;
+}
+#cards.order button {
+  padding: 3px 10px;
+  color: #9de6d6;
+}
+#cards.order button:disabled {
+  opacity: 0.28;
+}
+#tracker small {
+  color: #a8baba;
+}
+#tele select {
+  padding: 5px;
+}
