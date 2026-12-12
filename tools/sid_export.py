@@ -342,5 +342,5 @@ def main()->None:
                 failures.append([output.name,str(exc)])
                 print('Ошибка:',output.name,exc,flush=True)
     print('Папка:',folder)
-    if failures:sys.exit('Часть файлов не создана. Пришли готовые ZIP и текст ошибок.')
+    if failures:sys.exit('Часть файлов не создана. Проверь сообщения выше. Для отчёта об ошибке убери личные пути из текста и не прикладывай архивы.')
 if __name__=='__main__':main()

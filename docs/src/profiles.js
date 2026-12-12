@@ -3,7 +3,7 @@ import { validOutcomes } from './story.js';
 import { validGear } from './gear.js';
 import { translate } from './language.js';
 import { read, save } from './storage.js';
-import { prefix, atlasState, standalone, planClass } from './ui.js';
+import { prefix, atlasState, standalone, planClass, className } from './ui.js';
 import { applyPlan, validGoals, validOrder, validWishes, selectClass } from './planner.js';
 import { presets, guideData } from './catalog.js';
 import { validConfig, emptyConfig } from './config.js';
@@ -48,16 +48,18 @@ export function validPlan(a) {
 export function usePlan(a) {
   if (!validPlan(a)) throw Error('plan');
   if (!standalone && planClass() !== a.class)
-    return alert(translate('Открой героя того же класса, что и в плане (') + a.class + ').');
+    return alert(
+      translate('Для этого плана загрузи героя нужного класса (') + className(a.class) + ').',
+    );
   if (
     !confirm(
-      translate('Заменить цели и порядок этапов для ') +
-        a.class +
+      translate('Заменить план для «') +
+        className(a.class) +
         (standalone && namedRun.test(activeRun(a.class))
           ? ' · ' +
             JSON.parse(localStorage.getItem(prefix + 'sid-live04.' + activeRun(a.class) + '.name'))
           : '') +
-        translate('? Прогресс и заметки сохранятся.'),
+        translate('»? Прогресс и заметки сохранятся.'),
     )
   )
     return;
@@ -164,7 +166,8 @@ function allowed(k, v) {
       return validGoals(v);
     case 'pins':
       return (
-        Array.isArray(v) && v.every((x) => typeof x === 'string' && /^[tbsclra]\/\w{1,100}$/.test(x))
+        Array.isArray(v) &&
+        v.every((x) => typeof x === 'string' && /^[tbsclra]\/\w{1,100}$/.test(x))
       );
     case 'targets':
       return listing(v, (id, x) => /^[a-zA-Z]\w{0,90}$/.test(id) && safeInt(x) && x <= 10);
@@ -204,7 +207,8 @@ export function restore(data) {
     !data.entries.length ||
     new Set(data.entries.map((row) => row?.[0])).size !== data.entries.length ||
     !data.entries.every(
-      (row) => Array.isArray(row) && row.length === 2 && typeof row[0] === 'string' && allowed(...row),
+      (row) =>
+        Array.isArray(row) && row.length === 2 && typeof row[0] === 'string' && allowed(...row),
     )
   )
     throw Error('invalid backup');
@@ -214,7 +218,9 @@ export function restore(data) {
       .filter((parts) => parts[0] === 'sid-live04')
       .map((parts) => parts[1]),
   );
-  const replaced = data.entries.filter(([key]) => localStorage.getItem(prefix + key) !== null).length;
+  const replaced = data.entries.filter(
+    ([key]) => localStorage.getItem(prefix + key) !== null,
+  ).length;
   const summary = [
     translate('Профилей в копии') + ' · ' + profiles.size,
     translate('Записей к восстановлению') + ' · ' + data.entries.length,

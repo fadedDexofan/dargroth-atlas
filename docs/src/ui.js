@@ -44,6 +44,8 @@ const fingers = new Map(),
 const standalone = location.origin !== 'http://127.0.0.1:19747';
 const originalRoutes = routes.map((a) => a.slice()),
   defaults = originalRoutes.map((a) => a.map((_, j) => j));
+export const className = (key) =>
+  Array.from($('classPick').options).find((e) => e.value === key)?.textContent || key;
 const planClass = () => (standalone ? $('classPick').value : atlasState.live?.progress?.class);
 const rr = $('route'),
   key = (j) => atlasState.tier + '_' + (atlasState.plan?.[atlasState.tier]?.[j] ?? j);

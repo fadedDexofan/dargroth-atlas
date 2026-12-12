@@ -81,7 +81,8 @@ function initTracker() {
     unknown: translate('Нет данных'),
     active: translate('Копится'),
   };
-  const clean = (x) => String(x ?? '—').replace(/<\/?(?:color|size|b|i|sprite|style|u)\b[^>]*>/gi, '');
+  const clean = (x) =>
+    String(x ?? '—').replace(/<\/?(?:color|size|b|i|sprite|style|u)\b[^>]*>/gi, '');
   function el(parent, tag, text, cls = '') {
     let e = document.createElement(tag);
     e.className = cls;
@@ -118,7 +119,7 @@ function initTracker() {
     if (!p) {
       top.textContent = translate('Дневник героя');
       hint.textContent = atlasState.live
-        ? translate('Счётчики недоступны. Проверь версию мода и Progress в Latest.log.')
+        ? translate('Нет данных о прогрессе. Проверь версию мода и строки Progress в Latest.log.')
         : translate('Ожидание данных игры');
       return;
     }
@@ -166,7 +167,8 @@ function initTracker() {
       el(line, 'b', val, 'count');
       if (row?.goal > 0 && row.value != null) {
         const track = el(c, 'div', null, 'meter');
-        el(track, 'div').style.width = Math.min(100, Math.max(0, (100 * row.value) / row.goal)) + '%';
+        el(track, 'div').style.width =
+          Math.min(100, Math.max(0, (100 * row.value) / row.goal)) + '%';
       }
       if (badge) el(c, 'span', badge, negative ? 'red' : 'accent');
       if (detail) el(c, 'div', detail, 'detail');
@@ -198,10 +200,8 @@ function initTracker() {
           translate('Выбери до трёх целей. Счётчики заполняются вручную. Цели ') +
             atlasState.goals.length +
             ' / 3',
-          translate(
-            'Можно запланировать один желаемый исход каждой книги. Результат чтения не гарантирован.',
-          ),
-          translate('Стартовые уровни и перки. Звезда закрепляет приоритеты на карте.'),
+          translate('Выбери желаемый исход для каждой книги. В игре результат зависит от броска.'),
+          translate('Нажми на звезду, чтобы видеть уровень навыка на карте.'),
           translate('Стартовые характеристики выбранного класса.'),
         ][tab] || '';
     if (tab === 0 && atlasState.goals.length)
@@ -234,7 +234,9 @@ function initTracker() {
             button.disabled = ix + delta < 0 || ix + delta >= row.length;
             button.dataset.move = n + '-' + j;
             button.ariaLabel =
-              (delta < 0 ? translate('Выше по списку') : translate('Ниже по списку')) + ' · ' + (ix + 1);
+              (delta < 0 ? translate('Выше по списку') : translate('Ниже по списку')) +
+              ' · ' +
+              (ix + 1);
             button.onclick = () => {
               swapPlan(n, ix, delta);
               const buttons = [...grid.querySelectorAll('[data-move="' + n + '-' + j + '"]')];
@@ -300,7 +302,9 @@ function initTracker() {
       );
       if (tile) {
         const selected = atlasState.goals.includes(t.id),
-          next = selected ? atlasState.goals.filter((x) => x !== t.id) : [...atlasState.goals, t.id];
+          next = selected
+            ? atlasState.goals.filter((x) => x !== t.id)
+            : [...atlasState.goals, t.id];
         const button = el(
           tile,
           'button',

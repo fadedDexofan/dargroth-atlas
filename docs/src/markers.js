@@ -140,7 +140,11 @@ function pick(preferred) {
     make(info, 'div', translate(status) + ' · Y ' + h + translate(' м'));
     if (j === 7) make(info, 'div', translate('Содержимое зависит от забега'));
     if (j === 15)
-      make(info, 'div', translate('Предмет исходной сцены. В забеге может отсутствовать.'));
+      make(
+        info,
+        'div',
+        translate('Предмет есть в данных карты. В твоём забеге его может не быть.'),
+      );
     if (j === 1) make(info, 'div', translate('Безопасность сна проверяй в игре'));
     const bar = make(info, 'div', '', 'objectsBar');
     if (hits.length > 1) {

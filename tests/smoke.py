@@ -248,6 +248,7 @@ def test_backup(page: Page, url: str) -> None:
     page.click('#labBody .primary')
     page.locator('#labTabs button').nth(1).click()
     expect(page.locator('#labBody')).to_contain_text('Test build')
+    expect(page.locator('#labBody .labRow .grow div').first).to_have_text('Thief')
     with page.expect_download() as event:
         page.get_by_text('Download backup', exact=True).click()
     content = event.value.path().read_bytes()
@@ -476,6 +477,67 @@ def test_live(page: Page) -> None:
     expect(page.locator('#status')).to_have_attribute('title','')
 
 
+def test_plan_file(page: Page, url: str, locale: str) -> None:
+    page.goto(url + '?lang=' + locale)
+    page.locator('#steps button').first.wait_for(state='attached')
+    dialogs = []
+    accept = False
+
+    def respond(dialog):
+        dialogs.append(dialog.message)
+        if accept:
+            dialog.accept()
+        else:
+            dialog.dismiss()
+
+    page.on('dialog', respond)
+    page.click('#runButton')
+    page.fill('#runName', 'Private run 734')
+    page.click('#createRun button')
+    page.locator('#steps input').first.check()
+    page.click('#sendPlan')
+    link = page.input_value('#shareUrl')
+    hint = page.inner_text('#shareInfo')
+    page.click('#copyLink')
+    expect(page.locator('#shareInfo')).not_to_have_text(hint)
+    expect(page.locator('#shareInfo')).to_contain_text(hint)
+    with page.expect_download() as dl:
+        page.click('#exportPlan')
+    data = dl.value.path().read_bytes()
+    assert b'Private run 734' not in data
+    assert json.loads(data) == json.loads(
+        base64.urlsafe_b64decode(urlsplit(link).fragment[5:] + '===')
+    )
+    assert set(json.loads(data)) == set(
+        'class config format gear goals order pins targets wishes'.split()
+    )
+    page.click('#closeShare')
+    page.select_option('#classPick', 'Hunter')
+    page.click('#sendPlan')
+
+    def upload(b):
+        n = len(dialogs)
+        with page.expect_event('dialog'):
+            page.locator('#planFile').set_input_files(
+                dict(name='plan.json', mimeType='application/json', buffer=b)
+            )
+        assert len(dialogs) == n + 1, dialogs
+
+    upload(b'{}')
+    expect(page.locator('#classPick')).to_have_value('Hunter')
+    upload(data)
+    expect(page.locator('#classPick')).to_have_value('Hunter')
+    accept = True
+    upload(data)
+    expect(page.locator('#classPick')).to_have_value('BlackSmith')
+    expect(page.locator('#steps input').first).to_be_checked()
+    assert all(
+        'BlackSmith' not in x and ('Кузнец' if locale == 'ru' else 'Blacksmith') in x
+        for x in dialogs[1:]
+    )
+    assert 'Atlas 0.4' not in dialogs[0]
+
+
 def main() -> None:
     server = ProjectServer(('127.0.0.1', 0), ProjectHandler)
     threading.Thread(target=server.serve_forever, daemon=True).start()
@@ -485,6 +547,12 @@ def main() -> None:
         engine = os.getenv('BROWSER','chromium')
         browser = getattr(p,engine).launch(executable_path=os.getenv('CHROMIUM') if engine=='chromium' else None)
         test_control_layout(browser, engine, url)
+        for locale in ('ru', 'en'):
+            files = browser.new_page()
+            files.on('pageerror', lambda err: errors.append(str(err)))
+            files.set_default_timeout(8000)
+            test_plan_file(files, url, locale)
+            files.close()
         taps = browser.new_page(viewport={'width': 430, 'height': 727}, has_touch=True,
                                 is_mobile=engine != 'firefox', device_scale_factor=3)
         taps.on('pageerror', lambda err: errors.append(str(err)))

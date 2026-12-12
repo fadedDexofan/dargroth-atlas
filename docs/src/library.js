@@ -218,16 +218,14 @@ function initLibrary() {
     search.value = '';
     manualFound = read('archive', {});
     last = '';
-    $('libTitle').textContent = view ? translate('Коллекции') : translate('Поиск по ярусам');
+    $('libTitle').textContent = view ? translate('Коллекции') : translate('Поиск на карте');
     $('libHint').textContent = view
       ? (standalone
           ? translate('Нажимай на статус, чтобы изменить отметку. ')
           : translate('Статусы берутся из инвентаря героя. ')) +
-        translate(
-          'Каталог версии 0.4 включает случайные записи. В одном забеге могут встретиться не все.',
-        )
+        translate('Часть записей появляется случайно.')
       : translate(
-          'Ищи по названию, ID или имени объекта Unity. Положение и доступность могут меняться в забеге.',
+          'Поиск по названию, ID или имени объекта Unity. Для поиска по всей карте выбери «Все ярусы».',
         );
     options(
       type,

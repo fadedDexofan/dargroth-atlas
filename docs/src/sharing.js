@@ -28,36 +28,44 @@ export function initSharing() {
     }
   };
   function invalid() {
-    alert(translate('Не удалось открыть план Atlas 0.4. Проверь формат.'));
+    alert(
+      translate(
+        'Не удалось открыть план. Выбери JSON из раздела «Обмен». Для резервной копии открой «Мои билды».',
+      ),
+    );
   }
   const dialog = $('share');
+  const shareHint = () =>
+    standalone
+      ? translate(
+          'Если атлас запущен локально, отправь другу файл через «Скачать план». Для переноса в Live загрузи героя того же класса.',
+        )
+      : translate(
+          'Ссылка работает только с модом. Чтобы поделиться планом без мода, скачай JSON и открой его на сайте.',
+        );
   $('sendPlan').onclick = () => {
     const plan = snapshot();
     if (!plan) return;
     const url = new URL(location.href);
     url.search = document.documentElement.lang === 'en' ? '?lang=en' : '';
     url.hash =
-      'plan=' + btoa(JSON.stringify(plan)).replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, '');
+      'plan=' +
+      btoa(JSON.stringify(plan)).replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, '');
     $('shareUrl').value = url.href;
     $('toLive').hidden = !standalone;
     $('toLive').href = 'http://127.0.0.1:19747/' + url.search + url.hash;
-    $('shareInfo').textContent = standalone
-      ? translate(
-          'Получатель подтвердит замену целей. Для переноса в игру запусти мод и загрузи героя того же класса.',
-        )
-      : translate(
-          'Эта ссылка откроется только с запущенным модом. Для общего доступа экспортируй JSON и открой его на сайте.',
-        );
+    $('shareInfo').textContent = shareHint();
     dialog.showModal();
     $('shareUrl').select();
   };
   $('copyLink').onclick = async () => {
     try {
       await navigator.clipboard.writeText($('shareUrl').value);
-      $('shareInfo').textContent = translate('Ссылка скопирована');
+      $('shareInfo').textContent = translate('Ссылка скопирована.') + ' ' + shareHint();
     } catch {
       $('shareUrl').select();
-      $('shareInfo').textContent = translate('Скопируй выделенную ссылку вручную.');
+      $('shareInfo').textContent =
+        translate('Скопируй выделенную ссылку вручную.') + ' ' + shareHint();
     }
   };
   $('closeShare').onclick = () => dialog.close();

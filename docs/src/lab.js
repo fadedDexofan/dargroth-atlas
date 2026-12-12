@@ -1,6 +1,6 @@
 import { shoppingList } from './gear.js';
 import { translate } from './language.js';
-import { $, atlasState, standalone, originalRoutes, planClass } from './ui.js';
+import { $, atlasState, standalone, originalRoutes, planClass, className } from './ui.js';
 import { branches, branchKey, checkTexts, questFacts } from './story.js';
 import { equipment, presets, guideData, poi, archiveRows } from './catalog.js';
 import { compute, skillCost, armorValues } from './mechanics.js';
@@ -26,8 +26,6 @@ const field = (node, title, tag = 'input') => {
   const label = element(node, 'label', title);
   return element(label, tag);
 };
-const className = (key) =>
-  Array.from($('classPick').options).find((e) => e.value === key)?.textContent || key;
 const fmt = (n) => Number(n.toFixed(2)).toLocaleString(english ? 'en-US' : 'ru-RU');
 const range = (v) => v.map(fmt).join(' – ');
 const armorLabel = (t) =>
@@ -143,7 +141,7 @@ function buildPage(root, refresh) {
   number(aside, cfg, 'cargo', translate('Остальной вес'), 0, 999);
   number(aside, cfg, 'reading', translate('Бонус чтения, %'), 0, 100);
   element(aside, 'h4', translate('Условия забега'));
-  select('location', translate('Текущий ярус'), [1, 2, 3, 4]);
+  select('location', translate('Ярус для расчёта тьмы'), [1, 2, 3, 4]);
   const mode = field(aside, translate('Сложность'), 'select');
   options(
     mode,
@@ -198,7 +196,12 @@ function buildPage(root, refresh) {
     const cards = element(result, 'div', '', 'metricsGrid');
     for (const [k, label] of Object.entries(metrics)) {
       const diff = v[k] - base[k];
-      stat(cards, label, fmt(v[k]), Math.abs(diff) < 0.005 ? '' : (diff > 0 ? '+' : '') + fmt(diff));
+      stat(
+        cards,
+        label,
+        fmt(v[k]),
+        Math.abs(diff) < 0.005 ? '' : (diff > 0 ? '+' : '') + fmt(diff),
+      );
     }
     element(
       result,
@@ -227,13 +230,19 @@ function buildPage(root, refresh) {
     const applied = guideData.traits.filter((t) => [...plan.goals, ...plan.wishes].includes(t.id));
     element(result, 'h4', translate('Запланированные эффекты'));
     if (!applied.length)
-      element(result, 'p', translate('Выбери черты и исходы книг в разделе «Билд и маршрут».'));
+      element(
+        result,
+        'p',
+        translate('Открой «Персонаж», чтобы выбрать черты и исходы чтения гримуаров.'),
+      );
     for (const t of applied) {
       const box = element(result, 'div', '', 'subCard');
       element(box, 'b', t.name);
       element(box, 'div', t.description);
     }
-    const skills = standalone ? presets[plan.class].skills : atlasState.live?.progress?.skills || [];
+    const skills = standalone
+      ? presets[plan.class].skills
+      : atlasState.live?.progress?.skills || [];
     const rows = skills.filter((t) => !t.perk && plan.targets[t.id]);
     element(result, 'h4', translate('Очки навыков до цели'));
     if (!rows.length) element(result, 'small', translate('Задай цели на вкладке «Навыки».'));
@@ -261,7 +270,10 @@ function buildPage(root, refresh) {
   update(false);
 }
 function saveNamed(plan, refresh) {
-  const name = prompt(translate('Название билда'), className(plan.class) + ' ' + (shelf().length + 1))
+  const name = prompt(
+    translate('Название билда'),
+    className(plan.class) + ' ' + (shelf().length + 1),
+  )
     ?.trim()
     .slice(0, 64);
   if (!name) return;
@@ -273,7 +285,12 @@ function saveNamed(plan, refresh) {
 function profilePage(root, refresh) {
   const top = element(root, 'div', '', 'labRow');
   if (planClass())
-    click(top, translate('Сохранить текущий билд'), () => saveNamed(snapshot(), refresh), 'primary');
+    click(
+      top,
+      translate('Сохранить текущий билд'),
+      () => saveNamed(snapshot(), refresh),
+      'primary',
+    );
   const file = element(root, 'input');
   file.type = 'file';
   file.hidden = true;
@@ -288,7 +305,9 @@ function profilePage(root, refresh) {
     }
     const link = document.createElement('a');
     link.download = 'Dargroth-private.json';
-    link.href = URL.createObjectURL(new Blob([JSON.stringify(fileData)], { type: 'application/json' }));
+    link.href = URL.createObjectURL(
+      new Blob([JSON.stringify(fileData)], { type: 'application/json' }),
+    );
     link.click();
     setTimeout(() => URL.revokeObjectURL(link.href), 2000);
   });
@@ -308,7 +327,7 @@ function profilePage(root, refresh) {
     root,
     'p',
     translate(
-      'Личная копия содержит локальные планы, заметки, счётчики, след и отметки всех профилей этого адреса. Для других игроков используй «Обмен». Сохранения игры в копию не входят.',
+      'Копия содержит планы, заметки, счётчики, след и отметки всех профилей по этому адресу. Сохранения игры в неё не входят. Чтобы отправить билд другу, открой «Обмен».',
     ),
     'faint',
   );
@@ -317,13 +336,8 @@ function profilePage(root, refresh) {
     const row = element(root, 'div', '', 'subCard labRow');
     const title = element(row, 'div', '', 'grow');
     element(title, 'b', e.name);
-    element(
-      title,
-      'div',
-      className(e.plan.class) +
-        ' · ' +
-        e.plan.goals.map((id) => guideData.traits.find((t) => t.id === id)?.name).join(' / '),
-    );
+    const goals = e.plan.goals.map((id) => guideData.traits.find((t) => t.id === id)?.name);
+    element(title, 'div', [className(e.plan.class), goals.join(' / ')].filter(Boolean).join(' · '));
     click(row, translate('Применить'), () => {
       if (usePlan(e.plan)) refresh();
     });
@@ -595,7 +609,8 @@ function renderConditions(container, id, found) {
         const value = found?.[key] ?? 0;
         state.textContent = found ? textStatus[value] : '—';
         state.classList.toggle('positive', !!found && value >= threshold);
-        if (standalone) state.setAttribute('aria-label', textNames.get(key) + ' · ' + state.textContent);
+        if (standalone)
+          state.setAttribute('aria-label', textNames.get(key) + ' · ' + state.textContent);
       };
       show();
       if (standalone)
@@ -659,7 +674,7 @@ function storyPage(root, _, selected) {
       list,
       'p',
       translate(
-        'Рекомендация учитывает порядок плана и отмеченные условия. Проходимость коридоров не проверяется.',
+        '«Следующая цель» учитывает порядок этапов на этом ярусе и галочки у связанных шагов. Атлас не проверяет записи в журнале и состояние дверей.',
       ),
       'faint',
     );
@@ -670,7 +685,9 @@ function storyPage(root, _, selected) {
         ? translate(
             'Статусы текстов общие с «Коллекциями». Нажимай на них, чтобы менять отметки. Галочка этапа ставится отдельно.',
           )
-        : translate('Данные игры обновляются автоматически. Прочерк означает, что сведений пока нет.'),
+        : translate(
+            'Данные игры обновляются автоматически. Прочерк означает, что сведений пока нет.',
+          ),
       'faint',
     );
     const found = standalone ? read('archive', {}) : atlasState.live?.journal?.found;
@@ -802,7 +819,9 @@ export function initLab() {
   $('walkthrough').onclick = () =>
     openPage(
       3,
-      atlasState.tier + '_' + (atlasState.plan?.[atlasState.tier]?.[atlasState.step] ?? atlasState.step),
+      atlasState.tier +
+        '_' +
+        (atlasState.plan?.[atlasState.tier]?.[atlasState.step] ?? atlasState.step),
     );
   $('labButton').onclick = () => openPage(0);
   $('labClose').onclick = () => $('lab').close();
