@@ -24,7 +24,7 @@
 #tracker .row,
 #tabsLive {
   display: flex;
-  gap: 9px;
+  gap: var(--control-gap);
   align-items: center;
 }
 #tabsLive {
@@ -126,9 +126,10 @@
   display: block;
   font-size: 13px;
   line-height: 1.2;
-  color: #9de6d6;
-  padding: 6px 9px;
-  border: 1px solid #49726e;
+  color: var(--warm);
+  background: var(--control-fill);
+  padding: 6px 10px;
+  border: 1px solid var(--control-edge);
   margin-top: 8px;
 }
 #cards .chosen {
@@ -136,13 +137,12 @@
   background: #90deca;
 }
 #cards input[type='number'] {
-  width: 70px;
-  font: inherit;
-  color: inherit;
-  background: #10191d;
-  border: 1px solid #54716f;
-  padding: 4px;
-  border-radius: 4px;
+  width: 72px;
+}
+#cards [data-pin],
+#cards.order button {
+  width: var(--control-height);
+  flex: none;
 }
 #cards.order {
   display: flex;

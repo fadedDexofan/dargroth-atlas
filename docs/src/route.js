@@ -158,7 +158,9 @@ function routeUI() {
       toggleStep(j);
     };
     const row = document.createElement('div');
-    row.append(cb, b);
+    const hitArea = document.createElement('label');
+    hitArea.append(cb);
+    row.append(hitArea, b);
     if (j === atlasState.step) b.setAttribute('aria-current', 'step');
     if (cb.disabled) b.insertAdjacentHTML('beforeend', translate('<b class=via>игра</b>'));
     row.className = j === atlasState.step ? 'step sel' : 'step';

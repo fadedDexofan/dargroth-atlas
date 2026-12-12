@@ -23,7 +23,7 @@
 .labRow,
 #labTabs {
   display: flex;
-  gap: 9px;
+  gap: var(--control-gap);
   align-items: center;
   flex-wrap: wrap;
 }
@@ -32,8 +32,6 @@
 }
 #lab .primary {
   margin-left: auto;
-  background: #8ce2cb;
-  color: #102220;
 }
 #lab label {
   display: flex;
@@ -41,16 +39,6 @@
   gap: 8px;
   font-size: 13px;
   color: #c6d6d5;
-}
-#lab input:not([type='checkbox']),
-#lab select {
-  font: inherit;
-  padding: 9px;
-  border-radius: 6px;
-  background: #0b181c;
-  border: 1px solid #455e61;
-  color: #ecdfc9;
-  min-width: 0;
 }
 #lab input[type='number'] {
   width: 85px;
@@ -64,7 +52,7 @@
 .settings {
   display: flex;
   flex-direction: column;
-  gap: 9px;
+  gap: var(--control-gap);
 }
 .settings label {
   justify-content: space-between;
@@ -78,7 +66,7 @@
   width: 100%;
 }
 .settings label:not(:first-child) select {
-  width: 85px;
+  width: 125px;
 }
 .metricsGrid,
 .itemGrid {
@@ -104,7 +92,6 @@
 }
 .subCard button {
   margin-top: 5px;
-  padding: 6px 10px;
 }
 .itemGrid .subCard {
   margin: 0;
@@ -162,11 +149,6 @@
   }
 }
 
-#stageChecks {
-  margin: 7px 0 0;
-  font-size: 12px;
-  padding: 4px 9px;
-}
 #lab .textCheck {
   background: #101d23;
   padding: 10px 14px;
@@ -190,7 +172,6 @@
 }
 #lab .textEntry button {
   margin: 0;
-  min-height: 34px;
 }
 #lab .positive {
   color: #9fedce;
@@ -199,19 +180,12 @@
   min-width: 64px;
   max-width: 100%;
 }
-#lab .settings label:not(:first-child) select {
-  width: 125px;
-}
+
 #lab label {
   min-width: 0;
 }
 #lab .labRow label {
   max-width: 100%;
-}
-#cards [data-pin],
-#cards.order button {
-  min-width: 36px;
-  min-height: 36px;
 }
 @media (max-width: 650px) {
   #lab,
@@ -240,7 +214,6 @@
   #libSections button {
     flex: none;
     white-space: nowrap;
-    min-height: 40px;
   }
   #tracker[open] {
     gap: 7px;
@@ -249,23 +222,12 @@
     max-height: 16dvh;
     overflow: auto;
   }
-  #labBody input:not([type='checkbox']),
-  #term,
-  #runName,
-  #cards input[type='number'] {
-    font-size: 16px;
-  }
-  #cards [data-pin],
-  #cards.order button {
-    min-width: 42px;
-    min-height: 42px;
-  }
   #lab .settings label {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
   }
   #lab .settings label:first-child {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
   #lab .settings label:first-child select {
     max-width: 100%;

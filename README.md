@@ -1,4 +1,4 @@
-# Dargroth Atlas 0.7.0
+# Dargroth Atlas 0.7.1
 
 [Открыть атлас](https://fadeddexofan.github.io/dargroth-atlas/) · [Open in English](https://fadeddexofan.github.io/dargroth-atlas/?lang=en) · [Инструкция](GUIDE.md)
 

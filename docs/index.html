@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Даргрот • Атлас 0.7.0</title>
+    <title>Даргрот • Атлас 0.7.1</title>
     <link rel="stylesheet" href="./styles/atlas.css" />
     <link rel="stylesheet" href="./styles/tracker.css" />
     <link rel="stylesheet" href="./styles/library.css" />
@@ -254,6 +254,7 @@
         <input
           required
           maxlength="42"
+          type="text"
           id="runName"
           placeholder="Название забега"
           aria-label="Название забега"
@@ -262,26 +263,27 @@
       <label><input type="checkbox" id="copyBuild" /> Перенести текущий билд без прогресса</label>
     </dialog>
     <dialog id="share">
-      <h2>Поделиться планом</h2>
+      <div class="line">
+        <h2>Поделиться планом</h2>
+        <button id="closeShare">Закрыть</button>
+      </div>
       <p>
         В ссылку входят класс, цели, маршрут, закрепления, параметры расчёта и список вещей. Название
         забега, отметки и счётчики остаются у тебя.
       </p>
       <input type="text" readonly id="shareUrl" aria-label="Ссылка на план" />
       <p id="shareInfo" role="status"></p>
-      <button id="copyLink">Копировать ссылку</button>
-      <a id="toLive" href="http://127.0.0.1:19747/" target="_blank" rel="noreferrer"
-        >Открыть в моде ↗</a
-      >
-      <div class="line">
-        <button id="exportPlan">Скачать план</button><button id="importPlan">Открыть план</button
-        ><input type="file" hidden accept=".json" id="planFile" /><button id="closeShare">
-          Закрыть
-        </button>
+      <div id="shareActions">
+        <button id="copyLink">Копировать ссылку</button>
+        <a id="toLive" href="http://127.0.0.1:19747/" target="_blank" rel="noreferrer"
+          >Открыть в моде ↗</a
+        >
+        <button id="exportPlan">Скачать план</button><button id="importPlan">Открыть план</button>
       </div>
+      <input type="file" hidden accept=".json" id="planFile" />
     </dialog>
     <dialog class="library" id="lab">
-      <div class="tools"><b>Даргрот · 0.7.0</b><button id="labClose">Закрыть</button></div>
+      <div class="tools"><b>Даргрот · 0.7.1</b><button id="labClose">Закрыть</button></div>
       <div id="labTabs"></div>
       <div id="labBody"></div>
     </dialog>

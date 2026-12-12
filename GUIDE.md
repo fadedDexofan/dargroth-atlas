@@ -1,4 +1,4 @@
-# Dargroth Atlas 0.7.0 · Spark in the Dark 0.4
+# Dargroth Atlas 0.7.1 · Spark in the Dark 0.4
 
 ## Быстрый старт
 

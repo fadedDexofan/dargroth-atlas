@@ -1,4 +1,4 @@
-# Dargroth Live 0.7.0 alpha · Spark in the Dark 0.4
+# Dargroth Live 0.7.1 alpha · Spark in the Dark 0.4
 
 1. Закрой игру. Понадобится MelonLoader 0.7.3 для Unity Mono.
 2. Скопируй Mods/Dargroth.Live.dll в папку Mods игры. Если предыдущая версия уже там, замени её. Cartography 1.3.0 можно оставить.

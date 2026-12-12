@@ -5,6 +5,11 @@
 }
 :root {
   color-scheme: dark;
+  --control-height: 40px;
+  --control-radius: 8px;
+  --control-gap: 8px;
+  --control-fill: #203035;
+  --control-edge: #40565a;
   --ink: #10191d;
   --pane: #162328;
   --hair: #334448;
@@ -13,6 +18,11 @@
   --gold: #f3cd8f;
   --warm: #f5ead4;
   --shadow: 0 8px 32px #02070860;
+}
+@media (max-width: 849px) and (min-height: 561px) {
+  :root {
+    --control-height: 44px;
+  }
 }
 body {
   margin: 0;
@@ -41,27 +51,63 @@ select {
   color: inherit;
   accent-color: var(--mint);
 }
+/* Use the same box model for Safari form controls and adjacent actions.
+   Keep native select semantics and the system picker. */
 button,
 select,
-#shareUrl,
-#runName {
-  min-height: 36px;
-  border: 1px solid #3a4d50;
-  background: #203035;
-  border-radius: 7px;
-  padding: 6px 11px;
-  cursor: pointer;
-  font-size: 13px;
+#toLive,
+input:is([type='text'], [type='number'], [type='search']) {
+  -webkit-appearance: none;
+  appearance: none;
+  margin: 0;
+  min-height: var(--control-height);
+  border: 1px solid var(--control-edge);
+  background-color: var(--control-fill);
+  border-radius: var(--control-radius);
+  padding: 6px 10px;
+  font:
+    500 13px/1.25 system-ui,
+    sans-serif;
 }
 button,
-select {
+select,
+#toLive {
+  cursor: pointer;
   touch-action: manipulation;
+}
+button,
+#toLive {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+}
+select,
+input:is([type='text'], [type='number'], [type='search']) {
+  height: var(--control-height);
+  min-width: 0;
+  background-color: var(--ink);
+  color: var(--warm);
+}
+select {
+  padding-right: 30px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3.5 6 8 10.5 12.5 6' fill='none' stroke='%23c9dad5' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-size: 16px;
+  background-position: right 8px center;
+  text-overflow: ellipsis;
+}
+@media (max-width: 849px) {
+  input:is([type='text'], [type='number'], [type='search']) {
+    font-size: 16px;
+  }
 }
 button:disabled {
   opacity: 0.4;
   cursor: default;
 }
 button:focus-visible,
+#toLive:focus-visible,
 select:focus-visible,
 input:focus-visible,
 summary:focus-visible {
@@ -69,12 +115,13 @@ summary:focus-visible {
   outline-offset: -2px;
 }
 @media (hover: hover) {
-  button:enabled:hover,
-  select:hover,
-  .step:hover {
-    background: #2a4246;
+  :is(button, select):enabled:hover,
+  #toLive:hover {
+    filter: brightness(1.15);
     border-color: #67847e;
-    color: white;
+  }
+  .step:hover {
+    background-color: #2a4246;
   }
 }
 button:active {
@@ -82,7 +129,7 @@ button:active {
 }
 button.on,
 #complete,
-.primary,
+button.primary,
 #copyLink {
   color: var(--ink);
   background: var(--gold);
@@ -109,13 +156,34 @@ label,
 summary {
   cursor: pointer;
 }
-input[type='checkbox'] {
-  width: 17px;
-  height: 17px;
+input[type='checkbox'],
+input[type='radio'] {
+  width: 18px;
+  height: 18px;
   margin: 0;
   vertical-align: middle;
   flex-shrink: 0;
   cursor: pointer;
+}
+@media (forced-colors: none) {
+  input[type='checkbox'] {
+    -webkit-appearance: none;
+    appearance: none;
+    background: var(--ink);
+    border: 1.5px solid #819794;
+    border-radius: 5px;
+  }
+  input[type='checkbox']:checked {
+    background: var(--mint) center/15px no-repeat
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='m3.5 8 3 3 6-6' fill='none' stroke='%2310191d' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+    border-color: var(--mint);
+  }
+}
+@media (forced-colors: active) {
+  select {
+    appearance: auto;
+    background-image: none;
+  }
 }
 small,
 .help,
@@ -136,7 +204,7 @@ footer,
 #createRun {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--control-gap);
 }
 header,
 footer,
@@ -148,7 +216,7 @@ footer,
 header {
   height: 68px;
   flex: none;
-  gap: 12px;
+  gap: var(--control-gap);
 }
 .brand {
   color: var(--gold);
@@ -191,30 +259,31 @@ header {
   border-color: var(--gold);
   background: linear-gradient(transparent, #ffd1850c);
 }
-.hero {
-  gap: 0;
-}
-#classPick {
-  background: transparent;
-  border-radius: 7px 0 0 7px;
+#classPick,
+#runButton,
+#language {
+  height: var(--control-height);
+  background-color: var(--control-fill);
+  color: var(--warm);
+  flex-shrink: 0;
 }
 #runButton {
-  color: var(--mint);
-  border-radius: 0 7px 7px 0;
-  border-left: 0;
   max-width: 168px;
-  display: flex;
-  align-items: center;
+}
+@media (min-width: 850px) and (max-width: 1160px) {
+  #runButton {
+    width: var(--control-height);
+    padding: 0;
+  }
+}
+#language {
+  min-width: var(--control-height);
 }
 #runButton span {
   max-width: 116px;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-}
-#language {
-  background: none;
-  color: var(--sub);
 }
 #readout,
 #pins:not(:empty) {
@@ -238,6 +307,7 @@ header {
   min-height: 0;
 }
 #route {
+  container-type: inline-size;
   width: clamp(330px, 26vw, 390px);
   background: var(--pane);
   border-right: 1px solid var(--hair);
@@ -258,7 +328,8 @@ header {
   background: none;
   border-color: transparent;
   color: var(--sub);
-  width: 36px;
+  width: var(--control-height);
+  flex: none;
 }
 #progress,
 #detail small {
@@ -268,11 +339,7 @@ header {
 }
 #walkthrough {
   margin-left: auto;
-  color: var(--mint);
-  padding: 0 4px;
-  border: none;
-  background: none;
-  font-size: 12px;
+  padding-inline: 8px;
 }
 .track {
   background: #304146;
@@ -310,13 +377,18 @@ dialog h2 {
   margin-top: 9px;
 }
 #controls {
-  gap: 6px;
+  gap: var(--control-gap);
   padding: 14px 0;
   border-bottom: 1px solid var(--hair);
 }
 #controls button {
-  min-height: 40px;
-  padding: 6px 9px;
+  padding: 6px 8px;
+  white-space: nowrap;
+}
+#prev,
+#next {
+  width: var(--control-height);
+  flex: none;
 }
 #complete {
   flex: 1;
@@ -333,12 +405,18 @@ dialog h2 {
 .step {
   display: flex;
   align-items: center;
-  border-radius: 6px;
-  gap: 4px;
-  padding-left: 9px;
+  border-radius: var(--control-radius);
   border-left: 2px solid transparent;
 }
+.step label {
+  display: grid;
+  place-items: center;
+  width: var(--control-height);
+  height: var(--control-height);
+  flex: none;
+}
 .step button {
+  justify-content: flex-start;
   background: none;
   display: flex;
   text-align: left;
@@ -347,8 +425,7 @@ dialog h2 {
   border: none;
   flex: 1;
   line-height: 1.25;
-  min-height: 38px;
-  padding: 4px;
+  padding: 4px 4px 4px 0;
 }
 .step span {
   width: 22px;
@@ -358,7 +435,7 @@ dialog h2 {
   font-variant-numeric: tabular-nums;
   color: #acbebd;
 }
-.step input:checked + button,
+.step:has(input:checked) button,
 .via {
   color: var(--mint);
 }
@@ -409,22 +486,17 @@ canvas {
 nav,
 #info,
 aside {
-  background: #16262bfa;
+  background-color: #16262bfa;
   box-shadow: var(--shadow);
   border: 1px solid #3c5053;
-  border-radius: 10px;
+  border-radius: var(--control-radius);
 }
 #tier {
-  height: 44px;
-  font:
-    17px Georgia,
-    serif;
   color: var(--gold);
-  padding-left: 14px;
 }
 .toolset,
 nav {
-  padding: 2px;
+  padding: 0;
   gap: 0;
 }
 nav {
@@ -438,9 +510,9 @@ nav button,
 .toolset button {
   background: none;
   border-color: transparent;
-  min-width: 40px;
-  min-height: 40px;
-  padding: 6px 10px;
+  min-width: calc(var(--control-height) - 2px);
+  min-height: calc(var(--control-height) - 2px);
+  padding: 5px 10px;
 }
 nav button {
   padding: 4px;
@@ -593,7 +665,6 @@ dialog p {
   cursor: text;
   min-width: 0;
 }
-#share .line,
 #createRun {
   margin: 18px 0 10px;
   flex-wrap: wrap;
@@ -610,8 +681,30 @@ dialog p {
   overflow-wrap: anywhere;
 }
 #toLive {
-  display: inline-block;
-  margin: 10px 0;
+  text-decoration: none;
+}
+#shareActions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--control-gap);
+}
+#shareActions:has(#toLive[hidden]) #copyLink {
+  grid-column: 1/-1;
+}
+#share h2 {
+  margin: 0;
+}
+@media (max-width: 375px) {
+  #share,
+  #runs {
+    padding: 14px;
+  }
+  #share h2 {
+    font-size: 20px;
+  }
+  #shareActions > :is(a, button) {
+    padding-inline: 4px;
+  }
 }
 @media (min-width: 850px) {
   #brief,
@@ -626,7 +719,7 @@ dialog p {
   }
   header {
     padding: 0 12px;
-    gap: 6px;
+    gap: var(--control-gap);
   }
   .brand {
     margin-right: 0;
@@ -643,7 +736,7 @@ dialog p {
   header {
     height: 54px;
     padding: 0 10px;
-    gap: 6px;
+    gap: var(--control-gap);
   }
   .brand {
     margin-right: auto;
@@ -668,6 +761,7 @@ dialog p {
   }
   #destinations button {
     flex: 1;
+    flex-direction: column;
     font-size: clamp(10px, 2.65vw, 12px);
     padding: 0 1px;
     min-width: 0;
@@ -688,11 +782,12 @@ dialog p {
   .toolset span {
     display: none;
   }
+  #classPick {
+    padding-left: 8px;
+  }
   #runButton,
-  #classPick,
   #language {
-    min-height: 40px;
-    padding: 5px 8px;
+    padding-inline: 8px;
   }
   #runButton span {
     max-width: 75px;
@@ -715,19 +810,15 @@ dialog p {
   #controls {
     padding: 8px 0;
   }
-  #steps button {
-    min-height: 44px;
-  }
+
   .mapTools {
-    padding: 4px 6px;
-    gap: 4px;
+    padding: 4px 10px;
+    gap: var(--control-gap);
   }
   #tier {
     flex: 1;
     min-width: 0;
-    height: 42px;
-    padding: 3px;
-    font: 13px system-ui;
+    padding-left: 8px;
   }
   .toolset button {
     padding: 3px;
@@ -744,6 +835,7 @@ dialog p {
     display: flex;
     align-items: center;
     text-align: left;
+    justify-content: flex-start;
     border-radius: 0;
     border-width: 1px 0;
     background: #1b3035;
@@ -778,7 +870,7 @@ dialog p {
   #readout,
   #pins:not(:empty) {
     min-height: 0;
-    max-height: 40px;
+    max-height: calc(var(--control-height) + 5px);
     padding: 2px 8px;
   }
 }
@@ -790,9 +882,30 @@ dialog p {
     max-width: 86px;
   }
 }
+@container (max-width: 330px) {
+  #controls {
+    gap: 6px;
+  }
+  #controls button {
+    padding-inline: 5px;
+  }
+  #locate svg {
+    display: none;
+  }
+  #locate span {
+    margin: 0;
+  }
+}
 @media (max-width: 370px) {
   #runButton span {
-    max-width: 64px;
+    max-width: 48px;
+  }
+  :root {
+    --control-gap: 6px;
+  }
+  #walkthrough {
+    padding-inline: 5px;
+    font-size: 12px;
   }
   .toolset button {
     min-width: 36px;
@@ -827,9 +940,7 @@ dialog p {
   .mapTools {
     padding: 3px 6px;
   }
-  nav button {
-    min-height: 32px;
-  }
+
   #route.mobile {
     width: min(420px, 100%);
     overflow: auto;
@@ -872,6 +983,9 @@ dialog p {
   }
 }
 @media (min-width: 850px) and (max-width: 1030px) {
+  #destinations button {
+    flex-direction: column;
+  }
   #destinations button span {
     display: block;
     margin: 1px 0;
@@ -886,10 +1000,7 @@ dialog p {
     bottom: 6px;
     flex-direction: row;
   }
-  nav button {
-    min-height: 36px;
-    min-width: 36px;
-  }
+
   #info {
     bottom: 50px;
     max-height: calc(100% - 54px);

@@ -38,6 +38,67 @@ class ProjectHandler(SimpleHTTPRequestHandler):
         pass
 
 
+def test_control_layout(browser, engine: str, url: str) -> None:
+    """Check actual boxes and Safari form styling, including the iPhone in-app viewport."""
+    page = browser.new_page(
+        viewport={'width': 430, 'height': 727}, device_scale_factor=3,
+        is_mobile=engine != 'firefox', has_touch=True,
+    )
+    page.set_default_timeout(6000)
+
+    def controls(selector: str, count: int, *, same_row: bool = True) -> None:
+        boxes = page.locator(selector).evaluate_all("""nodes => nodes.map(el => {
+          const {x,y,width,height}=el.getBoundingClientRect();
+          const style=getComputedStyle(el);
+          return {x,y,width,height,radius:style.borderTopLeftRadius,
+                  native:el.matches('select') && style.appearance!=='none'};
+        })""")
+        assert len(boxes) == count, (selector, boxes)
+        mobile_portrait = page.viewport_size['width'] < 850 and page.viewport_size['height'] > 560
+        size = 44 if mobile_portrait else 40
+        for box in boxes:
+            assert box['height'] == size and not box['native'], (selector, boxes)
+            assert box['radius'] == boxes[0]['radius'], (selector, boxes)
+            assert box['x'] >= -0.5 and box['x'] + box['width'] <= page.viewport_size['width'] + .5, boxes
+        if selector == '#controls button':
+            assert page.locator('#controls').evaluate('el => el.scrollWidth <= el.clientWidth'), boxes
+        if same_row:
+            for a, b in zip(boxes, boxes[1:]):
+                assert abs(a['y'] - b['y']) < 0.5 and a['x'] + a['width'] <= b['x'] + .5, boxes
+
+    for lang in ('ru', 'en'):
+        page.goto(url + '?lang=' + lang)
+        page.locator('#steps button').first.wait_for(state='attached')
+        for width, height in [(320,568), (390,844), (844,390), (1024,768), (1440,900), (430,727)]:
+            page.set_viewport_size({'width':width, 'height':height})
+            controls('#classPick, #runButton, #language', 3)
+            controls('#tier, .toolset', 2)
+            if width >= 850:
+                controls('#controls button', 4)
+                page.click('#complete')
+                controls('#controls button', 4)
+                page.click('#complete')
+        page.tap('#guide')
+        page.locator('#steps button').nth(2).tap()
+        page.tap('#guide')
+        controls('#controls button', 4)
+        page.tap('#complete')
+        controls('#controls button', 4)
+        assert page.locator('#steps label').nth(2).bounding_box()['height'] == 44
+        page.tap('#closeRoute')
+        for opener, closer, selector, count in [
+            ('runButton','closeRuns','#runName, #createRun button',2),
+            ('directory','libClose','#term, #kind, #which',3),
+            ('sendPlan','closeShare','#shareActions button, #toLive',4),
+            ('labButton','labClose','#labClose, #armorPick, #labBody .primary',3),
+            ('showTracker','closeTracker','#closeTracker, #cards article:first-child input[type=number]',2),
+        ]:
+            page.tap('#'+opener)
+            controls(selector,count,same_row=False)
+            page.tap('#'+closer)
+    page.close()
+
+
 def test_site(page: Page, url: str, server: ProjectServer) -> str:
     requested: list[str] = []
     page.on('request', lambda req: requested.append(req.url))
@@ -355,6 +416,7 @@ def main() -> None:
     with sync_playwright() as p:
         engine = os.getenv('BROWSER','chromium')
         browser = getattr(p,engine).launch(executable_path=os.getenv('CHROMIUM') if engine=='chromium' else None)
+        test_control_layout(browser, engine, url)
         runs = browser.new_page()
         runs.on('pageerror', lambda err: errors.append(str(err)))
         test_runs(runs, url)

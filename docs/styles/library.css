@@ -35,12 +35,6 @@
 #term {
   flex: 1;
   min-width: 125px;
-  padding: 10px;
-  background: #0b161b;
-  border: 1px solid #4b6565;
-  border-radius: 6px;
-  color: white;
-  font: inherit;
 }
 #libRows {
   overflow: auto;
@@ -99,8 +93,10 @@
   .library .tools {
     gap: 5px;
   }
-  .library select {
-    max-width: 46%;
+  #kind,
+  #which {
+    flex: 1 1 0;
+    min-width: 0;
   }
   #libRows article {
     padding: 7px 0;
