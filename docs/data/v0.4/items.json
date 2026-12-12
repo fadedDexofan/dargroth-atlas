@@ -1,0 +1,2042 @@
+{
+  "armor": [
+    {
+      "id": "armor57822",
+      "key": "Armor_Medium_FourTowers",
+      "name": [
+        "Кольчужное одеяние",
+        "Chainmail Garment"
+      ],
+      "kind": 1,
+      "quality": 0,
+      "rare": false,
+      "adj": 0.0
+    },
+    {
+      "id": "armor58062",
+      "key": "Armor_Light_BlackRobe",
+      "name": [
+        "Доспех Темного Двора",
+        "Dark Court Armor"
+      ],
+      "kind": 0,
+      "quality": 0,
+      "rare": false,
+      "adj": 0.0
+    },
+    {
+      "id": "armor58086",
+      "key": "Armor_Light_BlackRobe_old",
+      "name": [
+        "Старый доспех Темного Двора",
+        "Old Dark Court Armor"
+      ],
+      "kind": 0,
+      "quality": 1,
+      "rare": false,
+      "adj": 0.0
+    },
+    {
+      "id": "armor58090",
+      "key": "Armor_Light_BlackRobe_oldest",
+      "name": [
+        "Ветхий доспех Темного Двора",
+        "Decayed Dark Court Armor"
+      ],
+      "kind": 0,
+      "quality": 2,
+      "rare": false,
+      "adj": 0.0
+    },
+    {
+      "id": "armor58149",
+      "key": "reinforced_mail_armor",
+      "name": [
+        "Усиленный кольчужный доспех",
+        "Reinforced mail armor"
+      ],
+      "kind": 1,
+      "quality": 0,
+      "rare": false,
+      "adj": 1.0
+    },
+    {
+      "id": "armor58156",
+      "key": "Armor_Heavy_RedSwords_oldest",
+      "name": [
+        "Ржавый доспех Багровых Мечей",
+        "Rusty armor of the Crimson Swords"
+      ],
+      "kind": 1,
+      "quality": 2,
+      "rare": false,
+      "adj": 0.0
+    },
+    {
+      "id": "armor58166",
+      "key": "mail_armor_oldest",
+      "name": [
+        "Ржавый кольчужный доспех",
+        "Rusted mail armor"
+      ],
+      "kind": 1,
+      "quality": 2,
+      "rare": false,
+      "adj": 1.0
+    },
+    {
+      "id": "armor58178",
+      "key": "mail_armor_old",
+      "name": [
+        "Старый кольчужный доспех",
+        "Old mail armor"
+      ],
+      "kind": 1,
+      "quality": 1,
+      "rare": false,
+      "adj": 1.0
+    },
+    {
+      "id": "armor58195",
+      "key": "ancient_heavy_armor",
+      "name": [
+        "Древний латный доспех",
+        "Ancient Plate Armor"
+      ],
+      "kind": 2,
+      "quality": 0,
+      "rare": true,
+      "adj": 0.0
+    },
+    {
+      "id": "armor58198",
+      "key": "ancient_armor_old",
+      "name": [
+        "Потертый древний доспех",
+        "Worn ancient armor"
+      ],
+      "kind": 0,
+      "quality": 1,
+      "rare": true,
+      "adj": 1.0
+    },
+    {
+      "id": "armor58223",
+      "key": "Armor_Heavy_FourTowers",
+      "name": [
+        "Тяжелое одеяние",
+        "Heavy Garment"
+      ],
+      "kind": 2,
+      "quality": 0,
+      "rare": false,
+      "adj": 0.0
+    },
+    {
+      "id": "armor58242",
+      "key": "plate_armor",
+      "name": [
+        "Пластинчатый доспех",
+        "Plate armor"
+      ],
+      "kind": 2,
+      "quality": 0,
+      "rare": false,
+      "adj": 0.0
+    },
+    {
+      "id": "armor58243",
+      "key": "plate_armor_old",
+      "name": [
+        "Старый пластинчатый доспех",
+        "Old plate armor"
+      ],
+      "kind": 2,
+      "quality": 1,
+      "rare": false,
+      "adj": 1.0
+    },
+    {
+      "id": "armor58246",
+      "key": "Armor_Heavy_Militia",
+      "name": [
+        "Тяжелый лесной доспех",
+        "Southern Forests mail armor"
+      ],
+      "kind": 2,
+      "quality": 0,
+      "rare": false,
+      "adj": -1.0
+    },
+    {
+      "id": "armor58248",
+      "key": "mail_armor_oldest",
+      "name": [
+        "Ржавый кольчужный доспех",
+        "Rusted mail armor"
+      ],
+      "kind": 1,
+      "quality": 2,
+      "rare": false,
+      "adj": 0.0
+    },
+    {
+      "id": "armor58279",
+      "key": "Armor_Heavy_Militia_old",
+      "name": [
+        "Старый лесной доспех",
+        "Old Forest Armor"
+      ],
+      "kind": 2,
+      "quality": 0,
+      "rare": false,
+      "adj": -1.0
+    },
+    {
+      "id": "armor58283",
+      "key": "Armor_Light_Militia_old",
+      "name": [
+        "Старый лесной доспех",
+        "Old forest armor"
+      ],
+      "kind": 0,
+      "quality": 0,
+      "rare": false,
+      "adj": 0.0
+    },
+    {
+      "id": "armor58298",
+      "key": "Armor_Heavy_RedSwords_oldest",
+      "name": [
+        "Ржавый доспех Багровых Мечей",
+        "Rusty armor of the Crimson Swords"
+      ],
+      "kind": 1,
+      "quality": 2,
+      "rare": false,
+      "adj": 0.0
+    },
+    {
+      "id": "armor58324",
+      "key": "ancient_armor_old",
+      "name": [
+        "Потертый древний доспех",
+        "Worn ancient armor"
+      ],
+      "kind": 2,
+      "quality": 1,
+      "rare": true,
+      "adj": 1.0
+    },
+    {
+      "id": "armor58325",
+      "key": "ancient_light_armor",
+      "name": [
+        "Древний кожаный доспех",
+        "Ancient Leather Armor"
+      ],
+      "kind": 0,
+      "quality": 0,
+      "rare": true,
+      "adj": 1.0
+    },
+    {
+      "id": "armor58349",
+      "key": "mail_armor_old",
+      "name": [
+        "Старый кольчужный доспех",
+        "Old mail armor"
+      ],
+      "kind": 1,
+      "quality": 1,
+      "rare": false,
+      "adj": 0.0
+    },
+    {
+      "id": "armor58357",
+      "key": "mail_armor",
+      "name": [
+        "Кольчужный доспех",
+        "Mail armor"
+      ],
+      "kind": 1,
+      "quality": 0,
+      "rare": false,
+      "adj": 0.0
+    },
+    {
+      "id": "armor58387",
+      "key": "ancient_light_armor",
+      "name": [
+        "Древний кожаный доспех",
+        "Ancient Leather Armor"
+      ],
+      "kind": 0,
+      "quality": 0,
+      "rare": true,
+      "adj": 0.0
+    },
+    {
+      "id": "armor58389",
+      "key": "ancient_light_armor",
+      "name": [
+        "Древний кожаный доспех",
+        "Ancient Leather Armor"
+      ],
+      "kind": 0,
+      "quality": 0,
+      "rare": true,
+      "adj": -1.0
+    },
+    {
+      "id": "armor58390",
+      "key": "mail_armor",
+      "name": [
+        "Кольчужный доспех",
+        "Mail armor"
+      ],
+      "kind": 1,
+      "quality": 0,
+      "rare": false,
+      "adj": 0.0
+    },
+    {
+      "id": "armor58393",
+      "key": "ancient_armor_old",
+      "name": [
+        "Потертый древний доспех",
+        "Worn ancient armor"
+      ],
+      "kind": 2,
+      "quality": 1,
+      "rare": true,
+      "adj": 0.0
+    },
+    {
+      "id": "armor58406",
+      "key": "leather_armor_old",
+      "name": [
+        "Старый кожаный доспех",
+        "Old leather armor"
+      ],
+      "kind": 0,
+      "quality": 1,
+      "rare": false,
+      "adj": 0.5
+    },
+    {
+      "id": "armor58410",
+      "key": "reinforced_mail_armor",
+      "name": [
+        "Усиленный кольчужный доспех",
+        "Reinforced mail armor"
+      ],
+      "kind": 1,
+      "quality": 0,
+      "rare": false,
+      "adj": 1.0
+    },
+    {
+      "id": "armor58421",
+      "key": "Armor_Heavy_Steadfast_old",
+      "name": [
+        "Старая броня Непреклонных",
+        "Old armor of the Unyielding"
+      ],
+      "kind": 2,
+      "quality": 1,
+      "rare": false,
+      "adj": 0.0
+    },
+    {
+      "id": "armor58428",
+      "key": "mail_armor_old",
+      "name": [
+        "Старый кольчужный доспех",
+        "Old mail armor"
+      ],
+      "kind": 1,
+      "quality": 1,
+      "rare": false,
+      "adj": 0.0
+    },
+    {
+      "id": "armor58435",
+      "key": "plate_armor_old",
+      "name": [
+        "Старый пластинчатый доспех",
+        "Old plate armor"
+      ],
+      "kind": 2,
+      "quality": 1,
+      "rare": false,
+      "adj": 0.0
+    },
+    {
+      "id": "armor58485",
+      "key": "leather_armor",
+      "name": [
+        "Кожаный доспех",
+        "Leather armor"
+      ],
+      "kind": 0,
+      "quality": 0,
+      "rare": false,
+      "adj": 0.0
+    },
+    {
+      "id": "armor58490",
+      "key": "leather_armor",
+      "name": [
+        "Кожаный доспех",
+        "Leather armor"
+      ],
+      "kind": 0,
+      "quality": 0,
+      "rare": false,
+      "adj": 0.0
+    },
+    {
+      "id": "armor58496",
+      "key": "Armor_Light_FourTowers_oldest",
+      "name": [
+        "Ветхое кожаное одеяние",
+        "Worn Leather Garment"
+      ],
+      "kind": 0,
+      "quality": 2,
+      "rare": false,
+      "adj": 0.0
+    },
+    {
+      "id": "armor58519",
+      "key": "Armor_Heavy_FourTowers_oldest",
+      "name": [
+        "Ветхое тяжелое одеяние",
+        "Dilapidated Heavy Garment"
+      ],
+      "kind": 2,
+      "quality": 2,
+      "rare": false,
+      "adj": 0.0
+    },
+    {
+      "id": "armor58520",
+      "key": "Armor_Heavy_RedSwords_old",
+      "name": [
+        "Старый доспех Багровых Мечей",
+        "Old armor of the Crimson Swords"
+      ],
+      "kind": 2,
+      "quality": 1,
+      "rare": false,
+      "adj": 0.0
+    },
+    {
+      "id": "armor58543",
+      "key": "Armor_Heavy_RedSwords_old",
+      "name": [
+        "Старый доспех Багровых Мечей",
+        "Old armor of the Crimson Swords"
+      ],
+      "kind": 0,
+      "quality": 1,
+      "rare": false,
+      "adj": 0.0
+    },
+    {
+      "id": "armor58544",
+      "key": "Armor_Heavy_RedSwords_oldest",
+      "name": [
+        "Ржавый доспех Багровых Мечей",
+        "Rusty armor of the Crimson Swords"
+      ],
+      "kind": 2,
+      "quality": 2,
+      "rare": false,
+      "adj": 0.0
+    },
+    {
+      "id": "armor58558",
+      "key": "mail_armor_oldest",
+      "name": [
+        "Ржавый кольчужный доспех",
+        "Rusted mail armor"
+      ],
+      "kind": 1,
+      "quality": 2,
+      "rare": false,
+      "adj": 1.0
+    },
+    {
+      "id": "armor58571",
+      "key": "ancient_armor_old",
+      "name": [
+        "Потертый древний доспех",
+        "Worn ancient armor"
+      ],
+      "kind": 0,
+      "quality": 1,
+      "rare": true,
+      "adj": 0.0
+    },
+    {
+      "id": "armor58592",
+      "key": "Corpse_Armor_Mail",
+      "name": [
+        "Ветхий доспех",
+        "Decaying armor"
+      ],
+      "kind": 1,
+      "quality": 2,
+      "rare": false,
+      "adj": -1.0
+    },
+    {
+      "id": "armor58597",
+      "key": "Armor_Heavy_Steadfast",
+      "name": [
+        "Броня Непреклонных",
+        "Armor of the Unyielding"
+      ],
+      "kind": 2,
+      "quality": 0,
+      "rare": false,
+      "adj": 2.0
+    },
+    {
+      "id": "armor58610",
+      "key": "leather_armor_old",
+      "name": [
+        "Старый кожаный доспех",
+        "Old leather armor"
+      ],
+      "kind": 0,
+      "quality": 1,
+      "rare": false,
+      "adj": 0.0
+    },
+    {
+      "id": "armor58618",
+      "key": "Armor_Heavy_RedSwords",
+      "name": [
+        "Доспех Багровых Мечей",
+        "Armor of the Crimson Swords"
+      ],
+      "kind": 1,
+      "quality": 0,
+      "rare": false,
+      "adj": 0.0
+    },
+    {
+      "id": "armor58663",
+      "key": "ancient_armor_light_oldest",
+      "name": [
+        "Ветхий древний доспех",
+        "Dilapidated ancient armor"
+      ],
+      "kind": 0,
+      "quality": 2,
+      "rare": true,
+      "adj": 1.0
+    },
+    {
+      "id": "armor58682",
+      "key": "Armor_Heavy_RedSwords_old",
+      "name": [
+        "Старый доспех Багровых Мечей",
+        "Old armor of the Crimson Swords"
+      ],
+      "kind": 1,
+      "quality": 1,
+      "rare": false,
+      "adj": 0.0
+    },
+    {
+      "id": "armor58694",
+      "key": "reinforced_leather_armor",
+      "name": [
+        "Усиленный кожаный доспех",
+        "Reinforced leather armor"
+      ],
+      "kind": 0,
+      "quality": 0,
+      "rare": false,
+      "adj": 1.0
+    },
+    {
+      "id": "armor58695",
+      "key": "ancient_armor_light_oldest",
+      "name": [
+        "Ветхий древний доспех",
+        "Dilapidated ancient armor"
+      ],
+      "kind": 1,
+      "quality": 2,
+      "rare": true,
+      "adj": 0.0
+    },
+    {
+      "id": "armor58717",
+      "key": "ancient_armor_old",
+      "name": [
+        "Потертый древний доспех",
+        "Worn ancient armor"
+      ],
+      "kind": 1,
+      "quality": 1,
+      "rare": true,
+      "adj": 1.0
+    },
+    {
+      "id": "armor58735",
+      "key": "reinforced_leather_armor",
+      "name": [
+        "Усиленный кожаный доспех",
+        "Reinforced leather armor"
+      ],
+      "kind": 0,
+      "quality": 0,
+      "rare": false,
+      "adj": 1.0
+    },
+    {
+      "id": "armor58740",
+      "key": "ancient_heavy_armor",
+      "name": [
+        "Древний латный доспех",
+        "Ancient Plate Armor"
+      ],
+      "kind": 2,
+      "quality": 0,
+      "rare": true,
+      "adj": 1.0
+    },
+    {
+      "id": "armor58742",
+      "key": "Armor_Light_Militia",
+      "name": [
+        "Доспех лесных разведчиков",
+        "Forest scout armor"
+      ],
+      "kind": 0,
+      "quality": 0,
+      "rare": false,
+      "adj": 0.0
+    },
+    {
+      "id": "armor58744",
+      "key": "Armor_Medium_Militia",
+      "name": [
+        "Кольчужный лесной доспех",
+        "Mail forest armor"
+      ],
+      "kind": 1,
+      "quality": 0,
+      "rare": false,
+      "adj": -1.0
+    },
+    {
+      "id": "armor58760",
+      "key": "reinforced_leather_armor",
+      "name": [
+        "Усиленный кожаный доспех",
+        "Reinforced leather armor"
+      ],
+      "kind": 0,
+      "quality": 0,
+      "rare": false,
+      "adj": 0.5
+    },
+    {
+      "id": "armor58767",
+      "key": "Armor_Heavy_Steadfast_old",
+      "name": [
+        "Старая броня Непреклонных",
+        "Old armor of the Unyielding"
+      ],
+      "kind": 2,
+      "quality": 1,
+      "rare": false,
+      "adj": 2.0
+    },
+    {
+      "id": "armor58781",
+      "key": "ancient_armor_oldest",
+      "name": [
+        "Ржавый древний доспех",
+        "Rusty ancient armor"
+      ],
+      "kind": 2,
+      "quality": 2,
+      "rare": true,
+      "adj": -1.0
+    },
+    {
+      "id": "armor58832",
+      "key": "ancient_armor_old",
+      "name": [
+        "Потертый древний доспех",
+        "Worn ancient armor"
+      ],
+      "kind": 0,
+      "quality": 1,
+      "rare": true,
+      "adj": -1.0
+    },
+    {
+      "id": "armor58845",
+      "key": "ancient_armor_light_oldest",
+      "name": [
+        "Ветхий древний доспех",
+        "Dilapidated ancient armor"
+      ],
+      "kind": 0,
+      "quality": 2,
+      "rare": true,
+      "adj": 0.0
+    },
+    {
+      "id": "armor58853",
+      "key": "Armor_Heavy_Steadfast",
+      "name": [
+        "Броня Непреклонных",
+        "Armor of the Unyielding"
+      ],
+      "kind": 2,
+      "quality": 0,
+      "rare": false,
+      "adj": 0.0
+    },
+    {
+      "id": "armor58861",
+      "key": "Armor_Heavy_RedSwords_old",
+      "name": [
+        "Старый доспех Багровых Мечей",
+        "Old armor of the Crimson Swords"
+      ],
+      "kind": 1,
+      "quality": 1,
+      "rare": false,
+      "adj": 0.0
+    },
+    {
+      "id": "armor58865",
+      "key": "ancient_armor_light_oldest",
+      "name": [
+        "Ветхий древний доспех",
+        "Dilapidated ancient armor"
+      ],
+      "kind": 0,
+      "quality": 2,
+      "rare": true,
+      "adj": -1.0
+    },
+    {
+      "id": "armor58870",
+      "key": "Armor_Heavy_Militia_oldest",
+      "name": [
+        "Ржавый лесной доспех",
+        "Rusty Forest Armor"
+      ],
+      "kind": 2,
+      "quality": 0,
+      "rare": false,
+      "adj": -1.0
+    },
+    {
+      "id": "armor58877",
+      "key": "leather_armor_oldest",
+      "name": [
+        "Ветхий кожаный доспех",
+        "Dilapidated leather armor"
+      ],
+      "kind": 0,
+      "quality": 2,
+      "rare": false,
+      "adj": 0.0
+    },
+    {
+      "id": "armor58881",
+      "key": "ancient_armor_light_oldest",
+      "name": [
+        "Ветхий древний доспех",
+        "Dilapidated ancient armor"
+      ],
+      "kind": 1,
+      "quality": 2,
+      "rare": true,
+      "adj": -1.0
+    },
+    {
+      "id": "armor58918",
+      "key": "ancient_armor_oldest",
+      "name": [
+        "Ржавый древний доспех",
+        "Rusty ancient armor"
+      ],
+      "kind": 2,
+      "quality": 2,
+      "rare": true,
+      "adj": 0.0
+    },
+    {
+      "id": "armor58931",
+      "key": "leather_armor_old",
+      "name": [
+        "Старый кожаный доспех",
+        "Old leather armor"
+      ],
+      "kind": 0,
+      "quality": 0,
+      "rare": false,
+      "adj": 1.0
+    },
+    {
+      "id": "armor58934",
+      "key": "ancient_medium_armor",
+      "name": [
+        "Древний кольчужный доспех",
+        "Ancient Chainmail Armor"
+      ],
+      "kind": 1,
+      "quality": 0,
+      "rare": true,
+      "adj": 1.0
+    },
+    {
+      "id": "armor58939",
+      "key": "plate_armor_oldest",
+      "name": [
+        "Ржавый пластинчатый доспех",
+        "Rusty plate armor"
+      ],
+      "kind": 2,
+      "quality": 2,
+      "rare": false,
+      "adj": 1.0
+    },
+    {
+      "id": "armor58954",
+      "key": "leather_armor_oldest",
+      "name": [
+        "Ветхий кожаный доспех",
+        "Dilapidated leather armor"
+      ],
+      "kind": 0,
+      "quality": 2,
+      "rare": false,
+      "adj": 1.0
+    },
+    {
+      "id": "armor58957",
+      "key": "leather_armor_oldest",
+      "name": [
+        "Ветхий кожаный доспех",
+        "Dilapidated leather armor"
+      ],
+      "kind": 0,
+      "quality": 2,
+      "rare": false,
+      "adj": 0.0
+    },
+    {
+      "id": "armor58960",
+      "key": "mail_armor",
+      "name": [
+        "Кольчужный доспех",
+        "Mail armor"
+      ],
+      "kind": 1,
+      "quality": 0,
+      "rare": false,
+      "adj": 0.0
+    },
+    {
+      "id": "armor58963",
+      "key": "ancient_heavy_armor",
+      "name": [
+        "Древний латный доспех",
+        "Ancient Plate Armor"
+      ],
+      "kind": 2,
+      "quality": 0,
+      "rare": true,
+      "adj": -1.0
+    },
+    {
+      "id": "armor58971",
+      "key": "Armor_Light_RedSwords_oldest",
+      "name": [
+        "Ветхий доспех Багровых Мечей",
+        "Worn Armor of the Crimson Swords"
+      ],
+      "kind": 0,
+      "quality": 2,
+      "rare": false,
+      "adj": 0.0
+    },
+    {
+      "id": "armor58976",
+      "key": "leather_armor",
+      "name": [
+        "Кожаный доспех",
+        "Leather armor"
+      ],
+      "kind": 0,
+      "quality": 0,
+      "rare": false,
+      "adj": 0.0
+    },
+    {
+      "id": "armor58985",
+      "key": "mail_armor_old",
+      "name": [
+        "Старый кольчужный доспех",
+        "Old mail armor"
+      ],
+      "kind": 1,
+      "quality": 1,
+      "rare": false,
+      "adj": 1.0
+    },
+    {
+      "id": "armor58995",
+      "key": "leather_armor_old",
+      "name": [
+        "Старый кожаный доспех",
+        "Old leather armor"
+      ],
+      "kind": 0,
+      "quality": 1,
+      "rare": false,
+      "adj": 1.0
+    },
+    {
+      "id": "armor58997",
+      "key": "Armor_Light_FourTowers",
+      "name": [
+        "Кожаное одеяние",
+        "Leather Garment"
+      ],
+      "kind": 0,
+      "quality": 0,
+      "rare": false,
+      "adj": 0.0
+    },
+    {
+      "id": "armor59019",
+      "key": "Corpse_Armor_Clothes",
+      "name": [
+        "Ветхая одежда",
+        "Shabby clothes"
+      ],
+      "kind": 0,
+      "quality": 2,
+      "rare": false,
+      "adj": -2.0
+    },
+    {
+      "id": "armor59028",
+      "key": "plate_armor_oldest",
+      "name": [
+        "Ржавый пластинчатый доспех",
+        "Rusty plate armor"
+      ],
+      "kind": 2,
+      "quality": 2,
+      "rare": false,
+      "adj": 0.0
+    },
+    {
+      "id": "armor59045",
+      "key": "mail_armor",
+      "name": [
+        "Кольчужный доспех",
+        "Mail armor"
+      ],
+      "kind": 1,
+      "quality": 0,
+      "rare": false,
+      "adj": 0.0
+    },
+    {
+      "id": "armor59046",
+      "key": "ancient_armor_old",
+      "name": [
+        "Потертый древний доспех",
+        "Worn ancient armor"
+      ],
+      "kind": 1,
+      "quality": 1,
+      "rare": true,
+      "adj": 0.0
+    },
+    {
+      "id": "armor59048",
+      "key": "mail_armor_old",
+      "name": [
+        "Старый кольчужный доспех",
+        "Old mail armor"
+      ],
+      "kind": 1,
+      "quality": 0,
+      "rare": false,
+      "adj": -1.0
+    },
+    {
+      "id": "armor59066",
+      "key": "mail_armor_oldest",
+      "name": [
+        "Ржавый кольчужный доспех",
+        "Rusted mail armor"
+      ],
+      "kind": 1,
+      "quality": 2,
+      "rare": false,
+      "adj": 1.0
+    },
+    {
+      "id": "armor59069",
+      "key": "ancient_medium_armor",
+      "name": [
+        "Древний кольчужный доспех",
+        "Ancient Chainmail Armor"
+      ],
+      "kind": 1,
+      "quality": 0,
+      "rare": true,
+      "adj": -1.0
+    },
+    {
+      "id": "armor59083",
+      "key": "Armor_Medium_FourTowers_oldest",
+      "name": [
+        "Ветхое кольчужное одеяние",
+        "Worn Chainmail Garment"
+      ],
+      "kind": 1,
+      "quality": 2,
+      "rare": false,
+      "adj": 0.0
+    },
+    {
+      "id": "armor59089",
+      "key": "leather_armor_oldest",
+      "name": [
+        "Ветхий кожаный доспех",
+        "Dilapidated leather armor"
+      ],
+      "kind": 0,
+      "quality": 2,
+      "rare": false,
+      "adj": 0.5
+    },
+    {
+      "id": "armor59094",
+      "key": "Armor_Light_Militia_oldest",
+      "name": [
+        "Ветхий лесной доспех",
+        "Dilapidated forest armor"
+      ],
+      "kind": 0,
+      "quality": 0,
+      "rare": false,
+      "adj": 0.0
+    },
+    {
+      "id": "armor59110",
+      "key": "Armor_Light_FourTowers_old",
+      "name": [
+        "Старое кожаное одеяние",
+        "Old Leather Garment"
+      ],
+      "kind": 0,
+      "quality": 1,
+      "rare": false,
+      "adj": 0.0
+    },
+    {
+      "id": "armor59135",
+      "key": "leather_armor_old",
+      "name": [
+        "Старый кожаный доспех",
+        "Old leather armor"
+      ],
+      "kind": 0,
+      "quality": 1,
+      "rare": false,
+      "adj": 0.0
+    },
+    {
+      "id": "armor59138",
+      "key": "Armor_Heavy_Steadfast_oldest",
+      "name": [
+        "Ржавая броня Непреклонных",
+        "Rusty armor of the Unyielding"
+      ],
+      "kind": 2,
+      "quality": 2,
+      "rare": false,
+      "adj": 2.0
+    },
+    {
+      "id": "armor59139",
+      "key": "mail_armor_old",
+      "name": [
+        "Старый кольчужный доспех",
+        "Old mail armor"
+      ],
+      "kind": 1,
+      "quality": 1,
+      "rare": false,
+      "adj": 0.0
+    },
+    {
+      "id": "armor59153",
+      "key": "Armor_Heavy_RedSwords",
+      "name": [
+        "Доспех Багровых Мечей",
+        "Armor of the Crimson Swords"
+      ],
+      "kind": 2,
+      "quality": 0,
+      "rare": false,
+      "adj": 0.0
+    },
+    {
+      "id": "armor59160",
+      "key": "mail_armor_oldest",
+      "name": [
+        "Ржавый кольчужный доспех",
+        "Rusted mail armor"
+      ],
+      "kind": 1,
+      "quality": 2,
+      "rare": false,
+      "adj": 0.0
+    },
+    {
+      "id": "armor59174",
+      "key": "leather_armor_oldest",
+      "name": [
+        "Ветхий кожаный доспех",
+        "Dilapidated leather armor"
+      ],
+      "kind": 0,
+      "quality": 2,
+      "rare": false,
+      "adj": 0.0
+    },
+    {
+      "id": "armor59204",
+      "key": "ancient_armor_light_oldest",
+      "name": [
+        "Ветхий древний доспех",
+        "Dilapidated ancient armor"
+      ],
+      "kind": 1,
+      "quality": 2,
+      "rare": true,
+      "adj": 1.0
+    },
+    {
+      "id": "armor59217",
+      "key": "Armor_Heavy_FourTowers_old",
+      "name": [
+        "Старое тяжелое одеяние",
+        "Old Heavy Garment"
+      ],
+      "kind": 2,
+      "quality": 1,
+      "rare": false,
+      "adj": 0.0
+    },
+    {
+      "id": "armor59262",
+      "key": "Armor_Medium_FourTowers_old",
+      "name": [
+        "Старое кольчужное одеяние",
+        "Old Chainmail Garment"
+      ],
+      "kind": 1,
+      "quality": 1,
+      "rare": false,
+      "adj": 0.0
+    },
+    {
+      "id": "armor59273",
+      "key": "ancient_armor_oldest",
+      "name": [
+        "Ржавый древний доспех",
+        "Rusty ancient armor"
+      ],
+      "kind": 2,
+      "quality": 2,
+      "rare": true,
+      "adj": 1.0
+    },
+    {
+      "id": "armor59295",
+      "key": "mail_armor_oldest",
+      "name": [
+        "Ржавый кольчужный доспех",
+        "Rusted mail armor"
+      ],
+      "kind": 1,
+      "quality": 2,
+      "rare": false,
+      "adj": 0.0
+    },
+    {
+      "id": "armor59309",
+      "key": "leather_armor_oldest",
+      "name": [
+        "Ветхий кожаный доспех",
+        "Dilapidated leather armor"
+      ],
+      "kind": 0,
+      "quality": 2,
+      "rare": false,
+      "adj": 1.0
+    },
+    {
+      "id": "armor59313",
+      "key": "leather_armor_old",
+      "name": [
+        "Старый кожаный доспех",
+        "Old leather armor"
+      ],
+      "kind": 0,
+      "quality": 1,
+      "rare": false,
+      "adj": 0.0
+    },
+    {
+      "id": "armor59314",
+      "key": "ancient_armor_old",
+      "name": [
+        "Потертый древний доспех",
+        "Worn ancient armor"
+      ],
+      "kind": 1,
+      "quality": 1,
+      "rare": true,
+      "adj": -1.0
+    },
+    {
+      "id": "armor59316",
+      "key": "mail_armor_oldest",
+      "name": [
+        "Ржавый кольчужный доспех",
+        "Rusted mail armor"
+      ],
+      "kind": 1,
+      "quality": 0,
+      "rare": false,
+      "adj": -1.0
+    },
+    {
+      "id": "armor59346",
+      "key": "leather_armor",
+      "name": [
+        "Кожаный доспех",
+        "Leather armor"
+      ],
+      "kind": 0,
+      "quality": 0,
+      "rare": false,
+      "adj": 0.0
+    },
+    {
+      "id": "armor59363",
+      "key": "plate_armor",
+      "name": [
+        "Пластинчатый доспех",
+        "Plate armor"
+      ],
+      "kind": 2,
+      "quality": 0,
+      "rare": false,
+      "adj": 1.0
+    },
+    {
+      "id": "armor59367",
+      "key": "Armor_Heavy_Steadfast_oldest",
+      "name": [
+        "Ржавая броня Непреклонных",
+        "Rusty armor of the Unyielding"
+      ],
+      "kind": 2,
+      "quality": 2,
+      "rare": false,
+      "adj": 0.0
+    },
+    {
+      "id": "armor59384",
+      "key": "ancient_armor_old",
+      "name": [
+        "Потертый древний доспех",
+        "Worn ancient armor"
+      ],
+      "kind": 2,
+      "quality": 1,
+      "rare": true,
+      "adj": -1.0
+    },
+    {
+      "id": "armor59392",
+      "key": "mail_armor_old",
+      "name": [
+        "Старый кольчужный доспех",
+        "Old mail armor"
+      ],
+      "kind": 1,
+      "quality": 1,
+      "rare": false,
+      "adj": 1.0
+    },
+    {
+      "id": "armor59409",
+      "key": "reinforced_mail_armor",
+      "name": [
+        "Усиленный кольчужный доспех",
+        "Reinforced mail armor"
+      ],
+      "kind": 1,
+      "quality": 0,
+      "rare": false,
+      "adj": 1.0
+    },
+    {
+      "id": "armor59421",
+      "key": "ancient_medium_armor",
+      "name": [
+        "Древний кольчужный доспех",
+        "Ancient Chainmail Armor"
+      ],
+      "kind": 1,
+      "quality": 0,
+      "rare": true,
+      "adj": 0.0
+    }
+  ],
+  "items": [
+    {
+      "id": "ring_sedrick",
+      "name": [
+        "Кольцо Сэдрика",
+        "Cedric’s Ring"
+      ],
+      "category": "ring",
+      "text": [
+        "Найдено вместе с прощальной запиской Сэдрика Тенистого Стража, оставленной им перед уходом в глубины Подземелья. Кольцо усиливает Волю, помогая восстановлению жизненных сил.",
+        "Found beside the farewell letter left by Cedric, the Shadow Guardian, before his descent into the depths of the Dungeon. The ring strengthens Will, aiding the restoration of life force."
+      ]
+    },
+    {
+      "id": "ring_lergia",
+      "name": [
+        "Кольцо Лергии",
+        "Lergia's ring"
+      ],
+      "category": "ring",
+      "text": [
+        "Потемневший металл покрылся зеленой патиной, а текучий узор хранит гордую волю Дивы, поднявшей меч ради невинных и добровольно ушедшей из белых чертогов. Кольцо значительно усиливает Волю, помогая восстановлению жизненных сил.",
+        "Darkened metal has taken on a green patina, and the flowing pattern preserves the proud will of the Diva who raised a sword for the innocent and willingly left the white halls. The ring greatly enhances Will, helping restore vital strength."
+      ]
+    },
+    {
+      "id": "ring_kerlor",
+      "name": [
+        "Кольцо Керлора",
+        "Kerlor's ring"
+      ],
+      "category": "ring",
+      "text": [
+        "Холодный металл будто сам направляет взгляд к цели. В темной оправе угадывается хищная зоркость Глаза Ворона. Кольцо усиливает Восприятие, помогая находить уязвимые места у противника.",
+        "Cold metal seems to guide the eye toward the target. In the dark setting one can sense the predatory keenness of the Raven Eye. The ring enhances Perception, helping find vulnerable places in the enemy."
+      ]
+    },
+    {
+      "id": "ring_teralixor",
+      "name": [
+        "Кольцо Тераликсора",
+        "Teralixor's ring"
+      ],
+      "category": "ring",
+      "text": [
+        "Внутри чувствуется тихое движение древнего механизма. Зеленый камень мерцает так, будто в нем все еще теплится замысел Великого Инженера. Кольцо усиливает Силу, помогая наносить более мощные удары.",
+        "Inside, one can feel the quiet motion of an ancient mechanism. The green stone glimmers as if the Great Engineer's design still smolders within it. The ring enhances Strength, helping deliver more powerful blows."
+      ]
+    },
+    {
+      "id": "ring_seliora",
+      "name": [
+        "Кольцо Селиоры",
+        "Seliora's ring"
+      ],
+      "category": "ring",
+      "text": [
+        "Образ Дивы здесь хрупок, грозен и почти невесом. Тонкая сила не давит, а ведет руку прочь от смертельного удара. Кольцо усиливает Ловкость, помогая избегать сильных повреждений.",
+        "The image of a Diva here is fragile, fearsome, and almost weightless. Its subtle power does not press down, but guides the hand away from a fatal blow. The ring enhances Dexterity, helping avoid heavy damage."
+      ]
+    },
+    {
+      "id": "ring_avallor",
+      "name": [
+        "Кольцо Аваллора",
+        "Avallor's ring"
+      ],
+      "category": "ring",
+      "text": [
+        "Тяжесть на пальце напоминает малую печать власти. Потемневшее золото и красный камень хранят суровую волю первого предводителя. Кольцо усиливает Телосложение, что дает запас выносливости и жизненных сил.",
+        "The weight on the finger recalls a small seal of authority. Darkened gold and a red stone preserve the stern will of the first leader. The ring enhances Constitution, granting a reserve of stamina and vital strength."
+      ]
+    },
+    {
+      "id": "ring_corpse",
+      "name": [
+        "Кольцо Мертвеца",
+        "Corpse ring"
+      ],
+      "category": "ring",
+      "text": [
+        "Кольцо излучает сильную энергию и значительно усиливает урон в ближнем бою.",
+        "The ring radiates strong energy and greatly increases melee damage."
+      ]
+    },
+    {
+      "id": "ring_darkness_resist",
+      "name": [
+        "Кольцо Тьмы",
+        "Ring of Darkness"
+      ],
+      "category": "ring",
+      "text": [
+        "Кольцо наделяет носителя аурой сопротивления тьме.",
+        "The ring grants the wearer an aura of resistance to darkness."
+      ]
+    },
+    {
+      "id": "ring_archive_guardian",
+      "name": [
+        "Кольцо Стража Архива",
+        "Archive Guardian's Ring"
+      ],
+      "category": "ring",
+      "text": [
+        "Тяжёлое бронзовое кольцо, истёртое изнутри. Его носили Стражи Либрариума, охранявшие закрытые залы. Кольцо немного повышает защиту.",
+        "A heavy bronze ring, worn smooth on the inside. It was worn by the Librarium Guardians who guarded the closed halls. The ring slightly increases defense."
+      ]
+    },
+    {
+      "id": "ring_quiet_step",
+      "name": [
+        "Кольцо лазутчика",
+        "Infiltrator's Ring"
+      ],
+      "category": "ring",
+      "text": [
+        "На сером ободе вырезан узор из замкнутых петель. Кольцо немного повышает бесшумность.",
+        "A pattern of closed loops is carved into the gray band. The ring slightly increases Stealth."
+      ]
+    },
+    {
+      "id": "ring_reader_seal",
+      "name": [
+        "Печать чтеца",
+        "Reader's Seal"
+      ],
+      "category": "ring",
+      "text": [
+        "На потемневшей печатке вырезана сомкнутая книга. По краям ещё видны следы воска. Печать помогает выдержать испытание при чтении гримуаров.",
+        "A closed book is engraved on the darkened signet ring. Traces of wax still cling to its edges. The seal helps you withstand the trial of reading grimoires."
+      ]
+    },
+    {
+      "id": "artifact_usual",
+      "name": [
+        "Артефакт",
+        "Artifact"
+      ],
+      "category": "artifact",
+      "text": [
+        "Древний артефакт, понять назначение которого пока невозможно.",
+        "An ancient artifact, the purpose of which is impossible to understand."
+      ]
+    },
+    {
+      "id": "artifact_sphere_bronse",
+      "name": [
+        "Сфера разума Тэрды",
+        "Orb of Terda's Mind"
+      ],
+      "category": "artifact",
+      "text": [
+        "Металлический шар неизвестного назначения с узором из светящихся линий на поверхности. Видимо, используется для работы некоего механизма.",
+        "A metal sphere of unknown purpose, patterned with glowing lines. It probably activates some mechanism."
+      ]
+    },
+    {
+      "id": "artifact_sphere_copper",
+      "name": [
+        "Магическая сфера Тэрды",
+        "Orb of Terda's Magic"
+      ],
+      "category": "artifact",
+      "text": [
+        "Металлический шар неизвестного назначения с узором из светящихся линий на поверхности. Видимо, используется для работы некоего механизма.",
+        "A metal sphere of unknown purpose, patterned with glowing lines. It probably activates some mechanism."
+      ]
+    },
+    {
+      "id": "artifact_sphere_platinum",
+      "name": [
+        "Сфера материи Тэрды",
+        "Orb of Terda's Matter"
+      ],
+      "category": "artifact",
+      "text": [
+        "Металлический шар неизвестного назначения с узором из светящихся линий на поверхности. Видимо, используется для работы некоего механизма.",
+        "A metal sphere of unknown purpose, patterned with glowing lines. It probably activates some mechanism."
+      ]
+    },
+    {
+      "id": "artifact_sphere_lift",
+      "name": [
+        "Сфера Энергии",
+        "Sphere of Energy"
+      ],
+      "category": "artifact",
+      "text": [
+        "Металлический шар неизвестного назначения. Видимо, используется для работы некоего механизма.",
+        "A metal sphere of unknown purpose. It appears to operate some mechanism."
+      ]
+    },
+    {
+      "id": "artifact_altar_door",
+      "name": [
+        "Деталь механизма",
+        "Mechanism component"
+      ],
+      "category": "artifact",
+      "text": [
+        "Предмет из металла в форме трегольника. Вероятно, служит для активации некоего механизма.",
+        "A triangular metal object. It probably activates some mechanism."
+      ]
+    },
+    {
+      "id": "artifact_miragore",
+      "name": [
+        "Мирагор",
+        "Miragore"
+      ],
+      "category": "artifact",
+      "text": [
+        "Древний магический артефакт давно сгинувшей расы. Каменная поверхность теплая на ощупь и едва заметно пульсирует.",
+        "An ancient magical artifact of a long-lost race. The stone surface is warm to the touch and faintly pulsates."
+      ]
+    },
+    {
+      "id": "artifact_dead_god_heart",
+      "name": [
+        "Сердце Потерянного",
+        "Heart of the Lost"
+      ],
+      "category": "artifact",
+      "text": [
+        "Древний артефакт",
+        "Ancient artifact"
+      ]
+    },
+    {
+      "id": "artifact_yargee_skull",
+      "name": [
+        "Череп Йарги",
+        "Yargee's skull"
+      ],
+      "category": "artifact",
+      "text": [
+        "Старый череп покрытый тёмными пятнами. Найден на втором ярусе Даргрота. Чьим он был — неизвестно, но в нём есть нечто тревожащее.",
+        "An old skull covered in dark stains. Found on the second tier of Dargroth. Who it once belonged to is unknown, but there is something unsettling about it."
+      ]
+    },
+    {
+      "id": "artifact_grallion_book",
+      "name": [
+        "Граллион",
+        "Grallion"
+      ],
+      "category": "artifact",
+      "text": [
+        "Легендарная книга, хранящая древние знания. Её истинное предназначение пока остаётся тайной.",
+        "A legendary book containing ancient knowledge. Its true purpose remains unknown."
+      ]
+    },
+    {
+      "id": "bottle_buff_health",
+      "name": [
+        "Эликсир здоровья",
+        "Elixir of health"
+      ],
+      "category": "elixir",
+      "text": [
+        "Эликсир напитывает ваше тело живительной энергией, вызывая быстрое восстановление жизненных сил.",
+        "The elixir fills your body with life-giving energy, rapidly restoring vitality."
+      ]
+    },
+    {
+      "id": "bottle_buff_power",
+      "name": [
+        "Эликсир мощи",
+        "Elixir of power"
+      ],
+      "category": "elixir",
+      "text": [
+        "Временно усиливает силу, повышая урон в ближнем бою и успешность проверок Силы при взаимодействиях.",
+        "Temporarily increases strength, boosting melee damage and the success of Strength checks during interactions."
+      ]
+    },
+    {
+      "id": "bottle_buff_damage",
+      "name": [
+        "Эликсир ярости",
+        "Elixir of Fury"
+      ],
+      "category": "elixir",
+      "text": [
+        "Эликсир наполняет ваше тело мощной энергией, вы наносите более смертоносные атаки в бою.",
+        "The elixir infuses your body with powerful energy, causing you to unleash deadlier attacks in combat."
+      ]
+    },
+    {
+      "id": "bottle_buff_noiseless",
+      "name": [
+        "Эликсир тени",
+        "Elixir of shadow"
+      ],
+      "category": "elixir",
+      "text": [
+        "Эликсир увеличивает координацию движений, вы можете двигаться почти бесшумно.",
+        "The elixir sharpens your coordination, allowing you to move almost silently."
+      ]
+    },
+    {
+      "id": "bottle_buff_stamina",
+      "name": [
+        "Эликсир выносливости",
+        "Elixir of stamina"
+      ],
+      "category": "elixir",
+      "text": [
+        "Эликсир наполняет вас неиссякаемой энергией, ваша выносливость всегда на высоте.",
+        "The elixir fills you with seemingly inexhaustible energy, greatly increasing your endurance."
+      ]
+    },
+    {
+      "id": "bottle_buff_vision",
+      "name": [
+        "Эликсир ночного зрения",
+        "Elixir of night vision"
+      ],
+      "category": "elixir",
+      "text": [
+        "Эликсир усиливает ваше зрение, позволяя лучше видеть в темноте. Ничто не ускользнет от вашего внимания.",
+        "The elixir sharpens your sight in darkness. Nothing escapes your notice."
+      ]
+    },
+    {
+      "id": "bottle_buff_recovery",
+      "name": [
+        "Эликсир восстановления",
+        "Elixir of recovery"
+      ],
+      "category": "elixir",
+      "text": [
+        "Эликсир усиливает восстановление здоровья и выносливости.",
+        "The elixir accelerates the recovery of Health and Stamina."
+      ]
+    },
+    {
+      "id": "bottle_buff_enlightenment",
+      "name": [
+        "Эликсир просветления",
+        "Elixir of Enlightenment"
+      ],
+      "category": "elixir",
+      "text": [
+        "Эликсир проясняет разум, ослабляя воздействие Тьмы и очищая её накопление.",
+        "The elixir clears the mind, weakening the effects of Darkness and dispelling its buildup."
+      ]
+    },
+    {
+      "id": "ring_poison_resist",
+      "name": [
+        "Кольцо Глубинного Змея",
+        "Ring of the Deep Serpent"
+      ],
+      "category": "ring",
+      "text": [
+        "Уменьшает негативное воздействие ядов на организм.",
+        "Reduces the negative effects of poisons on the body."
+      ]
+    },
+    {
+      "id": "bottle_buff_speed",
+      "name": [
+        "Эликсир резвости",
+        "Elixir of Speed"
+      ],
+      "category": "elixir",
+      "text": [
+        "Эликсир напитывает ваше тело удивительной энергией. Бегать и прыгать становится легче.",
+        "The elixir fills your body with wondrous energy. Running and jumping become easier."
+      ]
+    },
+    {
+      "id": "talisman_health",
+      "name": [
+        "Талисман Жизненной Силы",
+        "Talisman of Vital Force"
+      ],
+      "category": "charm",
+      "text": [
+        "Древний артефакт, который содержит силы, способные укрепить тело и дух своего владельца, повышая его уровень здоровья и способность выживать в опасных условиях.",
+        "An ancient artifact whose power strengthens the bearer's body and spirit, increasing their Health and ability to survive mortal danger."
+      ]
+    },
+    {
+      "id": "talisman_night_vision",
+      "name": [
+        "Талисман Ночного Зора",
+        "Talisman of Night Vision"
+      ],
+      "category": "charm",
+      "text": [
+        "Сочетая в себе древние магические силы и мастерство изготовления, этот талисман наделяет своего носителя способностью видеть в абсолютной темноте.",
+        "Combining ancient magical powers and craftsmanship, this talisman bestows upon its wearer the ability to see in absolute darkness."
+      ]
+    },
+    {
+      "id": "talisman_noiseless",
+      "name": [
+        "Талисман Тихого Шага",
+        "Talisman of Silent Step"
+      ],
+      "category": "charm",
+      "text": [
+        "Талисман изготовлен из древних материалов и мастерски украшен. С ним движения становятся более бесшумными, позволяя уклоняться от опасностей и не привлекать внимания чудовищ.",
+        "Crafted from ancient materials, this finely decorated talisman muffles the wearer's movements, helping them evade danger without attracting monsters."
+      ]
+    },
+    {
+      "id": "talisman_regeneration",
+      "name": [
+        "Талисман Неутомимости",
+        "Talisman of Tirelessness"
+      ],
+      "category": "charm",
+      "text": [
+        "Этот талисман позволяет сохранять выносливость в течение долгих и опасных путешествий.",
+        "This talisman helps preserve Stamina during long and perilous journeys."
+      ]
+    },
+    {
+      "id": "talisman_porter",
+      "name": [
+        "Талисман носильщика",
+        "Porter's Talisman"
+      ],
+      "category": "charm",
+      "text": [
+        "На ушке подвески глубокая борозда от шнура. Должно быть, её носили годами. Талисман увеличивает вес, который можно нести без перегруза. В опасности талисман быстро восстанавливает выносливость до максимума, если здоровье ниже 50%, а выносливость на критическом уровне.",
+        "A deep groove from a cord marks the pendant's eyelet. It must have been worn for years. The talisman increases the weight you can carry without becoming overloaded. When you're in danger, the talisman quickly restores your stamina to full if your health is below 50% and your stamina is critically low."
+      ]
+    },
+    {
+      "id": "Buff_Armor_Constitution",
+      "name": [
+        "Плотная подкладка",
+        "Dense lining"
+      ],
+      "category": "effect",
+      "text": [
+        "",
+        ""
+      ]
+    },
+    {
+      "id": "Buff_Armor_Defense",
+      "name": [
+        "Стальные укрепления",
+        "Steel reinforcements"
+      ],
+      "category": "effect",
+      "text": [
+        "",
+        ""
+      ]
+    },
+    {
+      "id": "Buff_Armor_Defense_Light",
+      "name": [
+        "Кожаные накладки",
+        "Leather patches"
+      ],
+      "category": "effect",
+      "text": [
+        "",
+        ""
+      ]
+    },
+    {
+      "id": "Buff_Armor_Defense_Medium",
+      "name": [
+        "Кольчужные усиления",
+        "Chainmail enhancements"
+      ],
+      "category": "effect",
+      "text": [
+        "",
+        ""
+      ]
+    },
+    {
+      "id": "Buff_Armor_Dexterity",
+      "name": [
+        "Мягкая подкладка",
+        "Soft lining"
+      ],
+      "category": "effect",
+      "text": [
+        "",
+        ""
+      ]
+    },
+    {
+      "id": "Buff_Armor_Dodge",
+      "name": [
+        "Гибкая кожа",
+        "Flexible leather"
+      ],
+      "category": "effect",
+      "text": [
+        "",
+        ""
+      ]
+    },
+    {
+      "id": "Buff_Armor_Dodge_Heavy",
+      "name": [
+        "Подвижные латы",
+        "Mobile plates"
+      ],
+      "category": "effect",
+      "text": [
+        "",
+        ""
+      ]
+    },
+    {
+      "id": "Buff_Armor_Noiseless",
+      "name": [
+        "Мягкая подошва",
+        "Soft sole"
+      ],
+      "category": "effect",
+      "text": [
+        "",
+        ""
+      ]
+    },
+    {
+      "id": "Buff_Armor_Unarmed_Light",
+      "name": [
+        "Боевые обмотки",
+        "Combat Wraps"
+      ],
+      "category": "effect",
+      "text": [
+        "",
+        ""
+      ]
+    },
+    {
+      "id": "Buff_Armor_Unarmed_Medium",
+      "name": [
+        "Кольчужные рукавицы",
+        "Chainmail Gauntlets"
+      ],
+      "category": "effect",
+      "text": [
+        "",
+        ""
+      ]
+    },
+    {
+      "id": "Buff_Armor_Unarmed_Heavy",
+      "name": [
+        "Ударные пластины",
+        "Striking Plates"
+      ],
+      "category": "effect",
+      "text": [
+        "",
+        ""
+      ]
+    },
+    {
+      "id": "bottle_buff_dexterity",
+      "name": [
+        "Эликсир ловкости",
+        "Elixir of Dexterity"
+      ],
+      "category": "elixir",
+      "text": [
+        "Временно усиливает ловкость, повышая уклонение, бесшумность и успешность проверок Ловкости при взаимодействиях.",
+        "Temporarily enhances dexterity, increasing evasion, stealth, and the success of Dexterity checks during interactions."
+      ]
+    },
+    {
+      "id": "bottle_buff_perception",
+      "name": [
+        "Эликсир восприятия",
+        "Elixir of Perception"
+      ],
+      "category": "elixir",
+      "text": [
+        "Временно усиливает восприятие, улучшая зрение, точность атак и успешность проверок Восприятия при взаимодействиях.",
+        "Temporarily enhances perception, improving vision, attack accuracy, and the success of Perception checks during interactions."
+      ]
+    },
+    {
+      "id": "bottle_buff_layviel",
+      "name": [
+        "Эликсир Лайвиэль",
+        "Elixir of Laiviel"
+      ],
+      "category": "elixir",
+      "text": [
+        "Эликсир значительно ускоряет восстановление здоровья и жизненных сил.",
+        "This elixir greatly speeds up the recovery of health and vitality."
+      ]
+    },
+    {
+      "id": "artifact_grimoire_voices",
+      "name": [
+        "О голосах в камне",
+        "On Voices in Stone"
+      ],
+      "category": "artifact",
+      "text": [
+        "Книга без имени автора. На переплёте проступают знаки, похожие на трещины в камне.",
+        "A book bearing no author's name. Marks resembling cracks in stone show through the binding."
+      ]
+    },
+    {
+      "id": "artifact_grimoire_dream",
+      "name": [
+        "Сон без спящего",
+        "A Dream Without a Dreamer"
+      ],
+      "category": "artifact",
+      "text": [
+        "Старая книга без понятного языка. От одного взгляда на неё тяжелеют веки.",
+        "An old book in no intelligible language. Merely looking at it makes your eyelids heavy."
+      ]
+    },
+    {
+      "id": "artifact_grimoire_roots",
+      "name": [
+        "О корнях, растущих во плоти",
+        "On Roots Growing in Flesh"
+      ],
+      "category": "artifact",
+      "text": [
+        "Древний трактат. Переплёт пахнет сырой землёй.",
+        "An ancient treatise. The binding smells of damp earth."
+      ]
+    },
+    {
+      "id": "artifact_grimoire_song",
+      "name": [
+        "Песнь нижних залов",
+        "Song of the Lower Halls"
+      ],
+      "category": "artifact",
+      "text": [
+        "Книга с записью древнего напева. В тишине кажется, будто кто-то продолжает петь.",
+        "A book containing an ancient melody. In the silence, it seems as though someone is still singing."
+      ]
+    },
+    {
+      "id": "artifact_grimoire_doors",
+      "name": [
+        "Двери под сердцем Даргрота",
+        "Doors Beneath the Heart of Dargroth"
+      ],
+      "category": "artifact",
+      "text": [
+        "Запечатанный древний текст. Причина запрета в описи не указана.",
+        "A sealed ancient text. The inventory gives no reason for its prohibition."
+      ]
+    }
+  ],
+  "recipes": [
+    {
+      "id": "Buff_Armor_Defense",
+      "name": [
+        "Стальные укрепления",
+        "Steel reinforcements"
+      ],
+      "armor": [
+        11,
+        12
+      ],
+      "cost": [
+        [
+          0,
+          2
+        ]
+      ]
+    },
+    {
+      "id": "Buff_Armor_Dodge_Heavy",
+      "name": [
+        "Подвижные латы",
+        "Mobile plates"
+      ],
+      "armor": [
+        12
+      ],
+      "cost": [
+        [
+          0,
+          1
+        ],
+        [
+          2,
+          1
+        ]
+      ]
+    },
+    {
+      "id": "Buff_Armor_Defense_Medium",
+      "name": [
+        "Кольчужные усиления",
+        "Chainmail enhancements"
+      ],
+      "armor": [
+        11,
+        12
+      ],
+      "cost": [
+        [
+          2,
+          2
+        ]
+      ]
+    }
+  ]
+}

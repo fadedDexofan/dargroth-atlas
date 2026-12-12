@@ -1,0 +1,841 @@
+{
+  "presets": {
+    "BlackSmith": {
+      "skills": [
+        {
+          "id": "WeaponSwords",
+          "name": "Мечи",
+          "level": 1,
+          "perk": false
+        },
+        {
+          "id": "WeaponAxes",
+          "name": "Топоры",
+          "level": 1,
+          "perk": false
+        },
+        {
+          "id": "WeaponHammers",
+          "name": "Молоты",
+          "level": 2,
+          "perk": false
+        },
+        {
+          "id": "WeaponDaggers",
+          "name": "Кинжалы",
+          "level": 1,
+          "perk": false
+        },
+        {
+          "id": "WeaponCrossbows",
+          "name": "Арбалеты",
+          "level": 1,
+          "perk": false
+        },
+        {
+          "id": "ArmorLight",
+          "name": "Легкие доспехи",
+          "level": 1,
+          "perk": false
+        },
+        {
+          "id": "ArmorMedium",
+          "name": "Средние доспехи",
+          "level": 2,
+          "perk": false
+        },
+        {
+          "id": "ArmorHeavy",
+          "name": "Тяжелые доспехи",
+          "level": 2,
+          "perk": false
+        },
+        {
+          "id": "Shields",
+          "name": "Щиты",
+          "level": 2,
+          "perk": false
+        },
+        {
+          "id": "WeaponOneHand",
+          "name": "Одноручное оружие",
+          "level": 2,
+          "perk": false
+        },
+        {
+          "id": "WeaponTwoHand",
+          "name": "Двуручное оружие",
+          "level": 2,
+          "perk": false
+        },
+        {
+          "id": "KnowCrowbar",
+          "name": "Обращение с ломом",
+          "level": 2,
+          "perk": false
+        },
+        {
+          "id": "KnowArmorEnhancements",
+          "name": "Улучшения доспехов",
+          "level": 1,
+          "perk": true
+        },
+        {
+          "id": "UnarmedCombat",
+          "name": "Рукопашный бой",
+          "level": 1,
+          "perk": false
+        }
+      ],
+      "specs": [
+        {
+          "id": "Strength",
+          "name": "Сила",
+          "value": 10,
+          "base": 10
+        },
+        {
+          "id": "Dexterity",
+          "name": "Ловкость",
+          "value": 5,
+          "base": 5
+        },
+        {
+          "id": "Perception",
+          "name": "Восприятие",
+          "value": 5,
+          "base": 5
+        },
+        {
+          "id": "Constitution",
+          "name": "Телосложение",
+          "value": 9,
+          "base": 9
+        },
+        {
+          "id": "Will",
+          "name": "Воля",
+          "value": 4,
+          "base": 4
+        }
+      ]
+    },
+    "Warrior": {
+      "skills": [
+        {
+          "id": "WeaponSwords",
+          "name": "Мечи",
+          "level": 2,
+          "perk": false
+        },
+        {
+          "id": "WeaponAxes",
+          "name": "Топоры",
+          "level": 1,
+          "perk": false
+        },
+        {
+          "id": "WeaponHammers",
+          "name": "Молоты",
+          "level": 1,
+          "perk": false
+        },
+        {
+          "id": "WeaponDaggers",
+          "name": "Кинжалы",
+          "level": 1,
+          "perk": false
+        },
+        {
+          "id": "WeaponCrossbows",
+          "name": "Арбалеты",
+          "level": 1,
+          "perk": false
+        },
+        {
+          "id": "ArmorLight",
+          "name": "Легкие доспехи",
+          "level": 1,
+          "perk": false
+        },
+        {
+          "id": "ArmorMedium",
+          "name": "Средние доспехи",
+          "level": 2,
+          "perk": false
+        },
+        {
+          "id": "ArmorHeavy",
+          "name": "Тяжелые доспехи",
+          "level": 2,
+          "perk": false
+        },
+        {
+          "id": "Shields",
+          "name": "Щиты",
+          "level": 3,
+          "perk": false
+        },
+        {
+          "id": "WeaponOneHand",
+          "name": "Одноручное оружие",
+          "level": 2,
+          "perk": false
+        },
+        {
+          "id": "WeaponTwoHand",
+          "name": "Двуручное оружие",
+          "level": 2,
+          "perk": false
+        },
+        {
+          "id": "PerkWarriorWill",
+          "name": "Ярость сражений",
+          "level": 1,
+          "perk": true
+        },
+        {
+          "id": "PerkCounterAttack",
+          "name": "Ответный удар",
+          "level": 1,
+          "perk": true
+        },
+        {
+          "id": "PerkWeaponSharpener",
+          "name": "Умелая заточка",
+          "level": 1,
+          "perk": true
+        },
+        {
+          "id": "KnowCrowbar",
+          "name": "Обращение с ломом",
+          "level": 1,
+          "perk": false
+        },
+        {
+          "id": "UnarmedCombat",
+          "name": "Рукопашный бой",
+          "level": 2,
+          "perk": false
+        }
+      ],
+      "specs": [
+        {
+          "id": "Strength",
+          "name": "Сила",
+          "value": 8,
+          "base": 8
+        },
+        {
+          "id": "Dexterity",
+          "name": "Ловкость",
+          "value": 4,
+          "base": 4
+        },
+        {
+          "id": "Perception",
+          "name": "Восприятие",
+          "value": 5,
+          "base": 5
+        },
+        {
+          "id": "Constitution",
+          "name": "Телосложение",
+          "value": 12,
+          "base": 12
+        },
+        {
+          "id": "Will",
+          "name": "Воля",
+          "value": 4,
+          "base": 4
+        }
+      ]
+    },
+    "Hunter": {
+      "skills": [
+        {
+          "id": "WeaponSwords",
+          "name": "Мечи",
+          "level": 1,
+          "perk": false
+        },
+        {
+          "id": "WeaponAxes",
+          "name": "Топоры",
+          "level": 2,
+          "perk": false
+        },
+        {
+          "id": "WeaponHammers",
+          "name": "Молоты",
+          "level": 1,
+          "perk": false
+        },
+        {
+          "id": "WeaponDaggers",
+          "name": "Кинжалы",
+          "level": 1,
+          "perk": false
+        },
+        {
+          "id": "WeaponCrossbows",
+          "name": "Арбалеты",
+          "level": 3,
+          "perk": false
+        },
+        {
+          "id": "ArmorLight",
+          "name": "Легкие доспехи",
+          "level": 2,
+          "perk": false
+        },
+        {
+          "id": "ArmorMedium",
+          "name": "Средние доспехи",
+          "level": 2,
+          "perk": false
+        },
+        {
+          "id": "ArmorHeavy",
+          "name": "Тяжелые доспехи",
+          "level": 1,
+          "perk": false
+        },
+        {
+          "id": "Shields",
+          "name": "Щиты",
+          "level": 1,
+          "perk": false
+        },
+        {
+          "id": "WeaponOneHand",
+          "name": "Одноручное оружие",
+          "level": 2,
+          "perk": false
+        },
+        {
+          "id": "WeaponTwoHand",
+          "name": "Двуручное оружие",
+          "level": 1,
+          "perk": false
+        },
+        {
+          "id": "KnowTraps",
+          "name": "Ловушки",
+          "level": 1,
+          "perk": false
+        },
+        {
+          "id": "PerkRipper",
+          "name": "Потрошитель",
+          "level": 1,
+          "perk": true
+        },
+        {
+          "id": "KnowCrowbar",
+          "name": "Обращение с ломом",
+          "level": 1,
+          "perk": false
+        },
+        {
+          "id": "UnarmedCombat",
+          "name": "Рукопашный бой",
+          "level": 1,
+          "perk": false
+        }
+      ],
+      "specs": [
+        {
+          "id": "Strength",
+          "name": "Сила",
+          "value": 5,
+          "base": 5
+        },
+        {
+          "id": "Dexterity",
+          "name": "Ловкость",
+          "value": 7,
+          "base": 7
+        },
+        {
+          "id": "Perception",
+          "name": "Восприятие",
+          "value": 10,
+          "base": 10
+        },
+        {
+          "id": "Constitution",
+          "name": "Телосложение",
+          "value": 7,
+          "base": 7
+        },
+        {
+          "id": "Will",
+          "name": "Воля",
+          "value": 4,
+          "base": 4
+        }
+      ]
+    },
+    "Thief": {
+      "skills": [
+        {
+          "id": "WeaponSwords",
+          "name": "Мечи",
+          "level": 1,
+          "perk": false
+        },
+        {
+          "id": "WeaponAxes",
+          "name": "Топоры",
+          "level": 1,
+          "perk": false
+        },
+        {
+          "id": "WeaponHammers",
+          "name": "Молоты",
+          "level": 1,
+          "perk": false
+        },
+        {
+          "id": "WeaponDaggers",
+          "name": "Кинжалы",
+          "level": 2,
+          "perk": false
+        },
+        {
+          "id": "WeaponCrossbows",
+          "name": "Арбалеты",
+          "level": 2,
+          "perk": false
+        },
+        {
+          "id": "ArmorLight",
+          "name": "Легкие доспехи",
+          "level": 3,
+          "perk": false
+        },
+        {
+          "id": "ArmorMedium",
+          "name": "Средние доспехи",
+          "level": 1,
+          "perk": false
+        },
+        {
+          "id": "ArmorHeavy",
+          "name": "Тяжелые доспехи",
+          "level": 1,
+          "perk": false
+        },
+        {
+          "id": "Shields",
+          "name": "Щиты",
+          "level": 1,
+          "perk": false
+        },
+        {
+          "id": "WeaponOneHand",
+          "name": "Одноручное оружие",
+          "level": 2,
+          "perk": false
+        },
+        {
+          "id": "WeaponTwoHand",
+          "name": "Двуручное оружие",
+          "level": 1,
+          "perk": false
+        },
+        {
+          "id": "PerkBackstab",
+          "name": "Удар в спину",
+          "level": 1,
+          "perk": true
+        },
+        {
+          "id": "PairDaggers",
+          "name": "Парные кинжалы",
+          "level": 1,
+          "perk": true
+        },
+        {
+          "id": "PerkShadowChild",
+          "name": "Дитя теней",
+          "level": 1,
+          "perk": true
+        },
+        {
+          "id": "KnowPicklocks",
+          "name": "Взлом замков",
+          "level": 1,
+          "perk": false
+        },
+        {
+          "id": "KnowTrapDisaming",
+          "name": "Обезвреживание ловушек",
+          "level": 1,
+          "perk": false
+        },
+        {
+          "id": "KnowCrowbar",
+          "name": "Обращение с ломом",
+          "level": 1,
+          "perk": false
+        },
+        {
+          "id": "UnarmedCombat",
+          "name": "Рукопашный бой",
+          "level": 1,
+          "perk": false
+        }
+      ],
+      "specs": [
+        {
+          "id": "Strength",
+          "name": "Сила",
+          "value": 5,
+          "base": 5
+        },
+        {
+          "id": "Dexterity",
+          "name": "Ловкость",
+          "value": 10,
+          "base": 10
+        },
+        {
+          "id": "Perception",
+          "name": "Восприятие",
+          "value": 8,
+          "base": 8
+        },
+        {
+          "id": "Constitution",
+          "name": "Телосложение",
+          "value": 6,
+          "base": 6
+        },
+        {
+          "id": "Will",
+          "name": "Воля",
+          "value": 4,
+          "base": 4
+        }
+      ]
+    }
+  },
+  "guideData": {
+    "used": 0,
+    "queued": 0,
+    "limit": 3,
+    "traits": [
+      {
+        "id": "hardy",
+        "name": "Живучий",
+        "description": "Максимальный запас здоровья увеличен на 8%.",
+        "negative": false,
+        "book": false,
+        "state": "active",
+        "queue": 0,
+        "value": 0,
+        "goal": 20
+      },
+      {
+        "id": "bad_blood",
+        "name": "Дурная кровь",
+        "description": "Вред от яда снижен на 20%, но лечебные зелья действуют на 5% слабее.",
+        "negative": true,
+        "book": false,
+        "state": "active",
+        "queue": 0,
+        "value": 0,
+        "goal": 30
+      },
+      {
+        "id": "scarred",
+        "name": "Покрытый шрамами",
+        "description": "Вред от кровотечений снижен на 20%, но здоровье восстанавливается на 5% медленнее.",
+        "negative": true,
+        "book": false,
+        "state": "active",
+        "queue": 0,
+        "value": 0,
+        "goal": 30
+      },
+      {
+        "id": "lame",
+        "name": "Хромой",
+        "description": "Скорость передвижения снижена на 5%, но вред от капканов уменьшен на 20%.",
+        "negative": true,
+        "book": false,
+        "state": "active",
+        "queue": 0,
+        "value": 0,
+        "goal": 20
+      },
+      {
+        "id": "steel_nerves",
+        "name": "Стальные нервы",
+        "description": "Шанс сопротивления Испугу повышен на 15%.",
+        "negative": false,
+        "book": false,
+        "state": "active",
+        "queue": 0,
+        "value": 0,
+        "goal": 10
+      },
+      {
+        "id": "marked_by_darkness",
+        "name": "Отмеченный Тьмой",
+        "description": "Радиус зрения без света увеличен на 10%, но предел воздействия Тьмы снижен на 10%.",
+        "negative": true,
+        "book": false,
+        "state": "active",
+        "queue": 0,
+        "value": 0,
+        "goal": 30
+      },
+      {
+        "id": "last_effort",
+        "name": "Последнее усилие",
+        "description": "При здоровье не выше 20% уклонение повышается на 8%.",
+        "negative": false,
+        "book": false,
+        "state": "active",
+        "queue": 0,
+        "value": 0,
+        "goal": 20
+      },
+      {
+        "id": "sharp_eye",
+        "name": "Острый глаз",
+        "description": "Меткость арбалетов повышена на 5%.",
+        "negative": false,
+        "book": false,
+        "state": "active",
+        "queue": 0,
+        "value": 0,
+        "goal": 45
+      },
+      {
+        "id": "light_step",
+        "name": "Лёгкая поступь",
+        "description": "Бесшумность повышена на 10%.",
+        "negative": false,
+        "book": false,
+        "state": "active",
+        "queue": 0,
+        "value": 0,
+        "goal": 50
+      },
+      {
+        "id": "heavy_hand",
+        "name": "Тяжёлая рука",
+        "description": "Урон топорами и молотами повышен на 7%.",
+        "negative": false,
+        "book": false,
+        "state": "active",
+        "queue": 0,
+        "value": 0,
+        "goal": 80
+      },
+      {
+        "id": "thief_habit",
+        "name": "Воровская привычка",
+        "description": "При неудачном взломе есть 15% шанс не сломать отмычку.",
+        "negative": false,
+        "book": false,
+        "state": "active",
+        "queue": 0,
+        "value": 0,
+        "goal": 30
+      },
+      {
+        "id": "shield_bearer",
+        "name": "Щитоносец",
+        "description": "Расход выносливости при блокировании щитом снижен на 10%.",
+        "negative": false,
+        "book": false,
+        "state": "active",
+        "queue": 0,
+        "value": 0,
+        "goal": 80
+      },
+      {
+        "id": "stone_listener",
+        "name": "Слышащий камень",
+        "description": "Шанс пройти проверку Воли, в том числе при чтении других книг, повышен на 20%. Тьма накапливается на 50% быстрее.",
+        "negative": false,
+        "book": true,
+        "state": "book",
+        "queue": 0,
+        "value": null,
+        "goal": null
+      },
+      {
+        "id": "whisper_possessed",
+        "name": "Одержимый шёпотом",
+        "description": "Шанс пройти проверку Воли, в том числе при чтении других книг, повышен на 10%. Тьма накапливается на 100% быстрее.",
+        "negative": true,
+        "book": true,
+        "state": "book",
+        "queue": 0,
+        "value": null,
+        "goal": null
+      },
+      {
+        "id": "light_sleeper",
+        "name": "Чуткий сон",
+        "description": "Шанс избежать вторжения на опасном привале — 50%. Бодрость длится на 35% меньше.",
+        "negative": false,
+        "book": true,
+        "state": "book",
+        "queue": 0,
+        "value": null,
+        "goal": null
+      },
+      {
+        "id": "stolen_sleep",
+        "name": "Украденный сон",
+        "description": "Шанс избежать вторжения на опасном привале — 15%. Бодрость длится на 75% меньше.",
+        "negative": true,
+        "book": true,
+        "state": "book",
+        "queue": 0,
+        "value": null,
+        "goal": null
+      },
+      {
+        "id": "living_root",
+        "name": "Живой корень",
+        "description": "Естественное восстановление здоровья ускорено на 20%, но лечебные зелья действуют на 50% слабее.",
+        "negative": false,
+        "book": true,
+        "state": "book",
+        "queue": 0,
+        "value": null,
+        "goal": null
+      },
+      {
+        "id": "parasitic_root",
+        "name": "Корень-паразит",
+        "description": "Естественное восстановление здоровья ускорено на 10%, но лечебные зелья действуют на 75% слабее.",
+        "negative": true,
+        "book": true,
+        "state": "book",
+        "queue": 0,
+        "value": null,
+        "goal": null
+      },
+      {
+        "id": "silent_chant",
+        "name": "Безмолвный напев",
+        "description": "Скрытый удар восстанавливает 100% максимальной выносливости. Во Тьме герой изредка шепчет, привлекая ближайших существ.",
+        "negative": false,
+        "book": true,
+        "state": "book",
+        "queue": 0,
+        "value": null,
+        "goal": null
+      },
+      {
+        "id": "voiceless_singer",
+        "name": "Певец без голоса",
+        "description": "Скрытый удар восстанавливает 50% максимальной выносливости. Во Тьме герой часто шепчет, привлекая существ издалека.",
+        "negative": true,
+        "book": true,
+        "state": "book",
+        "queue": 0,
+        "value": null,
+        "goal": null
+      },
+      {
+        "id": "door_knower",
+        "name": "Знающий двери",
+        "description": "Шанс взлома повышен на 15%, но вред от ловушек увеличен на 35%.",
+        "negative": false,
+        "book": true,
+        "state": "book",
+        "queue": 0,
+        "value": null,
+        "goal": null
+      },
+      {
+        "id": "call_of_lower_doors",
+        "name": "Зов нижних дверей",
+        "description": "Шанс взлома повышен на 10%, но вред от ловушек увеличен на 75%.",
+        "negative": true,
+        "book": true,
+        "state": "book",
+        "queue": 0,
+        "value": null,
+        "goal": null
+      },
+      {
+        "id": "beyond_gaze",
+        "name": "Взгляд за грань",
+        "description": "Радиус зрения увеличен на 20%, но максимальный запас выносливости снижен на 20%.",
+        "negative": false,
+        "book": true,
+        "state": "book",
+        "queue": 0,
+        "value": null,
+        "goal": null
+      },
+      {
+        "id": "alien_sight",
+        "name": "Чужое зрение",
+        "description": "Радиус зрения увеличен на 10%, но максимальный запас выносливости снижен на 40%.",
+        "negative": true,
+        "book": true,
+        "state": "book",
+        "queue": 0,
+        "value": null,
+        "goal": null
+      }
+    ],
+    "books": [
+      {
+        "id": "artifact_grimoire_voices",
+        "read": false,
+        "held": false,
+        "success": "stone_listener",
+        "failure": "whisper_possessed"
+      },
+      {
+        "id": "artifact_grimoire_dream",
+        "read": false,
+        "held": false,
+        "success": "light_sleeper",
+        "failure": "stolen_sleep"
+      },
+      {
+        "id": "artifact_grimoire_roots",
+        "read": false,
+        "held": false,
+        "success": "living_root",
+        "failure": "parasitic_root"
+      },
+      {
+        "id": "artifact_grimoire_song",
+        "read": false,
+        "held": false,
+        "success": "silent_chant",
+        "failure": "voiceless_singer"
+      },
+      {
+        "id": "artifact_grimoire_doors",
+        "read": false,
+        "held": false,
+        "success": "door_knower",
+        "failure": "call_of_lower_doors"
+      },
+      {
+        "id": "artifact_grallion_book",
+        "read": false,
+        "held": false,
+        "success": "beyond_gaze",
+        "failure": "alien_sight"
+      }
+    ]
+  }
+}
