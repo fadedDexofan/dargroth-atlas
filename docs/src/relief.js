@@ -32,6 +32,7 @@ function initRelief() {
   const pairs = $('pair3');
   let paired,
     links = [],
+    fullTier = false,
     fitPair = false;
   let noteHeights = new WeakMap();
   let layer, model, ox, oy, scale, yaw, pitch, ratio, pick, targets, selection, routeY, start;
@@ -426,6 +427,7 @@ function initRelief() {
     }
 
     paired = fromRow(links[+pairs.value].row);
+    fullTier = false;
     fitPair = true;
     if (Math.max(selection.h, paired.h) > +$('cut').value) $('cut').value = 10;
     $('object3').textContent = 'A · ' + selection.title + '  /  B · ' + paired.title;
@@ -463,6 +465,13 @@ function initRelief() {
     yaw = -0.48;
     pitch = 0.87;
     $('cut').value = 10;
+    fullTier = true;
+    frameTier();
+    select();
+  }
+
+  function frameTier() {
+    if (!fullTier || !model || !d.open) return;
     const cos = Math.cos(yaw),
       sin = Math.sin(yaw);
     let l = Infinity,
@@ -479,6 +488,22 @@ function initRelief() {
       b = Math.max(b, v);
     }
 
+    // Transform height using the same tilt and exaggeration as project().
+    // A marker in a deep shaft can extend well past the floor footprint.
+    const vertical = +$('stretch').value / Math.tan(pitch);
+    const cut = +$('cut').value;
+    if ($('points3').checked) {
+      for (const [, x, z, y] of visible(0, layer)) {
+        if (y > cut) continue;
+        const u = x * cos - z * sin,
+          v = x * sin + z * cos - y * vertical;
+        l = Math.min(l, u);
+        r = Math.max(r, u);
+        t = Math.min(t, v);
+        b = Math.max(b, v);
+      }
+    }
+
     ox = ((l + r) * cos + (t + b) * sin) / 2;
     oy = ((t + b) * cos - (l + r) * sin) / 2;
     scale = Math.min(
@@ -486,10 +511,10 @@ function initRelief() {
       (canvas.clientHeight - 40) / ((b - t) * Math.sin(pitch) + 18),
     );
     scale = Math.max(0.25, scale);
-    select();
   }
 
   function focus(point, zoom) {
+    fullTier = false;
     scale = zoom;
     const offset = (point.h * +$('stretch').value) / Math.tan(pitch);
     ox = point.u - offset * Math.sin(yaw);
@@ -564,6 +589,7 @@ function initRelief() {
     if (paired) fitPair = true;
     pitch = 0.8;
     yaw = -0.48;
+    frameTier();
     schedule();
   };
 
@@ -571,11 +597,13 @@ function initRelief() {
     if (paired) fitPair = true;
     pitch = Math.PI / 2;
     yaw = 0;
+    frameTier();
     schedule();
   };
 
   $('north3').onclick = () => {
     yaw = 0;
+    frameTier();
     schedule();
   };
 
@@ -617,6 +645,7 @@ function initRelief() {
   $('locate3').onclick = go;
 
   function pan(dx, dy) {
+    fullTier = false;
     fitPair = false;
     const a = dx / scale,
       b = dy / (scale * Math.sin(pitch));
@@ -661,6 +690,7 @@ function initRelief() {
       pan(x / 2, y / 2);
     } else if (move || e.shiftKey || e.buttons === 2) pan(x, y);
     else {
+      fullTier = false;
       yaw += x * 0.008;
       pitch = Math.max(0.2, Math.min(Math.PI / 2, pitch + y * 0.007));
     }
@@ -704,23 +734,32 @@ function initRelief() {
     if (e.key === 'Home') home();
   };
 
-  $('stretch').oninput = motion;
+  $('stretch').oninput = () => {
+    frameTier();
+    motion();
+  };
+
   $('walls3').onchange = $('decor3').onchange = () => schedule();
   window.addEventListener('atlas-layers', () => {
     if (!d.open) return;
     targets = [];
+    frameTier();
     if (!$('points3').checked || stack.some((p) => p.row && !visible(scale, layer).includes(p.row)))
       select();
     else schedule();
   });
 
   $('cut').oninput = () => {
+    frameTier();
     select();
     motion();
   };
 
   new ResizeObserver(() => {
-    if (renderedWidth !== canvas.clientWidth || renderedHeight !== canvas.clientHeight) schedule();
+    if (renderedWidth !== canvas.clientWidth || renderedHeight !== canvas.clientHeight) {
+      frameTier();
+      schedule();
+    }
   }).observe(canvas);
   window.addEventListener('atlas-position', () => {
     if (!d.open) return;

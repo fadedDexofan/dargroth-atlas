@@ -39,6 +39,23 @@ def main():
                 ),
             )
 
+        def inspect_relief(route):
+            response = route.fetch()
+            source = response.text()
+            paint = 'paintPoints(ctx, bins, groups);'
+            assert source.count(paint) == 1
+            route.fulfill(
+                response=response,
+                body=source.replace(
+                    paint,
+                    paint
+                    + """
+                window.drawnRows=bins.flatMap(b=>b.rows.map(row=>[row[0],row[9]]));
+            """,
+                ),
+            )
+
+        p.route('**/src/relief.js', inspect_relief)
         p.route('**/src/explore.js', inspect)
         p.goto(f'http://127.0.0.1:{server.server_port}{PREFIX}?lang=en')
         p.click('#show')
@@ -72,6 +89,27 @@ def main():
            s.notes=[[0,...routes[0][0].slice(0,2),'Private test marker']];
            return poi[0].map(r=>[r[0],r[9]]);
         }""")
+        # Tier III includes spider 352629 at -29.5 m. Its projected marker
+        # falls below the viewport if the fit only considers floor X and Z.
+        for tier in (2, 1, 3, 0):
+            p.select_option('#tier', index=tier)
+            catalog = p.evaluate(
+                """async tier=>{
+              window.drawnRows=null;
+              return (await import('./src/catalog.js')).poi[tier].map(r=>[r[0],r[9]])
+            }""",
+                tier,
+            )
+            p.click('#openRelief')
+            p.wait_for_function('!!window.drawnRows')
+            drawn = p.evaluate('drawnRows')
+            assert sorted(drawn, key=str) == sorted(catalog, key=str), (
+                tier + 1,
+                len(drawn),
+                len(catalog),
+            )
+            p.click('#reliefClose')
+        print('Full relief matches the catalog on every tier', flush=True)
         p.click('#reliefBtn')
         p.wait_for_selector('#explorer[data-state=ready]')
         p.click('#exFit')
