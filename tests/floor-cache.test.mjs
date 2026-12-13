@@ -56,6 +56,7 @@ function setup(t) {
     images,
     draw: (changes = {}, layer = source) => cache.draw(ctx, layer, { ...frame, ...changes }),
     fail: () => worker.onerror(),
+    failImport: () => worker.onmessage({ data: { failed: true } }),
     finish() {
       const { frame: view, preview } = jobs.shift();
       const image = {
@@ -110,4 +111,13 @@ test('zoom reuses the overview, refines only the last view and preserves the fur
   assert.ok(base.closed && detail.closed);
   assert.equal(c.draw(), false);
   assert.equal(c.jobs.length, 0);
+});
+
+test('an interrupted worker import switches to direct drawing without a blank frame', (t) => {
+  const c = setup(t);
+  assert.equal(c.draw(), false);
+  c.failImport();
+  assert.equal(c.draw(), false);
+  assert.equal(c.images.length, 0);
+  assert.equal(c.jobs.length, 1);
 });

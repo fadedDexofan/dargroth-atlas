@@ -56,6 +56,12 @@ export function createFloorCache(invalidate) {
   }
 
   function receive({ data }) {
+    if (data.failed) {
+      if (data.message) console.warn('Floor worker failed', data.message);
+
+      return fallback();
+    }
+
     const old = task;
     task = null;
     planned = null;
@@ -73,7 +79,7 @@ export function createFloorCache(invalidate) {
     if (task || direct) return;
     try {
       if (!worker) {
-        worker = new Worker(new URL('./floor-worker.js', import.meta.url), { type: 'module' });
+        worker = new Worker(new URL('./floor-worker.js', import.meta.url));
         worker.onmessage = receive;
         worker.onerror = fallback;
         worker.onmessageerror = fallback;

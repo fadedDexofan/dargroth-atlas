@@ -1,6 +1,14 @@
-import { createFloor, renderFloor } from './floor.js';
-
-let scene, extent;
+// Opening another locale can interrupt module loading. Load the dependency
+// from a classic worker so a rejected import has a handler during navigation.
+let floor, scene, extent;
+self.onmessage = async ({ data }) => {
+  try {
+    floor ??= await import('./floor.js');
+    paint(data, floor);
+  } catch (error) {
+    self.postMessage({ failed: true, message: error.message });
+  }
+};
 
 function overview(frame) {
   const { left, top, width, height } = extent;
@@ -19,7 +27,7 @@ function overview(frame) {
   };
 }
 
-self.onmessage = ({ data: { source, frame, preview } }) => {
+function paint({ source, frame, preview }, { createFloor, renderFloor }) {
   if (source) {
     scene = createFloor(source);
     let left = 0,
@@ -50,4 +58,4 @@ self.onmessage = ({ data: { source, frame, preview } }) => {
   renderFloor(ctx, scene, view);
   const image = canvas.transferToImageBitmap();
   self.postMessage({ image, view, preview }, [image]);
-};
+}
