@@ -1,3 +1,4 @@
+import { localModels } from './local-models.js';
 import { containerBatches, remainingFurniture, floorPositions } from './containers.js';
 import { createRoomLoader } from './room-worker.js';
 import { buildIndex, clipPlanes, createTracer, inView } from './scene-index.js';
@@ -10,20 +11,30 @@ import * as T from './three.js';
 const vertexShader = `
 varying vec3 pos;
 attribute float kind;
+#ifdef LOCAL_MODEL
+varying vec2 atlasUV;
+#endif
 varying float mat;
 void main(){
  pos=position;
+ #ifdef LOCAL_MODEL
+ atlasUV=uv;
+ #endif
  mat=kind;
  gl_Position=projectionMatrix*viewMatrix*vec4(pos,1.);
 }`;
 
-// World-space stone courses and planks. No game textures or UVs are used.
+// Local models keep their original UVs. The reconstructed room uses world-space materials.
 const fragmentShader = `
 varying vec3 pos;
 varying float mat;
 uniform float cut, light, reach;
 uniform vec3 lamp;
 uniform sampler2D occluders;
+#ifdef LOCAL_MODEL
+uniform sampler2D surfaceMap;
+varying vec2 atlasUV;
+#endif
 uniform mat4 lightVP;
 float shadow(vec3 p,vec3 n){
  vec4 s=lightVP*vec4(p+n*.025,1.);
@@ -120,6 +131,10 @@ void main(){
   base=mix(base,base*vec3(.53,.71,.54),moss);
  }
  vec3 fire=vec3(1.,.47,.155)*warmth;
+ #ifdef LOCAL_MODEL
+ base=texture2D(surfaceMap,atlasUV).rgb;
+ tone=1.;
+ #endif
  vec3 col=(cold+fire)*base*tone;
  if(m==7)col=(vec3(.67,.69,.71)+fire*.25)*base*tone;
  // Reflected lamp light follows the same visibility and falloff as diffuse light.
@@ -160,7 +175,7 @@ void main(){
 
 const asset = (name) => new URL('../data/v0.4/' + name, import.meta.url);
 
-export function dungeon(canvas, tier, terrain, invalidate, status, ground, containers) {
+export function dungeon(canvas, tier, terrain, invalidate, status, ground, containers, modelIds) {
   const context = canvas.getContext('webgl2', { alpha: false, antialias: false });
   if (!context || !window.DecompressionStream) throw Error('WebGL 2');
   const renderer = new T.WebGLRenderer({ canvas, context, alpha: false, antialias: false });
@@ -418,6 +433,34 @@ export function dungeon(canvas, tier, terrain, invalidate, status, ground, conta
     return r;
   }
 
+  const surfaces = new Map();
+  let modelCount = null;
+
+  function loadModels(local) {
+    modelCount = local.found.size;
+    for (const [id, bitmap] of local.images) {
+      const map = new T.Texture(bitmap);
+      map.wrapS = map.wrapT = T.RepeatWrapping;
+      map.flipY = false;
+      map.needsUpdate = true;
+      const shader = new T.ShaderMaterial({
+        side: T.DoubleSide,
+        uniforms: { ...u, surfaceMap: { value: map } },
+        vertexShader,
+        fragmentShader,
+        defines: { LOCAL_MODEL: 1 },
+      });
+      surfaces.set(id, shader);
+    }
+
+    for (const batch of local.batches) {
+      const mesh = add(batch.xyz, batch.indices, 9);
+      mesh.geometry.setAttribute('uv', new T.BufferAttribute(batch.st, 2));
+      mesh.localSurface = surfaces.get(batch.texture);
+      mesh.containerIds = batch.owners;
+    }
+  }
+
   const start = async () => {
     const [files, furniture, backing] = await Promise.all(
       ['rooms', 'furniture', 'backing'].map(async (name) =>
@@ -437,10 +480,30 @@ export function dungeon(canvas, tier, terrain, invalidate, status, ground, conta
       );
     }
 
-    for (const { xyz, indices, material, owners } of containerBatches(containers)) {
-      const mesh = add(new Float32Array(xyz), new Uint32Array(indices), material);
-      mesh.derived = true;
-      mesh.containerIds = new Uint32Array(owners);
+    let local;
+    try {
+      local = await localModels(tier, modelIds, stop.signal);
+    } catch {
+      modelCount = -1;
+    }
+
+    if (stop.signal.aborted) {
+      if (local) for (const bitmap of local.images.values()) bitmap.close();
+
+      return;
+    }
+
+    if (local) {
+      loadModels(local);
+      furniture.instances = furniture.instances.filter(
+        ([, ...matrix]) => !local.furniture.has(matrix.join()),
+      );
+    } else if (modelCount === null) {
+      for (const { xyz, indices, material, owners } of containerBatches(containers)) {
+        const mesh = add(new Float32Array(xyz), new Uint32Array(indices), material);
+        mesh.derived = true;
+        mesh.containerIds = new Uint32Array(owners);
+      }
     }
 
     for (const { xyz, indices, material } of furnitureBatches(
@@ -707,7 +770,7 @@ export function dungeon(canvas, tier, terrain, invalidate, status, ground, conta
         s.center.distanceTo(camera.position) < s.radius + reach &&
         s.center.y - s.radius < cut;
       if (m.visible) {
-        m.material = m.spatial && m.spatial.bounds[4] <= cut ? unclipped : material;
+        m.material = m.localSurface ?? (m.spatial && m.spatial.bounds[4] <= cut ? unclipped : material);
         nearMeshes.push(m);
       }
     }
@@ -771,6 +834,14 @@ export function dungeon(canvas, tier, terrain, invalidate, status, ground, conta
   function dispose() {
     stop.abort();
     scene.children.slice().forEach(unload);
+    for (const shader of surfaces.values()) {
+      const map = shader.uniforms.surfaceMap.value;
+      map.image.close();
+      map.dispose();
+      shader.dispose();
+    }
+
+    surfaces.clear();
     overview.dispose();
     material.dispose();
     quad.geometry.dispose();
@@ -837,6 +908,9 @@ export function dungeon(canvas, tier, terrain, invalidate, status, ground, conta
   }
 
   return {
+    get modelCount() {
+      return modelCount;
+    },
     get precise() {
       return precise;
     },

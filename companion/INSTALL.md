@@ -1,12 +1,16 @@
 # Dargroth Live
 
-Experimental companion for Spark in the Dark 0.4 (Unity Mono). Tested with simulated data only. Only the latest matching site and companion are supported. [Build the 0.18.0 candidate from this checkout](../CONTRIBUTING.md).
+Experimental companion for Spark in the Dark 0.4 (Unity Mono). Tested with simulated data only. Only the latest matching site and companion are supported. [Build the 0.18.1 candidate from this checkout](../CONTRIBUTING.md).
 
 1. Close the game. Install [MelonLoader 0.7.3](https://github.com/LavaGang/MelonLoader/releases/tag/v0.7.3).
 2. Copy only `Mods/Dargroth.Live.dll` into the game's `Mods` folder. Replace any older copy.
 3. Start the game, load a character and open [the local map](http://127.0.0.1:19747/?lang=en) on the same computer. Use **Share → Open in mod** on the website to import a plan for the same class.
 
 If the map won’t load, check port 19747 and look for `Dargroth` in `MelonLoader/Latest.log`. Other programs on this computer can read the local state. Keep it private. To uninstall, close the game and remove only `Dargroth.Live.dll`.
+
+## Container models
+
+Use the 0.18.1 source archive on the computer running the game. Run `uv run --python 3.12 tools/game_models.py` in the project directory. The default is Steam on macOS. Use `--data` for a different installation. The DLL reads only the four per-tier model files in the current user's `~/.dargroth-atlas/v0.4/` directory. Reopen 3D after import. Keep these files private. **View and controls** shows the number of loaded models or indicates a reconstruction.
 
 ## Live creatures
 

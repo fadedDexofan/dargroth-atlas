@@ -4,11 +4,15 @@
 
 An unofficial map of all four tiers in **Spark in the Dark 0.4**. Pick a class, plan a build and keep a separate checklist for each run. No mod or account required.
 
-**Local 0.18.0 candidate** is unpublished. Run `python3 start.py` in this checkout. Search tier I for `181506` and choose **Compare in relief** to see both ends of a link, straight-line distance and elevation change. **Relief** opens directly without WebGL.
+**Local 0.18.1 candidate** is unpublished. Run `python3 start.py` in this checkout. Search tier I for `181506` and choose **Compare in relief** to see both ends of a link, straight-line distance and elevation change. **Relief** opens directly without WebGL.
 
 Use **Layers → Creature locations** and **Creature call zones** offline. With the matching companion and **Fewer spoilers** off, enable **Live · Living creatures** and **Live · Container loot**. Positions can change between samples. Disposition toward the hero is unknown.
 
 In **Map search**, choose **Containers with scene items → All tiers**. Try `key` or `205877`. Of 745 map boxes, 76 have nonempty lists before generation. All entries have names in 56 lists. The other 20 include unidentified slots with counts. A missing list tells you nothing about whether a box is empty during play. A matched Live reading takes priority in the card.
+
+### Local game models
+
+Run `uv run --python 3.12 tools/game_models.py --open` once on a Mac with the Steam installation. For another location add `--data "/path/to/sid.app"`. Both `python3 start.py` and the matching Live companion use these private, per-user files. **View and controls** shows how many containers loaded. Without a local pack the map retains its reconstruction. See [model import](tools/README.md#local-container-models) for limitations.
 
 [![Tier I with the route from the Crimson Swords camp](.github/images/route-en.webp)](https://fadeddexofan.github.io/dargroth-atlas/)
 

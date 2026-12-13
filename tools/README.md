@@ -145,3 +145,11 @@ python3 tools/import_prefills.py "$export_dir"
 ```
 
 For an existing export containing all five files, run just the second command. Use `--out /tmp/catalog.json` on the importer for a dry run outside the map. The importer verifies assembly digest, level, archive integrity, component ownership, creature components, item keys and slot counts. It reuses exact references only within the same scene. Unknown entries retain their positions as null. The four output maps use scene transform IDs as keys. See [coverage](../LOOT.md#scene-lists). Refresh the offline cache after publishing catalog changes.
+
+## Local container models
+
+Use `uv run --python 3.12 tools/game_models.py --data "/path/to/sid.app"`. The default path is the macOS Steam installation. The same tool accepts a Unity Mono data directory with the matching audited assembly. Use `--tier 1` for a single tier. Keep the four generated gzip files under `~/.dargroth-atlas/v0.4/` and out of Git. The companion and the standalone server only serve these four names over loopback to requests with the local header. The public site has no access to these files.
+
+The importer starts from all 745 group 7 transforms. It checks positions against the scene origins, includes active descendants and reads MeshFilter and MeshRenderer references, static batches, UV0, material scale and offset, and supported base-colour textures. Textures are converted to JPEG at up to 2048 pixels per side. It skips illustrative fill meshes, shares cabinet bodies across sections, and keeps owners for the individual doors. It does not reproduce animation, game lighting, normal maps, equipment state or shader-specific effects. A material without a recognised texture uses Atlas shading. A counted owner has at least one mesh. Check the messages for missing parts and texture failures.
+
+By default the map shows only 672 unflagged active locations. Opening 3D for a conditional point or with a matching Live inventory can add it to that view. Missing entries in an installed pack do not receive generated replacement chests. Remove or move the local pack and reopen 3D to return to the standalone fallback.

@@ -90,6 +90,7 @@ Add(17, new SpiderController(true));
 Add(18, new SpiderController(false)).activeInHierarchy = false;
 Add(19, new SpiderController(false)).scene = new Scene(4);
 Add(20, new SpiderController(false)).position = new Vector3(0, 0, float.NaN);
+Add(22, new HumanController(false));
 Check(Read(Scan()).GetProperty("creatures").ValueKind == JsonValueKind.Null, "Creature scan is opt-in");
 sampler.Tick(player, hero, 1, handle, now, false, true);
 var enemies = Scan(true, false);

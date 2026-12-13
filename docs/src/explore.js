@@ -201,7 +201,7 @@ export async function explore(tier, model, start, heights, back) {
       const group = row[0];
       if (!$('loot3').checked && [7, 15, groundItems, containerLoot].includes(group)) continue;
       const point = markerFor(row);
-      const key = point.frame?.id;
+      const key = group === 7 ? point.id : row[10]?.containerId;
       if (key != null) {
         if (byId.has(key) && group === 7) continue;
         byId.set(key, point);
@@ -1018,6 +1018,7 @@ export async function explore(tier, model, start, heights, back) {
     e.preventDefault();
     showStatus('unsupported');
   });
+  $('exModelStatus').hidden = true;
   $('exOriginalRow').hidden = true;
   $('exOriginal').checked = false;
   $('exStick').checked = navigator.maxTouchPoints > 0 || matchMedia('(pointer:coarse)').matches;
@@ -1044,9 +1045,33 @@ export async function explore(tier, model, start, heights, back) {
   try {
     const { dungeon } = await import('./dungeon.js');
     if (ctrl.signal.aborted) return;
-    world = dungeon(canvas, tier + 1, model, () => schedule(), showStatus, nav.ground, models);
+    // Only show conditional containers when inspected or actually observed.
+    const modelIds = new Set(models.map((row) => row[0]));
+    if (!atlasState.veil) {
+      if (start?.group === 7) modelIds.add(start.id);
+      for (const [id, p] of byId) if (p.group === containerLoot) modelIds.add(id);
+    }
+
+    world = dungeon(
+      canvas,
+      tier + 1,
+      model,
+      () => schedule(),
+      showStatus,
+      nav.ground,
+      models,
+      modelIds,
+    );
     await world.start();
     if (ctrl.signal.aborted) return;
+    const status = $('exModelStatus');
+    status.hidden = !models.length;
+    status.textContent =
+      world.modelCount === null
+        ? tr('Containers · reconstructed')
+        : world.modelCount < 0
+          ? tr('Container models could not be loaded.')
+          : tr('Game containers') + ' · ' + world.modelCount + ' / ' + modelIds.size;
     $('exOriginalRow').hidden = !world.precise;
     ready = true;
   } catch (e) {

@@ -1,6 +1,7 @@
 using System;
 using System.Diagnostics;
 using System.Net;
+using System.IO;
 using System.Threading;
 using System.Text;
 
@@ -79,6 +80,32 @@ namespace Dargroth
                             Interlocked.Exchange(ref creaturesUntil,
                                                  Stopwatch.GetTimestamp() + 3 * Stopwatch.Frequency);
                         payload = Encoding.UTF8.GetBytes(State);
+                    }
+                    else if (req.Url.AbsolutePath.StartsWith("/local/", StringComparison.Ordinal))
+                    {
+                        var name = req.Url.AbsolutePath.Substring(7);
+                        if (req.Headers["X-Atlas-Local"] != "1" ||
+                            (name != "containers-1.bin" && name != "containers-2.bin" &&
+                             name != "containers-3.bin" && name != "containers-4.bin"))
+                        {
+                            r.StatusCode = 403;
+                            return;
+                        }
+                        var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+                        var path = Path.Combine(home, ".dargroth-atlas", "v0.4", name);
+                        if (home.Length == 0 || !File.Exists(path))
+                        {
+                            r.StatusCode = 204;
+                            return;
+                        }
+                        r.ContentType = "application/octet-stream";
+                        r.Headers["Cross-Origin-Resource-Policy"] = "same-origin";
+                        using (var stream = File.OpenRead(path))
+                        {
+                            r.ContentLength64 = stream.Length;
+                            stream.CopyTo(r.OutputStream);
+                        }
+                        return;
                     }
                     else if (req.Url.AbsolutePath == "/loot")
                     {

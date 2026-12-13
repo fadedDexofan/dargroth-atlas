@@ -116,6 +116,7 @@ sealed record Inventory(List<HandItem> InventoryList);
 record CharacterBase(bool IsDead) : MonoBehaviour;
 record Creature(bool Dead) : CharacterBase(Dead);
 sealed record SpiderController(bool Dead) : Creature(Dead);
+sealed record HumanController(bool Dead) : Creature(Dead);
 sealed record Clothes(Armor Armor);
 sealed record ObjectInteraction(bool isActiveAndEnabled = true);
 

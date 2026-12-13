@@ -117,8 +117,13 @@ namespace Dargroth
             if (Controllers.TryGetValue(type, out var known))
                 return known;
             for (var parent = type; parent != null; parent = parent.BaseType)
+            {
+                // HumanController also derives from Creature in the 0.4 assembly.
+                if (parent.Name == "HumanController")
+                    break;
                 if (parent.Name == "Creature")
                     return Controllers[type] = type.Name;
+            }
             return Controllers[type] = null;
         }
 
