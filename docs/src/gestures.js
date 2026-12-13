@@ -83,11 +83,13 @@ function initGestures() {
   c.onpointerup = (e) => {
     fingers.delete(e.pointerId);
     if (!atlasState.pressPoint || dist(atlasState.pressPoint, [e.offsetX, e.offsetY]) > 6) return;
-    let idx = atlasState.notes.findIndex(
-      ([j, u, v]) => atlasState.tier === j && dist(atlasState.pressPoint, project(u, v)) < 13,
-    );
+    let idx = !$('mapPins').checked
+      ? -1
+      : atlasState.notes.findIndex(
+          ([j, u, v]) => atlasState.tier === j && dist(atlasState.pressPoint, project(u, v)) < 13,
+        );
     if (idx < 0 && !atlasState.pin) {
-      if (routeHit()) return;
+      if ($('mapPins').checked && routeHit()) return;
       pick();
 
       return;
@@ -100,7 +102,11 @@ function initGestures() {
     if (s === null) return;
     let p = idx < 0 ? world(...atlasState.pressPoint) : atlasState.notes[idx].slice(1, 3);
     if (idx >= 0) atlasState.notes.splice(idx, 1);
-    if (s.trim()) atlasState.notes.push([atlasState.tier, ...p, s.trim()]);
+    if (s.trim()) {
+      if (!$('mapPins').checked) $('mapPins').click();
+      atlasState.notes.push([atlasState.tier, ...p, s.trim()]);
+    }
+
     try {
       save('notes', atlasState.notes);
     } catch {

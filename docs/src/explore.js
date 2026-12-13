@@ -14,9 +14,10 @@ import {
   interactionIndex,
   linkedPoints,
 } from './catalog.js';
-import { isLiveGroup, containerLoot, groundItems, liveCreatures } from './map-layers.js';
+import { isLiveGroup, containerLoot, liveCreatures } from './map-layers.js';
 import { attachGeometry, linkButtons, markerQuery, outline } from './interactions.js';
-import { sceneRows, jumpTo } from './markers.js';
+import { layoutScene, paintPoints } from './interiors.js';
+import { visible, jumpTo } from './markers.js';
 import { go } from './route.js';
 import { finished } from './storage.js';
 import { fitTier, flyDelta, miniTarget, miniSpan } from './spectator.js';
@@ -152,7 +153,7 @@ export async function explore(tier, model, start, heights, back) {
     text: String(step + 1),
   }));
   const goal = objectives[atlasState.step] || objectives[0];
-  const showGoal = $('number').checked;
+  const showGoal = $('number').checked && !$('heightFilter').selectedIndex;
   const steps = objectives.filter(
     (a) => showGoal && (!atlasState.veil || a === goal || finished(key(a.step))),
   );
@@ -194,45 +195,67 @@ export async function explore(tier, model, start, heights, back) {
     );
   }
 
+  const noteGroup = groups.length;
+  const styles = [...groups, [tr('Custom marker'), '#f39863', '✦']];
+  const notes = atlasState.notes
+    .filter((row) => row[0] === tier)
+    .map(([, x, z, title]) => ({
+      x,
+      z,
+      title,
+      y: nav.ground(x, z, 0) ?? 0,
+      note: true,
+      color: '#f39863',
+      text: '✦',
+    }));
+  let overview = false;
+  let shapes = [];
+  let pile = [],
+    itemIndex = 0;
+
   function refreshPoints() {
     points.length = 0;
-    points.push(...steps);
+    points.push(...steps, ...notes);
     byId.clear();
     activeRows.clear();
-    for (const row of sceneRows(10, tier, 'ex')) {
+    for (const row of visible(overview ? 0 : 10, tier)) {
       const group = row[0];
-      if (!$('loot3').checked && [7, 15, groundItems, containerLoot].includes(group)) continue;
+
       const point = markerFor(row);
       const key = group === 7 ? point.id : row[10]?.containerId;
-      if (key != null) {
-        if (byId.has(key) && group === 7) continue;
-        byId.set(key, point);
-      }
+      // Mesh taps prefer the Live reading. Keep both explicitly enabled
+      // rows in the marker group, just as the plan and relief do.
+      if (key != null && (!byId.has(key) || group === containerLoot)) byId.set(key, point);
 
       activeRows.add(row);
       points.push(point);
     }
 
-    query = markerQuery(points, steps);
+    // Full-tier mode includes the same catalog as the map, including notes.
+    query = markerQuery(points);
   }
 
-  for (const name of ['Interact', 'Secrets', 'Enemies', 'Traps']) {
-    const id = 'ex' + name;
-    $(id).checked = $('iso' + name).checked;
-    $(id).disabled = $('iso' + name).disabled;
-    click(id, () => {
-      allowWaypoint = false;
-      $('iso' + name).checked = $(id).checked;
-      refreshPoints();
-      targets = [];
-      schedule();
-    });
-  }
+  on(window, 'atlas-layers', () => {
+    allowWaypoint = false;
+    refreshPoints();
+    targets = [];
+    shapes = [];
+    schedule();
+  });
 
   refreshPoints();
   on(window, 'atlas-loot', () => {
     refreshPoints();
     targets = [];
+    shapes = [];
+    if (pile.some((a) => isLiveGroup(a.group))) {
+      const latest = new Map(points.filter((a) => isLiveGroup(a.group)).map((a) => [a.id, a]));
+      const updated = pile.map((a) => (isLiveGroup(a.group) ? latest.get(a.id) : a));
+      const current = updated[itemIndex];
+      const kept = updated.filter(Boolean);
+      setPile(current ? kept : [], current ? kept.indexOf(current) : 0);
+    }
+
     if (selected?.group === 7 && !card.hidden) updateCard(selected);
     if (isLiveGroup(selected?.group)) {
       const update = points.find((p) => p.id === selected.id && p.group === selected.group);
@@ -457,7 +480,16 @@ export async function explore(tier, model, start, heights, back) {
     else jumpTo(tier, p.x, p.z, p.group, p.id);
   }
 
-  function select(p) {
+  function setPile(items, index) {
+    pile = items;
+    itemIndex = index;
+    const next = $('exNext');
+    next.hidden = pile.length < 2;
+    next.textContent = next.hidden ? '' : index + 1 + ' / ' + pile.length + ' ›';
+  }
+
+  function select(p, items = [], index = 0) {
+    setPile(items, index);
     unlock();
     selected = p;
     options(false);
@@ -495,7 +527,14 @@ export async function explore(tier, model, start, heights, back) {
     }
 
     body.hidden = !hint;
-    const text = markerSummary(p, tier, atlasState.live, groups[p.group]?.[0], flag, tr);
+    const text = markerSummary(
+      p,
+      tier,
+      atlasState.live,
+      p.note ? tr('Custom marker') : groups[p.group]?.[0],
+      flag,
+      tr,
+    );
     if ($('exMeta').textContent !== text) $('exMeta').textContent = text;
   }
 
@@ -662,7 +701,13 @@ export async function explore(tier, model, start, heights, back) {
     g.setTransform(ratio, 0, 0, ratio, 0, 0);
     g.clearRect(0, 0, w, h);
     targets = [];
-    if (!pins) return;
+    shapes = [];
+    if (!pins && !live) return;
+    if (overview !== wide) {
+      overview = wide;
+      refreshPoints();
+    }
+
     g.font = 'bold 13px system-ui';
     g.textAlign = 'center';
     g.textBaseline = 'middle';
@@ -682,7 +727,11 @@ export async function explore(tier, model, start, heights, back) {
     }
 
     const focused = (a) => a.group != null && a.group === destination?.group && a.id === destination.id;
-    const use = query(p, orbit ? zoom * 1.65 : 18, cut, wide, goal, destination, live, waypoint);
+    // Match the detailed scene's 120 m far plane. The projection below
+    // clips the sides of the camera view before any visibility rays.
+    const use = pins
+      ? query(p, orbit ? zoom * 1.65 : 120, cut, wide, goal, destination, live, waypoint)
+      : [live];
     const original = $('exOriginal').checked;
     const bounds = canvas.getBoundingClientRect();
     const controls = [];
@@ -699,6 +748,7 @@ export async function explore(tier, model, start, heights, back) {
     }
 
     const placed = [];
+    const projected = [];
     for (const a of use) {
       const frame = !original && a.frame;
       const anchor = a.anchor;
@@ -716,18 +766,33 @@ export async function explore(tier, model, start, heights, back) {
       const y = frame
         ? Math.max(16, (world.project(frame.x, frame.top, frame.z)?.[1] ?? center) - 21)
         : center;
-      if (targets.some((t) => (t.x - x) ** 2 + (t.y - y) ** 2 < 31 ** 2)) continue;
+
       const highlighted = focused(a);
-      if (a.group != null && !orbit && !highlighted && !world.clear(eye, frame || a)) continue;
+      if (
+        mode === 'Walk' &&
+        (a.group != null || a.note) &&
+        !highlighted &&
+        !world.clear(eye, frame || a)
+      )
+        continue;
       const shape =
-        a.boxes && !wide && !frame && (highlighted || !orbit || world.clear(eye, a))
+        a.boxes &&
+        !wide &&
+        !frame &&
+        (highlighted || mode === 'Walk' || (distance(p, a) < 18 && world.clear(eye, a)))
           ? outline(g, a, world.project, highlighted)
           : null;
-      // Cull against the real projection; the label can move without changing
-      // occlusion, grouping, hit testing of the mesh or the marker limit.
+      if (shape && a.group !== 23) shapes.push({ a, shape });
+      // Keep waypoints, the hero and the inspected object individually
+      // reachable. The rest use the same clustering and symbols as the map.
+      if (!highlighted && !a.hero && a.step == null) {
+        projected.push([a.group ?? noteGroup, x, y, 0, a]);
+        continue;
+      }
+
       const [u, v] = placeLabel(x, y, w, h, controls, placed, 18, 32);
       placed.push([u, v]);
-      targets.push({ u, v, x, y, a, shape });
+      targets.push({ u, v, a });
       if (frame || x !== u || y !== v) {
         g.beginPath();
         g.strokeStyle = a.color;
@@ -751,8 +816,16 @@ export async function explore(tier, model, start, heights, back) {
       g.stroke();
       g.fillStyle = a.color;
       g.fillText(a.group === 22 ? '!' : a.text, u, v + (a.group === 22 ? 2 : 0));
-      if (targets.length >= 22) break;
     }
+
+    const bins = layoutScene(projected, (x, y) => [x, y], w, h, placed, 0, controls);
+    for (const bin of bins) {
+      const items = bin.rows.map((row) => row[4]);
+      targets.push({ u: bin.u, v: bin.v, a: items[0], items });
+      bin.rows = items.map((a) => a.row ?? [noteGroup]);
+    }
+
+    paintPoints(g, bins, styles);
   }
 
   // Visiting from the full map returns to the mode used before framing it.
@@ -790,22 +863,20 @@ export async function explore(tier, model, start, heights, back) {
 
   function tap(x, y) {
     if (!world) return;
+    const hitLabel = closestBadge(targets, x, y, 18);
     const marker = (
-      closestBadge(targets, x, y, 18) ??
-      targets.find(
-        (t) =>
-          t.shape &&
-          t.a.group !== 23 &&
-          g.isPointInPath(
-            t.shape,
-            (x * labels.width) / canvas.clientWidth,
-            (y * labels.height) / canvas.clientHeight,
-          ),
+      hitLabel ??
+      shapes.find((t) =>
+        g.isPointInPath(
+          t.shape,
+          (x * labels.width) / canvas.clientWidth,
+          (y * labels.height) / canvas.clientHeight,
+        ),
       )
     )?.a;
     if (marker) {
       if (mode === 'Orbit' && zoom > 43) teleport(marker);
-      select(marker);
+      select(marker, hitLabel?.items);
 
       return;
     }
@@ -980,7 +1051,11 @@ export async function explore(tier, model, start, heights, back) {
     schedule();
   });
   click('exOriginal', () => world?.setSourceOnly($('exOriginal').checked));
-  click('exPins', () => schedule());
+  click('exNext', () => {
+    if (pile.length < 2) return;
+    const index = (itemIndex + 1) % pile.length;
+    select(pile[index], pile, index);
+  });
   click('exSlice', () => {
     $('exHeight').disabled = !$('exSlice').checked;
     schedule();
@@ -1015,7 +1090,14 @@ export async function explore(tier, model, start, heights, back) {
     d.close();
     const p = focusPoint || position(foot);
     if ($('relief').open)
-      back(focusPoint === origin && start ? start : { u: p.x, h: nav.snap(p.x, p.z, p.y)[1], v: p.z });
+      back(
+        focusPoint === origin &&
+          start &&
+          (allowWaypoint || !start.row || activeRows.has(start.row)) &&
+          $('exPins').checked
+          ? start
+          : { u: p.x, h: nav.snap(p.x, p.z, p.y)[1], v: p.z },
+      );
   }
 
   click('exExit', exit);

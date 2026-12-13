@@ -293,7 +293,7 @@ function startLive() {
   }).observe(c);
   startPlanner();
   if (!standalone) {
-    $('groups').addEventListener('change', updateLoot);
+    window.addEventListener('atlas-layers', updateLoot);
     $('clear').addEventListener('click', updateLoot);
     $('veil').addEventListener('change', updateLoot);
     poll();

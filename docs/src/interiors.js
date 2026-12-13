@@ -1,3 +1,5 @@
+import { placeLabel } from './comparison.js';
+
 // Shared by the 2D plan and the projected view. Numbered route targets
 // reserve space first. Group coincident objects instead of dropping them.
 // One call per layer. The core owns both buffers and may grow memory during
@@ -28,6 +30,7 @@ export function layoutPoints(
   zoom = 0,
   controls = [],
   view,
+  keepVisible = false,
 ) {
   const start = 10 + directions.length;
   const length = start + 3 * rows.length + 2 * reserved.length + 4 * controls.length;
@@ -46,13 +49,15 @@ export function layoutPoints(
     view ? zoom : 1,
   ]);
   data.set(directions, 10);
-  let pos = start;
+  let pos = start,
+    inFrame = 0;
   for (const row of rows) {
     if (view) {
       data[pos++] = row[1];
       data[pos++] = row[2];
     } else {
       const xy = project(row[1], row[2], row[3]);
+      if (keepVisible && xy[0] >= 0 && xy[0] <= width && xy[1] >= 0 && xy[1] <= height) inFrame++;
       data[pos++] = xy[0];
       data[pos++] = xy[1];
     }
@@ -89,7 +94,42 @@ export function layoutPoints(
       });
   }
 
+  // On dense projections the last trial position may lie behind a toolbar.
+  // Only revisit unplaced in-frame rows. Never import an off-screen point.
+  if (keepVisible && count < inFrame) {
+    const input = new Float64Array(core.memory.buffer, ptr, length);
+    let next = 0;
+    for (let i = 0; i < rows.length; i++) {
+      if (placements[next] === i) {
+        next += 6;
+        continue;
+      }
+
+      const x = input[start + 3 * i],
+        y = input[start + 3 * i + 1];
+      if (x < 0 || y < 0 || x > width || y > height) continue;
+      const [u, v] = placeLabel(x, y, width, height, controls, reserved, 14, 30);
+      const nearby = bins.find(
+        (b) => (b.u - u) ** 2 + (b.v - v) ** 2 < 27 ** 2 || (b.x - x) ** 2 + (b.y - y) ** 2 < 25 ** 2,
+      );
+      if (nearby) nearby.rows.push(rows[i]);
+      else if (
+        u >= 14 &&
+        v >= 14 &&
+        u <= width - 14 &&
+        v <= height - 14 &&
+        !controls.some(([l, r, t, b]) => u >= l && u <= r && v >= t && v <= b) &&
+        !reserved.some(([a, b]) => (u - a) ** 2 + (v - b) ** 2 < 30 ** 2)
+      )
+        bins.push({ u, v, x, y, rows: [rows[i]], connector: true });
+    }
+  }
+
   return bins;
+}
+
+export function layoutScene(rows, project, width, height, reserved, zoom, controls) {
+  return layoutPoints(rows, project, width, height, reserved, zoom, controls, undefined, true);
 }
 
 const glyphs = {

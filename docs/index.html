@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Dargroth Atlas 0.19.2</title>
+    <title>Dargroth Atlas 0.19.3</title>
     <link rel="stylesheet" href="./styles/atlas.css" />
     <link rel="stylesheet" href="./styles/tracker.css" />
     <link rel="stylesheet" href="./styles/library.css" />
@@ -235,6 +235,10 @@
             </label>
           </div>
           <label>
+            <input id="mapPins" type="checkbox" checked />
+            Markers
+          </label>
+          <label>
             <input id="veil" type="checkbox" />
             Fewer spoilers
           </label>
@@ -372,6 +376,15 @@
             <input type="checkbox" checked id="points3" />
             Markers
           </label>
+          <details class="sceneLayers">
+            <summary>Layers</summary>
+            <label>
+              <input type="checkbox" id="isoAuto" />
+              Show items on zoom
+            </label>
+            <div id="isoGroups"></div>
+          </details>
+
           <label>
             <input type="checkbox" id="isoInteract" checked />
             Highlight interactions
@@ -472,7 +485,7 @@
     </dialog>
     <dialog class="library" id="lab">
       <div class="tools">
-        <b>Dargroth · 0.19.2</b>
+        <b>Dargroth · 0.19.3</b>
         <button id="labClose">Close</button>
       </div>
       <div id="labTabs"></div>
@@ -558,6 +571,18 @@
             <input type="checkbox" id="exPins" checked />
             Markers
           </label>
+          <details class="sceneLayers">
+            <summary>Layers</summary>
+            <label>
+              <input type="checkbox" id="exAuto" />
+              Show items on zoom
+            </label>
+            <div id="exGroups"></div>
+          </details>
+          <label>
+            <input type="checkbox" id="exLoot" />
+            Items and containers
+          </label>
           <label>
             <input type="checkbox" id="exInteract" checked />
             Highlight interactions
@@ -612,6 +637,7 @@
         <div id="exCard" hidden>
           <div class="exLine">
             <b></b>
+            <button id="exNext" aria-label="Next object" hidden></button>
             <button id="exDismiss" aria-label="Close">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M6 18 18 6" /></svg>
             </button>

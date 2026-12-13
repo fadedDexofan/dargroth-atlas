@@ -1,9 +1,9 @@
-import { isLiveGroup, groundItems, containerLoot, refreshStack } from './map-layers.js';
+import { isLiveGroup, refreshStack } from './map-layers.js';
 import { explore } from './explore.js';
 import { markerSummary, describeLink, drawPair, pairView, placePair } from './comparison.js';
 import { outline } from './interactions.js';
 import { translate, compass } from './language.js';
-import { $, atlasState, info, key, enabled } from './ui.js';
+import { $, atlasState, info, key } from './ui.js';
 import {
   terrainMask,
   data,
@@ -15,14 +15,12 @@ import {
   linkedPoints,
   interactionIndex,
 } from './catalog.js';
-import { jumpTo, visible, sceneRows } from './markers.js';
+import { jumpTo, visible } from './markers.js';
 import { draw, world } from './map.js';
 import { go as goStep } from './route.js';
 import { finished } from './storage.js';
 import { terrain, raster } from './surface.js';
-import { layoutPoints, paintPoints } from './interiors.js';
-
-const lootGroups = [7, 15, groundItems, containerLoot];
+import { layoutScene, paintPoints } from './interiors.js';
 
 function initRelief() {
   const d = $('relief'),
@@ -268,7 +266,7 @@ function initRelief() {
     }
 
     if ($('points3').checked) {
-      if ($('number').checked) {
+      if ($('number').checked && !$('heightFilter').selectedIndex) {
         const order = routes[layer]
           .map((_, j) => j)
           .sort((a, b) => Number(b === atlasState.step) - Number(a === atlasState.step));
@@ -290,10 +288,8 @@ function initRelief() {
         }
       }
 
-      const rows = sceneRows(scale, layer, 'iso').filter(
-        (row) => row[3] <= cut && ($('loot3').checked || !lootGroups.includes(row[0])),
-      );
-      const bins = layoutPoints(rows, project, w, h, reserved, scale, controls);
+      const rows = visible(scale, layer).filter((row) => row[3] <= cut);
+      const bins = layoutScene(rows, project, w, h, reserved, scale, controls);
       paintPoints(ctx, bins, groups);
       for (const b of bins) {
         const items = b.rows.map(fromRow);
@@ -499,7 +495,7 @@ function initRelief() {
     ox = point.u - offset * Math.sin(yaw);
     oy = point.v - offset * Math.cos(yaw);
     if (point.h > +$('cut').value) $('cut').value = 10;
-    select([point]);
+    select($('points3').checked ? [point] : []);
   }
 
   function settings(open) {
@@ -522,13 +518,7 @@ function initRelief() {
     move = false;
     $('move3').setAttribute('aria-pressed', 'false');
     $('decor3').checked = $('furniture').checked;
-    $('loot3').checked =
-      $('autoLoot').checked || (!atlasState.veil && lootGroups.some((group) => enabled.has(group)));
-    $('decor3').disabled = $('loot3').disabled = atlasState.veil;
-    $('isoSecrets').disabled = $('isoEnemies').disabled = atlasState.veil;
-    if (enabled.has(4)) $('isoSecrets').checked = true;
-    if ([9, 22, 23].some((id) => enabled.has(id))) $('isoEnemies').checked = true;
-    if (enabled.has(8)) $('isoTraps').checked = true;
+    $('decor3').disabled = atlasState.veil;
     d.showModal();
     home();
     if (!info.hidden && atlasState.inspected)
@@ -715,13 +705,14 @@ function initRelief() {
   };
 
   $('stretch').oninput = motion;
-  $('walls3').onchange = $('points3').onchange = $('decor3').onchange = () => schedule();
-  for (const id of ['isoInteract', 'isoSecrets', 'isoEnemies', 'isoTraps'])
-    $(id).onchange = () => select();
-  $('loot3').onchange = () => {
-    if (!$('loot3').checked && stack.some((p) => lootGroups.includes(p.group))) select();
-    schedule();
-  };
+  $('walls3').onchange = $('decor3').onchange = () => schedule();
+  window.addEventListener('atlas-layers', () => {
+    if (!d.open) return;
+    targets = [];
+    if (!$('points3').checked || stack.some((p) => p.row && !visible(scale, layer).includes(p.row)))
+      select();
+    else schedule();
+  });
 
   $('cut').oninput = () => {
     select();

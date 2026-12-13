@@ -86,17 +86,30 @@ export function linkButtons(parent, origin, links, tr, compass, visit) {
   }
 }
 
-export function sceneLayers(enabled, interactions, secrets, enemies, traps) {
+export const layerSets = {
+  Interact: [1, 2, 3, 5, 6, 11, 12, 13, 14, 21],
+  Secrets: [4],
+  Enemies: [9, 22, 23],
+  Traps: [8],
+  Loot: [7, 15],
+};
+
+// Undefined preserves partial selections in the other categories.
+export function sceneLayers(enabled, interactions, secrets, enemies, traps, loot) {
   const layers = new Set(enabled);
-  for (const [show, ids] of [
-    [interactions, [1, 2, 3, 5, 6, 11, 12, 13, 14, 21]],
-    [secrets, [4]],
-    [enemies, [9, 22, 23]],
-    [traps, [8]],
-  ]) {
-    for (const id of ids)
+  const state = {
+    Interact: interactions,
+    Secrets: secrets,
+    Enemies: enemies,
+    Traps: traps,
+    Loot: loot,
+  };
+  for (const [name, show] of Object.entries(state)) {
+    if (show === undefined) continue;
+    for (const id of layerSets[name]) {
       if (show) layers.add(id);
       else layers.delete(id);
+    }
   }
 
   return layers;
@@ -167,19 +180,25 @@ export function outline(g, point, project, selected) {
 
 // Build once per layer change or loot snapshot. Preserve insertion order when two
 // markers share a transform, even when they land in different spatial cells.
-export function markerQuery(points, steps) {
+export function markerQuery(points, overview = points) {
   const size = 24;
   const columns = new Map();
+  const all = [];
   for (const [order, point] of points.entries()) {
     const x = Math.floor(point.x / size);
     const z = Math.floor(point.z / size);
     if (!columns.has(x)) columns.set(x, new Map());
     const column = columns.get(x);
     if (!column.has(z)) column.set(z, []);
-    column.get(z).push({ point, order, distance: 0, priority: 0 });
+    const entry = { point, order, distance: 0, priority: 0 };
+    column.get(z).push(entry);
+    if (overview === points) all.push(entry);
   }
 
-  const route = steps.map((point, order) => ({ point, order, priority: 0, distance: 0 }));
+  const distant =
+    overview === points
+      ? all
+      : overview.map((point, order) => ({ point, order, priority: 0, distance: 0 }));
 
   return (p, radius, cut, wide, goal, destination, live, waypoint) => {
     const candidates = [];
@@ -204,7 +223,7 @@ export function markerQuery(points, steps) {
 
     if (waypoint && !wide) add({ point: waypoint, order: -2 });
     if (live) add({ point: live, order: -1 });
-    if (wide) route.forEach(add);
+    if (wide) distant.forEach(add);
     else {
       const right = Math.floor((p.x + radius) / size);
       const bottom = Math.floor((p.z + radius) / size);

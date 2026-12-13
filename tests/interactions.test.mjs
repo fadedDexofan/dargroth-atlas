@@ -109,3 +109,13 @@ test('A projected collider excludes internal corners and never spans the camera 
     null,
   );
 });
+
+test('Changing one category keeps partially selected groups and Live choices', () => {
+  const before = new Set([1, 4, 7, 19, 20, 22, 24]);
+  const after = sceneLayers(before, undefined, undefined, undefined, true, undefined);
+  assert.deepEqual([...after], [...before, 8]);
+  const noLoot = sceneLayers(after, undefined, undefined, undefined, undefined, false);
+  assert.deepEqual([...noLoot], [1, 4, 19, 20, 22, 24, 8]);
+  assert.equal(liveMask(noLoot, false), 7);
+  assert.equal(liveMask(noLoot, true), 0);
+});

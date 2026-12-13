@@ -598,6 +598,10 @@ def test_live(page: Page) -> None:
     snapshot.update(rev=5, creatures=[[42, 5, 0, 276, 'SpiderController']])
     actors.locator('input').check()
     expect(actors.locator('button')).to_have_text('1')
+    for prefix in ('iso', 'ex'):
+        layer = page.locator(f'#{prefix}Groups [data-layer="24"]')
+        expect(layer).to_be_checked()
+        expect(layer.locator('..').locator('span')).to_have_text('1')
     actors.locator('button').click()
     expect(page.locator('#info')).to_contain_text('Live · Alive')
     expect(page.locator('#info details')).to_contain_text('#creature-42')
@@ -612,6 +616,7 @@ def test_live(page: Page) -> None:
     page.check('#veil')
     expect(containers).to_have_count(0)
     expect(actors).to_have_count(0)
+    expect(page.locator('.sceneLayers [data-layer="24"]')).to_have_count(0)
     page.click('#closeLayers')
     page.click('#directory')
     expect(page.locator('#kind option[value="19"], #kind option[value="20"]')).to_have_count(0)

@@ -38,15 +38,22 @@ Use **Compare in relief** to frame A and B together. Choose another linked point
 In **3D**, open **View and controls**. Keep **Markers** on and use **Highlight
 interactions**, **Secret doors** and **Traps** to choose what to see. A coloured
 outline follows a scene collider. Click the outline or its marker. Objects
-without usable bounds have a marker only. The whole-tier overview prioritises
-route numbers. Zoom into a room to see the other objects.
+without usable bounds have a marker only.
+
+**Layers** shares your choices across the map, Relief and 3D. A dash in a
+category means some of its layers are on. Open the layer list to select them
+individually. **Markers** hides the overlay and remembers the layer selection.
+**Show items on zoom** adds items at close range. Select a layer explicitly
+to keep it in the whole-tier view. In 3D, pick a numbered group with a dot
+and press the counter in the card to browse the other objects. In Walk mode,
+walls can obscure nearby objects.
 
 **Creatures and call zones** is off by default. On the flat map, **Creature
 locations**, **Creature call zones** and **Spawn points** are separate layers.
 A call zone can draw creatures from several starting positions. Follow the links
 in its card to see which ones. Locations are taken from the level before a run.
 They cannot tell you which creatures survived generation or where they moved.
-The companion does not track living enemies.
+Enable **Live · Living creatures** with the companion to see current observations.
 
 ## Explore in 3D
 

@@ -233,7 +233,7 @@ $('number').onchange = draw;
 
 function numbers() {
   atlasState.spots = [];
-  if (!$('number').checked || $('heightFilter').selectedIndex) return;
+  if (!$('mapPins').checked || !$('number').checked || $('heightFilter').selectedIndex) return;
   g.save();
   g.textAlign = 'center';
   g.textBaseline = 'middle';

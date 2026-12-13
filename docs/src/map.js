@@ -299,7 +299,7 @@ function paint(exact = true) {
   g.strokeStyle = '#10191d';
   g.fillStyle = '#ff926a';
   for (let [j, u, v, s] of atlasState.notes)
-    if (atlasState.tier === j) {
+    if ($('mapPins').checked && atlasState.tier === j) {
       let [X, Y] = project(u, v);
       g.beginPath();
       g.arc(X, Y, 6, 0, 7);

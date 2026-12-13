@@ -7,7 +7,7 @@ import {
   liveCreatures,
   refreshStack,
 } from './map-layers.js';
-import { linkButtons, sceneLayers, outline } from './interactions.js';
+import { linkButtons, sceneLayers, layerSets, outline } from './interactions.js';
 import { closestBadge, connection } from './comparison.js';
 import { translate, compass } from './language.js';
 import { panel, $, info, enabled, atlasState, cycle, g, dist, rr } from './ui.js';
@@ -40,10 +40,6 @@ $('clear').onclick = () => {
 };
 
 $('furniture').onchange = draw;
-$('autoLoot').onchange = () => {
-  info.hidden = true;
-  draw();
-};
 
 function sync() {
   $('autoLoot').disabled = $('furniture').disabled = !!atlasState.veil;
@@ -51,6 +47,8 @@ function sync() {
 
   info.hidden = true;
   $('groups').replaceChildren();
+  const lists = [$('isoGroups'), $('exGroups')];
+  for (const list of lists) list.replaceChildren();
   const counts = new Uint32Array(groups.length);
   for (const row of poi[atlasState.tier]) counts[row[0]]++;
   layerOrder.forEach((j) => {
@@ -60,6 +58,7 @@ function sync() {
     el.dataset.group = j;
     const label = document.createElement('label');
     const box = document.createElement('input');
+    box.dataset.layer = j;
     box.type = 'checkbox';
     const icon = document.createElement('b');
     icon.style.color = color;
@@ -68,11 +67,21 @@ function sync() {
     label.append(box, icon, name);
     el.append(label);
     box.checked = enabled.has(j);
-    box.onchange = () => {
-      box.checked ? enabled.add(j) : enabled.delete(j);
-      info.hidden = true;
-      draw();
+    const change = (event) => {
+      toggleLayer(j, event.target.checked);
+      applyLayers(event.target.checked);
     };
+
+    box.onchange = change;
+    for (const list of lists) {
+      const copy = label.cloneNode(true);
+      const field = copy.querySelector('input');
+      field.onchange = change;
+      const total = document.createElement('span');
+      total.textContent = counts[j];
+      copy.append(total);
+      list.append(copy);
+    }
 
     const num = document.createElement('button');
     num.title = translate('Next location');
@@ -85,6 +94,7 @@ function sync() {
       cycle[key] = ((cycle[key] ?? -1) + 1) % arr.length;
       let pt = arr[cycle[key]];
       enabled.add(j);
+      showPins(true);
       $('heightFilter').selectedIndex = 0;
       build();
       atlasState.zoom = Math.max(atlasState.zoom, 14);
@@ -96,6 +106,7 @@ function sync() {
 
     $('groups').append(el);
   });
+  reflectLayers();
 }
 
 function setCount(button, j, count) {
@@ -108,7 +119,12 @@ let refreshCard;
 window.addEventListener('atlas-loot', () => {
   for (const group of [groundItems, containerLoot, liveCreatures]) {
     const button = document.querySelector('#groups [data-group="' + group + '"] button');
-    if (button) setCount(button, group, poi[atlasState.tier].filter((o) => o[0] === group).length);
+    if (!button) continue;
+    const count = poi[atlasState.tier].filter((o) => o[0] === group).length;
+    setCount(button, group, count);
+    for (const field of document.querySelectorAll('.sceneLayers [data-layer="' + group + '"]')) {
+      field.parentElement.lastElementChild.textContent = count;
+    }
   }
 
   if (refreshCard) refreshCard();
@@ -117,6 +133,8 @@ window.addEventListener('atlas-loot', () => {
 });
 
 const selectionCache = new Map();
+// An explicit uncheck wins over automatic detail until zoom items are re-enabled.
+const excluded = new Set();
 
 function visible(
   zoom = atlasState.zoom,
@@ -126,7 +144,15 @@ function visible(
 ) {
   const detail = zoom >= 6 && auto && !atlasState.veil;
   const F = $('heightFilter').selectedIndex;
-  const signature = [poiRevision, F, detail, !!atlasState.veil, ...layers].join('/');
+  const signature = [
+    poiRevision,
+    F,
+    detail,
+    !!atlasState.veil,
+    excluded.has(7),
+    excluded.has(15),
+    ...layers,
+  ].join('/');
   const entry = selectionCache.get(tier);
   if (entry?.signature === signature) return entry.rows;
 
@@ -134,7 +160,7 @@ function visible(
     .filter(
       ([j, , , Y, , chance, active]) =>
         groupAvailable(j, atlasState.veil) &&
-        (layers.has(j) || (detail && (j === 7 || j === 15) && active && !chance)) &&
+        (layers.has(j) || (detail && (j === 7 || j === 15) && !excluded.has(j) && active && !chance)) &&
         (!F || F === (Y < -1.6 ? 2 : Y > 1.6 ? 3 : 1)),
     )
     .sort((a, b) => b[0] - a[0]);
@@ -143,20 +169,91 @@ function visible(
   return rows;
 }
 
-export function sceneRows(zoom, tier, source) {
-  const read = (name) => $(source + name).checked && !$(source + name).disabled;
-  const layers = sceneLayers(
-    enabled,
-    read('Interact'),
-    read('Secrets'),
-    read('Enemies'),
-    read('Traps'),
-  );
+// Every camera reads the same explicit layers. Only the zoom-dependent
+// automatic item overlay and the physical camera cut vary with the view.
+const masters = ['mapPins', 'points3', 'exPins'];
+const autoBoxes = ['autoLoot', 'isoAuto', 'exAuto'];
+const quick = new Map();
+for (const prefix of ['iso', 'ex']) {
+  for (const name of Object.keys(layerSets)) {
+    const box = $(prefix === 'iso' && name === 'Loot' ? 'loot3' : prefix + name);
+    quick.set(box, name);
+    box.onchange = () => {
+      const state = Object.keys(layerSets).map((k) => (k === name ? box.checked : undefined));
+      const next = sceneLayers(enabled, ...state);
+      for (const id of layerSets[name]) {
+        if (groupAvailable(id, atlasState.veil)) toggleLayer(id, next.has(id));
+      }
 
-  return visible(zoom, tier, $('loot3').checked, layers);
+      if (name === 'Loot' && !box.checked) $('autoLoot').checked = false;
+      applyLayers(box.checked);
+    };
+  }
 }
 
+function toggleLayer(id, value) {
+  if (layerSets.Loot.includes(id)) {
+    if (value) excluded.delete(id);
+    else excluded.add(id);
+  }
+
+  if (value) enabled.add(id);
+  else enabled.delete(id);
+}
+
+function reflectLayers() {
+  const veil = atlasState.veil;
+  for (const id of autoBoxes) {
+    $(id).checked = $('autoLoot').checked;
+    $(id).disabled = !!veil;
+  }
+
+  for (const [box, name] of quick) {
+    const ids = layerSets[name].filter((id) => groupAvailable(id, veil));
+    const count = ids.filter((id) => enabled.has(id)).length;
+    box.disabled = !ids.length;
+    box.checked = count > 0;
+    box.indeterminate = count > 0 && count < ids.length;
+  }
+
+  for (const box of document.querySelectorAll('#groups input, .sceneLayers [data-layer]')) {
+    box.checked = enabled.has(Number(box.dataset.layer));
+  }
+}
+
+function showPins(value) {
+  for (const id of masters) $(id).checked = value;
+}
+
+function applyLayers(reveal = false) {
+  if (reveal) showPins(true);
+  reflectLayers();
+  info.hidden = true;
+  atlasState.bins = [];
+  window.dispatchEvent(new Event('atlas-layers'));
+  draw();
+}
+
+for (const id of masters)
+  $(id).onchange = () => {
+    showPins($(id).checked);
+    applyLayers();
+  };
+
+for (const id of autoBoxes)
+  $(id).onchange = () => {
+    $('autoLoot').checked = $(id).checked;
+    excluded.clear();
+    applyLayers($(id).checked);
+  };
+
 function dots() {
+  if (!$('mapPins').checked) {
+    atlasState.bins = [];
+
+    return;
+  }
+
   const nav = $('plus').parentElement;
   const left = nav.offsetLeft - 14,
     top = nav.offsetTop - 14;
@@ -207,6 +304,7 @@ function dots() {
 }
 
 function pick(preferred, group) {
+  if (!$('mapPins').checked && !preferred) return;
   // One transform can host both a quest action and an ordinary door.
   const requested = (row) => row[9] === preferred && row[0] === group;
   const distance = (o) => dist(atlasState.pressPoint, project(o[1], o[2]));
@@ -368,6 +466,7 @@ function spotlight() {
 }
 
 function jumpTo(n, u, v, group, id) {
+  if (group != null) showPins(true);
   info.hidden = true;
   $('follow').checked = false;
   atlasState.tier = n;
@@ -377,6 +476,7 @@ function jumpTo(n, u, v, group, id) {
     group != null &&
     !(
       [7, 15].includes(group) &&
+      !excluded.has(group) &&
       !atlasState.veil &&
       $('autoLoot').checked &&
       poi[n].some((row) => row[0] === group && row[9] === id && row[6] && !row[5])

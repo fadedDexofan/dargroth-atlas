@@ -78,3 +78,24 @@ test('Explorer preserves distance, priority, clipping and ties across 2400 camer
   assert.deepEqual(query(p, 18, -0.1, false, null, null), []);
   assert.deepEqual(query(p, 18, 0, true, null, null), []);
 });
+
+test('The full-tier query includes enabled points, notes and hero without the local distance limit', async () => {
+  const { markerQuery } = await import('../docs/src/interactions.js');
+  const p = { x: 0, y: 0, z: 0 };
+  for (const [tier, scene] of scenes.entries()) {
+    const rows = [
+      ...poi[tier],
+      ...loot[tier].items,
+      ...scene.points,
+      ...lights[tier].map((r) => lightPoint(r, (x) => x)),
+    ];
+    const points = rows.map(([group, x, z, y, , , , , , id]) => ({ group, x, z, y, id }));
+    const note = { x: 150, y: 0, z: 160, note: true };
+    const hero = { x: 200, y: 0, z: 240, hero: true };
+    const query = markerQuery([...points, note]);
+    const overview = query(p, 18, 70, true, null, null, hero);
+    assert.equal(overview.length, points.length + 2);
+    assert.deepEqual(new Set(overview), new Set([...points, note, hero]));
+    assert.ok(query(p, 18, 0, true, null, null, hero).every((a) => a.y <= 0));
+  }
+});

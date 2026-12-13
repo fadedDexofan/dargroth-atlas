@@ -70,3 +70,24 @@ test('dense phone layouts retain selectable points after exhausting spiral posit
       assert.equal(bins.flatMap((b) => b.rows).filter((r) => r[9] === id).length, 1, 'point ' + id);
   }
 });
+
+test('Tilted views retain crowded points under controls without importing off-screen rows', () => {
+  const controls = [[0, 100, 0, 105]];
+  const project = (x, y) => [x, y];
+  const rows = [
+    [2, 5, 5],
+    [5, 9, 9],
+    [15, 6, 4],
+    [4, 120, 90],
+    [6, 210, 80],
+    [4, -1, 50],
+  ];
+  const bins = current.layoutScene(rows, project, 200, 170, [[119, 100]], 2, controls);
+  const placed = bins.flatMap((bin) => bin.rows);
+  assert.equal(placed.length, 4);
+  for (const row of rows.slice(0, 4)) assert.ok(placed.includes(row));
+  for (const { u, v } of bins) {
+    assert.ok(u > 100 || v > 105);
+    assert.ok(Math.hypot(u - 119, v - 100) >= 30);
+  }
+});

@@ -326,6 +326,19 @@
 #more3[hidden] {
   display: none;
 }
+.sceneLayers summary {
+  cursor: pointer;
+  color: var(--gold);
+  padding: 10px 0;
+  border-top: 1px solid var(--hair);
+}
+.sceneLayers input {
+  flex-shrink: 0;
+}
+.sceneLayers label span {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+}
 #scenePanel label {
   display: flex;
   align-items: center;
