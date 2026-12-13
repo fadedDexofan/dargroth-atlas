@@ -6,6 +6,9 @@ export const layerGroups = [
   ['Other light sources', '#c2bddf', '◌'],
   ['Live · Ground items', '#67ebc9', '✦'],
   ['Live · Container loot', '#69d7ff', '▣'],
+  ['Interaction points', '#85dbd3', '✥'],
+  ['Creature locations', '#ff9078', '▲'],
+  ['Creature call zones', '#f3b07a', '◎'],
 ];
 
 export const groundItems = 19;
@@ -13,7 +16,36 @@ export const groundItems = 19;
 export const containerLoot = 20;
 
 // Keep the tab order, search filter and visual order identical.
-export const layerOrder = [groundItems, containerLoot, 16, 17, 18, ...Array(16).keys()];
+export const layerOrder = [
+  groundItems,
+  containerLoot,
+  21,
+  4,
+  5,
+  6,
+  12,
+  22,
+  23,
+  9,
+  8,
+  16,
+  17,
+  18,
+  0,
+  1,
+  2,
+  3,
+  7,
+  10,
+  11,
+  13,
+  14,
+  15,
+];
+
+export function isLiveGroup(group) {
+  return group === groundItems || group === containerLoot;
+}
 
 export function liveMask(enabled, veil) {
   if (veil) return 0;
@@ -164,8 +196,8 @@ export function lootPoints(frame, origin, scene, catalog, tr, mask) {
 // A new snapshot rebuilds all Live rows, even when only one item moved.
 // Rebind every grouped hit so cycling cannot reveal a previous hero's loot.
 export function refreshStack(rows, index, current) {
-  const latest = new Map(current.filter((row) => row[0] >= groundItems).map((row) => [row[9], row]));
-  const updated = rows.map((row) => (row[0] >= groundItems ? latest.get(row[9]) : row));
+  const latest = new Map(current.filter((row) => isLiveGroup(row[0])).map((row) => [row[9], row]));
+  const updated = rows.map((row) => (isLiveGroup(row[0]) ? latest.get(row[9]) : row));
   const selected = updated[index];
   if (!selected) return null;
   const kept = updated.filter(Boolean);

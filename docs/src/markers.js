@@ -1,10 +1,19 @@
-import { layerOrder, groundItems, containerLoot, refreshStack } from './map-layers.js';
+import { isLiveGroup, layerOrder, groundItems, containerLoot, refreshStack } from './map-layers.js';
+import { linkButtons, sceneLayers, outline } from './interactions.js';
 import { translate } from './language.js';
 import { panel, $, info, enabled, atlasState, cycle, g, dist, rr } from './ui.js';
 import { draw, build, focus, project } from './map.js';
 import { routeUI } from './route.js';
 import { layoutPoints, paintPoints } from './interiors.js';
-import { groups, poi, pointInfo, groupAvailable, poiRevision } from './catalog.js';
+import {
+  groups,
+  poi,
+  pointInfo,
+  groupAvailable,
+  poiRevision,
+  linkedPoints,
+  interactionIndex,
+} from './catalog.js';
 
 panel.classList.add('hide');
 $('show').onclick = () => {
@@ -99,10 +108,15 @@ window.addEventListener('atlas-loot', () => {
 
 const selectionCache = new Map();
 
-function visible(zoom = atlasState.zoom, tier = atlasState.tier, auto = $('autoLoot').checked) {
+function visible(
+  zoom = atlasState.zoom,
+  tier = atlasState.tier,
+  auto = $('autoLoot').checked,
+  layers = enabled,
+) {
   const detail = zoom >= 6 && auto && !atlasState.veil;
   const F = $('heightFilter').selectedIndex;
-  const signature = [poiRevision, F, detail, !!atlasState.veil, ...enabled].join('/');
+  const signature = [poiRevision, F, detail, !!atlasState.veil, ...layers].join('/');
   const entry = selectionCache.get(tier);
   if (entry?.signature === signature) return entry.rows;
 
@@ -110,13 +124,26 @@ function visible(zoom = atlasState.zoom, tier = atlasState.tier, auto = $('autoL
     .filter(
       ([j, , , Y, , chance, active]) =>
         groupAvailable(j, atlasState.veil) &&
-        (enabled.has(j) || (detail && (j === 7 || j === 15) && active && !chance)) &&
+        (layers.has(j) || (detail && (j === 7 || j === 15) && active && !chance)) &&
         (!F || F === (Y < -1.6 ? 2 : Y > 1.6 ? 3 : 1)),
     )
     .sort((a, b) => b[0] - a[0]);
   selectionCache.set(tier, { signature, rows });
 
   return rows;
+}
+
+export function sceneRows(zoom, tier, source) {
+  const read = (name) => $(source + name).checked && !$(source + name).disabled;
+  const layers = sceneLayers(
+    enabled,
+    read('Interact'),
+    read('Secrets'),
+    read('Enemies'),
+    read('Traps'),
+  );
+
+  return visible(zoom, tier, $('loot3').checked, layers);
 }
 
 function dots() {
@@ -140,6 +167,17 @@ function dots() {
       sin: Math.sin(atlasState.angle),
     },
   );
+  // A call zone is an area, not the location of a monster.
+  if (enabled.has(23) && !atlasState.veil) {
+    const bounds = interactionIndex[atlasState.tier].boxes;
+    const flat = (x, y, z) => project(x, z);
+    for (const bin of atlasState.bins)
+      for (const row of bin.rows) {
+        if (row[0] !== 23 || !bounds[row[9]]) continue;
+        outline(g, { boxes: bounds[row[9]], color: groups[23][1], group: 23 }, flat, false);
+      }
+  }
+
   paintPoints(g, atlasState.bins, groups);
 }
 
@@ -184,6 +222,11 @@ function pick(preferred) {
     const { hint, flag } = pointInfo(atlasState.tier, row, atlasState.veil);
     if (flag) make(info, 'div', flag, 'pointFlag');
     if (hint) make(info, 'p', hint, 'pointHint');
+    const links = linkedPoints(atlasState.tier, row, atlasState.veil);
+    if (links.length)
+      linkButtons(make(info, 'div', '', 'pointLinks'), row, links, translate, (target) =>
+        jumpTo(atlasState.tier, target[1], target[2], target[0], target[9]),
+      );
     const bar = make(info, 'div', '', 'objectsBar');
     if (hits.length > 1) {
       for (const delta of [-1, 1]) {
@@ -231,7 +274,7 @@ function pick(preferred) {
     draw();
   }
 
-  if (hits.some((row) => row[0] >= groundItems))
+  if (hits.some((row) => isLiveGroup(row[0])))
     refreshCard = () => {
       const next = !info.hidden && refreshStack(hits, index, visible());
       if (!next) {

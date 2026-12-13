@@ -1,9 +1,9 @@
-import { groundItems, containerLoot, refreshStack } from './map-layers.js';
+import { isLiveGroup, groundItems, containerLoot, refreshStack } from './map-layers.js';
 import { explore } from './explore.js';
 import { translate } from './language.js';
 import { $, atlasState, info, key, enabled } from './ui.js';
 import { terrainMask, data, surveys, routes, groups, interiors, pointInfo } from './catalog.js';
-import { jumpTo, visible } from './markers.js';
+import { jumpTo, visible, sceneRows } from './markers.js';
 import { world } from './map.js';
 import { go as goStep } from './route.js';
 import { finished } from './storage.js';
@@ -194,7 +194,7 @@ function initRelief() {
         }
       }
 
-      const rows = visible(scale, layer, $('loot3').checked).filter(
+      const rows = sceneRows(scale, layer, 'iso').filter(
         (row) => row[3] <= cut && ($('loot3').checked || !lootGroups.includes(row[0])),
       );
       const bins = layoutPoints(rows, project, w, h, reserved, scale, controls);
@@ -283,7 +283,7 @@ function initRelief() {
 
   window.addEventListener('atlas-loot', () => {
     if (!d.open) return;
-    if (stack.some((p) => p.group >= groundItems)) {
+    if (stack.some((p) => isLiveGroup(p.group))) {
       const next = refreshStack(
         stack.map((p) => p.row),
         index,
@@ -359,6 +359,10 @@ function initRelief() {
     $('loot3').checked =
       $('autoLoot').checked || (!atlasState.veil && lootGroups.some((group) => enabled.has(group)));
     $('decor3').disabled = $('loot3').disabled = atlasState.veil;
+    $('isoSecrets').disabled = $('isoEnemies').disabled = atlasState.veil;
+    if (enabled.has(4)) $('isoSecrets').checked = true;
+    if ([9, 22, 23].some((id) => enabled.has(id))) $('isoEnemies').checked = true;
+    if (enabled.has(8)) $('isoTraps').checked = true;
     d.showModal();
     home();
     if (!info.hidden && atlasState.inspected)
@@ -383,7 +387,7 @@ function initRelief() {
     settings(false);
     const start = selection || (scale > 6 ? { u: ox, v: oy, h: nearest(ox, oy) } : null);
     explore(layer, model, start, routeY, (point) => {
-      if (point.group >= groundItems) {
+      if (isLiveGroup(point.group)) {
         const current = visible(10, layer).find((row) => row[9] === point.id);
         point = current ? fromRow(current) : { u: point.u, v: point.v, h: point.h };
       }
@@ -536,6 +540,8 @@ function initRelief() {
     $('points3').onchange =
     $('decor3').onchange =
       () => schedule();
+  for (const id of ['isoInteract', 'isoSecrets', 'isoEnemies', 'isoTraps'])
+    $(id).onchange = () => select();
   $('loot3').onchange = () => {
     if (!$('loot3').checked && stack.some((p) => lootGroups.includes(p.group))) select();
     schedule();

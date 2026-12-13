@@ -77,6 +77,7 @@ async function runBench(mode, tier, runs, frames, extra, live) {
 
   if (extra || live) {
     for (let j = 16; j < (live ? 21 : 19); j++) enabled.add(j);
+    if (extra) for (const j of [21, 22, 23]) enabled.add(j);
     id('groups').dispatchEvent(new Event('change'));
     if (live) {
       const start = performance.now();

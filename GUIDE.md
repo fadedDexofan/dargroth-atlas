@@ -20,6 +20,26 @@ Select a step in **Route** to see the destination. On a phone, tap the current t
 
 Use **Layers** to hide furnishings, disable automatic item markers, filter by height or export a PNG. To leave a note, select the pin tool and a location. Select your pin again to edit it.
 
+## Trace an interaction
+
+In **Layers**, choose **Secret doors**, **Mechanisms**, **Passages** or **Interaction points**.
+Try searching for `181506` on tier 1. Open the door card and follow **Opens together**
+to see the second panel. A distance on a link is the straight line between the
+two objects. Walls and changes of floor can make the actual walk longer.
+
+In **3D**, open **View and controls**. Keep **Markers** on and use **Highlight
+interactions**, **Secret doors** and **Traps** to choose what to see. A coloured
+outline follows a scene collider. Click the outline or its marker. Objects
+without usable bounds have a marker only. The whole-tier overview prioritises
+route numbers. Zoom into a room to see the other objects.
+
+**Creatures and call zones** is off by default. On the flat map, **Creature
+locations**, **Creature call zones** and **Spawn points** are separate layers.
+A call zone can draw creatures from several starting positions. Follow the links
+in its card to see which ones. Locations are taken from the level before a run.
+They cannot tell you which creatures survived generation or where they moved.
+The companion does not track living enemies.
+
 ## Explore in 3D
 
 Open **3D** from the map or an object card. With the whole tier in view, the camera starts near your current objective.

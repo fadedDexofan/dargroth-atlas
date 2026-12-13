@@ -1081,3 +1081,25 @@ dialog p {
     font-variant-numeric: tabular-nums;
   }
 }
+
+.pointLinks {
+  display: grid;
+  gap: 5px;
+  max-height: min(155px, 22dvh);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  margin-block: 8px;
+}
+.pointLinks:empty {
+  display: none;
+}
+.pointLinks button {
+  justify-content: flex-start;
+  text-align: left;
+  font-size: 12px;
+  white-space: normal;
+  min-height: 38px;
+  height: auto;
+  padding: 7px 10px;
+  color: var(--mint);
+}

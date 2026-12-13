@@ -2,9 +2,19 @@ import { $, atlasState, key } from './ui.js';
 import { translate as tr, compass } from './language.js';
 import { outlinesPath, planDetails, paintContours } from './contours.js';
 import { chamber } from './containers.js';
-import { containers, contours, surveys, groups, routes, pointInfo } from './catalog.js';
-import { containerLoot, groundItems } from './map-layers.js';
-import { visible, jumpTo } from './markers.js';
+import {
+  containers,
+  contours,
+  surveys,
+  groups,
+  routes,
+  pointInfo,
+  interactionIndex,
+  linkedPoints,
+} from './catalog.js';
+import { isLiveGroup, containerLoot, groundItems } from './map-layers.js';
+import { attachGeometry, linkButtons, outline } from './interactions.js';
+import { sceneRows, jumpTo } from './markers.js';
 import { go } from './route.js';
 import { finished } from './storage.js';
 import { fitTier, flyDelta, miniTarget, miniSpan } from './spectator.js';
@@ -167,16 +177,29 @@ export async function explore(tier, model, start, heights, back) {
   const byId = new Map();
   const points = [];
 
+  let allowWaypoint = true;
+  const index = interactionIndex[tier];
+
+  function markerFor(row) {
+    const [group, x, z, y, title, , , , , id, meta] = row;
+    const [, color, text] = groups[group];
+    const key = group === 7 ? id : meta?.containerId;
+
+    return attachGeometry(
+      { x, z, y, title, group, id, color, text, row, frame: frames.get(key) },
+      index,
+    );
+  }
+
   function refreshPoints() {
     points.length = 0;
     points.push(...steps);
     byId.clear();
-    for (const row of visible(10, tier, $('loot3').checked)) {
-      const [group, x, z, y, title, , , , , id, meta] = row;
+    for (const row of sceneRows(10, tier, 'ex')) {
+      const group = row[0];
       if (!$('loot3').checked && [7, 15, groundItems, containerLoot].includes(group)) continue;
-      const [, color, text] = groups[group];
-      const key = group === 7 ? id : meta?.containerId;
-      const point = { x, z, y, title, group, id, color, text, row, frame: frames.get(key) };
+      const point = markerFor(row);
+      const key = point.frame?.id;
       if (key != null) {
         if (byId.has(key) && group === 7) continue;
         byId.set(key, point);
@@ -186,11 +209,24 @@ export async function explore(tier, model, start, heights, back) {
     }
   }
 
+  for (const name of ['Interact', 'Secrets', 'Enemies', 'Traps']) {
+    const id = 'ex' + name;
+    $(id).checked = $('iso' + name).checked;
+    $(id).disabled = $('iso' + name).disabled;
+    click(id, () => {
+      allowWaypoint = false;
+      $('iso' + name).checked = $(id).checked;
+      refreshPoints();
+      targets = [];
+      schedule();
+    });
+  }
+
   refreshPoints();
   on(window, 'atlas-loot', () => {
     refreshPoints();
     targets = [];
-    if (selected?.group >= groundItems) {
+    if (isLiveGroup(selected?.group)) {
       const update = points.find((p) => p.id === selected.id && p.group === selected.group);
       if (!card.hidden && update) select(update);
       else if (!update) card.hidden = true;
@@ -413,6 +449,14 @@ export async function explore(tier, model, start, heights, back) {
     body.textContent = hint || '';
     body.hidden = !hint;
     $('exMeta').textContent = [flag, 'Y ' + metres(p.y)].filter(Boolean).join(' · ');
+    const links = linkedPoints(tier, p.row, atlasState.veil);
+    linkButtons($('exLinks'), p.row, links, tr, (row) => {
+      allowWaypoint = true;
+      const target = markerFor(row);
+      visit(target);
+      select(target);
+    });
+    card.scrollTop = 0;
     card.hidden = false;
     schedule();
   }
@@ -587,9 +631,21 @@ export async function explore(tier, model, start, heights, back) {
     g.textBaseline = 'middle';
     // Treat the destination as a waypoint while the camera is focused on it.
     // Wall-mounted lamps may sit just inside the wall mesh.
-    const destination = focusPoint === origin ? start : focusPoint;
+    let itemsForView = items;
+    const destination =
+      !card.hidden && selected?.row ? selected : focusPoint === origin ? start : focusPoint;
+    // A deliberate jump may target a layer that is currently hidden.
+    if (
+      allowWaypoint &&
+      destination?.row &&
+      !isLiveGroup(destination.group) &&
+      !points.some((a) => a.row === destination.row)
+    ) {
+      itemsForView = [markerFor(destination.row), ...items];
+    }
+
     const focused = (a) => a.group != null && a.group === destination?.group && a.id === destination.id;
-    const use = items
+    const use = itemsForView
       .filter(
         (a) =>
           a.y <= cut && (wide ? a.step != null || a.hero : distance(a, p) < (orbit ? zoom * 1.65 : 18)),
@@ -602,17 +658,25 @@ export async function explore(tier, model, start, heights, back) {
       );
     for (const a of use) {
       const frame = !$('exOriginal').checked && a.frame;
+      const anchor = a.anchor;
       const q = frame
         ? world.project(frame.x, frame.y, frame.z)
-        : world.project(a.x, a.y + (a.step != null ? 1.1 : 0.48), a.z);
+        : anchor
+          ? world.project(anchor.x, anchor.y, anchor.z)
+          : world.project(a.x, a.y + (a.step != null ? 1.1 : a.group === 22 ? 0.9 : 0.48), a.z);
       if (!q) continue;
       const [u, center] = q;
       const v = frame
         ? Math.max(16, (world.project(frame.x, frame.top, frame.z)?.[1] ?? center) - 21)
         : center;
       if (targets.some((t) => Math.hypot(t.u - u, t.v - v) < 31)) continue;
-      if (a.group != null && !orbit && !focused(a) && !world.clear(eye, frame || a)) continue;
-      targets.push({ u, v, a });
+      const highlighted = focused(a);
+      if (a.group != null && !orbit && !highlighted && !world.clear(eye, frame || a)) continue;
+      const shape =
+        a.boxes && !wide && !frame && (highlighted || !orbit || world.clear(eye, a))
+          ? outline(g, a, world.project, highlighted)
+          : null;
+      targets.push({ u, v, a, shape });
       if (frame) {
         g.beginPath();
         g.strokeStyle = a.color;
@@ -626,11 +690,16 @@ export async function explore(tier, model, start, heights, back) {
       g.fillStyle = '#0b181df5';
       g.strokeStyle = a.color;
       g.beginPath();
-      g.arc(u, v, a === goal || focused(a) ? 15 : 12, 0, 2 * Math.PI);
+      if (a.group === 22) {
+        g.moveTo(u, v - 14);
+        g.lineTo(u + 14, v + 10);
+        g.lineTo(u - 14, v + 10);
+        g.closePath();
+      } else g.arc(u, v, a === goal || highlighted ? 15 : 12, 0, 2 * Math.PI);
       g.fill();
       g.stroke();
       g.fillStyle = a.color;
-      g.fillText(a.text, u, v);
+      g.fillText(a.group === 22 ? '!' : a.text, u, v + (a.group === 22 ? 2 : 0));
       if (targets.length >= 22) break;
     }
   }
@@ -670,7 +739,19 @@ export async function explore(tier, model, start, heights, back) {
 
   function tap(x, y) {
     if (!world) return;
-    const marker = targets.find((t) => Math.hypot(x - t.u, y - t.v) < 18)?.a;
+    const marker = (
+      targets.find((t) => Math.hypot(x - t.u, y - t.v) < 18) ??
+      targets.find(
+        (t) =>
+          t.shape &&
+          t.a.group !== 23 &&
+          g.isPointInPath(
+            t.shape,
+            (x * labels.width) / canvas.clientWidth,
+            (y * labels.height) / canvas.clientHeight,
+          ),
+      )
+    )?.a;
     if (marker) {
       if (mode === 'Orbit' && zoom > 43) teleport(marker);
       select(marker);

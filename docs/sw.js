@@ -1,6 +1,6 @@
 // Scope both the key and interception to this project on a shared github.io origin.
 const root = self.registration.scope;
-const cacheKey = 'dargroth:' + root + ':17';
+const cacheKey = 'dargroth:' + root + ':18';
 const assets = [
   './',
   'index.html',
@@ -12,6 +12,7 @@ const assets = [
     'floor',
     'floor-worker',
     'floor-cache',
+    'interactions',
     'map-layers',
     'live-loot',
     'room-worker',
@@ -64,6 +65,7 @@ const assets = [
     'heroes',
     'places',
     'lights',
+    'interactions',
     'collections',
     'items',
     'item-names',

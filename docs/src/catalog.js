@@ -1,5 +1,6 @@
+import { indexInteractions, interactionHint } from './interactions.js';
 import { itemSearch } from './item-search.js';
-import { layerGroups, lightPoint, lootPoints, groundItems } from './map-layers.js';
+import { layerGroups, lightPoint, lootPoints, isLiveGroup } from './map-layers.js';
 import { markerSymbols, translate, locale } from './language.js';
 
 // All URLs resolve relative to this module, including on /owner/project/ deployments.
@@ -27,6 +28,7 @@ const [
   contours,
   containers,
   lights,
+  interactions,
 ] = await Promise.all([
   load('places'),
   load('heroes'),
@@ -39,6 +41,7 @@ const [
   loadTiers('contours'),
   loadTiers('containers'),
   load('lights'),
+  load('interactions'),
 ]).catch((error) => {
   document.getElementById('status').textContent = translate(
     'Could not load the map. Check your connection and reload.',
@@ -81,9 +84,9 @@ export { equipment, interiors };
 export const standalone = location.origin !== 'http://127.0.0.1:19747';
 
 export function groupAvailable(group, veil) {
-  if (group >= groundItems) return !standalone && !veil;
+  if (isLiveGroup(group)) return !standalone && !veil;
 
-  return !veil || ![4, 10, 11, 13, 15].includes(group);
+  return !veil || ![4, 10, 11, 13, 15, 21, 22, 23].includes(group);
 }
 
 groups.push(['Items', '#a4e1ef', '◇'], ...layerGroups);
@@ -109,7 +112,7 @@ for (const [i, layer] of interiors.entries()) {
     else if (/^Flask_/.test(name)) row[4] = 'Flask';
   }
 
-  poi[i].push(...layer.items);
+  poi[i].push(...layer.items, ...interactions[i].points);
 }
 
 function localizeCatalog() {
@@ -145,6 +148,14 @@ function localizeCatalog() {
 localizeCatalog();
 for (const [tier, rows] of lights.entries())
   poi[tier].push(...rows.map((row) => lightPoint(row, translate)));
+
+export const interactionIndex = interactions.map((scene, tier) => indexInteractions(scene, poi[tier]));
+
+export function linkedPoints(tier, row, hideStory) {
+  if (hideStory || !row) return [];
+
+  return interactionIndex[tier].links.get(row[9]) ?? [];
+}
 
 const staticRows = poi.slice();
 const lootCatalog = new Map();
@@ -210,8 +221,8 @@ export function localizeProgress(p) {
 // Use the scene ID only for the join. Titles are localized and not unique.
 export function pointInfo(tier, row, hideStory) {
   const [group, , , , , chance, active, , name, id] = row;
-  if (group >= 16)
-    return hideStory ? { flag: group < groundItems ? row[10].flag : '', hint: '' } : row[10];
+  if (group >= 16 && group <= 20)
+    return hideStory ? { flag: !isLiveGroup(group) ? row[10].flag : '', hint: '' } : row[10];
   let hint = '';
   if (!hideStory) {
     // The archive keeper is both a conversation and a later hand-in.
@@ -232,6 +243,11 @@ export function pointInfo(tier, row, hideStory) {
       const clue = clues.find(([pattern]) => pattern.test(name));
       if (clue) hint = translate(clue[1]);
     }
+  }
+
+  if (!hideStory) {
+    const extra = interactionHint(row, linkedPoints(tier, row, false));
+    if (extra) hint = [hint, translate(extra)].filter(Boolean).join(' ');
   }
 
   if (!hint && group === 7) hint = translate('Loot varies between runs.');

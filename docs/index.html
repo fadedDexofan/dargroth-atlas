@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Dargroth Atlas 0.16.1</title>
+    <title>Dargroth Atlas 0.17.0</title>
     <link rel="stylesheet" href="./styles/atlas.css" />
     <link rel="stylesheet" href="./styles/tracker.css" />
     <link rel="stylesheet" href="./styles/library.css" />
@@ -16,7 +16,7 @@
   <body>
     <noscript>Enable JavaScript to load the map.</noscript>
 
-    <header>
+    <header inert>
       <div class="brand">
         <svg viewBox="0 0 40 44" aria-hidden="true">
           <path d="M20 1 37 22 20 43 3 22zM4 13l16 9 16-9M4 31l16-9 16 9" />
@@ -24,7 +24,7 @@
         </svg>
         <div>
           DARGROTH
-          <small>ATLAS　/　0.16</small>
+          <small>ATLAS　/　0.17</small>
         </div>
       </div>
       <div id="destinations">
@@ -85,7 +85,7 @@
       <span id="metrics"></span>
     </div>
     <div id="pins"></div>
-    <div id="wrap">
+    <div id="wrap" inert>
       <section id="route">
         <div class="line">
           <small id="progress"></small>
@@ -368,6 +368,22 @@
             Markers
           </label>
           <label>
+            <input type="checkbox" id="isoInteract" checked />
+            Highlight interactions
+          </label>
+          <label>
+            <input type="checkbox" id="isoSecrets" checked />
+            Secret doors
+          </label>
+          <label>
+            <input type="checkbox" id="isoEnemies" />
+            Creatures and call zones
+          </label>
+          <label>
+            <input type="checkbox" id="isoTraps" />
+            Traps
+          </label>
+          <label>
             <input type="checkbox" checked id="loot3" />
             Items and containers
           </label>
@@ -447,7 +463,7 @@
     </dialog>
     <dialog class="library" id="lab">
       <div class="tools">
-        <b>Dargroth · 0.16.1</b>
+        <b>Dargroth · 0.17.0</b>
         <button id="labClose">Close</button>
       </div>
       <div id="labTabs"></div>
@@ -534,6 +550,22 @@
             Markers
           </label>
           <label>
+            <input type="checkbox" id="exInteract" checked />
+            Highlight interactions
+          </label>
+          <label>
+            <input type="checkbox" id="exSecrets" checked />
+            Secret doors
+          </label>
+          <label>
+            <input type="checkbox" id="exEnemies" />
+            Creatures and call zones
+          </label>
+          <label>
+            <input type="checkbox" id="exTraps" />
+            Traps
+          </label>
+          <label>
             <input type="checkbox" id="exStick" />
             Joystick
           </label>
@@ -576,6 +608,7 @@
           </div>
           <small id="exMeta"></small>
           <p></p>
+          <div class="pointLinks" id="exLinks"></div>
           <div class="exLine">
             <button id="exVisit">Go to marker</button>
             <button id="exLocate">Show on map</button>

@@ -3,7 +3,7 @@ import { translate } from './language.js';
 import { $, standalone, atlasState, enabled } from './ui.js';
 import { poi, notePoints, honors, creatures, archiveRows, groups, groupAvailable } from './catalog.js';
 import { save, read } from './storage.js';
-import { groundItems, containerLoot, layerOrder } from './map-layers.js';
+import { isLiveGroup, groundItems, containerLoot, layerOrder } from './map-layers.js';
 import { jumpTo } from './markers.js';
 
 function initLibrary() {
@@ -211,7 +211,7 @@ function initLibrary() {
         list.childElementCount;
     } else {
       $('libHint').textContent =
-        +k >= groundItems && !enabled.has(+k)
+        isLiveGroup(+k) && !enabled.has(+k)
           ? translate('Enable this Live layer in Map layers to search it.')
           : initialHint;
       const liveRows = document.createDocumentFragment();
@@ -221,14 +221,14 @@ function initLibrary() {
           const [j, u, v, h, title, chance, active, , , id, meta] = point;
           if (!groupAvailable(j, atlasState.veil)) continue;
           total++;
-          if (refreshLoot && j < groundItems) continue;
+          if (refreshLoot && !isLiveGroup(j)) continue;
           if (
             (k !== '' && j !== +k) ||
             (f !== '' && n !== +f) ||
             (query && !searchText(point).includes(query))
           )
             continue;
-          const row = make(j >= groundItems ? liveRows : list, 'article', ''),
+          const row = make(isLiveGroup(j) ? liveRows : list, 'article', ''),
             cell = make(row, 'div', '');
           row.dataset.group = j;
           make(cell, 'b', title).style.color = groups[j][1];
@@ -240,10 +240,10 @@ function initLibrary() {
               '  ·  Y ' +
               h +
               translate(' m  ·  ') +
-              (j >= groundItems ? meta.flag : groups[j][0]) +
+              (isLiveGroup(j) ? meta.flag : groups[j][0]) +
               '  ·  #' +
               id +
-              (j < groundItems && meta?.flag ? ' · ' + meta.flag : '') +
+              (!isLiveGroup(j) && meta?.flag ? ' · ' + meta.flag : '') +
               (!active
                 ? ' · ' + translate('May be absent')
                 : chance

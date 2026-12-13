@@ -31,7 +31,7 @@ def actions(data: bytes) -> list[int]:
     return [pointer(data, 36 + 12 * i) for i in range(count)]
 
 
-def build(folder: Path, tier: int) -> list[list]:
+def read_scene(folder: Path, tier: int):
     links = {}
     with ZipFile(folder / f'tier-{tier}-index.zip') as index:
         report = json.loads(index.read('report.json'))
@@ -46,10 +46,11 @@ def build(folder: Path, tier: int) -> list[list]:
                 links[key] = data
         with index.open(f'scene-{tier + 1}.jsonl') as source:
             next(source)
-            nodes = {
-                key: (parent, name, active, transform, dict(components))
-                for key, parent, _, name, active, transform, components in map(json.loads, source)
-            }
+            nodes = {}
+            objects = {}
+            for key, parent, obj, name, active, transform, components in map(json.loads, source):
+                nodes[key] = parent, name, active, transform, dict(components)
+                objects[obj] = key
     x, z = report['origin']
     origin = np.array([[1, 0, 0, -x], [0, 1, 0, 0], [0, 0, -1, z], [0, 0, 0, 1]])
 
@@ -78,6 +79,11 @@ def build(folder: Path, tier: int) -> list[list]:
     for key, (_, _, _, _, components) in nodes.items():
         for component, tag in components.items():
             scripts[tag][component] = key
+    return nodes, links, scripts, enabled, point, chain, world, objects
+
+
+def build(folder: Path, tier: int) -> list[list]:
+    nodes, links, scripts, enabled, point, chain, world, _ = read_scene(folder, tier)
     # A SwitchAction reference alone is insufficient. Disabled objects and
     # switches absent from ObjectInteraction.Actions do not provide a control.
     interactive = set()

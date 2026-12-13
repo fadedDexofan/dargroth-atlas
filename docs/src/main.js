@@ -58,6 +58,9 @@ resize();
 window.onresize = resize;
 startLive();
 initSharing();
+// The catalog loads asynchronously. Do not accept clicks before handlers exist.
+document.querySelector('body > header').inert = false;
+$('wrap').inert = false;
 
 if (standalone && 'serviceWorker' in navigator) {
   const badge = $('offlineStatus');

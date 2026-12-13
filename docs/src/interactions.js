@@ -1,0 +1,163 @@
+// Relations are directed. A link back from an item describes its use,
+// not a second requirement. A passage may also have a distinct return route.
+const labels = {
+  opens: ['Opens', 'Opened by'],
+  unlocks: ['Unlocks', 'Unlocked by'],
+  moves: ['Moves', 'Controlled by'],
+  activates: ['Activates', 'Activated by'],
+  requires: ['Requires', 'Used at'],
+  disarms: ['Disables', 'Disabled by'],
+  triggers: ['Triggers', 'Triggered by'],
+  paired: ['Opens together', 'Opens together'],
+  calls: ['Can call', 'Called from'],
+  hatch: ['Hatch', 'Ladder'],
+  leads: ['Leads to', 'Arrival from'],
+};
+
+const hints = {
+  OpenHiddenDoor:
+    'Face the wall at close range. Stop running, aiming and blocking. Wait until danger passes. A lit lamp makes the seam easier to spot.',
+  RopeTransition: 'Check the rope first. If it is missing, bring a rope to the mounting point.',
+  GrillTransition:
+    'Unexplored grates can lead to different rooms each run. Check the odds before entering.',
+  StonePressurePlate: 'Stepping on the plate can trigger traps. Look for a switch before crossing.',
+  CreatureSpawnPoint: 'Possible spawn point. A creature may appear here during a run.',
+  CreatureCallTrigger:
+    'Entering this area can draw nearby creatures here. The linked markers show their starting positions.',
+  BatteryBoxAction: 'Insert a charged battery into the socket.',
+  ReservoirTapAction: 'Check the reservoir for a missing tap handle.',
+};
+
+export function indexInteractions(data, rows) {
+  // Some transforms have both a generic door and its quest action.
+  const byId = new Map();
+  for (const row of rows) {
+    if (!byId.has(row[9]) || row[0] === 10) byId.set(row[9], row);
+  }
+
+  const links = new Map();
+
+  function connect(key, target, kind, reverse) {
+    const row = byId.get(target);
+    if (!row) throw Error('Missing interaction target ' + target);
+    const list = links.get(key) ?? [];
+    if (list.some((p) => p.row === row && p.kind === kind)) return;
+    list.push({ row, kind, label: labels[kind][Number(reverse)] });
+    links.set(key, list);
+  }
+
+  for (const [a, kind, b] of data.links) connect(a, b, kind, false);
+  for (const [a, kind, b] of data.links) connect(b, a, kind, true);
+
+  return { links, anchors: data.anchors, boxes: data.boxes };
+}
+
+export function interactionHint(row, links) {
+  if (row[0] === 22)
+    return 'Scene placement. The creature may move, appear later or be absent in your run.';
+  if (row[7] === 'GrillTransition' && links.some((p) => p.label === 'Leads to'))
+    return 'Check the crossing odds before entering this grate.';
+
+  return hints[row[7]] || '';
+}
+
+// Use the original transform for navigation. CheckPoint is a visibility
+// target on the object, and may be above the floor or recessed in a wall.
+export function attachGeometry(point, index) {
+  const check = index.anchors[point.id];
+  if (check) point.anchor = { x: check[0], z: check[1], y: check[2] };
+  point.boxes = index.boxes[point.id];
+
+  return point;
+}
+
+export function linkButtons(parent, origin, links, tr, visit) {
+  parent.replaceChildren();
+  for (const { row, label } of links) {
+    const button = document.createElement('button');
+    const distance = Math.hypot(...[1, 2, 3].map((i) => row[i] - origin[i]));
+    button.type = 'button';
+    button.textContent = tr(label) + ' · ' + row[4] + ' · ' + distance.toFixed(1) + tr(' m');
+    button.onclick = () => visit(row);
+    parent.append(button);
+  }
+}
+
+export function sceneLayers(enabled, interactions, secrets, enemies, traps) {
+  const layers = new Set(enabled);
+  for (const [show, ids] of [
+    [interactions, [1, 2, 3, 5, 6, 11, 12, 13, 14, 21]],
+    [secrets, [4]],
+    [enemies, [9, 22, 23]],
+    [traps, [8]],
+  ]) {
+    for (const id of ids)
+      if (show) layers.add(id);
+      else layers.delete(id);
+  }
+
+  return layers;
+}
+
+// The silhouette of a convex box is the convex hull of its projected corners.
+// Never join partial projections across the camera plane.
+export function silhouette(corners, project) {
+  const v = [];
+  for (const point of corners) {
+    const q = project(...point);
+    if (!q) return null;
+    v.push(q);
+  }
+
+  v.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+
+  function half(points) {
+    const result = [];
+    for (const c of points) {
+      while (result.length >= 2) {
+        const a = result.at(-2),
+          b = result.at(-1);
+        if ((b[0] - a[0]) * (c[1] - a[1]) > (b[1] - a[1]) * (c[0] - a[0])) break;
+        result.pop();
+      }
+
+      result.push(c);
+    }
+
+    result.pop();
+
+    return result;
+  }
+
+  const border = half(v).concat(half(v.reverse()));
+
+  return border.length >= 3 ? border : null;
+}
+
+export function outline(g, point, project, selected) {
+  const path = new Path2D();
+  let any = false;
+  for (const corners of point.boxes) {
+    const hull = silhouette(corners, project);
+    if (!hull) continue;
+    path.moveTo(...hull[0]);
+    for (let i = 1; i < hull.length; i++) path.lineTo(...hull[i]);
+    path.closePath();
+    any = true;
+  }
+
+  if (!any) return null;
+  g.save();
+  g.lineJoin = 'round';
+  g.fillStyle = point.color;
+  g.globalAlpha = selected ? 0.24 : 0.1;
+  g.fill(path);
+  g.globalAlpha = selected ? 1 : 0.83;
+  g.strokeStyle = point.color;
+  g.lineWidth = selected ? 2.5 : 1.5;
+  if (point.group === 23) g.setLineDash([6, 4]);
+  g.stroke(path);
+  g.restore();
+
+  return path;
+}

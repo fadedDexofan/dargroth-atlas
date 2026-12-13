@@ -90,3 +90,28 @@ The floor plan and flight mini-map share two rock sections at 1.1 and 2.25 metre
 The second command reads `sharedassets0.assets`, `sharedassets1.assets` and `globalgamemanagers.assets` from the same directory. Keep the files together and use a single game build. It checks the English names against the equipment catalog and adds short names for pickup prefabs and supplies used in Live search.
 
 The 0.4 index has 271 English keys across 14 language packs. Eight Hungarian entries are missing. Missing translations stay absent in the index. Live falls back to the English label or a readable form of an unknown item key. This index cannot establish whether a specific item spawned in a run. Do not commit scene archives or game assets.
+
+## Interaction graph
+
+After building lights and interiors, run `uv run tools/build_interactions.py EXPORT_DIR`.
+Supply the four paired scene indices and geometry archives from the same build.
+The generator checks the assembly hash and local component types. It follows
+serialized references for switches, pressure plates, lock keys, artifacts,
+paired doors, ladders, ropes, grates and creature calls. A return link in the
+UI is for inspection. Only an explicit destination is labelled **Leads to**.
+
+The visibility anchor uses ObjectInteraction.CheckPoint. Highlight shapes are
+derived from enabled box colliders on the same transform, excluding oversized
+boxes. Call volumes use the trigger box or a horizontal ring for a sphere.
+These are projected outlines. They can differ from the model silhouette.
+A missing reference, an animation, or a small distance alone never creates an edge.
+
+The hidden-door hint follows OpenHiddenDoor.Update and its facing, range,
+visibility, danger and movement checks. Lamp mode changes the highlight intensity.
+CreatureCallTrigger.OnTriggerEnter iterates the linked creatures and tests
+whether they are alive. CallCreature checks paths. A trigger is neither a
+guaranteed encounter nor a new spawn. The roster includes Creature subclasses
+with placed transforms, excluding menu and background scenes.
+
+Run `node --test tests/interactions.test.mjs` to validate the graph and
+`python tests/interaction_view.py` to exercise picking and navigation.
