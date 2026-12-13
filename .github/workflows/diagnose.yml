@@ -1,0 +1,65 @@
+name: Check worker and map performance
+on:
+  push:
+    branches: [atlas-0.17.0-measurements]
+permissions:
+  contents: read
+jobs:
+  language:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [chromium, firefox, webkit]
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install playwright==1.62.0 && python -m playwright install --with-deps ${{ matrix.engine }}
+      - run: BROWSER=${{ matrix.engine }} python -u tests/worker-check.py
+      - if: matrix.engine == 'webkit'
+        run: python -u tests/diagnostic.py standard
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        tier: [1, 2, 3, 4]
+        layers: [standard, extra]
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install playwright==1.62.0 && python -m playwright install --with-deps chromium
+      - name: Repeat pan and zoom on the release candidate
+        env:
+          TIER: ${{ matrix.tier }}
+          LAYERS: ${{ matrix.layers }}
+        run: |
+          set -eu
+          flags=()
+          if [ "$LAYERS" = extra ]; then flags+=(--extra-layers); fi
+          for rev in a829fa17d71f6c754f72e8ced67d8a47f4637957 45646cf1bd3eb48ce8cf0e4d84d30432bd46eab5 ae44f8ce191bb7cde73d743290b8b9596898a26a; do
+            if [[ $rev == ae44* && $LAYERS == extra ]]; then continue; fi
+            mkdir -p "$rev"
+            git archive "$rev" docs | tar -x -C "$rev"
+            python bench/run.py 2d --software --root "$rev" --tiers "$TIER" --runs 5 --frames 120 "${flags[@]}" --output "reports/$rev"
+            python bench/run.py 2d --root "$rev" --tiers "$TIER" --runs 5 --frames 120 "${flags[@]}" --output "default/$rev"
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: 2d-${{ matrix.tier }}-${{ matrix.layers }}
+          path: |
+            reports
+            default
+          retention-days: 14
