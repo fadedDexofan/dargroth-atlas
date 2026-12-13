@@ -63,13 +63,74 @@ return out;
 """
 
 
+def set_notes(page, tier, count, all_layers=False):
+    page.evaluate(
+        """async ([tier, count, allLayers]) => {
+           const {atlasState, enabled}=await import('./src/ui.js');
+           const {poi}=await import('./src/catalog.js');
+           if (allLayers) {
+             // Groups 19 and 20 require a running game.
+             for (let j=0;j<24;j++) if (j!==19 && j!==20) enabled.add(j);
+             document.getElementById('groups').dispatchEvent(new Event('change'));
+           }
+           atlasState.notes=Array.from({length:count},(_,i)=>{
+             const row=poi[tier][Math.floor(i*poi[tier].length/count)];
+             return [tier,row[1],row[2],'Mark '+i];
+           });
+        }""",
+        [tier, count, all_layers],
+    )
+
+
+def run_matrix(page, tier, count, output):
+    set_notes(page, tier, count, all_layers=True)
+    page.click('#openRelief')
+    shots = []
+    for run in range(-1, 5):
+        page.click('#iso3')
+        page.click('#goal3')
+        page.wait_for_timeout(240)
+        result = page.evaluate(SCRIPT, 8)
+        page.wait_for_timeout(245)
+        if run >= 0:
+            shots.append(result)
+    prefix = output / f'stress-{tier}-{count}'
+    page.locator('#terrain').screenshot(path=prefix.with_suffix('.png'))
+    prefix.with_suffix('.json').write_text(json.dumps(shots))
+    samples = [row for run in shots for part in run.values() for row in part]
+    # Nearest-rank percentiles over 5 x 3 x 8 samples for this tier and note count.
+    for col, metric in [(0, 'paint'), (2, 'interval')]:
+        values = sorted(row[col] for row in samples)
+        print(
+            tier + 1,
+            count,
+            metric,
+            'p50',
+            round(values[59], 1),
+            'p95',
+            round(values[113], 1),
+            flush=True,
+        )
+    page.click('#reliefClose')
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--docs', type=Path, default=Path('docs'))
     parser.add_argument('--output', type=Path, default=Path('bench-results/relief'))
     parser.add_argument('--frames', type=int, default=16)
     parser.add_argument('--tiers', default='1234')
+    parser.add_argument(
+        '--notes', type=int, default=0, help='Place test notes at catalog points per tier'
+    )
+    parser.add_argument(
+        '--matrix',
+        action='store_true',
+        help='Use all static layers and 0/100/500 notes, with five repeats of eight inputs per gesture',
+    )
     args = parser.parse_args()
+    if args.matrix and (args.frames != 16 or args.notes):
+        parser.error('--matrix has fixed frame and note counts')
     args.output.mkdir(parents=True, exist_ok=True)
     with (
         ThreadingHTTPServer(
@@ -86,6 +147,12 @@ def main():
         page.wait_for_selector('#steps button', state='attached')
         for n in args.tiers:
             page.select_option('#tier', index=int(n) - 1)
+            if args.matrix:
+                for count in (0, 100, 500):
+                    run_matrix(page, int(n) - 1, count, args.output)
+                continue
+            if args.notes:
+                set_notes(page, int(n) - 1, args.notes)
             page.click('#openRelief')
             page.click('#goal3')
             page.wait_for_timeout(550)

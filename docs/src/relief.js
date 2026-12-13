@@ -1,6 +1,6 @@
 import { isLiveGroup, groundItems, containerLoot, refreshStack } from './map-layers.js';
 import { explore } from './explore.js';
-import { markerSummary, describeLink, drawPair, pairView } from './comparison.js';
+import { markerSummary, describeLink, drawPair, pairView, placePair } from './comparison.js';
 import { outline } from './interactions.js';
 import { translate, compass } from './language.js';
 import { $, atlasState, info, key, enabled } from './ui.js';
@@ -35,6 +35,7 @@ function initRelief() {
   let paired,
     links = [],
     fitPair = false;
+  let noteHeights = new WeakMap();
   let layer, model, ox, oy, scale, yaw, pitch, ratio, pick, targets, selection, routeY, start;
   let raf = 0,
     renderedWidth = 0,
@@ -181,13 +182,23 @@ function initRelief() {
     $('top3').setAttribute('aria-pressed', String(pitch === Math.PI / 2));
     $('iso3').setAttribute('aria-pressed', String(pitch !== Math.PI / 2));
     targets = [];
-    const reserved = paired ? [selection, paired].map((p) => project(p.u, p.v, p.h)) : [];
+
     const controls = [...d.querySelectorAll('.scenePreset,.sceneRail,#scale3,#pitch3')].map((el) => [
       el.offsetLeft - 14,
       el.offsetLeft + el.offsetWidth + 14,
       el.offsetTop - 14,
       el.offsetTop + el.offsetHeight + 14,
     ]);
+    const pairLabels =
+      paired && !atlasState.veil
+        ? placePair(
+            [selection, paired].map((p) => project(p.u, p.v, p.h)),
+            w,
+            h,
+            controls,
+          )
+        : null;
+    const reserved = pairLabels ? pairLabels.slice() : [];
     const blocked = (x, y) => controls.some(([l, r, t, b]) => x >= l && x <= r && y >= t && y <= b);
 
     function badge(p, active) {
@@ -291,8 +302,19 @@ function initRelief() {
         reserved.push([b.u, b.v]);
       }
 
-      for (const [n, u, v, title] of atlasState.notes)
-        if (n === layer) badge({ u, v, title, h: nearest(u, v), text: '✦', color: '#f39863' }, false);
+      // The terrain and note coordinates are fixed until the dialog closes.
+      // Editing a note creates a new row, including after a profile switch.
+      for (const row of atlasState.notes) {
+        const [n, u, v, title] = row;
+        if (n !== layer) continue;
+        let h = noteHeights.get(row);
+        if (h === undefined) {
+          h = nearest(u, v);
+          noteHeights.set(row, h);
+        }
+
+        badge({ u, v, title, h, note: true, text: '✦', color: '#f39863' }, false);
+      }
     }
 
     const live = atlasState.live;
@@ -310,7 +332,7 @@ function initRelief() {
         true,
       );
     if (paired && !atlasState.veil) {
-      drawPair(ctx, selection, paired, project, targets);
+      drawPair(ctx, selection, paired, project, targets, pairLabels);
     } else if (selection && selection.h <= cut) {
       const [x, y] = project(selection.u, selection.v, selection.h);
       ctx.beginPath();
@@ -378,12 +400,16 @@ function initRelief() {
     let text = translate('Rotate the map or zoom into a room');
     if (selection) {
       const { u: x, v: z, h: y, group, step } = selection;
-      if (selection.row || step != null) {
+      if (selection.row || selection.note || selection.hero || step != null) {
         const summary = markerSummary(
-          { x, y, z, step, title: selection.title },
+          { x, y, z, step, title: selection.title, hero: selection.hero },
           layer,
           atlasState.live,
-          groups[group]?.[0],
+          selection.hero
+            ? translate('Tier ') + (layer + 1)
+            : selection.note
+              ? translate('Custom marker')
+              : groups[group]?.[0],
           details?.flag,
           translate,
         );
@@ -488,6 +514,7 @@ function initRelief() {
     layer = atlasState.tier;
     $('reliefTitle').textContent = translate('3D map · Tier ') + (layer + 1);
     $('sceneName').textContent = $('tier').selectedOptions[0].textContent.split(' · ').pop();
+    noteHeights = new WeakMap();
     model = terrain(data[layer], terrainMask[layer], surveys[layer], interiors[layer].props);
     routeY = routes[layer].map(([u, v]) => nearest(u, v));
     viewKey = '';
@@ -663,11 +690,8 @@ function initRelief() {
     if (!start || !pick) return;
     const [x, y] = start;
     start = null;
-    const target = targets
-      .slice()
-      .reverse()
-      .find((p) => Math.hypot(p.x - x, p.y - y) < (p.radius ?? 14));
-    const pos = pick(x * pickScale, y * pickScale);
+    const target = targets.findLast((p) => (p.x - x) ** 2 + (p.y - y) ** 2 < (p.radius ?? 14) ** 2);
+    const pos = !target && pick(x * pickScale, y * pickScale);
     select(target?.items || (pos ? [{ u: pos[0], v: pos[1], h: pos[2] }] : []));
   };
 

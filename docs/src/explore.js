@@ -1,4 +1,4 @@
-import { closestBadge, markerSummary } from './comparison.js';
+import { closestBadge, markerSummary, placeLabel } from './comparison.js';
 import { decorate, pointKeys } from './art.js';
 import { $, atlasState, key } from './ui.js';
 import { translate as tr, compass } from './language.js';
@@ -286,6 +286,7 @@ export async function explore(tier, model, start, heights, back) {
   }
 
   function options(open) {
+    if (!card.hidden || tools.hidden === open) schedule();
     tools.hidden = !open;
     $('exOptions').setAttribute('aria-expanded', String(open));
     card.hidden = true;
@@ -683,6 +684,21 @@ export async function explore(tier, model, start, heights, back) {
     const focused = (a) => a.group != null && a.group === destination?.group && a.id === destination.id;
     const use = query(p, orbit ? zoom * 1.65 : 18, cut, wide, goal, destination, live, waypoint);
     const original = $('exOriginal').checked;
+    const bounds = canvas.getBoundingClientRect();
+    const controls = [];
+    for (const element of canvas.parentElement.children) {
+      if (element === canvas || element === labels || element.hidden) continue;
+      const r = element.getBoundingClientRect();
+      if (r.width && r.height)
+        controls.push([
+          r.left - bounds.left - 18,
+          r.right - bounds.left + 18,
+          r.top - bounds.top - 18,
+          r.bottom - bounds.top + 18,
+        ]);
+    }
+
+    const placed = [];
     for (const a of use) {
       const frame = !original && a.frame;
       const anchor = a.anchor;
@@ -696,24 +712,28 @@ export async function explore(tier, model, start, heights, back) {
               a.z,
             );
       if (!q) continue;
-      const [u, center] = q;
-      const v = frame
+      const [x, center] = q;
+      const y = frame
         ? Math.max(16, (world.project(frame.x, frame.top, frame.z)?.[1] ?? center) - 21)
         : center;
-      if (targets.some((t) => Math.hypot(t.u - u, t.v - v) < 31)) continue;
+      if (targets.some((t) => (t.x - x) ** 2 + (t.y - y) ** 2 < 31 ** 2)) continue;
       const highlighted = focused(a);
       if (a.group != null && !orbit && !highlighted && !world.clear(eye, frame || a)) continue;
       const shape =
         a.boxes && !wide && !frame && (highlighted || !orbit || world.clear(eye, a))
           ? outline(g, a, world.project, highlighted)
           : null;
-      targets.push({ u, v, a, shape });
-      if (frame) {
+      // Cull against the real projection; the label can move without changing
+      // occlusion, grouping, hit testing of the mesh or the marker limit.
+      const [u, v] = placeLabel(x, y, w, h, controls, placed, 18, 32);
+      placed.push([u, v]);
+      targets.push({ u, v, x, y, a, shape });
+      if (frame || x !== u || y !== v) {
         g.beginPath();
         g.strokeStyle = a.color;
         g.lineWidth = 1.4;
-        g.moveTo(u, v + 12);
-        g.lineTo(u, v + 21);
+        g.moveTo(u, v);
+        g.lineTo(x, frame ? y + 21 : y);
         g.stroke();
       }
 

@@ -2,6 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
+  drawPair,
+  placePair,
+  placeLabel,
   measureLink,
   pairView,
   markerSummary,
@@ -33,6 +36,7 @@ test('Both endpoints fit the relief viewport, including tall shafts and coincide
   const poi = data('places').poi,
     lights = data('lights'),
     interiors = data('interiors');
+  const ctx = new Proxy({}, { get: () => () => {} });
   let checked = 0;
   for (const [tier, scene] of data('interactions').entries()) {
     const rows = [
@@ -47,6 +51,7 @@ test('Both endpoints fit the relief viewport, including tall shafts and coincide
         second = byId.get(b);
       for (const [w, h] of [
         [320, 335],
+        [480, 169],
         [488, 142],
         [1280, 640],
       ]) {
@@ -54,9 +59,43 @@ test('Both endpoints fit the relief viewport, including tall shafts and coincide
           [-0.48, 0.87, 1.5],
           [0, Math.PI / 2, 1],
           [1.1, 0.2, 5],
+          [2.7, 0.7, 1.5],
         ]) {
           const { ox, oy, scale } = pairView(first, second, w, h, yaw, pitch, stretch);
           assert.ok(scale > 0 && scale <= 75);
+          const points = [first, second].map(([, u, v, h]) => ({ u, v, h }));
+          const project = (x, z, y) => [
+            w / 2 + scale * ((x - ox) * Math.cos(yaw) - (z - oy) * Math.sin(yaw)),
+            h / 2 +
+              scale *
+                (((x - ox) * Math.sin(yaw) + (z - oy) * Math.cos(yaw)) * Math.sin(pitch) -
+                  y * stretch * Math.cos(pitch)),
+          ];
+          const targets = [];
+          const controls = [
+            [-8, 245, 0, 76],
+            [w - (h < 250 ? 222 : 78), w, 0, h < 250 ? 76 : 240],
+            [0, 160, h - 52, h],
+          ];
+          const labels = placePair(
+            points.map((p) => project(p.u, p.v, p.h)),
+            w,
+            h,
+            controls,
+          );
+          drawPair(ctx, ...points, project, targets, labels);
+          for (const { x, y } of targets) {
+            assert.ok(x >= 22 && x <= w - 22 && y >= 22 && y <= h - 22);
+            assert.ok(
+              !controls.some(([l, r, t, d]) => x >= l - 8 && x <= r + 8 && y >= t - 8 && y <= d + 8),
+            );
+          }
+
+          const [A, B] = targets;
+          assert.ok(
+            Math.hypot(A.x - B.x, A.y - B.y) >= A.radius + B.radius,
+            'overlapping hit areas for ' + a + ' and ' + b,
+          );
           for (const [, x, z, y] of [first, second]) {
             const u = scale * ((x - ox) * Math.cos(yaw) - (z - oy) * Math.sin(yaw));
             const v =
@@ -100,4 +139,30 @@ test('taps near two badges prefer the nearest center and respect the hit radius'
   assert.equal(closestBadge(badges, 13, 1, 14), badges[1]);
   assert.equal(closestBadge(badges, 8, 1, 14), badges[0]);
   assert.equal(closestBadge(badges, 0, 15, 14), undefined);
+});
+
+test('camera labels avoid toolbars and viewport edges without moving reachable pins', () => {
+  const controls = [
+    [-18, 235, 0, 107],
+    [530, 640, 0, 115],
+    [0, 128, 252, 362],
+  ];
+  const labels = [];
+  for (const [x, y] of [
+    [300, 150],
+    [630, 18],
+    [0, 30],
+    [25, 43],
+    [135, 18],
+    [51, 320],
+    [631, 244],
+  ]) {
+    const [u, v] = placeLabel(x, y, 640, 362, controls, labels, 18, 32);
+    assert.ok(u >= 18 && u <= 622 && v >= 18 && v <= 344);
+    assert.ok(!controls.some(([l, r, t, b]) => u >= l && u <= r && v >= t && v <= b));
+    assert.ok(!labels.some(([a, b]) => Math.hypot(a - u, b - v) < 32));
+    labels.push([u, v]);
+  }
+
+  assert.deepEqual(labels[0], [300, 150]);
 });

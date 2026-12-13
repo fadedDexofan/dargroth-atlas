@@ -3,6 +3,7 @@
 //! The lowest index wins, preserving layer priority across cell boundaries.
 
 use std::cell::RefCell;
+mod surface;
 
 const NONE: usize = usize::MAX;
 const CELL: f64 = 32.;

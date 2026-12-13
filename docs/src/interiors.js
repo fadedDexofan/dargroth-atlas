@@ -7,9 +7,12 @@ const bytes =
   url.protocol === 'file:'
     ? await (await import('node:fs/promises')).readFile(url)
     : await (await fetch(url)).arrayBuffer();
-const {
-  instance: { exports: core },
-} = await WebAssembly.instantiate(bytes);
+const module = await WebAssembly.compile(bytes);
+
+// Relief uses its own memory so growing a marker buffer cannot invalidate
+// the terrain picker. Instances share the compiled code.
+export const createCore = () => new WebAssembly.Instance(module).exports;
+const core = createCore();
 const directions = Float64Array.from({ length: 64 }, (_, i) =>
   (i % 2 ? Math.sin : Math.cos)(Math.floor(i / 2) * 2.4),
 );

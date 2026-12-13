@@ -62,20 +62,78 @@ export function connection(ctx, a, b) {
   ctx.restore();
 }
 
-// Keep the actual attachment points even when two objects share a projection.
-export function drawPair(ctx, a, b, project, targets) {
+// Rectangles already include the radius of the tap target. Seek the nearest
+// free edge, also considering intersections with other labels and controls.
+export function placeLabel(x, y, w, h, rects, labels, margin, gap) {
+  const free = (a, b) =>
+    a >= margin &&
+    b >= margin &&
+    a <= w - margin &&
+    b <= h - margin &&
+    !rects.some(([l, r, t, d]) => a >= l && a <= r && b >= t && b <= d) &&
+    !labels.some(([u, v]) => (a - u) ** 2 + (b - v) ** 2 < gap * gap);
+  if (free(x, y)) return [x, y];
+
+  const xs = [x, margin, w - margin],
+    ys = [y, margin, h - margin];
+  for (const [l, r, t, d] of rects) {
+    xs.push(l - 1, r + 1);
+    ys.push(t - 1, d + 1);
+  }
+
+  for (const [u, v] of labels) {
+    xs.push(u - gap, u + gap);
+    ys.push(v - gap, v + gap);
+  }
+
+  let best = Infinity,
+    label = [x, y];
+  for (const a of xs)
+    for (const b of ys) {
+      const d = (a - x) ** 2 + (b - y) ** 2;
+      if (d < best && free(a, b)) {
+        best = d;
+        label = [a, b];
+      }
+    }
+
+  return label;
+}
+
+// Preserve left/right order even when A is to the right of B.
+export function placePair(ends, w, h, controls) {
+  const [[ax, ay], [bx, by]] = ends;
+  const spread = Math.hypot(ax - bx, ay - by) < 48 ? (ax <= bx ? 26 : -26) : 0;
+  // The relief toolbar rectangles already include 14 px for normal markers.
+  const rects = controls.map(([l, r, t, d]) => [l - 8, r + 8, t - 8, d + 8]);
+  const labels = [];
+  for (const [i, [u, v]] of ends.entries()) {
+    const x = u + (i ? spread : -spread);
+    // Offscreen endpoints must stay offscreen when the user pans.
+    labels.push(
+      u < 0 || v < 0 || u > w || v > h ? [u, v] : placeLabel(x, v, w, h, rects, labels, 22, 48),
+    );
+  }
+
+  return labels;
+}
+
+// Lines always terminate at the original world coordinates. Only the
+// labels and their tap targets move to avoid each other and the toolbar.
+export function drawPair(ctx, a, b, project, targets, labels) {
   const ends = [a, b].map((p) => project(p.u, p.v, p.h));
   connection(ctx, ...ends);
-  const close = Math.hypot(ends[0][0] - ends[1][0], ends[0][1] - ends[1][1]) < 48;
+  for (const [i, [x, y]] of labels.entries()) {
+    if (x !== ends[i][0] || y !== ends[i][1]) connection(ctx, ends[i], [x, y]);
+  }
+
   ctx.save();
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.font = 'bold 15px system-ui';
   for (const [i, point] of [a, b].entries()) {
-    const [u, y] = ends[i],
-      x = u + (close ? (i ? 26 : -26) : 0);
+    const [x, y] = labels[i];
     const color = i ? '#7ce7cf' : '#ffd488';
-    if (close) connection(ctx, [u, y], [x, y]);
     ctx.beginPath();
     ctx.arc(x, y, 17, 0, Math.PI * 2);
     ctx.lineWidth = 3;

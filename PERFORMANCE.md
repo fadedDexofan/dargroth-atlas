@@ -112,3 +112,71 @@ Run `python3 bench/relief.py --docs path/to/docs --output bench-results/relief` 
 During a drag or a sustained series of inputs, the terrain raster uses up to 360,000 pixels. The overlay, selection and labels keep their normal resolution. Fine stone joints return when input stops for 180 ms. Single wheel steps use the final density immediately. The depth buffer used for picking follows the displayed terrain. Run `python3 tests/motion.py --software` for the isolated zoom check.
 
 In the 0.19.0 web test, the median frame interval over 192 inputs went from 143.2 ms to 35.7 ms compared with 8fbca47. Median CPU paint went from 130.7 ms to 17.2 ms. Target counts matched for every input and all four settled captures matched pixel for pixel. Linux Chromium 156 used a shared CPU. Slow frames remained, including the transition into a gesture. These results do not establish refresh rates on a hardware GPU.
+
+### Relief and marker placement in 0.19.2
+
+Run the same probes from the new checkout against both sites. The parity probe uses one
+set of scene data for both rasterizers. It compares every RGBA byte and the results of
+100 picks in each of 400 views. The views vary position, zoom, pitch, yaw, vertical
+scale, cut height, furniture, walls and motion detail. All comparisons passed against
+0.19.1. This checks the terrain layer before text, icons and controls are drawn.
+
+```sh
+git worktree add --detach ../atlas-0191 12386da
+node bench/relief-parity.mjs ../atlas-0191
+python3 bench/relief.py --matrix --docs ../atlas-0191/docs --output bench-results/old
+python3 bench/relief.py --matrix --docs docs --output bench-results/new
+```
+
+The matrix enables the static layers and distributes notes among catalog points.
+Each tier and note count gets one warm-up and five measured runs. Each run resets
+the camera at the route goal, then sends eight turns, eight pans and eight wheel
+events. The JSON files store paint duration, selectable target count and interval
+in that order. The filenames use zero-based tier indices. Check the 12 settled
+images and every target count before comparing speed.
+
+Linux Chromium 156 at 1280 × 800 on a shared CPU produced the following results.
+Each row pools 480 inputs across four tiers. Times are median / nearest-rank p95 in
+milliseconds. The interval includes scheduling and presentation work outside the
+paint callback. These are browser timings, independent of the Unity sampler.
+
+| Notes | Paint 0.19.1 | Paint 0.19.2 | Interval 0.19.1 | Interval 0.19.2 |
+| ---: | ---: | ---: | ---: | ---: |
+| 0 | 16.9 / 26.3 | 12.0 / 19.0 | 32.8 / 48.3 | 27.6 / 41.3 |
+| 100 | 23.1 / 40.9 | 12.8 / 34.2 | 40.0 / 71.2 | 29.1 / 77.9 |
+| 500 | 47.3 / 95.9 | 12.2 / 20.7 | 66.8 / 131.8 | 28.1 / 43.5 |
+
+All 1,440 target counts and all settled PNG files matched. The 100-note interval
+regressed at p95 in this run. The 8 ms paint and 16.7 ms interval targets at
+p95 remain open. The ordinary 192-input workload above went from 17.6 / 32.1 to
+12.0 / 17.3 ms for paint and from 34.2 / 71.9 to 28.3 / 46.8 ms for intervals.
+
+A second full run without concurrent 3D tests again matched all target counts
+and settled images. It confirmed faster median paint in all three cases, but
+showed slower p95 paint and intervals with zero and 100 notes. The improvement
+on large note collections is the most consistent result. The cause of the
+remaining stalls is unresolved.
+
+| Notes | Paint 0.19.1 | Paint 0.19.2 | Interval 0.19.1 | Interval 0.19.2 |
+| ---: | ---: | ---: | ---: | ---: |
+| 0 | 16.6 / 25.1 | 14.8 / 31.3 | 32.2 / 45.5 | 33.7 / 82.7 |
+| 100 | 22.5 / 33.0 | 14.0 / 36.9 | 39.3 / 57.9 | 32.0 / 86.1 |
+| 500 | 48.2 / 76.7 | 15.0 / 37.0 | 67.0 / 106.0 | 33.9 / 78.5 |
+
+For Live, the loopback servers in the two Release DLLs received simulated hero
+updates. The 192-input workload matched on all target counts and all four settled
+captures. Paint changed from 15.8 / 26.9 to 11.4 / 19.5 ms and interval from
+31.6 / 59.8 to 28.3 / 41.3 ms. A stationary hero produced no extra relief
+paints during a 2.2 s observation. Moving the hero and disconnecting each triggered
+one refresh. The hidden 2D map stayed idle until the relief dialog closed.
+This excludes Unity and MelonLoader.
+
+A separate Chromium pass at 640 × 480 sampled 100 camera inputs per mode and tier.
+In 3D, the probe recorded the canvas text positions of 2,480 pins across 400
+frames in each version. It flagged a centre within 12 CSS pixels of the viewport
+edge as clipped and tested the remaining centres with `elementFromPoint`.
+Clipping fell from 78 to 0 and controls covering the centre from 142 to 0.
+These are counts of appearances. They cannot establish reachability in every
+possible camera position. The pair test in `tests/compare.test.mjs` checks all
+918 catalog links across four canvas sizes and four projections. The browser test
+in `tests/compare_view.py` checks the actual toolbar and marker selections.

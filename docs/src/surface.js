@@ -1,3 +1,5 @@
+import { createCore } from './interiors.js';
+
 // Orthographic depth buffer. The same depth serves rendering and picking,
 // including on WebViews without WebGL. Coordinates in metres: right, down, Y.
 export function terrain(data, mask, survey, props = []) {
@@ -170,38 +172,39 @@ function shade(rgb, f) {
 // Each picker is valid until the next draw of this model.
 const buffers = new WeakMap();
 
-function frameBuffers(ctx, model, w, h, slot) {
-  let pool = buffers.get(model);
-  if (!pool) {
-    pool = { screen: new Float32Array(model.xyz.length) };
-    buffers.set(model, pool);
-  }
-
-  let frame = pool[slot];
-  if (!frame || frame.width !== w || frame.height !== h) {
-    const pixels = ctx.createImageData(w, h);
-    frame = {
-      width: w,
-      height: h,
-      pixels,
-      color: new Uint32Array(pixels.data.buffer),
-      depth: new Float32Array(w * h),
-      screen: pool.screen,
-    };
-    pool[slot] = frame;
-  } else frame.color.fill(0);
-  frame.depth.fill(-Infinity);
-
-  return frame;
-}
-
 export function raster(ctx, model, view, cut, walls, furniture = true) {
   const { xyz, faces, wallStart, propStart } = model;
   const { width: w, height: h } = ctx.canvas;
   const { X, Y, cos, sin, tilt, rise, stretch, scale, ox, oy } = view;
   const detailScale = view.detailScale ?? scale;
-  const preview = detailScale !== scale;
-  const { pixels, color, depth, screen } = frameBuffers(ctx, model, w, h, preview ? 'moving' : 'full');
+  let pool = buffers.get(model);
+  if (!pool) {
+    pool = { core: createCore(), screen: new Float32Array(xyz.length) };
+    buffers.set(model, pool);
+  }
+
+  const { core, screen } = pool;
+  const rampPtr = core.begin_frame(
+    w,
+    h,
+    cut,
+    scale,
+    detailScale,
+    stretch,
+    tilt,
+    rise,
+    cos,
+    sin,
+    X,
+    Y,
+    ox,
+    oy,
+  );
+  if (pool.rampPtr !== rampPtr) {
+    new Uint32Array(core.memory.buffer, rampPtr, ramp.length).set(ramp);
+    pool.rampPtr = rampPtr;
+  }
+
   for (let i = 0; i < xyz.length; i += 3) {
     const u = xyz[i] - ox,
       v = xyz[i + 1] - oy,
@@ -259,90 +262,38 @@ export function raster(ctx, model, view, cut, walls, furniture = true) {
     const solid = side ? shade(materials[kind], light) : materials[kind];
     const slant =
       kind === 0 ? Math.max(0.72, 1 - 0.24 * Math.abs(ux * (hb - ha) + vx * (hc - ha)) * scale) : 1;
-    // A long diagonal wall can cover only a handful of pixels in a row.
-    // Intersect its three barycentric half-planes before stepping the span.
-    const span = right - left;
-    const sum = ux + vx;
-    // Sub-pixel mortar flickers during movement. Keep the slope lighting,
-    // then restore the fine stone pattern on the full-density pass.
-    const joints = !preview && detailScale > 7 && (kind === 0 || kind === 4 || kind === 3);
-    for (let y = top; y <= bottom; y++) {
-      let u = ux * (left - ax) + uy * (y - ay),
-        v = vx * (left - ax) + vy * (y - ay);
-      let first = 0,
-        last = span;
-      if (span > 24) {
-        if (ux > 0) first = Math.max(first, (-1e-6 - u) / ux);
-        else if (ux < 0) last = Math.min(last, (-1e-6 - u) / ux);
-        if (vx > 0) first = Math.max(first, (-1e-6 - v) / vx);
-        else if (vx < 0) last = Math.min(last, (-1e-6 - v) / vx);
-        if (sum > 0) last = Math.min(last, (1.000001 - u - v) / sum);
-        else if (sum < 0) first = Math.max(first, (1.000001 - u - v) / sum);
-        first = Math.floor(first);
-        last = Math.ceil(last);
-        if (first > last) continue;
-        u += ux * first;
-        v += vx * first;
-      }
-
-      for (let x = left + first; x <= left + last; x++, u += ux, v += vx) {
-        if (u < -1e-6 || v < -1e-6 || u + v > 1.000001) continue;
-        const height = ha + u * (hb - ha) + v * (hc - ha);
-        if (height > cut) continue;
-        const j = y * w + x,
-          z = za + u * zb + v * zc;
-        if (z < depth[j]) continue;
-        depth[j] = z;
-        let pixel = kind ? solid : ramp[Math.min(4000, Math.max(0, Math.round(2000 + height * 100)))];
-        // Map-space stone joints stay aligned when the view rotates or pans.
-        if (joints) {
-          const U = (x - X) / scale,
-            V = ((y - Y) / scale) * tilt + z * rise;
-          const sx = ox + U * cos + V * sin,
-            sy = oy - U * sin + V * cos;
-          const block = kind === 3 ? 1 : 2;
-          const tx = sx / block,
-            ty = sy / block;
-          const edge =
-            Math.min(Math.abs(tx - Math.round(tx)), Math.abs(ty - Math.round(ty))) *
-            block *
-            detailScale;
-          const noise = (Math.imul(Math.floor(tx), 3457) ^ Math.imul(Math.floor(ty), 7717)) & 7;
-          pixel = shade(pixel, slant * (edge < 0.65 ? 0.85 : 1 - 0.005 * noise));
-        }
-
-        color[j] = preview && slant !== 1 ? shade(pixel, slant) : pixel;
-      }
-    }
+    core.triangle(
+      left,
+      right,
+      top,
+      bottom,
+      ax,
+      ay,
+      ux,
+      uy,
+      vx,
+      vy,
+      za,
+      zb,
+      zc,
+      ha,
+      hb,
+      hc,
+      kind,
+      solid,
+      slant,
+    );
   }
 
-  // Compare reconstructed heights, not screen depth. This keeps a flat floor
-  // smooth across triangle seams and adds contact shadows next to higher objects.
-  if (detailScale > 3) {
-    const radius = Math.min(28, Math.max(2, Math.round(scale * 0.72)));
-    const taps = [1, Math.ceil(radius * 0.35), radius].map((r) => ({
-      r,
-      delta: stretch * 0.1 + (r / scale) * 0.34,
-      elevation: (r / scale) * rise,
-    }));
-    for (let y = 0; y < h; y++)
-      for (let x = 0; x < w; x++) {
-        const i = y * w + x,
-          d = depth[i];
-        if (!Number.isFinite(d)) continue;
-        let shadeFactor = 1;
-        for (let j = 0; j < taps.length; j++) {
-          const { r, delta, elevation } = taps[j];
-          if (x >= r && (depth[i - r] - d) * tilt > delta) shadeFactor -= 0.075;
-          if (y >= r && (depth[i - r * w] - d) * tilt + elevation > delta) shadeFactor -= 0.09;
-        }
-
-        if (x && y && (depth[i - w] === -Infinity || depth[i - 1] === -Infinity)) shadeFactor *= 0.8;
-        if (shadeFactor < 1) color[i] = shade(color[i], shadeFactor);
-      }
+  const pixels = new Uint8ClampedArray(core.memory.buffer, core.finish_frame(), w * h * 4);
+  const depth = new Float32Array(core.memory.buffer, core.depth_buffer(), w * h);
+  // ImageData can directly wrap the WASM colour buffer in a browser.
+  if (typeof ImageData !== 'undefined') ctx.putImageData(new ImageData(pixels, w, h), 0, 0);
+  else {
+    const image = ctx.createImageData(w, h);
+    image.data.set(pixels);
+    ctx.putImageData(image, 0, 0);
   }
-
-  ctx.putImageData(pixels, 0, 0);
 
   return (x, y) => {
     if (x < 0 || y < 0 || x >= w || y >= h) return null;

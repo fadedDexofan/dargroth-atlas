@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -154,4 +155,73 @@ test('diagonal scanlines keep both windings, clipped edges and picking at previe
       }
     }
   }
+});
+
+test('rendering floors, walls, furniture and shadows keeps reference pixels and isolates tier memory', () => {
+  // These RGBA digests come from the 0.19.1 CPU renderer on this synthetic scene.
+  const ctx = {
+    canvas: { width: 96, height: 80 },
+    createImageData: (w, h) => ({ data: new Uint8ClampedArray(w * h * 4) }),
+    putImageData(p) {
+      this.data = p.data;
+    },
+  };
+  const floor = (h) =>
+    terrain(
+      [[h, 1, -400, -400, 400, -400, 400, 400, -400, 400]],
+      [0],
+      {
+        slopes: {},
+        clip: {},
+        tiles: [],
+        deck: [],
+        walls: [[-67, -40, 140, -40, 140, 48, -67, 48]],
+        caps: [0, 1, 2, 0, 2, 3],
+        stairs: [],
+      },
+      [['bed', 170, -175, 0, 180, 130, 50, 0]],
+    );
+  const a = floor(0),
+    b = floor(-150);
+  const view = {
+    X: 48,
+    Y: 40,
+    cos: 0.8,
+    sin: 0.6,
+    tilt: 0.8,
+    rise: 0.6,
+    stretch: 1.5,
+    ox: 0,
+    oy: 0,
+    scale: 12,
+  };
+
+  const render = (model, scale, cut, walls, reference) => {
+    const pick = raster(ctx, model, { ...view, scale, detailScale: 12 }, cut, walls);
+    assert.equal(createHash('sha256').update(ctx.data).digest('hex'), reference);
+
+    return pick;
+  };
+
+  const full = '5038b504d62a6ab2108319958682fcafc8366f93dbd6e3b8c2cd01ddbb120981';
+  render(a, 12, 10, true, full);
+  const pick = render(
+    a,
+    6,
+    10,
+    true,
+    '70ad648376fc1c1e5348971aa3be15a08a5b148a43f7055c376f82a6a73dde27',
+  );
+  const atCenter = pick(48, 40);
+  const lower = render(
+    b,
+    12,
+    10,
+    false,
+    'e0f440494068d1461a84a776d9a9102b3026fd862de4dcac6d5e74190b463d51',
+  );
+  assert.equal(lower(48, 40)[2], -1.5);
+  assert.deepEqual(pick(48, 40), atCenter);
+  render(a, 12, 0.6, true, 'f8e44e9b6212a1798606e322611b2a371c33e6bf29a9837d52ed5e227b8f6c24');
+  render(a, 12, 10, true, full);
 });

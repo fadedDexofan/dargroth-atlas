@@ -459,3 +459,15 @@
     left: 6px;
   }
 }
+
+/* Short split-screen windows cannot fit both toolbars in one row. */
+@media (max-height: 480px) and (max-width: 479px) {
+  .sceneRail {
+    display: grid;
+    grid-template-columns: repeat(2, var(--rail));
+    top: 6px;
+  }
+  .scenePreset {
+    top: 6px;
+  }
+}
