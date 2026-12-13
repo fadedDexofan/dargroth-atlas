@@ -1,0 +1,23 @@
+name: Diagnose WebKit navigation
+on:
+  push:
+    branches: [atlas-0.17.0-measurements]
+permissions:
+  contents: read
+jobs:
+  language:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: [standard, direct, stop, nosw]
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install playwright==1.62.0 && python -m playwright install --with-deps webkit
+      - run: python -u tests/diagnostic.py ${{ matrix.mode }}
