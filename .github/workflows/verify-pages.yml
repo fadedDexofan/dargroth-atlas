@@ -1,0 +1,116 @@
+name: Check published Pages files and default 3D rendering
+on:
+  push:
+    branches: [atlas-0.17.0-measurements]
+permissions:
+  contents: read
+jobs:
+  website:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Compare the deployed files with the 0.17.0 tree
+        run: |
+          python -u - <<'PY'
+          import concurrent.futures, hashlib, pathlib, time, urllib.request
+          base = 'https://fadeddexofan.github.io/dargroth-atlas/'
+          root = pathlib.Path('docs')
+          files = {p.relative_to(root).as_posix():p for p in root.rglob('*') if p.is_file() and p.name != '.nojekyll'}
+          files.update({url:root/'index.html' for url in ['', '?lang=en', '?lang=ru']})
+          def check(path):
+              try:
+                  with urllib.request.urlopen(base+path,timeout=20) as f:
+                      b=f.read()
+                  if b==files[path].read_bytes():
+                      print('Match',path or '/',len(b),hashlib.sha256(b).hexdigest())
+                      return None
+                  print('Different bytes',path,len(b))
+              except Exception as exc:
+                  print(path,exc)
+              return path
+          pending=list(files)
+          for step in range(7):
+              with concurrent.futures.ThreadPoolExecutor(5) as pool:
+                  pending=[k for k in pool.map(check,pending) if k is not None]
+              if not pending:break
+              print('Retrying',len(pending))
+              time.sleep(18)
+          assert not pending,pending
+          print('Verified',len(files),'URLs including all three language routes')
+          PY
+  reports:
+    runs-on: ubuntu-24.04
+    permissions:
+      actions: read
+    steps:
+      - uses: actions/download-artifact@v5
+        with:
+          github-token: ${{ github.token }}
+          run-id: 49095698372
+          path: raw/49095698372
+      - uses: actions/download-artifact@v5
+        with:
+          github-token: ${{ github.token }}
+          run-id: 49096607807
+          path: raw/49096607807
+      - uses: actions/download-artifact@v5
+        with:
+          github-token: ${{ github.token }}
+          run-id: 49097207641
+          path: raw/49097207641
+      - name: Summarize the previous runs
+        run: |
+          python - <<'PY'
+          import pathlib, json
+          paths=list(pathlib.Path('raw').rglob('*.json'))
+          assert len(paths)>=60,len(paths)
+          for p in sorted(paths):
+              d=json.loads(p.read_text())
+              print('Report',json.dumps(dict(file=str(p),longCount=len(d['longTasks']),longMs=round(sum(t[1] for t in d['longTasks']),1),**{k:d.get(k) for k in ['cold','warm','initialHeap','heap','submitted','skipped','renderer','browser']})))
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: atlas-0.17-raw-measurements
+          path: raw
+          retention-days: 90
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        tier: [1, 2, 3, 4]
+        layers: [standard, extra]
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install playwright==1.62.0 && python -m playwright install --with-deps chromium
+      - name: Check 3D with standard Chromium settings
+        env:
+          TIER: ${{ matrix.tier }}
+          LAYERS: ${{ matrix.layers }}
+        run: |
+          set -eu
+          flags=()
+          if [ "$LAYERS" = extra ]; then flags+=(--extra-layers); fi
+          for rev in a829fa17d71f6c754f72e8ced67d8a47f4637957 45646cf1bd3eb48ce8cf0e4d84d30432bd46eab5 ae44f8ce191bb7cde73d743290b8b9596898a26a; do
+            if [[ $rev == ae44* && $LAYERS == extra ]]; then continue; fi
+            mkdir -p "$rev"
+            git archive "$rev" docs | tar -x -C "$rev"
+            python bench/run.py 3d --root "$rev" --tiers "$TIER" --runs 5 --frames 120 "${flags[@]}" --output "default/$rev"
+            python -c "import glob,json,sys;d=json.load(open(glob.glob('default/'+sys.argv[1]+'/*.json')[0])); print('Stats',json.dumps(dict(sha=sys.argv[1],longCount=len(d['longTasks']),**{k:d.get(k) for k in ['cold','warm','initialHeap','heap','submitted','skipped','renderer','browser']})))" "$rev"
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: 3d-${{ matrix.tier }}-${{ matrix.layers }}
+          path: default
+          retention-days: 90
