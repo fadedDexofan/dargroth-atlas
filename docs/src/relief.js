@@ -21,21 +21,12 @@ function initRelief() {
   const pointers = new Map();
   let layer, model, ox, oy, scale, yaw, pitch, ratio, pick, targets, selection, routeY, start;
   let raf = 0,
+    renderedWidth = 0,
+    renderedHeight = 0,
     viewKey = '',
-    move = false,
-    settle,
-    interacting = false;
+    move = false;
 
-  function schedule(active = false) {
-    if (active === true) {
-      interacting = true;
-      clearTimeout(settle);
-      settle = setTimeout(() => {
-        interacting = false;
-        schedule();
-      }, 130);
-    }
-
+  function schedule() {
     if (!raf)
       raf = requestAnimationFrame(() => {
         raf = 0;
@@ -47,6 +38,8 @@ function initRelief() {
     const w = canvas.clientWidth,
       h = canvas.clientHeight;
     if (!w || !h) return;
+    renderedWidth = w;
+    renderedHeight = h;
     const cut = +$('cut').value,
       stretch = +$('stretch').value;
     $('cutOut').value = cut;
@@ -55,11 +48,7 @@ function initRelief() {
       sin = Math.sin(yaw),
       tilt = Math.sin(pitch),
       rise = Math.cos(pitch);
-    ratio = Math.min(
-      interacting ? 1 : Math.max(1.5, devicePixelRatio),
-      2,
-      Math.sqrt((interacting ? 620000 : 2400000) / (w * h)),
-    );
+    ratio = Math.min(Math.max(1.5, devicePixelRatio), 2, Math.sqrt(2400000 / (w * h)));
     const W = Math.round(w * ratio),
       H = Math.round(h * ratio);
     const decor = $('decor3').checked && !atlasState.veil && scale >= 3;
@@ -464,7 +453,7 @@ function initRelief() {
       k = next / scale;
     scale = next;
     pan((1 - k) * (x - canvas.clientWidth / 2), (1 - k) * (y - canvas.clientHeight / 2));
-    schedule(true);
+    schedule();
   }
 
   $('plus3').onclick = () => magnify(1.5);
@@ -501,7 +490,7 @@ function initRelief() {
     }
 
     pointers.set(e.pointerId, [e.offsetX, e.offsetY]);
-    schedule(true);
+    schedule();
   };
 
   canvas.oncontextmenu = (e) => e.preventDefault();
@@ -534,7 +523,7 @@ function initRelief() {
     if (Object.hasOwn(keys, e.key)) {
       e.preventDefault();
       pan(...keys[e.key]);
-      schedule(true);
+      schedule();
     }
 
     if (e.key === '+' || e.key === '=') magnify(1.5);
@@ -546,18 +535,20 @@ function initRelief() {
     $('walls3').onchange =
     $('points3').onchange =
     $('decor3').onchange =
-      () => schedule(true);
+      () => schedule();
   $('loot3').onchange = () => {
     if (!$('loot3').checked && stack.some((p) => lootGroups.includes(p.group))) select();
-    schedule(true);
+    schedule();
   };
 
   $('cut').oninput = () => {
     select();
-    schedule(true);
+    schedule();
   };
 
-  new ResizeObserver(() => schedule()).observe(canvas);
+  new ResizeObserver(() => {
+    if (renderedWidth !== canvas.clientWidth || renderedHeight !== canvas.clientHeight) schedule();
+  }).observe(canvas);
   setInterval(() => {
     if (d.open && atlasState.live) {
       if (layer !== atlasState.tier) d.close();

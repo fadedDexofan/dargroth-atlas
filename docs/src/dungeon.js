@@ -640,7 +640,9 @@ export function dungeon(canvas, tier, terrain, invalidate, status, ground, conta
     const w = canvas.clientWidth,
       h = canvas.clientHeight;
     if (!w || !h) return;
-    const ratio = Math.min(devicePixelRatio, 1.7, Math.sqrt((active ? 650000 : 1500000) / (w * h)));
+    // The contact shadow kernel samples depth in pixels. Resizing on input
+    // changes its footprint on the floor and darkens the entire moving view.
+    const ratio = Math.min(devicePixelRatio, 1.7, Math.sqrt(1500000 / (w * h)));
     const W = Math.floor(w * ratio),
       H = Math.floor(h * ratio);
     if (canvas.width !== W || canvas.height !== H) {

@@ -107,8 +107,7 @@ export async function explore(tier, model, start, heights, back) {
   const keys = new Set(),
     touches = new Map();
   let pending = 0,
-    settle = 0,
-    active = false,
+    movingUntil = 0,
     clock = 0,
     world,
     selected,
@@ -237,15 +236,8 @@ export async function explore(tier, model, start, heights, back) {
 
   function schedule(moving = false) {
     if (!d.open || ctrl.signal.aborted) return;
-    if (moving) {
-      active = true;
-      clearTimeout(settle);
-      settle = setTimeout(() => {
-        active = false;
-        schedule();
-      }, 170);
-    }
-
+    // Movement affects the upload budget only. No deferred redraw on release.
+    if (moving) movingUntil = performance.now() + 170;
     if (!pending) pending = requestAnimationFrame(frame);
   }
 
@@ -528,7 +520,7 @@ export async function explore(tier, model, start, heights, back) {
       cut,
       $('exLamp').getAttribute('aria-pressed') === 'true',
       orbit,
-      active,
+      now < movingUntil,
       wide,
       aerial,
     );
@@ -917,7 +909,6 @@ export async function explore(tier, model, start, heights, back) {
     ctrl.abort();
     cancelAnimationFrame(pending);
     clearInterval(watch);
-    clearTimeout(settle);
     observer.disconnect();
     world?.dispose();
     canvas.width = labels.width = 1;

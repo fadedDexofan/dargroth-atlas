@@ -38,7 +38,7 @@ const atlasState = {
 };
 const $ = (id) => document.getElementById(id),
   c = $('map'),
-  g = c.getContext('2d');
+  g = c.getContext('2d', { alpha: false });
 const fingers = new Map(),
   dist = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1]);
 const originalRoutes = routes.map((a) => a.slice()),

@@ -13,6 +13,7 @@ python3 bench/run.py 3d --headed --root ../atlas-before --output bench-results/b
 python3 bench/run.py 3d --headed --output bench-results/after
 python3 tests/lamp.py --root ../atlas-before
 python3 tests/lamp.py
+python3 tests/motion.py
 ```
 
 Use the same copy of the probes in both runs. The browser workload defaults to 1920 × 1080, four tiers, one discarded warm-up and five runs of 120 animation ticks. The reports include individual observations and nearest-rank p50, p95 and p99 in milliseconds. Run with no other heavy jobs. The target is a 16.7 ms interval or less at p95 on a 60 Hz desktop. Record failed targets by tier.
@@ -22,6 +23,34 @@ Use the same copy of the probes in both runs. The browser workload defaults to 1
 - **Lamp** reads WebGL pixels at X 109.365, Z 243.603, Y 9.328 after four abrupt turns. It compares a moving frame with a settled frame at the same pose and checks that disabling the lamp changes the image. It also checks rapid cut changes and times ten visibility rays. This bypasses input scheduling. It cannot establish motion-to-photon latency.
 - **Extra layers** can be tested with `--extra-layers` on the new build. Use `python3 bench/run.py 2d --live --tiers 1 --headed` for a hero on tier I. Live uses the DLL's own site on loopback, turns both loot filters on, and disables screenshots and traces. It cannot wrap the embedded functions for stage timings. Keep results private. See [Unity timing](companion/TIMING.md) for measuring the mod itself.
 - Use `--trace` for a separate diagnostic run. To check a local edition, pass the extracted directory containing docs to `--root`. Browser probes block service workers to avoid stale code. The smoke suite checks actual offline reloads separately.
+
+## Desktop zoom and camera motion in 0.16.1
+
+Run `python3 bench/run.py 2d --software --frames 20` as above, using commit
+`262bc97` for the first checkout. Each tier has 100 measured animation ticks
+in Chromium 158 at 1920 × 1080. Intervals include the browser's compositing
+work. A lower number is better.
+
+| Tier | Median interval (ms), before → after | p95 interval (ms), before → after | Max visible groups, before → after |
+| --- | --- | --- | --- |
+| 1 | 82.7 → 30.4 | 222.6 → 73.6 | 258 → 261 |
+| 2 | 114.1 → 24.5 | 243.6 → 45.1 | 267 → 268 |
+| 3 | 37.6 → 23.6 | 238.4 → 43.5 | 301 → 301 |
+| 4 | 90.8 → 18.9 | 250.3 → 41.0 | 122 → 122 |
+
+The browser window and camera path stayed fixed. The shorter toolbar exposes
+a little more map, which changes the group counts. All four tiers missed the
+16.7 ms target in software. Desktop GPU performance remains unmeasured.
+
+The worker paints a reusable overview, then a padded detail image once the view
+has held still for 110 ms. During a large zoom the floor may briefly look softer.
+Marker placement, labels and hit testing follow the current transform every frame.
+PNG export renders directly. The browser also renders directly if worker setup fails.
+The main-thread paint timer excludes worker time. Compare frame intervals across versions.
+
+The desktop motion test uses a 1440 × 960 viewport. It checks the actual drawing
+buffers at the same pose with and without motion, including a wheel event on the
+isometric map. The smaller lamp probe alone missed the resolution switch.
 
 ## Measurements for 0.16.0
 

@@ -166,14 +166,34 @@ function shade(rgb, f) {
   );
 }
 
+// Scratch space follows the open tier. Closing the view releases its model.
+// Each picker is valid until the next draw of this model.
+const buffers = new WeakMap();
+
+function frameBuffers(ctx, model, w, h) {
+  let frame = buffers.get(model);
+  if (!frame || frame.width !== w || frame.height !== h) {
+    const pixels = ctx.createImageData(w, h);
+    frame = {
+      width: w,
+      height: h,
+      pixels,
+      color: new Uint32Array(pixels.data.buffer),
+      depth: new Float32Array(w * h),
+      screen: new Float32Array(model.xyz.length),
+    };
+    buffers.set(model, frame);
+  } else frame.color.fill(0);
+  frame.depth.fill(-Infinity);
+
+  return frame;
+}
+
 export function raster(ctx, model, view, cut, walls, furniture = true) {
   const { xyz, faces, wallStart, propStart } = model;
   const { width: w, height: h } = ctx.canvas;
   const { X, Y, cos, sin, tilt, rise, stretch, scale, ox, oy } = view;
-  const pixels = ctx.createImageData(w, h),
-    color = new Uint32Array(pixels.data.buffer);
-  const depth = new Float32Array(w * h).fill(-Infinity);
-  const screen = new Float32Array(xyz.length);
+  const { pixels, color, depth, screen } = frameBuffers(ctx, model, w, h);
   for (let i = 0; i < xyz.length; i += 3) {
     const u = xyz[i] - ox,
       v = xyz[i + 1] - oy,
@@ -260,17 +280,21 @@ export function raster(ctx, model, view, cut, walls, furniture = true) {
   // smooth across triangle seams and adds contact shadows next to higher objects.
   if (scale > 3) {
     const radius = Math.min(28, Math.max(2, Math.round(scale * 0.72)));
-    const taps = [1, Math.ceil(radius * 0.35), radius];
+    const taps = [1, Math.ceil(radius * 0.35), radius].map((r) => ({
+      r,
+      delta: stretch * 0.1 + (r / scale) * 0.34,
+      elevation: (r / scale) * rise,
+    }));
     for (let y = 0; y < h; y++)
       for (let x = 0; x < w; x++) {
         const i = y * w + x,
           d = depth[i];
         if (!Number.isFinite(d)) continue;
         let shadeFactor = 1;
-        for (const r of taps) {
-          const delta = stretch * 0.1 + (r / scale) * 0.34;
+        for (let j = 0; j < taps.length; j++) {
+          const { r, delta, elevation } = taps[j];
           if (x >= r && (depth[i - r] - d) * tilt > delta) shadeFactor -= 0.075;
-          if (y >= r && (depth[i - r * w] - d) * tilt + (r / scale) * rise > delta) shadeFactor -= 0.09;
+          if (y >= r && (depth[i - r * w] - d) * tilt + elevation > delta) shadeFactor -= 0.09;
         }
 
         if (x && y && (depth[i - w] === -Infinity || depth[i - 1] === -Infinity)) shadeFactor *= 0.8;

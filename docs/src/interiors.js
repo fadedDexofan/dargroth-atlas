@@ -1,70 +1,3 @@
-// Each box is a local collider footprint in centimetres. Decorative details
-// illustrate its category, not the texture or contents of the game asset.
-const woods = new Set(['chest', 'box', 'safe', 'jewel', 'cabinet']);
-
-export function paintInteriors(g, rows, zoom, filter, contains) {
-  if (zoom < 3) return;
-  for (const [kind, x, z, y, w, d, , angle] of rows) {
-    const band = y < -160 ? 2 : y > 160 ? 3 : 1;
-    if ((filter && filter !== band) || !contains(x / 100, z / 100, Math.max(w, d) * 0.01)) continue;
-    g.save();
-    g.translate(x / 100, z / 100);
-    g.rotate((Math.PI * angle) / 180);
-    g.scale(0.01, 0.01);
-    const a = -w / 2,
-      b = -d / 2;
-    g.lineWidth = Math.max(2, 78 / zoom);
-    g.fillStyle = '#160f0a59';
-    g.fillRect(a + 9, b + 10, w, d);
-    const bed = kind === 'bed',
-      stone = kind === 'statue',
-      chest = woods.has(kind);
-    g.fillStyle = bed
-      ? '#6d8982'
-      : stone
-        ? '#787e77'
-        : chest
-          ? '#b9662b'
-          : kind === 'shelf'
-            ? '#79513a'
-            : '#a57d51';
-    g.strokeStyle = '#493930';
-    g.fillRect(a, b, w, d);
-    g.strokeRect(a, b, w, d);
-    if (zoom >= 7) {
-      g.strokeStyle = '#ffeac484';
-      g.lineWidth = Math.max(1.8, 55 / zoom);
-      g.beginPath();
-      g.moveTo(a + 4, -b - 4);
-      g.lineTo(a + 4, b + 4);
-      g.lineTo(-a - 4, b + 4);
-      g.stroke();
-      if (kind === 'crate') {
-        g.strokeStyle = '#513625bd';
-        g.beginPath();
-        g.moveTo(a, b);
-        g.lineTo(-a, -b);
-        g.moveTo(-a, b);
-        g.lineTo(a, -b);
-        g.stroke();
-      } else if (chest) {
-        g.fillStyle = '#523a27';
-        for (const j of [-0.29, 0.29]) g.fillRect(a, j * d - 4, w, 8);
-        g.fillStyle = '#ffe397';
-        g.fillRect(a, -7, w * 0.25, 14);
-      } else if (bed) {
-        g.fillStyle = '#efe3c9';
-        g.fillRect(a + 6, b + 8, w - 12, d * 0.24);
-      } else if (kind === 'table' || kind === 'shelf') {
-        g.fillStyle = '#67462a91';
-        for (let n = 1; n < 4; n++) g.fillRect(a + (n * w) / 4, b, 3, d);
-      }
-    }
-
-    g.restore();
-  }
-}
-
 // Shared by the 2D plan and the projected view. Numbered route targets
 // reserve space first. Group coincident objects instead of dropping them.
 // One call per layer. The core owns both buffers and may grow memory during
@@ -168,10 +101,66 @@ const glyphs = {
 };
 const icons = new Map();
 
-export function paintPoints(g, bins, groups) {
-  g.save();
+// Keep one sheet per drawing context. A cell represents a visual style,
+// never an item identifier or a location, so nearby pins share the same pixels.
+const sheets = new WeakMap();
+
+function glyphFor(group, kind, name) {
+  if (group === 7) return /chest/i.test(name) ? 'chest' : 'box';
+  if ((group === 15 || group === 11) && kind === 'Note') return 'Book';
+  if (group === 15) return Object.hasOwn(glyphs, kind) ? kind : 'item';
+
+  return null;
+}
+
+function drawGlyph(g, color, symbol, id, possible, count) {
+  const multi = count > 1;
   g.textAlign = 'center';
   g.textBaseline = 'middle';
+  g.lineCap = g.lineJoin = 'round';
+  g.fillStyle = '#0d1a20';
+  g.strokeStyle = color;
+  g.beginPath();
+  g.arc(0, 0, multi ? 12 : 10.5, 0, 7);
+  g.fill();
+  if (possible) g.setLineDash([3, 2]);
+  g.lineWidth = 1.7;
+  g.stroke();
+  g.setLineDash([]);
+  g.fillStyle = color;
+  if (multi) {
+    g.font = 'bold 12px system-ui';
+    g.fillText(count, 0, 0.5);
+    g.beginPath();
+    g.arc(8, -9, 3.7, 0, 7);
+    g.fill();
+  } else if (id) {
+    if (!icons.has(id)) icons.set(id, new Path2D(glyphs[id] || glyphs.item));
+    g.lineWidth = 1.5;
+    g.stroke(icons.get(id));
+  } else {
+    g.font = 'bold 13px system-ui';
+    g.fillText(symbol, 0, 0.5);
+  }
+}
+
+function sheetFor(g) {
+  const ratio = g.getTransform().a;
+  const size = 2 * Math.ceil(15 * ratio);
+  let sheet = sheets.get(g);
+  if (!sheet || sheet.ratio !== ratio) {
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = size * 8;
+    sheet = { ratio, size, ctx: canvas.getContext('2d'), cells: new Map() };
+    sheets.set(g, sheet);
+  }
+
+  return sheet;
+}
+
+export function paintPoints(g, bins, groups) {
+  if (!bins.length) return;
+  g.save();
   g.lineJoin = 'round';
   g.lineCap = 'round';
   for (const { x, y, u, v, connector } of bins) {
@@ -192,39 +181,41 @@ export function paintPoints(g, bins, groups) {
     g.fill();
   }
 
+  const { ctx, ratio, size, cells } = sheetFor(g);
   for (const { u, v, rows } of bins) {
     const [j, , , , , possible, , kind, name] = rows[0];
-    const [, color, symbol] = groups[j],
-      multi = rows.length > 1;
-    g.save();
-    g.translate(u, v);
-    g.fillStyle = '#0d1a20';
-    g.strokeStyle = color;
-    g.beginPath();
-    g.arc(0, 0, multi ? 12 : 10.5, 0, 7);
-    g.fill();
-    if (possible) g.setLineDash([3, 2]);
-    g.lineWidth = 1.7;
-    g.stroke();
-    g.setLineDash([]);
-    g.fillStyle = color;
-    if (multi) {
-      g.font = 'bold 12px system-ui';
-      g.fillText(rows.length, 0, 0.5);
-      g.beginPath();
-      g.arc(8, -9, 3.7, 0, 7);
-      g.fill();
-    } else if (j === 7 || j === 15 || (j === 11 && kind === 'Note')) {
-      const id = j === 7 ? (/chest/i.test(name) ? 'chest' : 'box') : kind === 'Note' ? 'Book' : kind;
-      if (!icons.has(id)) icons.set(id, new Path2D(glyphs[id] || glyphs.item));
-      g.lineWidth = 1.5;
-      g.stroke(icons.get(id));
-    } else {
-      g.font = 'bold 13px system-ui';
-      g.fillText(symbol, 0, 0.5);
+    const [, color, symbol] = groups[j];
+    const id = glyphFor(j, kind, name);
+    const key = [j, color, rows.length > 1 ? rows.length : id || symbol, !!possible].join('/');
+    let cell = cells.get(key);
+    if (cell === undefined) {
+      if (cells.size === 64) {
+        cells.clear();
+        ctx.resetTransform();
+        ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
+      }
+
+      const dx = (cells.size % 8) * size,
+        dy = Math.floor(cells.size / 8) * size;
+      cell = [dx, dy];
+      cells.set(key, cell);
+      ctx.setTransform(ratio, 0, 0, ratio, dx + size / 2, dy + size / 2);
+      drawGlyph(ctx, color, symbol, id, possible, rows.length);
     }
 
-    g.restore();
+    const left = Math.round(u * ratio) - size / 2,
+      top = Math.round(v * ratio) - size / 2;
+    g.drawImage(
+      ctx.canvas,
+      cell[0],
+      cell[1],
+      size,
+      size,
+      left / ratio,
+      top / ratio,
+      size / ratio,
+      size / ratio,
+    );
   }
 
   g.restore();

@@ -15,7 +15,8 @@ from playwright.sync_api import sync_playwright
 HERE = Path(__file__).resolve().parent
 STAGES = {
     'markers.js': ['visible', 'dots'],
-    'interiors.js': ['paintPoints', 'paintInteriors'],
+    'interiors.js': ['paintPoints'],
+    'floor.js': ['paintInteriors'],
     'map.js': ['paint', 'floorplan'],
     'dungeon.js': ['draw'],
     'explore.js': ['frame'],
@@ -80,6 +81,8 @@ def main():
     output = args.output
     output.mkdir(parents=True, exist_ok=True)
     for name in STAGES:
+        if name == 'floor.js' and not (args.root / 'docs/src/floor.js').exists():
+            continue
         instrument((args.root / 'docs/src' / name).read_text(), name)
     handler = functools.partial(Handler, directory=str(args.root / 'docs'))
     with ThreadingHTTPServer(('127.0.0.1', 0), handler) as server, sync_playwright() as pw:
@@ -107,7 +110,7 @@ def main():
             page.on('pageerror', lambda e, log=errors: log.append(str(e)))
             page.add_init_script(path=HERE / 'probe.js')
             if args.trace:
-                browser.start_tracing(page, path=str(path) + '.trace.json', screenshots=False)
+                browser.start_tracing(page=page, path=str(path) + '.trace.json', screenshots=False)
             page.goto(
                 'http://127.0.0.1:19747/' if args.live else f'http://127.0.0.1:{server.server_port}/'
             )

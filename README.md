@@ -16,7 +16,7 @@ Open a chest or cabinet from search and choose **3D** to inspect it. Select the 
 
 - **Layers → Fewer spoilers** hides upcoming steps. The current hint can still reveal story details.
 - **Share → Copy link** copies a link to your build and route. To transfer progress and notes, use **Guide → My builds → Download backup**. Keep that file private.
-- **[Dargroth Live](companion/INSTALL.md)** tracks your character on a local map. Use the latest matching build of Atlas and Live (0.16.0). Only this version is supported. Live has been tested with simulated game data.
+- **[Dargroth Live](companion/INSTALL.md)** tracks your character on a local map. Use the latest matching build of Atlas and Live (0.16.1). Only this version is supported. Live has been tested with simulated game data.
 
 In **Layers**, select **Initially lit** or **Lights to activate**. The [light survey](LIGHTS.md) covers 334 locations, including 43 lamps with linked switches. The light markers describe the original scene.
 

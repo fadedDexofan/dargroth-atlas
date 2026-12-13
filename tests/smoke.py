@@ -100,6 +100,12 @@ def test_control_layout(browser, engine: str, url: str) -> None:
             page.set_viewport_size({'width': width, 'height': height})
             controls('#classPick, #runButton, #language', 3)
             controls('#tier, .toolset', 2)
+            header = page.locator('header').first.bounding_box()
+            assert header['height'] <= (54 if width >= 850 else 50)
+            map_top = page.locator('#map').bounding_box()['y']
+            for selector in ('#tier', '.toolset'):
+                box = page.locator(selector).bounding_box()
+                assert map_top - box['y'] - box['height'] >= (8 if width >= 850 else 5)
             if width >= 850:
                 controls('#controls button', 4)
                 page.click('#complete')
