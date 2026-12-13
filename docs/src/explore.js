@@ -1033,6 +1033,14 @@ export async function explore(tier, model, start, heights, back) {
   $('exSpeed').textContent = '1×';
   setMode('Fly');
   visit(origin);
+  if (start?.row && !atlasState.veil) {
+    // Carry the selected inventory into the camera, including a matched Live box.
+    const target = start.group === 7 ? byId.get(start.id) : null;
+    if (target?.group === containerLoot) select(target);
+    else if (isLiveGroup(start.group) || (start.group === 7 && start.row[10]?.hint))
+      select(markerFor(start.row));
+  }
+
   try {
     const { dungeon } = await import('./dungeon.js');
     if (ctrl.signal.aborted) return;

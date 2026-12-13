@@ -1,4 +1,4 @@
-import { containerBatches, remainingFurniture } from './containers.js';
+import { containerBatches, remainingFurniture, floorPositions } from './containers.js';
 import { createRoomLoader } from './room-worker.js';
 import { buildIndex, clipPlanes, createTracer, inView } from './scene-index.js';
 import { foundations, nestSurface } from './foundations.js';
@@ -286,16 +286,8 @@ export function dungeon(canvas, tier, terrain, invalidate, status, ground, conta
 
   let precise = false,
     sourceOnly = false;
-  const floor = new Float32Array(terrain.floorCount),
+  const floor = floorPositions(terrain, containers),
     indices = [];
-  for (let i = 0; i < floor.length; i += 3) {
-    floor[i] = terrain.xyz[i];
-    // Avoid a visible lip between the navigation clearance and the room tiles.
-    const y = terrain.xyz[i + 2] - 0.11;
-    floor[i + 1] = Math.abs(y) < 0.18 ? -0.005 : y;
-    floor[i + 2] = terrain.xyz[i + 1];
-  }
-
   for (let i = 0; i < terrain.faces.length && terrain.faces[i] * 3 < floor.length; i += 4) {
     const a = terrain.faces[i],
       b = terrain.faces[i + 1],

@@ -137,10 +137,11 @@ group and ID when navigating from the directory.
 
 ## Scene items
 
-From the repository root with the audited Spark 0.4 Mono installation and uv, run
+Keep raw exports outside the repository. Start with four fresh version 2 index ZIPs in `$export_dir` from the same audited Spark 0.4 Mono installation. No geometry pass is required. Generate the complete lists beside the indices, then validate the references and rebuild the public data.
 
 ```sh
-uv run --python 3.12 tools/build_prefills.py --data "/path/to/sid.app"
+uv run --python 3.12 tools/build_prefills.py --data "$game" --out "$export_dir/prefills.json"
+python3 tools/import_prefills.py "$export_dir"
 ```
 
-A Unity data directory containing `Managed` and `level2` through `level5` also works as input if the [assembly digest](../LOOT.md) matches. This experimental tool has only been checked with synthetic records. Keep game files outside the repository. Use `--out /tmp/prefills.json` to inspect the four tier maps before replacing `docs/data/v0.4/prefills.json`. Keys are scene transform IDs. Values are lists of item keys, preserving duplicates. Only complete, nonempty lists qualify. An unexpected schema or an entirely unresolved catalog stops the write. Verify candidate lists against the original scene, then restart the local server and reload with the site cache cleared. A sampled run may contain extra generated items.
+For an existing export containing all five files, run just the second command. Use `--out /tmp/catalog.json` on the importer for a dry run outside the map. The importer verifies assembly digest, level, archive integrity, component ownership, creature components, item keys and slot counts. It reuses exact references only within the same scene. Unknown entries retain their positions as null. The four output maps use scene transform IDs as keys. See [coverage](../LOOT.md#scene-lists). Refresh the offline cache after publishing catalog changes.

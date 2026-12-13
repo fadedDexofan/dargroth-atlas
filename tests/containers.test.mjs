@@ -61,3 +61,29 @@ test('the metal straps on chest 181008 stand proud of the wooden lid', () => {
 
   assert.ok(peak(10) > peak(9) + 0.002, 'metal and wood overlap at the crown');
 });
+
+test('chest 205877 sits on the rendered floor without changing navigation or a second storey', async () => {
+  const { floorPositions } = await import('../docs/src/containers.js');
+  const { terrain } = await import('../docs/src/surface.js');
+  const geo = data('geometry-1');
+  const model = terrain(geo.data, geo.terrainMask, data('survey-1'));
+  const rows = data('containers-1');
+  const original = model.xyz.slice();
+  const positions = floorPositions(model, rows);
+  let hits = 0;
+  for (let i = 0; i < model.floorCount; i += 3) {
+    if (
+      Math.abs(model.xyz[i] - 172.3) < 0.001 &&
+      Math.abs(model.xyz[i + 1] - 202.3) < 0.001 &&
+      Math.abs(model.xyz[i + 2] - 0.35) < 0.001
+    ) {
+      hits++;
+      assert.ok(positions[i + 1] <= 0 && positions[i + 1] > -0.01);
+    }
+  }
+
+  assert.ok(hits);
+  assert.deepEqual(model.xyz, original);
+  const sample = { xyz: [172.3, 202.3, 3.35, 171.89, 203.2, 0.35, 172.3, 202.3, -0.3], floorCount: 9 };
+  assert.deepEqual(floorPositions(sample, rows), floorPositions(sample, []));
+});

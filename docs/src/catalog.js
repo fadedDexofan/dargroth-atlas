@@ -160,25 +160,37 @@ export function linkedPoints(tier, row, hideStory) {
 }
 
 const staticRows = poi.slice();
+// Standalone only needs translations for keys actually present in the scenes.
 const lootCatalog = new Map();
-if (!standalone || prefills.some((t) => Object.keys(t).length)) {
-  for (const [key, name] of Object.entries(itemNames.en)) {
-    lootCatalog.set(key, {
-      name: itemNames[locale]?.[key] || name,
-      search: itemSearch({ id: key, name }, itemNames),
-    });
-  }
+
+function indexItem(key) {
+  if (lootCatalog.has(key)) return;
+  const name = itemNames.en[key];
+  lootCatalog.set(key, {
+    name: itemNames[locale]?.[key] || name,
+    search: itemSearch({ id: key, name }, itemNames),
+  });
 }
 
-// Only an explicit component reference can establish a scene item.
+if (!standalone) for (const key of Object.keys(itemNames.en)) indexItem(key);
+
+// A null slot is a real prefab reference whose name could not be resolved.
+// Keep its multiplicity without treating the whole list as known or empty.
+lootCatalog.set(null, { name: translate('Unidentified item'), search: '' });
 for (const [tier, scene] of staticRows.entries()) {
   for (const row of scene) {
     if (row[0] !== 7) continue;
     const keys = prefills[tier][row[9]];
-    if (!Array.isArray(keys) || !keys.length || !keys.every((k) => lootCatalog.has(k))) continue;
+    if (
+      !Array.isArray(keys) ||
+      !keys.length ||
+      !keys.every((k) => k === null || Object.hasOwn(itemNames.en, k))
+    )
+      continue;
+    keys.forEach(indexItem);
     row[10] = {
       hint: translate('Scene items') + ' · ' + inventory(keys, lootCatalog, translate),
-      search: keys.map((key) => lootCatalog.get(key).search).join(' '),
+      search: [...new Set(keys)].map((key) => lootCatalog.get(key).search).join(' '),
     };
   }
 }

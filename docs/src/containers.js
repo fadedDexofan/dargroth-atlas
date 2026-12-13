@@ -198,3 +198,48 @@ export function remainingFurniture(furniture, rows) {
 
   return { shapes: furniture.shapes, instances };
 }
+
+export function floorPositions(terrain, rows) {
+  // The navigation bake can climb onto a chest. Restrict visual repairs to
+  // upright boxes resting on the main floor, inside the actual oriented body.
+  const columns = new Map();
+  for (const [, style, m, parts] of rows) {
+    if (style !== 'chest' || m[5] !== 1000 || m[4] || m[6] || parts.length !== 1) continue;
+    const [a, b, c, w, h, d] = parts[0];
+    if (Math.abs(m[7] + b - h / 2) >= 10) continue;
+    const center = m[3] / 1000 + (a * m[0] + c * m[2]) / 1e6;
+    const radius = (w * Math.abs(m[0]) + d * Math.abs(m[2])) / 2e6;
+    for (let k = Math.floor(center - radius); k <= Math.floor(center + radius); k++) {
+      if (!columns.has(k)) columns.set(k, []);
+      columns.get(k).push([m, parts[0]]);
+    }
+  }
+
+  const floor = new Float32Array(terrain.floorCount);
+  for (let i = 0; i < floor.length; i += 3) {
+    floor[i] = terrain.xyz[i];
+    // Avoid a visible lip between the navigation clearance and the room tiles.
+    const y = terrain.xyz[i + 2] - 0.11;
+    floor[i + 1] = Math.abs(y) < 0.18 ? -0.005 : y;
+    floor[i + 2] = terrain.xyz[i + 1];
+    if (y < 0.18 || y > 0.9) continue;
+    const nearby = columns.get(Math.floor(floor[i]));
+    if (!nearby) continue;
+    for (const [m, part] of nearby) {
+      const dx = floor[i] * 1000 - m[3],
+        dz = floor[i + 2] * 1000 - m[11];
+      const [a, b, c, w, h, d] = part;
+      if (y * 1000 > m[7] + b + h / 2) continue;
+      const det = m[0] * m[10] - m[2] * m[8];
+      if (!det) continue;
+      const x = (1000 * (m[10] * dx - m[2] * dz)) / det;
+      const z = (1000 * (m[0] * dz - m[8] * dx)) / det;
+      if (Math.abs(x - a) <= w / 2 && Math.abs(z - c) <= d / 2) {
+        floor[i + 1] = -0.005;
+        break;
+      }
+    }
+  }
+
+  return floor;
+}

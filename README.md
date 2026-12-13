@@ -6,7 +6,9 @@ An unofficial map of all four tiers in **Spark in the Dark 0.4**. Pick a class, 
 
 **Local 0.18.0 candidate** is unpublished. Run `python3 start.py` in this checkout. Search tier I for `181506` and choose **Compare in relief** to see both ends of a link, straight-line distance and elevation change. **Relief** opens directly without WebGL.
 
-Use **Layers → Creature locations** and **Creature call zones** offline. With the matching companion and **Fewer spoilers** off, enable **Live · Living creatures** and **Live · Container loot**. Positions can change between samples. Disposition toward the hero is unknown. None of the 745 mapped boxes has a verified scene list in this checkout. [Scene item extraction](tools/README.md#scene-items) needs a local installation.
+Use **Layers → Creature locations** and **Creature call zones** offline. With the matching companion and **Fewer spoilers** off, enable **Live · Living creatures** and **Live · Container loot**. Positions can change between samples. Disposition toward the hero is unknown.
+
+In **Map search**, choose **Containers with scene items → All tiers**. Try `key` or `205877`. Of 745 map boxes, 76 have nonempty lists before generation. All entries have names in 56 lists. The other 20 include unidentified slots with counts. A missing list tells you nothing about whether a box is empty during play. A matched Live reading takes priority in the card.
 
 [![Tier I with the route from the Crimson Swords camp](.github/images/route-en.webp)](https://fadeddexofan.github.io/dargroth-atlas/)
 

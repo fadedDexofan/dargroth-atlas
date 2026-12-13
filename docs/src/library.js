@@ -211,9 +211,11 @@ function initLibrary() {
         list.childElementCount;
     } else {
       $('libHint').textContent =
-        isLiveGroup(+k) && !enabled.has(+k)
-          ? translate('Enable this Live layer in Map layers to search it.')
-          : initialHint;
+        k === 'scene'
+          ? translate('Before generation. Contents can change during a run.')
+          : isLiveGroup(+k) && !enabled.has(+k)
+            ? translate('Enable this Live layer in Map layers to search it.')
+            : initialHint;
       const liveRows = document.createDocumentFragment();
       let total = 0,
         chunk;
@@ -221,14 +223,14 @@ function initLibrary() {
         for (const point of tier) {
           const [j, u, v, h, title, chance, active, , , id, meta] = point;
           if (!groupAvailable(j, atlasState.veil)) continue;
-          total++;
-          if (refreshLoot && !isLiveGroup(j)) continue;
           if (
-            (k !== '' && j !== +k) ||
-            (f !== '' && n !== +f) ||
-            (query && !searchText(point).includes(query))
+            (k === 'scene' ? j !== 7 || !meta?.hint || atlasState.veil : k !== '' && j !== +k) ||
+            (f !== '' && n !== +f)
           )
             continue;
+          total++;
+          if (refreshLoot && !isLiveGroup(j)) continue;
+          if (query && !searchText(point).includes(query)) continue;
           // The browser can defer layout of distant groups without removing
           // searchable text, keyboard targets or variable-height translations.
           if (!isLiveGroup(j) && (!chunk || chunk.childElementCount === 32))
@@ -302,6 +304,7 @@ function initLibrary() {
           ]
         : [
             ['', translate('All types')],
+            ...(atlasState.veil ? [] : [['scene', translate('Containers with scene items')]]),
             ...layerOrder
               .filter((j) => groupAvailable(j, atlasState.veil))
               .map((j) => [j, groups[j][0]]),

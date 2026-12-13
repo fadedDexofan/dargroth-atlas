@@ -99,7 +99,17 @@ PY
 
 ## Scene lists
 
-The [optional extractor](tools/README.md#scene-items) reads the original scene files and item references. The checked-in `prefills.json` has four empty maps because there are no verified item lists in the existing exports. The map labels complete nonempty references as **Scene items**. Generation and subsequent events can still add or remove entries. A Live inventory takes precedence in a matched card. The join requires a unique scene box within two rounded centimetres on each axis and one observed inventory for that box. Ambiguous observations keep their own markers.
+The [optional extractor](tools/README.md#scene-items) reads the original scene files and item references. The new four indices cover 3,263 Container records and all 745 mapped boxes. The [importer](tools/import_prefills.py) checks component ownership and list length against the typed export. For this assembly the count starts at byte 36, followed at byte 40 by pairs of a 32-bit file index and a 64-bit path ID. Matches are scoped to one scene.
+
+| Tier | Mapped boxes | Nonempty lists | Fully named | Named entries | Unidentified entries |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| I | 139 | 30 | 24 | 41 | 17 |
+| II | 217 | 28 | 20 | 34 | 31 |
+| III | 178 | 18 | 12 | 13 | 11 |
+| IV | 211 | 0 | 0 | 0 | 0 |
+| Total | 745 | 76 | 56 | 88 | 59 |
+
+The 56 complete lists supply 85 names. Identical references within the same tier add two bottles at 185207 and one flask at 245198. Each remaining unresolved slot is stored as `null` and shown as **Unidentified item**. Counts describe references before generation. In particular, tier II point 324458 has nine references before its selection event. Generation and subsequent events can still add or remove entries. A Live inventory takes precedence in a matched card. The join requires a unique scene box within two rounded centimetres on each axis and one observed inventory for that box. Ambiguous observations keep their own markers.
 
 ## Safe observation and remaining checks
 

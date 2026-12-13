@@ -20,6 +20,12 @@ Select a step in **Route** to see the destination. On a phone, tap the current t
 
 Use **Layers** to hide furnishings, disable automatic item markers, filter by height or export a PNG. To leave a note, select the pin tool and a location. Select your pin again to edit it.
 
+## Find containers by contents
+
+Open **Map search → Containers with scene items**. Search across **All tiers** or stay on one tier. Item names in the game's translations and internal item keys work. Search for `ring_teralixor` to find tier III box 328587. At tier I point 205877 the scene lists one grindstone and five bolts. Follow the card into Relief or 3D to see the same list. **Fewer spoilers** hides the filter and contents.
+
+**Scene items** describes the starting references. **Unidentified item** preserves the count of unresolved references. The search filter always covers the scene, even in Live. Use **Live · Container loot** to search the current inventory. The selected card prioritizes the latest unambiguous observation, including an empty or unreadable list.
+
 ## Trace an interaction
 
 In **Layers**, choose **Secret doors**, **Mechanisms**, **Passages** or **Interaction points**.
