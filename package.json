@@ -9,7 +9,7 @@
     "format": "prettier --write docs tests/*.mjs bench/*.js bench/*.mjs eslint.config.js package.json",
     "format:check": "prettier --check docs tests/*.mjs bench/*.js bench/*.mjs eslint.config.js package.json",
     "check": "npm run lint && npm run format:check",
-    "wasm": "cargo build --locked --target wasm32-unknown-unknown --release && node -e \"require('node:fs').copyFileSync('target/wasm32-unknown-unknown/release/atlas_layout.wasm', 'docs/src/layout.wasm')\"",
+    "wasm": "cargo build --locked --target wasm32-unknown-unknown --release && node -e \"const fs = require('node:fs'), output = 'docs/src/layout.wasm'; fs.copyFileSync('target/wasm32-unknown-unknown/release/atlas_layout.wasm', output); fs.chmodSync(output, 0o644)\"",
     "bench": "npm run bench:2d && npm run bench:3d",
     "bench:2d": "python3 bench/run.py 2d",
     "bench:3d": "python3 bench/run.py 3d",
