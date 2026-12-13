@@ -48,3 +48,16 @@ for (const [index, points] of poi.entries()) {
       if (proxies.shapes[shape][0] === 'chest') assert.ok(!placements.has(matrix.join()));
   });
 }
+
+test('the metal straps on chest 181008 stand proud of the wooden lid', () => {
+  const chest = data('containers-1').find(([id]) => id === 181008);
+  const parts = [...containerBatches([chest])];
+
+  function peak(material) {
+    const { xyz } = parts.find((part) => part.material === material);
+
+    return Math.max(...xyz.filter((_, i) => i % 3 === 1));
+  }
+
+  assert.ok(peak(10) > peak(9) + 0.002, 'metal and wood overlap at the crown');
+});

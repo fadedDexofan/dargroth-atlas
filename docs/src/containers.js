@@ -41,7 +41,9 @@ export function containerBatches(rows) {
     const cell = [Math.floor(m[3] / 16000), Math.floor(m[11] / 16000)];
     const panel = frontPanel.has(style);
 
-    function solid(mat, x, y, z, w, h, d) {
+    // The two depths form a trapezoid in section. Adjacent lid segments
+    // share their rims, while the straps follow a larger concentric arch.
+    function solid(mat, x, y, z, w, h, d, upperDepth = d) {
       const key = [...cell, mat].join();
       if (!cells.has(key)) cells.set(key, { xyz: [], indices: [], owners: [], material: mat });
       const { xyz, indices, owners } = cells.get(key);
@@ -54,7 +56,7 @@ export function containerBatches(rows) {
           [-1, 1],
         ]) {
           const u = x + (sx * w) / 2,
-            v = z + (sz * d) / 2;
+            v = z + (sz * (sy < 0 ? d : upperDepth)) / 2;
           xyz.push(...transform(m, panel ? u : -v, y + (sy * h) / 2, panel ? v : u));
         }
 
@@ -152,13 +154,30 @@ export function containerBatches(rows) {
 
       if (broken) continue;
       const lid = h - body;
-      for (let j = 0; j < 5; j++) {
-        const depth = d * Math.sqrt(1 - ((j + 0.25) / 5) ** 2);
-        const y = base + body + (lid * (j + 0.5)) / 5;
-        solid(wood, x, y, z, w, lid * 0.2, depth);
-        for (const sign of [-1, 1])
-          solid(trim, x + sign * w * 0.344, y, z, t, lid * 0.2, depth + 0.018);
-      }
+      const arch = (material, center, width, rise, depth) => {
+        const sections = 8;
+        const angle = Math.PI / (2 * sections + 1);
+        for (let i = 0; i < sections; i++) {
+          const start = angle * i;
+          const end = angle * (i + 1);
+          const bottom = rise * Math.sin(start);
+          const top = rise * Math.sin(end);
+          solid(
+            material,
+            center,
+            base + body + (bottom + top) / 2,
+            z,
+            width,
+            top - bottom,
+            depth * Math.cos(start),
+            depth * Math.cos(end),
+          );
+        }
+      };
+
+      arch(wood, x, w, lid, d);
+      const band = Math.min(0.008, t * 0.16);
+      for (const sign of [-1, 1]) arch(trim, x + sign * w * 0.344, t, lid + band, d + 2 * band);
 
       solid(trim, x, base + body, z + d / 2, t * 2.9, t * 3.6, t * 0.72);
       solid(brass, x, base + body - t * 0.52, z + d / 2 + t * 0.55, t * 1.76, t * 1.84, t * 0.56);
