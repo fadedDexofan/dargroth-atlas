@@ -134,3 +134,13 @@ group pairs and anchor offsets. These checks establish consistency of the
 export. Confirm trigger conditions in the installed game before reporting
 a specific run. A scene transform can hold two actions. Preserve both its
 group and ID when navigating from the directory.
+
+## Scene items
+
+From the repository root with the audited Spark 0.4 Mono installation and uv, run
+
+```sh
+uv run --python 3.12 tools/build_prefills.py --data "/path/to/sid.app"
+```
+
+A Unity data directory containing `Managed` and `level2` through `level5` also works as input if the [assembly digest](../LOOT.md) matches. This experimental tool has only been checked with synthetic records. Keep game files outside the repository. Use `--out /tmp/prefills.json` to inspect the four tier maps before replacing `docs/data/v0.4/prefills.json`. Keys are scene transform IDs. Values are lists of item keys, preserving duplicates. Only complete, nonempty lists qualify. An unexpected schema or an entirely unresolved catalog stops the write. Verify candidate lists against the original scene, then restart the local server and reload with the site cache cleared. A sampled run may contain extra generated items.

@@ -1,3 +1,5 @@
+import { describeLink } from './comparison.js';
+
 // Relations are directed. A link back from an item describes its use,
 // not a second requirement. A passage may also have a distinct return route.
 const labels = {
@@ -71,13 +73,14 @@ export function attachGeometry(point, index) {
   return point;
 }
 
-export function linkButtons(parent, origin, links, tr, visit) {
+export function linkButtons(parent, origin, links, tr, compass, visit) {
   parent.replaceChildren();
   for (const { row, label } of links) {
     const button = document.createElement('button');
-    const distance = Math.hypot(...[1, 2, 3].map((i) => row[i] - origin[i]));
+    const distance = describeLink(origin, row, tr, compass);
     button.type = 'button';
-    button.textContent = tr(label) + ' · ' + row[4] + ' · ' + distance.toFixed(1) + tr(' m');
+    button.textContent = tr(label) + ' · ' + row[4] + ' · ' + distance;
+    button.title = tr('Straight-line distance and height difference');
     button.onclick = () => visit(row);
     parent.append(button);
   }

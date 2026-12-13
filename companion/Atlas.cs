@@ -8,7 +8,7 @@ using MelonLoader;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
-[assembly:MelonInfo(typeof(Dargroth.Atlas), "Dargroth Live Atlas", "0.17.0", "Dargroth Atlas")]
+[assembly:MelonInfo(typeof(Dargroth.Atlas), "Dargroth Live Atlas", "0.18.0", "Dargroth Atlas")]
 [assembly:MelonGame("Stellar Fish", "Spark in the Dark")]
 namespace Dargroth
 {
@@ -163,8 +163,10 @@ namespace Dargroth
         {
             try
             {
-                server.Loot = server.WantsLoot && now >= retryLoot ? loot.Tick(mc, hero, floor, handle, now)
-                                                                   : loot.Clear();
+                bool inventory = server.WantsLoot, creatures = server.WantsCreatures;
+                server.Loot = (inventory || creatures) && now >= retryLoot
+                                  ? loot.Tick(mc, hero, floor, handle, now, inventory, creatures)
+                                  : loot.Clear();
             }
             catch (Exception e)
             {

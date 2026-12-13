@@ -527,7 +527,9 @@ def test_live(page: Page) -> None:
             route.fulfill(json=snapshot.copy())
         elif path == 'state':
             frame['lootRev'] = (
-                snapshot['rev'] if urlsplit(route.request.url).query == 'loot=1' else None
+                snapshot['rev']
+                if urlsplit(route.request.url).query in ('loot=1', 'creatures=1', 'loot=1&creatures=1')
+                else None
             )
             frame['frame'] += 1
             route.fulfill(json=frame.copy())
@@ -571,9 +573,12 @@ def test_live(page: Page) -> None:
     # Cycle to a nearby static pin before the Live snapshot changes.
     page.locator('#info [aria-label="Next object"]').click()
     expect(page.locator('#info')).not_to_contain_text('Live · Closed')
+    expect(page.locator('#info details')).to_contain_text('#239972')
+    expect(page.locator('#info')).to_contain_text('Live · Contents · Bandage ×2')
     snapshot.update(rev=3, items=[], containers=[[55, 150.066666, 0, 244.099982, True, []]])
     expect(loose.locator('button')).to_have_text('0')
     expect(loose.locator('button')).to_be_disabled()
+    expect(page.locator('#info')).to_contain_text('Live · Contents · Empty')
     expect(page.locator('#info')).to_be_visible()
     page.locator('#info [aria-label="Previous object"]').click()
     expect(page.locator('#info')).to_contain_text('Empty')
@@ -589,8 +594,24 @@ def test_live(page: Page) -> None:
     expect(page.locator('#info')).to_contain_text('Contents unknown')
     expect(page.locator('#info details')).to_contain_text('#container-77')
     page.click('#show')
+    actors = page.locator('#groups [data-group="24"]')
+    snapshot.update(rev=5, creatures=[[42, 5, 0, 276, 'SpiderController']])
+    actors.locator('input').check()
+    expect(actors.locator('button')).to_have_text('1')
+    actors.locator('button').click()
+    expect(page.locator('#info')).to_contain_text('Live · Alive')
+    expect(page.locator('#info details')).to_contain_text('#creature-42')
+    coordinates = page.locator('#info details').text_content()
+    snapshot.update(rev=6, creatures=[[42, 6, 0, 276, 'SpiderController']])
+    expect(page.locator('#info details')).not_to_have_text(coordinates)
+    snapshot.update(rev=7, creatures=[])
+    expect(page.locator('#info')).to_be_hidden()
+    expect(actors.locator('button')).to_have_text('0')
+    assert 'creature-42' not in page.evaluate('JSON.stringify(localStorage)')
+    page.click('#show')
     page.check('#veil')
     expect(containers).to_have_count(0)
+    expect(actors).to_have_count(0)
     page.click('#closeLayers')
     page.click('#directory')
     expect(page.locator('#kind option[value="19"], #kind option[value="20"]')).to_have_count(0)

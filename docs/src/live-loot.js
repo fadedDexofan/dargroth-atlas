@@ -7,11 +7,19 @@ function validKey(value) {
   return typeof value === 'string' && value.length > 0;
 }
 
-function matches(data, state) {
+function supports(data, mask) {
+  return (!(mask & 4) || Array.isArray(data.creatures)) && (!(mask & 3) || data.hasLoot !== false);
+}
+
+function matches(data, state, mask) {
   return (
     data?.id === state.id &&
     data.tier === state.tier &&
     data.rev === state.lootRev &&
+    supports(data, mask) &&
+    (data.creatures == null ||
+      (Array.isArray(data.creatures) &&
+        data.creatures.every((row) => Array.isArray(row) && validPosition(row) && validKey(row[4])))) &&
     Array.isArray(data.items) &&
     Array.isArray(data.containers) &&
     data.items.every((row) => validPosition(row) && validKey(row[4])) &&
@@ -51,7 +59,7 @@ export function lootSource(request, publish) {
       return;
     }
 
-    if (current && current.key === key) {
+    if (current && current.key === key && supports(current.data, mask)) {
       if (loadedMask !== mask) {
         loadedMask = mask;
         publish(current.data, mask);
@@ -74,7 +82,7 @@ export function lootSource(request, publish) {
     try {
       const data = await request(task.controller.signal);
       if (pending !== task) return;
-      if (!matches(data, state)) throw Error('Invalid loot snapshot');
+      if (!matches(data, state, mask)) throw Error('Invalid loot snapshot');
       current = { key, data };
       loadedMask = mask;
       publish(data, mask);

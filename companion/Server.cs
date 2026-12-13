@@ -14,10 +14,12 @@ namespace Dargroth
         internal const string Idle = "{\"live\":false}";
         internal volatile string State = Idle;
         internal volatile LootSnapshot Loot;
-        long requestedUntil;
+        long requestedUntil, creaturesUntil;
         static readonly byte[] Unknown = Encoding.UTF8.GetBytes("null");
 
         internal bool WantsLoot => Stopwatch.GetTimestamp() < Interlocked.Read(ref requestedUntil);
+
+        internal bool WantsCreatures => Stopwatch.GetTimestamp() < Interlocked.Read(ref creaturesUntil);
 
         public Server(WebAssets page)
         {
@@ -73,12 +75,15 @@ namespace Dargroth
                         if (req.QueryString["loot"] == "1")
                             Interlocked.Exchange(ref requestedUntil,
                                                  Stopwatch.GetTimestamp() + 3 * Stopwatch.Frequency);
+                        if (req.QueryString["creatures"] == "1")
+                            Interlocked.Exchange(ref creaturesUntil,
+                                                 Stopwatch.GetTimestamp() + 3 * Stopwatch.Frequency);
                         payload = Encoding.UTF8.GetBytes(State);
                     }
                     else if (req.Url.AbsolutePath == "/loot")
                     {
                         r.ContentType = "application/json; charset=utf-8";
-                        payload = WantsLoot ? Loot?.Payload.Value ?? Unknown : Unknown;
+                        payload = WantsLoot || WantsCreatures ? Loot?.Payload.Value ?? Unknown : Unknown;
                     }
                     else
                     {

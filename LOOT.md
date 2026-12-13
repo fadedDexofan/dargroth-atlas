@@ -97,6 +97,10 @@ for tier, rows in enumerate(tiers, 1):
 PY
 ```
 
+## Scene lists
+
+The [optional extractor](tools/README.md#scene-items) reads the original scene files and item references. The checked-in `prefills.json` has four empty maps because there are no verified item lists in the existing exports. The map labels complete nonempty references as **Scene items**. Generation and subsequent events can still add or remove entries. A Live inventory takes precedence in a matched card. The join requires a unique scene box within two rounded centimetres on each axis and one observed inventory for that box. Ambiguous observations keep their own markers.
+
 ## Safe observation and remaining checks
 
 [Live](companion/Loot.cs) samples the current scene's registered objects on Unity's main thread only while the local client requests loot. It reads `Container.Prefabs` and `HandItem.ItemName` directly, keeps inactive contained items and removes carried objects from the loose-item list. It checks usable armor separately on dead characters. A valid list can still contain skill-gated entries. Objects absent from the registry are outside this observation method.

@@ -15,6 +15,7 @@ namespace Dargroth
 
 namespace UnityEngine
 {
+    record MonoBehaviour;
     readonly record struct Vector3(float x, float y, float z);
     readonly record struct Scene(int handle);
 
@@ -25,6 +26,14 @@ namespace UnityEngine
         public GameObject transform => this;
         public Vector3 position = new Vector3(-12.43f, 0.125f, 31.2f);
         public int GetInstanceID() => id;
+
+        public void GetComponents<T>(List<T> target)
+        {
+            target.Clear();
+            foreach (object component in components)
+                if (component is T part)
+                    target.Add(part);
+        }
 
         public T GetComponent<T>()
             where T : class
@@ -104,7 +113,9 @@ namespace Actions
 
 sealed record MainChar(Inventory Inventory);
 sealed record Inventory(List<HandItem> InventoryList);
-sealed record CharacterBase(bool IsDead);
+record CharacterBase(bool IsDead) : MonoBehaviour;
+record Creature(bool Dead) : CharacterBase(Dead);
+sealed record SpiderController(bool Dead) : Creature(Dead);
 sealed record Clothes(Armor Armor);
 sealed record ObjectInteraction(bool isActiveAndEnabled = true);
 

@@ -16,6 +16,9 @@ namespace Dargroth
         long revision = DateTime.UtcNow.Ticks / TimeSpan.TicksPerMillisecond;
         int scene, cursor, count, heroId, tier;
         float next;
+        bool inventory, actors;
+        readonly List<MonoBehaviour> behaviours = new List<MonoBehaviour>();
+        static readonly Dictionary<Type, string> Controllers = new Dictionary<Type, string>();
         MainChar player;
         BestHero owner;
         LevelManager level;
@@ -39,14 +42,15 @@ namespace Dargroth
             return null;
         }
 
-        internal LootSnapshot Tick(MainChar mc, BestHero hero, int floor, int handle, float now)
+        internal LootSnapshot Tick(MainChar mc, BestHero hero, int floor, int handle, float now,
+                                   bool withLoot = true, bool withCreatures = false)
         {
             var registry = SaveGameManager.Instance?.RegisteredObjects;
-            if (registry == null || registry.Count == 0 || mc.Inventory?.InventoryList == null)
+            if (registry == null || registry.Count == 0 || (withLoot && mc.Inventory?.InventoryList == null))
                 return Clear();
             if (!ReferenceEquals(owner, hero) || !ReferenceEquals(player, mc) ||
                 !ReferenceEquals(level, LevelManager.Instance) || scene != handle || heroId != hero.Id ||
-                tier != floor)
+                tier != floor || inventory != withLoot || actors != withCreatures)
             {
                 Clear();
                 owner = hero;
@@ -55,6 +59,8 @@ namespace Dargroth
                 scene = handle;
                 heroId = hero.Id;
                 tier = floor;
+                actors = withCreatures;
+                inventory = withLoot;
                 // Container.WaitBeforeActions restores saved contents on a later tick.
                 next = now + 0.2f;
                 return null;
@@ -73,11 +79,12 @@ namespace Dargroth
                 registry.Values.CopyTo(objects, 0);
                 cursor = 0;
                 carried.Clear();
-                foreach (var item in mc.Inventory.InventoryList)
-                    if (item != null)
-                        carried.Add(item.gameObject.GetInstanceID());
-                pending = new LootSnapshot(hero.Id, floor, revision + 1);
-                next = now + Interval;
+                if (inventory)
+                    foreach (var item in mc.Inventory.InventoryList)
+                        if (item != null)
+                            carried.Add(item.gameObject.GetInstanceID());
+                pending = new LootSnapshot(hero.Id, floor, revision + 1, inventory, actors);
+                next = now + (actors ? .5f : Interval);
             }
             while (cursor < count && Stopwatch.GetTimestamp() < deadline)
             {
@@ -103,15 +110,66 @@ namespace Dargroth
 
         static bool Located(Vector3 pos) => Finite(pos.x) && Finite(pos.y) && Finite(pos.z);
 
+        // Restrict observations to Creature subclasses. NPCs, the hero and
+        // other CharacterBase components are not evidence of a creature.
+        static string Controller(Type type)
+        {
+            if (Controllers.TryGetValue(type, out var known))
+                return known;
+            for (var parent = type; parent != null; parent = parent.BaseType)
+                if (parent.Name == "Creature")
+                    return Controllers[type] = type.Name;
+            return Controllers[type] = null;
+        }
+
+        // Some actors have separate health and movement components on one object.
+        string ActorController(GameObject obj, CharacterBase character)
+        {
+            var name = Controller(character.GetType());
+            if (name != null)
+                return name;
+            try
+            {
+                obj.GetComponents(behaviours);
+                foreach (var part in behaviours)
+                {
+                    if (part == null)
+                        continue;
+                    name = Controller(part.GetType());
+                    if (name != null)
+                        return name;
+                }
+                return null;
+            }
+            finally
+            {
+                behaviours.Clear();
+            }
+        }
+
         void Inspect(GameObject obj)
         {
             if (!obj.activeInHierarchy || obj.scene.handle != scene)
+                return;
+            CharacterBase character = null;
+            if (actors && obj.TryGetComponent(out character) && !character.IsDead)
+            {
+                var controller = ActorController(obj, character);
+                if (controller != null)
+                {
+                    var pos = obj.transform.position;
+                    if (Located(pos))
+                        pending.Actor(obj.GetInstanceID(), pos, controller);
+                }
+            }
+            if (!inventory)
                 return;
             if (obj.TryGetComponent(out Container container))
             {
                 var action = obj.GetComponent<BoxAction>();
                 // A living creature may have a prefilled but inaccessible inventory.
-                var character = obj.GetComponent<CharacterBase>();
+                if (!actors)
+                    character = obj.GetComponent<CharacterBase>();
                 if ((character == null || character.IsDead) && (action != null || CanInteract(obj)))
                 {
                     bool? open = null;

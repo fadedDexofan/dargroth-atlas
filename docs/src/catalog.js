@@ -1,6 +1,6 @@
 import { indexInteractions, interactionHint } from './interactions.js';
 import { itemSearch } from './item-search.js';
-import { layerGroups, lightPoint, lootPoints, isLiveGroup } from './map-layers.js';
+import { layerGroups, lightPoint, lootPoints, isLiveGroup, inventory } from './map-layers.js';
 import { markerSymbols, translate, locale } from './language.js';
 
 // All URLs resolve relative to this module, including on /owner/project/ deployments.
@@ -29,6 +29,7 @@ const [
   containers,
   lights,
   interactions,
+  prefills,
 ] = await Promise.all([
   load('places'),
   load('heroes'),
@@ -42,6 +43,7 @@ const [
   loadTiers('containers'),
   load('lights'),
   load('interactions'),
+  load('prefills'),
 ]).catch((error) => {
   document.getElementById('status').textContent = translate(
     'Could not load the map. Check your connection and reload.',
@@ -159,7 +161,7 @@ export function linkedPoints(tier, row, hideStory) {
 
 const staticRows = poi.slice();
 const lootCatalog = new Map();
-if (!standalone) {
+if (!standalone || prefills.some((t) => Object.keys(t).length)) {
   for (const [key, name] of Object.entries(itemNames.en)) {
     lootCatalog.set(key, {
       name: itemNames[locale]?.[key] || name,
@@ -168,15 +170,36 @@ if (!standalone) {
   }
 }
 
+// Only an explicit component reference can establish a scene item.
+for (const [tier, scene] of staticRows.entries()) {
+  for (const row of scene) {
+    if (row[0] !== 7) continue;
+    const keys = prefills[tier][row[9]];
+    if (!Array.isArray(keys) || !keys.length || !keys.every((k) => lootCatalog.has(k))) continue;
+    row[10] = {
+      hint: translate('Scene items') + ' · ' + inventory(keys, lootCatalog, translate),
+      search: keys.map((key) => lootCatalog.get(key).search).join(' '),
+    };
+  }
+}
+
+const observedBoxes = new Map();
+
 export let poiRevision = 0;
 let liveTier;
 
 export function replaceLoot(frame, mask) {
+  observedBoxes.clear();
   if (liveTier != null) poi[liveTier] = staticRows[liveTier];
   liveTier = frame ? frame.tier - 1 : null;
   if (frame) {
     const scene = staticRows[liveTier];
     const points = lootPoints(frame, origins[liveTier], scene, lootCatalog, translate, mask);
+    for (const row of points) {
+      const id = row[10]?.containerId;
+      if (id != null) observedBoxes.set(id, observedBoxes.has(id) ? null : row[10].hint);
+    }
+
     poi[liveTier] = scene.concat(points);
   }
 
@@ -221,7 +244,7 @@ export function localizeProgress(p) {
 // Use the scene ID only for the join. Titles are localized and not unique.
 export function pointInfo(tier, row, hideStory) {
   const [group, , , , , chance, active, , name, id] = row;
-  if (group >= 16 && group <= 20)
+  if ((group >= 16 && group <= 18) || isLiveGroup(group))
     return hideStory ? { flag: !isLiveGroup(group) ? row[10].flag : '', hint: '' } : row[10];
   let hint = '';
   if (!hideStory) {
@@ -250,7 +273,16 @@ export function pointInfo(tier, row, hideStory) {
     if (extra) hint = [hint, translate(extra)].filter(Boolean).join(' ');
   }
 
-  if (!hint && group === 7) hint = translate('Loot varies between runs.');
+  if (group === 7 && !hideStory) {
+    const seen = tier === liveTier && observedBoxes.get(id);
+    const details = seen
+      ? translate('Live · Contents') + ' · ' + seen
+      : row[10]?.hint
+        ? row[10].hint + '. ' + translate('Contents can change during a run.')
+        : translate('No verified scene contents.');
+    hint = [hint, details].filter(Boolean).join(' ');
+  }
+
   const flag = !active
     ? translate('May be absent')
     : chance || group === 15

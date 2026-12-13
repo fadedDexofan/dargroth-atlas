@@ -1,6 +1,14 @@
-import { isLiveGroup, layerOrder, groundItems, containerLoot, refreshStack } from './map-layers.js';
+import {
+  isLiveGroup,
+  layerOrder,
+  groundItems,
+  containerLoot,
+  liveCreatures,
+  refreshStack,
+} from './map-layers.js';
 import { linkButtons, sceneLayers, outline } from './interactions.js';
-import { translate } from './language.js';
+import { connection } from './comparison.js';
+import { translate, compass } from './language.js';
 import { panel, $, info, enabled, atlasState, cycle, g, dist, rr } from './ui.js';
 import { draw, build, focus, project } from './map.js';
 import { routeUI } from './route.js';
@@ -97,7 +105,7 @@ function setCount(button, j, count) {
 
 let refreshCard;
 window.addEventListener('atlas-loot', () => {
-  for (const group of [groundItems, containerLoot]) {
+  for (const group of [groundItems, containerLoot, liveCreatures]) {
     const button = document.querySelector('#groups [data-group="' + group + '"] button');
     if (button) setCount(button, group, poi[atlasState.tier].filter((o) => o[0] === group).length);
   }
@@ -179,6 +187,21 @@ function dots() {
       }
   }
 
+  // A link denotes an interaction, never a walkable path. Respect layer and height filters.
+  if (!info.hidden && atlasState.inspected && !atlasState.veil) {
+    const row = atlasState.inspected,
+      boxes = interactionIndex[atlasState.tier].boxes[row[9]];
+    if (boxes && row[0] !== 23)
+      outline(g, { boxes, color: groups[row[0]][1], group: row[0] }, (x, y, z) => project(x, z), true);
+    const links = linkedPoints(atlasState.tier, row, false);
+    if (links.length) {
+      const shown = visible();
+      for (const { row: target } of links)
+        if (shown.includes(target))
+          connection(g, project(row[1], row[2]), project(target[1], target[2]));
+    }
+  }
+
   paintPoints(g, atlasState.bins, groups);
 }
 
@@ -193,7 +216,8 @@ function pick(preferred, group) {
   info.hidden = !hits.length;
   if (!hits.length) return;
   panel.classList.add('hide');
-  let index = 0;
+  let index = 0,
+    lastHint;
 
   function card() {
     const row = hits[index];
@@ -221,13 +245,19 @@ function pick(preferred, group) {
     const heading = make(info, 'h3', title);
     heading.style.color = groups[j][1];
     const { hint, flag } = pointInfo(atlasState.tier, row, atlasState.veil);
+    lastHint = hint;
     if (flag) make(info, 'div', flag, 'pointFlag');
     if (hint) make(info, 'p', hint, 'pointHint');
     const links = linkedPoints(atlasState.tier, row, atlasState.veil);
     if (links.length)
-      linkButtons(make(info, 'div', '', 'pointLinks'), row, links, translate, (target) =>
+      linkButtons(make(info, 'div', '', 'pointLinks'), row, links, translate, compass, (target) =>
         jumpTo(atlasState.tier, target[1], target[2], target[0], target[9]),
       );
+    if (links.length) {
+      const compare = make(info, 'button', translate('Compare in relief'), 'comparePair');
+      compare.onclick = () => $('openRelief').click();
+    }
+
     const bar = make(info, 'div', '', 'objectsBar');
     if (hits.length > 1) {
       for (const delta of [-1, 1]) {
@@ -275,7 +305,7 @@ function pick(preferred, group) {
     draw();
   }
 
-  if (hits.some((row) => isLiveGroup(row[0])))
+  if (hits.some((row) => row[0] === 7 || isLiveGroup(row[0])))
     refreshCard = () => {
       const next = !info.hidden && refreshStack(hits, index, visible());
       if (!next) {
@@ -294,7 +324,12 @@ function pick(preferred, group) {
       index = next.index;
       const after = hits[index];
       atlasState.inspected = after;
-      if (!changed && (before === after || JSON.stringify(before) === JSON.stringify(after))) return;
+      if (
+        (after[0] !== 7 || lastHint === pointInfo(atlasState.tier, after, atlasState.veil).hint) &&
+        !changed &&
+        (before === after || JSON.stringify(before) === JSON.stringify(after))
+      )
+        return;
       const expanded = info.querySelector('details')?.open;
       const scroll = info.scrollTop;
       card();

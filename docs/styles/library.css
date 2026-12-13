@@ -218,6 +218,31 @@
   overflow: hidden;
   color: var(--gold);
 }
+#pairBar:not([hidden]) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  background: #102125;
+  border-top: 1px solid var(--hair);
+}
+#pair3 {
+  color: var(--mint);
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#target3:not([hidden]),
+#info .comparePair {
+  color: var(--gold);
+  border-color: #86724b;
+  background: #302c24;
+  font-size: 13px;
+}
+#info .comparePair {
+  width: 100%;
+}
 #sceneFrame {
   position: relative;
   flex: 1;
@@ -363,6 +388,10 @@
   white-space: nowrap;
 }
 #read3 {
+  display: block;
+  max-height: max(44px, 12dvh);
+  overflow: auto;
+  overflow-wrap: anywhere;
   font-size: 13px;
   color: var(--sub);
   font-variant-numeric: tabular-nums;

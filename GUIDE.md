@@ -15,7 +15,7 @@ Select a step in **Route** to see the destination. On a phone, tap the current t
 1. Select the magnifying glass or press `/`. Search by name, ID or Unity object name. Search starts on the current tier. Choose **All tiers** to widen it. Turn off **Layers → Fewer spoilers** to reveal hidden items.
 2. Choose **Show on map** and zoom in. Dotted outlines indicate possible locations. A number next to a dot groups nearby markers. Use the arrows on the card to move between them.
 3. Select **3D**. For a reconstructed container, the camera aims at the chest or compartment. Click its body or the pin above it to open the card. A drawer and the door next to it can have separate cards. The models show where to look. Contents and availability depend on the run.
-4. For a height map, use the **Relief** arrow at the top left. Drag to rotate and scroll to zoom. Hold Shift or toggle the four-arrow button to pan. On a phone, use two fingers to pan and zoom.
+4. For a height map, open **Relief** directly from the map or use the arrow in the 3D viewer. Drag to rotate and scroll to zoom. Hold Shift or toggle the four-arrow button to pan. On a phone, use two fingers to pan and zoom.
 5. Lower the Y cutoff in the view controls until the lower passage appears. Heights are in metres before vertical exaggeration. Route heights are approximate. Select a point and return to the map to see its location in 2D.
 
 Use **Layers** to hide furnishings, disable automatic item markers, filter by height or export a PNG. To leave a note, select the pin tool and a location. Select your pin again to edit it.
@@ -26,6 +26,8 @@ In **Layers**, choose **Secret doors**, **Mechanisms**, **Passages** or **Intera
 Try searching for `181506` on tier 1. Open the door card and follow **Opens together**
 to see the second panel. A distance on a link is the straight line between the
 two objects. Walls and changes of floor can make the actual walk longer.
+
+Use **Compare in relief** to frame A and B together. Choose another linked point from the list or select B to visit it. The compass and signed elevation change are relative to A. Vertical exaggeration only affects the drawing.
 
 In **3D**, open **View and controls**. Keep **Markers** on and use **Highlight
 interactions**, **Secret doors** and **Traps** to choose what to see. A coloured
@@ -89,9 +91,11 @@ Open **Layers**. The three light filters distinguish sources that start lit, lig
 
 ## Follow a character in Live
 
+**Layers → Live · Living creatures** shows the last positions observed in the active scene. **Creature locations** and **Creature call zones** remain independent. A creature can move, disappear or be absent from the registry. The sampler does not determine hostility. Turn off all Live layers or use **Fewer spoilers** to stop scene requests.
+
 Open the local map served by the mod and choose **Layers → Live · Ground items** or **Live · Container loot**. Search for an item to find it in the loaded scene. Select a container to check the quantities. A closed box can already contain items. An unreadable inventory differs from a known empty one. The registry may omit objects and some items require a skill or an event.
 
-Each filter controls what you see. While either is on, the companion reads both sets of objects to distinguish loose items from stored ones. Turn both off or enable **Fewer spoilers** to stop requesting snapshots. The map clears these results when you switch heroes or disconnect. Loot stays out of links and backups.
+Each filter controls what you see. While either loot layer is on, the companion reads both sets of objects to distinguish loose items from stored ones. Turn both off or enable **Fewer spoilers** to stop requesting inventories. The map clears these results when you switch heroes or disconnect. Loot stays out of links and backups.
 
 The hero button centres the map on your character. **Follow** keeps the character centred until you drag the map or select a step. Automatic tier switching tracks floor changes. The arrow shows character rotation, which can differ from camera direction. The turquoise trail contains the last 6,000 positions. Clearing it affects only the selected hero.
 

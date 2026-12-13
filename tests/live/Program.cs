@@ -30,12 +30,12 @@ GameObject Add(int id, params object[] parts)
     return obj;
 }
 
-LootSnapshot Scan()
+LootSnapshot Scan(bool creatures = false, bool loot = true)
 {
     var start = now += 1.1f;
-    var result = sampler.Tick(player, hero, 1, handle, start);
+    var result = sampler.Tick(player, hero, 1, handle, start, loot, creatures);
     for (int i = 0; i < 1000 && sampler.Scanning; i++)
-        result = sampler.Tick(player, hero, 1, handle, start);
+        result = sampler.Tick(player, hero, 1, handle, start, loot, creatures);
     Check(!sampler.Scanning && result != null, "Scan did not finish");
     return result;
 }
@@ -84,6 +84,42 @@ var changed = Read(updated).GetProperty("containers");
 var original = Read(sample).GetProperty("containers");
 Check(changed[0][4].GetBoolean(), "Opened state missing");
 Check(!original[0][4].GetBoolean(), "Old snapshot mutated");
+
+var spider = Add(16, new SpiderController(false), new Container([stored]), active);
+Add(17, new SpiderController(true));
+Add(18, new SpiderController(false)).activeInHierarchy = false;
+Add(19, new SpiderController(false)).scene = new Scene(4);
+Add(20, new SpiderController(false)).position = new Vector3(0, 0, float.NaN);
+Check(Read(Scan()).GetProperty("creatures").ValueKind == JsonValueKind.Null, "Creature scan is opt-in");
+sampler.Tick(player, hero, 1, handle, now, false, true);
+var enemies = Scan(true, false);
+var actors = Read(enemies).GetProperty("creatures");
+Check(actors.GetArrayLength() == 1 && actors[0][0].GetInt32() == 16 &&
+          actors[0][4].GetString() == "SpiderController",
+      "Only living scene creatures");
+Check(Read(enemies).GetProperty("containers").GetArrayLength() == 0, "Unrequested container data");
+Check(ReferenceEquals(Scan(true, false), enemies), "Stationary creature republished");
+spider.position = new Vector3(1, 2, 3);
+var moved = Scan(true, false);
+Check(moved.Revision > enemies.Revision && Read(moved)
+                                                   .GetProperty("creatures") [0]
+                                                   [2]
+                                                   .GetSingle() == 2,
+      "Movement missing");
+registry.Remove("16");
+Add(21, new CharacterBase(false), new SpiderController(false));
+Check(Read(Scan(true, false))
+              .GetProperty("creatures") [0]
+              [0]
+              .GetInt32() == 21,
+      "Separate controller not recognized");
+registry.Remove("21");
+Check(Read(Scan(true, false)).GetProperty("creatures").GetArrayLength() == 0, "Despawned creature");
+sampler.Tick(player, hero, 1, handle, now, true, true);
+var both = Read(Scan(true));
+Check(both.GetProperty("containers").GetArrayLength() == 4 &&
+          both.GetProperty("creatures").GetArrayLength() == 0,
+      "Combined sample");
 
 handle++;
 Check(sampler.Tick(player, hero, 1, handle, now) == null, "Stale reload");

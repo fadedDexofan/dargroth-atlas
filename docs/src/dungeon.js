@@ -51,13 +51,18 @@ void main(){
  #endif
  vec3 n=normalize(cross(dFdx(pos),dFdy(pos)));
  vec3 an=abs(n);
- vec2 uv=an.y>max(an.z,an.x)?pos.xz:(an.x>an.z?pos.zy:pos.xy);
- vec3 base=vec3(.49,.48,.445);
- float rough=noise(uv*5.)*.25+noise(uv*24.)*.14+noise(uv*71.)*.12;
+ bool flatFace=an.y>max(an.z,an.x);
+ vec2 uv=flatFace?pos.xz:(an.x>an.z?pos.zy:pos.xy);
+ vec3 normal=n;
+ float footprint=length(fwidth(uv));
+ vec3 base=vec3(.49,.47,.435);
+ // Fade unresolved pores to their mean rather than sparkling during a pan.
+ float grain=mix(noise(uv*71.),.5,smoothstep(.006,.025,footprint));
+ float rough=noise(uv*5.)*.25+noise(uv*24.)*.14+grain*.12;
  float tone=.73+rough;
  vec2 block=vec2(1.12,.49);
  int m=int(mat+.5);
- if(m==1){base=vec3(.37,.395,.395);tone*=.74+.32*noise(uv*1.4);}
+ if(m==1){base=vec3(.36,.395,.405);tone*=.74+.32*noise(uv*1.4);}
  if(m==2){base=vec3(.435,.43,.39); block=vec2(.88,.74);}
  if(m==3){base=vec3(.59,.56,.485);block=vec2(1.8,.66);}
  if(m==4){base=vec3(.43,.285,.17);block=vec2(2.4,.24);tone*=.79+.34*noise(uv*vec2(2.,72.));}
@@ -82,20 +87,28 @@ void main(){
  if(m==0||m==2||m==3||m==4||m==7){
   vec2 tile=(uv+.023*noise(uv*9.))/block;
   tile.x+=.5*mod(floor(tile.y),2.);
-  vec2 edge=(.5-abs(fract(tile)-.5))*block;
-  float d=min(edge.x,edge.y),w=clamp(length(fwidth(uv))*.38,.003,.08);
+  vec2 local=fract(tile)-.5;
+  vec2 edge=(.5-abs(local))*block;
+  float d=min(edge.x,edge.y),w=clamp(footprint*.38,.003,.08);
   float mortar=smoothstep(.009-w,.009+w,d);
-  float rim=1.-smoothstep(.008,.033,d);
-  tone*=.85+.25*hash(floor(tile));
-  tone*=mix(.47,1.+rim*.25,mortar);
+  float stone=hash(floor(tile));
+  tone*=.83+.3*stone;
+  tone*=mix(.44,1.,mortar);
+  // The bevel faces the nearest joint. Keep the geometric normal for shadow bias.
+  vec2 side=edge.x<edge.y?vec2(sign(local.x),0.):vec2(0.,sign(local.y));
+  vec3 tangent=flatFace?vec3(side.x,0.,side.y):(an.x>an.z?vec3(0.,side.y,side.x):vec3(side,0.));
+  float bevel=mortar*(1.-smoothstep(.012,.046,d))*(1.-smoothstep(.026,.09,footprint));
+  normal=normalize(n+.64*bevel*(tangent-n*dot(tangent,n)));
+  if(m!=4)base*=mix(vec3(.92,.98,1.06),vec3(1.08,1.02,.93),stone);
  }
  vec3 toEye=cameraPosition-pos;
  float dist=length(toEye);
  vec3 L=lamp-pos;
  float r=length(L);
  vec3 eye=normalize(toEye);
- float lambert=max(0.,dot(n,normalize(L)));
- float sky=clamp(n.y*.46+.54,.13,1.);
+ vec3 incident=L/max(r,.0001);
+ float lambert=max(0.,dot(normal,incident));
+ float sky=clamp(normal.y*.46+.54,.13,1.);
  float bounce=.5+.5*sin(pos.x*.59+pos.z*.31+sin(pos.z*.67));
  vec3 cold=mix(vec3(.085,.145,.18),vec3(.32,.54,.63),sky)*(.38+.86*bounce);
  float warmth=light*(.095+1.18*lambert)/(1.+.235*r*r);
@@ -109,8 +122,13 @@ void main(){
  vec3 fire=vec3(1.,.47,.155)*warmth;
  vec3 col=(cold+fire)*base*tone;
  if(m==7)col=(vec3(.67,.69,.71)+fire*.25)*base*tone;
- if(m==10||m==11)col+=base*(.21+pow(max(0.,dot(normalize(eye+normalize(L)),n)),14.)*.88);
- if(m==5)col+=vec3(.72,.46,.23)*pow(max(0.,dot(normalize(eye+normalize(L)),n)),18.);
+ // Reflected lamp light follows the same visibility and falloff as diffuse light.
+ if(m==5||m==10||m==11){
+  vec3 tint=m==5?vec3(.69,.53,.35):base;
+  float shine=max(0.,dot(normalize(eye+incident),normal));
+  float specular=pow(shine,m==11?32.:18.)*(.55+grain*.65);
+  col+=tint*(.12+.16*sky+vec3(1.,.78,.53)*min(warmth,2.)*specular);
+ }
  col+=vec3(.065,.1,.115)*pow(1.-abs(dot(n,eye)),3.);
  col=pow(1.-exp(-col*1.43),vec3(.83));
  float haze=pow(smoothstep(.6,reach,dist),.64);
@@ -125,11 +143,14 @@ uniform vec2 pixel;
 float z(vec2 p){return .045/(1.-texture2D(depth,p).r*(1.-.045/120.));}
 void main(){
  float a=z(v),shade=0.;
+ // Compare against the local depth slope so flat floors do not shade themselves.
+ vec2 slope=vec2(dFdx(a),dFdy(a));
  float radius=clamp(90./a,3.,32.);
  for(int i=0;i<12;i++){
   float j=float(i);
   vec2 s=vec2(cos(j*2.4),sin(j*2.4))*pixel*(.18+j*.075)*radius;
   float d=a-z(v+s);
+  d+=clamp(dot(slope,s/pixel),-.16,0.);
   shade+=smoothstep(.02,.135,d)*(1.-smoothstep(.2,1.7,d));
  }
  vec2 p=v-.5;

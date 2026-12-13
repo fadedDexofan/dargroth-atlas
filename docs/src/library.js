@@ -3,7 +3,7 @@ import { translate } from './language.js';
 import { $, standalone, atlasState, enabled } from './ui.js';
 import { poi, notePoints, honors, creatures, archiveRows, groups, groupAvailable } from './catalog.js';
 import { save, read } from './storage.js';
-import { isLiveGroup, groundItems, containerLoot, layerOrder } from './map-layers.js';
+import { isLiveGroup, groundItems, containerLoot, liveCreatures, layerOrder } from './map-layers.js';
 import { jumpTo } from './markers.js';
 
 function initLibrary() {
@@ -29,7 +29,7 @@ function initLibrary() {
             groups[j][0],
             atlasState.veil ? null : meta?.hint,
             meta?.flag,
-            meta?.search,
+            atlasState.veil ? null : meta?.search,
           ].join(' '),
         ),
       );
@@ -133,7 +133,7 @@ function initLibrary() {
     if (refreshLoot) {
       // Keep static search results and keyboard focus during Live updates.
       for (const row of list.querySelectorAll(
-        `article[data-group="${groundItems}"], article[data-group="${containerLoot}"], article:not([data-group])`,
+        `article[data-group="${groundItems}"], article[data-group="${containerLoot}"], article[data-group="${liveCreatures}"], article:not([data-group])`,
       ))
         row.remove();
     } else list.replaceChildren();
@@ -255,7 +255,8 @@ function initLibrary() {
                   ? ' · ' + translate('Possible location')
                   : ''),
           );
-          if (j === containerLoot && meta?.hint) make(cell, 'small', meta.hint);
+          if (!atlasState.veil && (j === 7 || j === containerLoot) && meta?.hint)
+            make(cell, 'small', meta.hint);
           make(row, 'button', translate('Show on map')).onclick = () => {
             box.close();
             jumpTo(n, u, v, j, id);

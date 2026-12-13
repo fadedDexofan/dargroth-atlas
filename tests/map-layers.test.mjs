@@ -193,3 +193,38 @@ test('all scene containers map back to their own IDs after a world-space round t
     );
   }
 });
+
+test('Observed creatures have separate identities and never imply a spawn or a drop', () => {
+  const data = {
+    ...frame,
+    creatures: [
+      [11, -5, 2, 10, 'SpiderController'],
+      [14, -6, 3, 12, 'UnknownController'],
+    ],
+  };
+  const scene = [[22, 5, 10, 2, 'Spider', 1, 1, 'SpiderController', 'Spider', 555]];
+  const rows = lootPoints(data, [-10, 20], scene, catalog, tr, 4);
+  assert.equal(liveMask(new Set([24]), false), 4);
+  assert.equal(liveMask(new Set([24, 20, 19]), true), 0);
+  assert.deepEqual(rows[0].slice(0, 5), [24, 5, 10, 2, 'Spider']);
+  assert.equal(rows[0][9], 'creature-11');
+  assert.equal(rows[1][4], 'Creature');
+  assert.equal(refreshStack(rows, 0, []), null);
+  assert.equal(lootPoints(data, [-10, 20], scene, catalog, tr, 3).length, 4);
+});
+
+test('Missing or malformed observations never leave a stale creature on the map', async () => {
+  let next = { ...frame, creatures: [[23, 1, 2, 3, 'RatController']] };
+  let shown;
+  const poll = lootSource(
+    async () => next,
+    (data) => {
+      shown = data;
+    },
+  );
+  await poll(state, 4);
+  assert.equal(shown, next);
+  next = { ...frame, rev: 101, creatures: [[23, 1, NaN, 3, 'RatController']] };
+  await poll({ ...state, lootRev: 101 }, 4);
+  assert.equal(shown, null);
+});

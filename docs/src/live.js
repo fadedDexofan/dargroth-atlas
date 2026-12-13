@@ -247,7 +247,11 @@ async function poll() {
     let c = new AbortController(),
       tm = setTimeout(() => c.abort(), 1800);
     try {
-      let r = await fetch(liveMask(enabled, atlasState.veil) ? './state?loot=1' : './state', {
+      const mask = liveMask(enabled, atlasState.veil);
+      const params = new URLSearchParams();
+      if (mask & 3) params.set('loot', '1');
+      if (mask & 4) params.set('creatures', '1');
+      let r = await fetch(mask ? './state?' + params : './state', {
         cache: 'no-store',
         signal: c.signal,
       });

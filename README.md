@@ -4,6 +4,10 @@
 
 An unofficial map of all four tiers in **Spark in the Dark 0.4**. Pick a class, plan a build and keep a separate checklist for each run. No mod or account required.
 
+**Local 0.18.0 candidate** is unpublished. Run `python3 start.py` in this checkout. Search tier I for `181506` and choose **Compare in relief** to see both ends of a link, straight-line distance and elevation change. **Relief** opens directly without WebGL.
+
+Use **Layers → Creature locations** and **Creature call zones** offline. With the matching companion and **Fewer spoilers** off, enable **Live · Living creatures** and **Live · Container loot**. Positions can change between samples. Disposition toward the hero is unknown. None of the 745 mapped boxes has a verified scene list in this checkout. [Scene item extraction](tools/README.md#scene-items) needs a local installation.
+
 [![Tier I with the route from the Crimson Swords camp](.github/images/route-en.webp)](https://fadeddexofan.github.io/dargroth-atlas/)
 
 Select a route step to find it on the map. Zoom in for items and containers. Where passages overlap, switch to [3D](.github/images/rooms.webp) and lower **View and controls → Height cutoff**. Doors and loot can vary between runs.
@@ -18,7 +22,7 @@ To trace a hidden passage, look up `181506` on tier I, open **3D** and click the
 
 - **Layers → Fewer spoilers** hides upcoming steps. The current hint can still reveal story details.
 - **Share → Copy link** copies a link to your build and route. To transfer progress and notes, use **Guide → My builds → Download backup**. Keep that file private.
-- **[Dargroth Live](companion/INSTALL.md)** tracks your character on a local map. Use the latest matching build of Atlas and Live (0.17.0). Only this version is supported. Live has been tested with simulated game data.
+- **[Dargroth Live](companion/INSTALL.md)** tracks your character on a local map. Build Atlas and Live from the same revision. Live has been tested with simulated game data.
 
 In **Layers**, select **Initially lit** or **Lights to activate**. The [light survey](LIGHTS.md) covers 334 locations, including 43 lamps with linked switches. The light markers describe the original scene.
 

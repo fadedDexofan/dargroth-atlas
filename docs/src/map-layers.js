@@ -9,6 +9,7 @@ export const layerGroups = [
   ['Interaction points', '#85dbd3', '✥'],
   ['Creature locations', '#ff9078', '▲'],
   ['Creature call zones', '#f3b07a', '◎'],
+  ['Live · Living creatures', '#ff6279', '◆'],
 ];
 
 export const groundItems = 19;
@@ -16,7 +17,10 @@ export const groundItems = 19;
 export const containerLoot = 20;
 
 // Keep the tab order, search filter and visual order identical.
+export const liveCreatures = 24;
+
 export const layerOrder = [
+  liveCreatures,
   groundItems,
   containerLoot,
   21,
@@ -44,13 +48,17 @@ export const layerOrder = [
 ];
 
 export function isLiveGroup(group) {
-  return group === groundItems || group === containerLoot;
+  return group === groundItems || group === containerLoot || group === liveCreatures;
 }
 
 export function liveMask(enabled, veil) {
   if (veil) return 0;
 
-  return Number(enabled.has(groundItems)) + 2 * Number(enabled.has(containerLoot));
+  return (
+    Number(enabled.has(groundItems)) +
+    2 * Number(enabled.has(containerLoot)) +
+    4 * Number(enabled.has(liveCreatures))
+  );
 }
 
 export function lightPoint([x, z, y, transform, name, state, activation, control], tr) {
@@ -95,7 +103,7 @@ function itemLabel(key, catalog) {
   return catalog.get(key)?.name ?? key.replaceAll('_', ' ');
 }
 
-function inventory(keys, catalog, tr) {
+export function inventory(keys, catalog, tr) {
   if (keys === null) return tr('Contents unknown');
   if (!keys.length) return tr('Empty');
   const counts = new Map();
@@ -146,6 +154,27 @@ export function lootPoints(frame, origin, scene, catalog, tr, mask) {
   const metres = (value) => cm(value) / 100;
   const position = (x, y, z) => [metres(x - ox), metres(oz - z), metres(y)];
   const search = (key) => catalog.get(key)?.search ?? key;
+  if (mask & 4) {
+    const names = new Map();
+    for (const row of scene) if (row[0] === 22) names.set(row[7], row[4]);
+    for (const [id, x, y, z, controller] of frame.creatures) {
+      result.push([
+        liveCreatures,
+        ...position(x, y, z),
+        names.get(controller) ?? tr('Creature'),
+        0,
+        1,
+        tr('Creature'),
+        controller,
+        'creature-' + id,
+        {
+          flag: tr('Live · Alive'),
+          hint: tr('Last observed position. The creature can move between updates.'),
+        },
+      ]);
+    }
+  }
+
   if (mask & 1)
     for (const [id, x, y, z, key] of frame.items) {
       const title = itemLabel(key, catalog);

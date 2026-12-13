@@ -70,10 +70,15 @@ namespace Dargroth
         internal readonly long Revision;
         readonly List<Row> items = new List<Row>();
         readonly List<Row> boxes = new List<Row>();
+        readonly List<Row> creatures;
+        readonly bool inventory;
         internal readonly Lazy<byte[]> Payload;
 
-        internal LootSnapshot(int hero, int tier, long revision)
+        internal LootSnapshot(int hero, int tier, long revision, bool inventory, bool actors)
         {
+            this.inventory = inventory;
+            if (actors)
+                creatures = new List<Row>();
             Hero = hero;
             Tier = tier;
             Revision = revision;
@@ -83,12 +88,17 @@ namespace Dargroth
         internal void Box(int id, Vector3 pos, bool? open,
                           string[] keys) => boxes.Add(new Row(id, pos, null, open, keys));
 
+        internal void Actor(int id, Vector3 pos,
+                            string controller) => creatures.Add(new Row(id, pos, controller, null, null));
+
         internal void Item(int id, Vector3 pos, string key) => items.Add(new Row(id, pos, key, null, null));
 
         internal void Exclude(HashSet<int> carried) => items.RemoveAll(row => carried.Contains(row.Id));
 
         static bool SameRows(List<Row> a, List<Row> b)
         {
+            if (a == null || b == null)
+                return a == b;
             if (a.Count != b.Count)
                 return false;
             for (int i = 0; i < a.Count; i++)
@@ -98,7 +108,9 @@ namespace Dargroth
         }
 
         internal bool SameAs(LootSnapshot other) => other != null && Hero == other.Hero && Tier == other.Tier
-                                                    && SameRows(items, other.items) &&
+                                                    && inventory == other.inventory &&
+                                                    SameRows(creatures, other.creatures) &&
+                                                    SameRows(items, other.items) &&
                                                     SameRows(boxes, other.boxes);
 
         static void Append(StringBuilder json, List<Row> rows)
@@ -121,6 +133,12 @@ namespace Dargroth
             Append(body, items);
             body.Append(",\"containers\":");
             Append(body, boxes);
+            body.Append(inventory ? ",\"hasLoot\":true" : ",\"hasLoot\":false");
+            body.Append(",\"creatures\":");
+            if (creatures == null)
+                body.Append("null");
+            else
+                Append(body, creatures);
             return Encoding.UTF8.GetBytes(body.Append('}').ToString());
         }
     }

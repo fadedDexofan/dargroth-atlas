@@ -1,8 +1,20 @@
 import { isLiveGroup, groundItems, containerLoot, refreshStack } from './map-layers.js';
 import { explore } from './explore.js';
-import { translate } from './language.js';
+import { describeLink, drawPair, pairView } from './comparison.js';
+import { outline } from './interactions.js';
+import { translate, compass } from './language.js';
 import { $, atlasState, info, key, enabled } from './ui.js';
-import { terrainMask, data, surveys, routes, groups, interiors, pointInfo } from './catalog.js';
+import {
+  terrainMask,
+  data,
+  surveys,
+  routes,
+  groups,
+  interiors,
+  pointInfo,
+  linkedPoints,
+  interactionIndex,
+} from './catalog.js';
 import { jumpTo, visible, sceneRows } from './markers.js';
 import { world } from './map.js';
 import { go as goStep } from './route.js';
@@ -19,6 +31,10 @@ function initRelief() {
   const surface = document.createElement('canvas'),
     solid = surface.getContext('2d');
   const pointers = new Map();
+  const pairs = $('pair3');
+  let paired,
+    links = [],
+    fitPair = false;
   let layer, model, ox, oy, scale, yaw, pitch, ratio, pick, targets, selection, routeY, start;
   let raf = 0,
     renderedWidth = 0,
@@ -44,6 +60,10 @@ function initRelief() {
       stretch = +$('stretch').value;
     $('cutOut').value = cut;
     $('stretchOut').value = stretch;
+    if (paired && fitPair) {
+      ({ ox, oy, scale } = pairView(selection.row, paired.row, w, h, yaw, pitch, stretch));
+    }
+
     const cos = Math.cos(yaw),
       sin = Math.sin(yaw),
       tilt = Math.sin(pitch),
@@ -110,7 +130,7 @@ function initRelief() {
     $('top3').setAttribute('aria-pressed', String(pitch === Math.PI / 2));
     $('iso3').setAttribute('aria-pressed', String(pitch !== Math.PI / 2));
     targets = [];
-    const reserved = [];
+    const reserved = paired ? [selection, paired].map((p) => project(p.u, p.v, p.h)) : [];
     const controls = [...d.querySelectorAll('.scenePreset,.sceneRail,#scale3,#pitch3')].map((el) => [
       el.offsetLeft - 14,
       el.offsetLeft + el.offsetWidth + 14,
@@ -171,6 +191,20 @@ function initRelief() {
       reserved.push([a, b]);
     }
 
+    if (!atlasState.veil && selection?.row && selection.h <= cut) {
+      for (const pt of [selection, paired]) {
+        if (!pt) continue;
+        const boxes = interactionIndex[layer].boxes[pt.id];
+        if (boxes)
+          outline(
+            ctx,
+            { boxes, color: groups[pt.group][1], group: pt.group },
+            (x, y, z) => project(x, z, y),
+            true,
+          );
+      }
+    }
+
     if ($('points3').checked) {
       if ($('number').checked) {
         const order = routes[layer]
@@ -223,7 +257,9 @@ function initRelief() {
         },
         true,
       );
-    if (selection && selection.h <= cut) {
+    if (paired && !atlasState.veil) {
+      drawPair(ctx, selection, paired, project, targets);
+    } else if (selection && selection.h <= cut) {
       const [x, y] = project(selection.u, selection.v, selection.h);
       ctx.beginPath();
       ctx.arc(x, y, 17, 0, Math.PI * 2);
@@ -263,14 +299,34 @@ function initRelief() {
     stack = points;
     index = j;
     selection = stack[j];
+    paired = null;
+    fitPair = false;
+    links = linkedPoints(layer, selection?.row, atlasState.veil);
+    $('target3').hidden = true;
+    $('pairBar').hidden = !links.length;
+    pairs.replaceChildren();
+    if (links.length) {
+      pairs.add(new Option(translate('Compare linked locations'), ''));
+      for (const [i, { label, row }] of links.entries()) {
+        pairs.add(new Option(translate(label) + ' · ' + row[4] + ' · #' + row[9], String(i)));
+      }
+    }
+
     $('more3').hidden = points.length < 2;
     $('more3').textContent = j + 1 + ' / ' + points.length + ' ›';
     $('locate3').disabled = !selection;
     $('object3').textContent =
       selection?.title || translate(selection ? 'Map point' : 'Select a location or marker');
-    $('read3').textContent = selection
+    readSelection();
+    schedule();
+  }
+
+  function readSelection() {
+    const details = selection?.row && pointInfo(layer, selection.row, atlasState.veil);
+    const text = selection
       ? [
-          selection.row ? pointInfo(layer, selection.row, atlasState.veil).flag : '',
+          details?.flag,
+          [7, containerLoot].includes(selection.group) ? details?.hint : '',
           'X ' + selection.u.toFixed(1),
           'Z ' + selection.v.toFixed(1),
           'Y ' + selection.h.toFixed(2) + translate(' m'),
@@ -278,11 +334,34 @@ function initRelief() {
           .filter(Boolean)
           .join(' · ')
       : translate('Rotate the map or zoom into a room');
+    if ($('read3').textContent !== text) $('read3').textContent = text;
+  }
+
+  function compare() {
+    if (!selection?.row || atlasState.veil || pairs.value === '') {
+      if (selection) focus(selection, 21);
+
+      return;
+    }
+
+    paired = fromRow(links[+pairs.value].row);
+    fitPair = true;
+    if (Math.max(selection.h, paired.h) > +$('cut').value) $('cut').value = 10;
+    $('object3').textContent = 'A · ' + selection.title + '  /  B · ' + paired.title;
+    $('read3').textContent =
+      translate('Straight line') + ' · ' + describeLink(selection.row, paired.row, translate, compass);
+    $('target3').hidden = false;
     schedule();
   }
 
+  pairs.onchange = compare;
+  $('target3').onclick = () => {
+    if (paired) focus(paired, 21);
+  };
+
   window.addEventListener('atlas-loot', () => {
     if (!d.open) return;
+    if (selection?.group === 7 && !paired) readSelection();
     if (stack.some((p) => isLiveGroup(p.group))) {
       const next = refreshStack(
         stack.map((p) => p.row),
@@ -345,7 +424,8 @@ function initRelief() {
 
   $('closeSettings3').onclick = () => settings(false);
   $('settings3').onclick = () => settings($('scenePanel').hidden);
-  $('reliefBtn').onclick = () => {
+
+  function openRelief(camera) {
     layer = atlasState.tier;
     $('reliefTitle').textContent = translate('3D map · Tier ') + (layer + 1);
     $('sceneName').textContent = $('tier').selectedOptions[0].textContent.split(' · ').pop();
@@ -373,8 +453,15 @@ function initRelief() {
       focus({ u, v, h: nearest(u, v) }, atlasState.zoom);
     }
 
-    $('explore3').click();
-  };
+    if (camera) $('explore3').click();
+    else if (links.length) {
+      pairs.value = '0';
+      compare();
+    }
+  }
+
+  $('reliefBtn').onclick = () => openRelief(true);
+  $('openRelief').onclick = () => openRelief(false);
 
   $('goal3').onclick = () => {
     const j = atlasState.step,
@@ -398,12 +485,14 @@ function initRelief() {
 
   $('home3').onclick = home;
   $('iso3').onclick = () => {
+    if (paired) fitPair = true;
     pitch = 0.8;
     yaw = -0.48;
     schedule();
   };
 
   $('top3').onclick = () => {
+    if (paired) fitPair = true;
     pitch = Math.PI / 2;
     yaw = 0;
     schedule();
@@ -430,7 +519,9 @@ function initRelief() {
   d.onclose = () => {
     if (!d.open) {
       pointers.clear();
-      model = pick = null;
+      model = pick = paired = selection = null;
+      stack = targets = links = [];
+      pairs.replaceChildren();
       viewKey = '';
       surface.width = canvas.width = 1;
     }
@@ -446,6 +537,7 @@ function initRelief() {
   $('locate3').onclick = go;
 
   function pan(dx, dy) {
+    fitPair = false;
     const a = dx / scale,
       b = dy / (scale * Math.sin(pitch));
     ox -= a * Math.cos(yaw) + b * Math.sin(yaw);
@@ -511,7 +603,7 @@ function initRelief() {
     const target = targets
       .slice()
       .reverse()
-      .find((p) => Math.hypot(p.x - x, p.y - y) < 14);
+      .find((p) => Math.hypot(p.x - x, p.y - y) < (p.radius ?? 14));
     const pos = pick(x * ratio, y * ratio);
     select(target?.items || (pos ? [{ u: pos[0], v: pos[1], h: pos[2] }] : []));
   };

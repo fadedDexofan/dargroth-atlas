@@ -20,6 +20,7 @@ jobs:
       - run: npm ci --ignore-scripts
       - run: npm run check
       - run: python -m pip install -r requirements-dev.txt
+      - run: python tests/prefills.py
       - run: ruff check . && ruff format --check .
       - run: clang-format --dry-run --Werror companion/*.cs
 
@@ -68,3 +69,9 @@ jobs:
       - run: python tests/shared_points.py
         env:
           BROWSER: ${{ matrix.browser }}
+
+      - if: matrix.browser == 'chromium'
+        run: |
+          python tests/materials.py
+          python tests/compare_view.py
+          python tests/scene_contents.py

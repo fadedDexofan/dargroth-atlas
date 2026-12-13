@@ -12,7 +12,7 @@ import {
   interactionIndex,
   linkedPoints,
 } from './catalog.js';
-import { isLiveGroup, containerLoot, groundItems } from './map-layers.js';
+import { isLiveGroup, containerLoot, groundItems, liveCreatures } from './map-layers.js';
 import { attachGeometry, linkButtons, markerQuery, outline } from './interactions.js';
 import { sceneRows, jumpTo } from './markers.js';
 import { go } from './route.js';
@@ -231,9 +231,10 @@ export async function explore(tier, model, start, heights, back) {
   on(window, 'atlas-loot', () => {
     refreshPoints();
     targets = [];
+    if (selected?.group === 7 && !card.hidden) updateCard(selected);
     if (isLiveGroup(selected?.group)) {
       const update = points.find((p) => p.id === selected.id && p.group === selected.group);
-      if (!card.hidden && update) select(update);
+      if (!card.hidden && update) updateCard(update);
       else if (!update) card.hidden = true;
       selected = update;
     }
@@ -401,9 +402,18 @@ export async function explore(tier, model, start, heights, back) {
     refit();
   }
 
+  function setWide(wide) {
+    $('exLamp').disabled = wide;
+    $('exOriginal').disabled = wide;
+  }
+
   function refit() {
-    if (fitting && canvas.clientHeight)
+    if (fitting && canvas.clientHeight) {
       ({ foot, zoom, pitch } = fitTier(model, canvas.clientWidth / canvas.clientHeight));
+      // Update controls with the camera even while the first wide frame is queued.
+      setWide(zoom > 43);
+    }
+
     schedule();
   }
 
@@ -448,14 +458,9 @@ export async function explore(tier, model, start, heights, back) {
     unlock();
     selected = p;
     options(false);
-    card.querySelector('b').textContent = p.title || tr('Map point');
-    const { hint, flag } = p.row ? pointInfo(tier, p.row, atlasState.veil) : p;
-    const body = card.querySelector('p');
-    body.textContent = hint || '';
-    body.hidden = !hint;
-    $('exMeta').textContent = [flag, 'Y ' + metres(p.y)].filter(Boolean).join(' · ');
+    updateCard(p);
     const links = linkedPoints(tier, p.row, atlasState.veil);
-    linkButtons($('exLinks'), p.row, links, tr, (row) => {
+    linkButtons($('exLinks'), p.row, links, tr, compass, (row) => {
       allowWaypoint = true;
       const target = markerFor(row);
       visit(target);
@@ -464,6 +469,22 @@ export async function explore(tier, model, start, heights, back) {
     card.scrollTop = 0;
     card.hidden = false;
     schedule();
+  }
+
+  // Passive observations must preserve pointer lock, options and reading position.
+  function updateCard(p) {
+    const title = p.title || tr('Map point');
+    const heading = card.querySelector('b');
+    if (heading.textContent !== title) heading.textContent = title;
+    const { hint, flag } = p.row ? pointInfo(tier, p.row, atlasState.veil) : p;
+    const body = card.querySelector('p');
+    if (body.textContent !== (hint || '')) {
+      body.textContent = hint || '';
+    }
+
+    body.hidden = !hint;
+    const text = [flag, 'Y ' + metres(p.y)].filter(Boolean).join(' · ');
+    if ($('exMeta').textContent !== text) $('exMeta').textContent = text;
   }
 
   function move(dt) {
@@ -559,8 +580,7 @@ export async function explore(tier, model, start, heights, back) {
     d.classList.toggle('fitted', fitting);
     if (fitting) $('exTip').textContent = tr('Select a room to go there');
     else if (!d.classList.contains('locked')) $('exTip').textContent = tip();
-    $('exLamp').disabled = wide;
-    $('exOriginal').disabled = wide;
+    setWide(wide);
     $('exLevel').value = $('exSlice').checked ? metres(cut) : '';
     world.draw(
       eye,
@@ -659,7 +679,11 @@ export async function explore(tier, model, start, heights, back) {
         ? world.project(frame.x, frame.y, frame.z)
         : anchor
           ? world.project(anchor.x, anchor.y, anchor.z)
-          : world.project(a.x, a.y + (a.step != null ? 1.1 : a.group === 22 ? 0.9 : 0.48), a.z);
+          : world.project(
+              a.x,
+              a.y + (a.step != null ? 1.1 : a.group === 22 || a.group === liveCreatures ? 0.9 : 0.48),
+              a.z,
+            );
       if (!q) continue;
       const [u, center] = q;
       const v = frame
