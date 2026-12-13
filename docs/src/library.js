@@ -215,7 +215,8 @@ function initLibrary() {
           ? translate('Enable this Live layer in Map layers to search it.')
           : initialHint;
       const liveRows = document.createDocumentFragment();
-      let total = 0;
+      let total = 0,
+        chunk;
       for (const [n, tier] of poi.entries())
         for (const point of tier) {
           const [j, u, v, h, title, chance, active, , , id, meta] = point;
@@ -228,7 +229,11 @@ function initLibrary() {
             (query && !searchText(point).includes(query))
           )
             continue;
-          const row = make(isLiveGroup(j) ? liveRows : list, 'article', ''),
+          // The browser can defer layout of distant groups without removing
+          // searchable text, keyboard targets or variable-height translations.
+          if (!isLiveGroup(j) && (!chunk || chunk.childElementCount === 32))
+            chunk = make(list, 'div', '', 'mapResults');
+          const row = make(isLiveGroup(j) ? liveRows : chunk, 'article', ''),
             cell = make(row, 'div', '');
           row.dataset.group = j;
           make(cell, 'b', title).style.color = groups[j][1];
@@ -258,7 +263,8 @@ function initLibrary() {
         }
 
       list.prepend(liveRows);
-      summary.textContent = translate('Showing ') + list.childElementCount + translate(' of ') + total;
+      summary.textContent =
+        translate('Showing ') + list.querySelectorAll('article').length + translate(' of ') + total;
     }
 
     if (!list.childElementCount)
@@ -315,7 +321,7 @@ function initLibrary() {
   }
 
   box.addEventListener('close', () => {
-    if (box.open || standalone || journal) return;
+    if (box.open || journal) return;
     list.replaceChildren();
     search.value = '';
   });

@@ -42,6 +42,8 @@ function sync() {
 
   info.hidden = true;
   $('groups').replaceChildren();
+  const counts = new Uint32Array(groups.length);
+  for (const row of poi[atlasState.tier]) counts[row[0]]++;
   layerOrder.forEach((j) => {
     const [name, color, symbol] = groups[j];
     if (!groupAvailable(j, atlasState.veil)) return;
@@ -66,7 +68,7 @@ function sync() {
     const num = document.createElement('button');
     num.title = translate('Next location');
     el.append(num);
-    setCount(num, j);
+    setCount(num, j, counts[j]);
     num.onclick = () => {
       let key = atlasState.tier + '-' + j;
       let arr = poi[atlasState.tier].filter((o) => o[0] === j).sort((a, b) => b[6] - a[6]);
@@ -79,7 +81,7 @@ function sync() {
       atlasState.zoom = Math.max(atlasState.zoom, 14);
       focus(pt[1], pt[2]);
       atlasState.pressPoint = [atlasState.width / 2, atlasState.height / 2];
-      pick(pt[9]);
+      pick(pt[9], j);
       atlasState.pressPoint = null;
     };
 
@@ -87,8 +89,7 @@ function sync() {
   });
 }
 
-function setCount(button, j) {
-  const count = poi[atlasState.tier].filter((o) => o[0] === j).length;
+function setCount(button, j, count) {
   button.textContent = count;
   button.ariaLabel = groups[j][0] + ' · ' + count + ' · ' + button.title;
   button.disabled = !count;
@@ -98,7 +99,7 @@ let refreshCard;
 window.addEventListener('atlas-loot', () => {
   for (const group of [groundItems, containerLoot]) {
     const button = document.querySelector('#groups [data-group="' + group + '"] button');
-    if (button) setCount(button, group);
+    if (button) setCount(button, group, poi[atlasState.tier].filter((o) => o[0] === group).length);
   }
 
   if (refreshCard) refreshCard();
@@ -181,13 +182,13 @@ function dots() {
   paintPoints(g, atlasState.bins, groups);
 }
 
-function pick(preferred) {
+function pick(preferred, group) {
+  // One transform can host both a quest action and an ordinary door.
+  const requested = (row) => row[9] === preferred && row[0] === group;
   const distance = (o) => dist(atlasState.pressPoint, project(o[1], o[2]));
   const bin = !preferred && atlasState.bins.find((b) => dist(atlasState.pressPoint, [b.u, b.v]) < 14);
   let hits = bin ? bin.rows.slice() : visible().filter((o) => distance(o) < 14);
-  hits.sort(
-    (a, b) => Number(b[9] === preferred) - Number(a[9] === preferred) || distance(a) - distance(b),
-  );
+  hits.sort((a, b) => Number(requested(b)) - Number(requested(a)) || distance(a) - distance(b));
   refreshCard = null;
   info.hidden = !hits.length;
   if (!hits.length) return;
@@ -356,7 +357,7 @@ function jumpTo(n, u, v, group, id) {
   focus(u, v);
   if (group != null) {
     atlasState.pressPoint = project(u, v);
-    pick(id);
+    pick(id, group);
   }
 }
 

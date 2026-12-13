@@ -1,0 +1,80 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { lightPoint } from '../docs/src/map-layers.js';
+import { indexInteractions } from '../docs/src/interactions.js';
+
+const data = (name) =>
+  JSON.parse(readFileSync(new URL('../docs/data/v0.4/' + name + '.json', import.meta.url)));
+const scenes = data('interactions');
+const { poi } = data('places');
+const loot = data('interiors');
+const lights = data('lights');
+const counts = [
+  [10, 41, 190, 63, 149],
+  [8, 55, 249, 68, 228],
+  [7, 30, 232, 55, 205],
+  [14, 78, 268, 45, 336],
+];
+const relations = {
+  calls: [[23], [22]],
+  paired: [[4], [4]],
+  leads: [[5], [5]],
+  hatch: [[5], [12]],
+  triggers: [[6], [8]],
+  disarms: [[6], [6]],
+  unlocks: [[6], [12]],
+  opens: [[6, 10, 21], [12]],
+  requires: [
+    [10, 12, 21],
+    [11, 13],
+  ],
+  moves: [[6], [21]],
+  activates: [[6], [10, 16, 17, 18]],
+};
+
+for (const [tier, scene] of scenes.entries()) {
+  const rows = [
+    ...poi[tier],
+    ...loot[tier].items,
+    ...scene.points,
+    ...lights[tier].map((r) => lightPoint(r, (x) => x)),
+  ];
+
+  test('Scene inventory, transforms and directed relationships on tier ' + (tier + 1), () => {
+    const { links } = indexInteractions(scene, rows);
+    const totals = [4, 21, 22, 23].map((group) => rows.filter((r) => r[0] === group).length);
+    assert.deepEqual([...totals, scene.links.length], counts[tier]);
+    assert.equal(new Set(scene.links.map((r) => JSON.stringify(r))).size, scene.links.length);
+    for (const row of rows) {
+      assert.ok(row.slice(1, 4).every(Number.isFinite));
+      const anchor = scene.anchors[row[9]];
+      if (anchor) assert.ok(Math.hypot(...anchor.map((v, i) => v - row[i + 1])) <= 5);
+    }
+
+    for (const [from, kind, to] of scene.links) {
+      const [sources, targets] = relations[kind];
+      const target = links.get(from).find((l) => l.kind === kind && l.row[9] === to);
+      const source = links.get(to).find((l) => l.kind === kind && l.row[9] === from);
+      assert.ok(sources.includes(source.row[0]), [from, kind, to, source.row[0]].join(' '));
+      assert.ok(targets.includes(target.row[0]), [from, kind, to, target.row[0]].join(' '));
+      if (kind === 'paired') {
+        assert.ok(scene.links.some(([a, rel, b]) => a === to && b === from && rel === kind));
+      }
+    }
+  });
+}
+
+test('Explorer preserves distance, priority, clipping and ties across 2400 camera queries', async () => {
+  const { cases } = await import('../bench/candidates.mjs');
+  const { markerQuery } = await import('../docs/src/interactions.js');
+  for (let tier = 0; tier < 4; tier++) cases(tier, markerQuery);
+
+  const p = { x: 0, y: 0, z: 0 };
+  const points = [-18, 18, 17.999, -17.999, 0].map((x, id) => ({ x, y: 0, z: 0, id, group: 4 }));
+  const query = markerQuery(points, []);
+  assert.deepEqual(query(p, 18, 0, false, null, null), [points[4], points[2], points[3]]);
+  assert.deepEqual(query(p, 18, 0, false, null, points[3]), [points[3], points[4], points[2]]);
+  assert.deepEqual(query(p, 18, -0.1, false, null, null), []);
+  assert.deepEqual(query(p, 18, 0, true, null, null), []);
+});

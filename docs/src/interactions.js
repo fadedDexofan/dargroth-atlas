@@ -161,3 +161,62 @@ export function outline(g, point, project, selected) {
 
   return path;
 }
+
+// Build once per layer change or loot snapshot. Preserve insertion order when two
+// markers share a transform, even when they land in different spatial cells.
+export function markerQuery(points, steps) {
+  const size = 24;
+  const columns = new Map();
+  for (const [order, point] of points.entries()) {
+    const x = Math.floor(point.x / size);
+    const z = Math.floor(point.z / size);
+    if (!columns.has(x)) columns.set(x, new Map());
+    const column = columns.get(x);
+    if (!column.has(z)) column.set(z, []);
+    column.get(z).push({ point, order, distance: 0, priority: 0 });
+  }
+
+  const route = steps.map((point, order) => ({ point, order, priority: 0, distance: 0 }));
+
+  return (p, radius, cut, wide, goal, destination, live, waypoint) => {
+    const candidates = [];
+
+    function add(entry) {
+      const point = entry.point;
+      if (point.y > cut) return;
+      const dx = point.x - p.x,
+        dy = point.y - p.y,
+        dz = point.z - p.z;
+      if (!wide && (Math.abs(dx) >= radius || Math.abs(dz) >= radius)) return;
+      // Use the same distance for exact boundary checks and stable sorting.
+      const distance = Math.hypot(dx, dy, dz);
+      if (!wide && distance >= radius) return;
+      const focused =
+        point.group != null && point.group === destination?.group && point.id === destination.id;
+      const priority = Number(focused) * 2 + Number(point === goal);
+      entry.priority = priority;
+      entry.distance = distance;
+      candidates.push(entry);
+    }
+
+    if (waypoint && !wide) add({ point: waypoint, order: -2 });
+    if (live) add({ point: live, order: -1 });
+    if (wide) route.forEach(add);
+    else {
+      const right = Math.floor((p.x + radius) / size);
+      const bottom = Math.floor((p.z + radius) / size);
+      for (let x = Math.floor((p.x - radius) / size); x <= right; x++) {
+        const column = columns.get(x);
+        if (!column) continue;
+        for (let z = Math.floor((p.z - radius) / size); z <= bottom; z++) {
+          const cell = column.get(z);
+          if (cell) for (const entry of cell) add(entry);
+        }
+      }
+    }
+
+    candidates.sort((a, b) => b.priority - a.priority || a.distance - b.distance || a.order - b.order);
+
+    return candidates.map((c) => c.point);
+  };
+}

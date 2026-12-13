@@ -41,6 +41,10 @@
   flex: 1;
   scrollbar-color: #476361 transparent;
 }
+#libRows .mapResults:not(:first-child) {
+  content-visibility: auto;
+  contain-intrinsic-block-size: auto 2200px;
+}
 #libRows article {
   display: flex;
   align-items: center;

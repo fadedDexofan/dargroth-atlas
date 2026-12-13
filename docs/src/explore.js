@@ -13,7 +13,7 @@ import {
   linkedPoints,
 } from './catalog.js';
 import { isLiveGroup, containerLoot, groundItems } from './map-layers.js';
-import { attachGeometry, linkButtons, outline } from './interactions.js';
+import { attachGeometry, linkButtons, markerQuery, outline } from './interactions.js';
 import { sceneRows, jumpTo } from './markers.js';
 import { go } from './route.js';
 import { finished } from './storage.js';
@@ -70,7 +70,6 @@ function minimap(model, tier) {
       276,
     );
     for (const a of points) {
-      if (a.step == null && !a.hero) continue;
       g.fillStyle = a.color;
       g.beginPath();
       g.arc((a.x - p.x) * (276 / miniSpan), (a.z - p.z) * (276 / miniSpan), 8, 0, Math.PI * 2);
@@ -176,6 +175,8 @@ export async function explore(tier, model, start, heights, back) {
   const frames = new Map(models.map((row) => [row[0], chamber(row)]));
   const byId = new Map();
   const points = [];
+  const activeRows = new Set();
+  let query;
 
   let allowWaypoint = true;
   const index = interactionIndex[tier];
@@ -195,6 +196,7 @@ export async function explore(tier, model, start, heights, back) {
     points.length = 0;
     points.push(...steps);
     byId.clear();
+    activeRows.clear();
     for (const row of sceneRows(10, tier, 'ex')) {
       const group = row[0];
       if (!$('loot3').checked && [7, 15, groundItems, containerLoot].includes(group)) continue;
@@ -205,8 +207,11 @@ export async function explore(tier, model, start, heights, back) {
         byId.set(key, point);
       }
 
+      activeRows.add(row);
       points.push(point);
     }
+
+    query = markerQuery(points, steps);
   }
 
   for (const name of ['Interact', 'Secrets', 'Enemies', 'Traps']) {
@@ -612,8 +617,8 @@ export async function explore(tier, model, start, heights, back) {
       'Y ' + (mode === 'Fly' ? eye[1] : y).toFixed(1),
     ].join('  ');
     $('exGoal').querySelector('span').textContent = goal.title + ' · ' + metres(distance(goal, p));
-    const items = live ? [live, ...points] : points;
-    mini(p, yaw, $('exPins').checked ? items : []);
+    const pins = $('exPins').checked;
+    mini(p, yaw, pins ? (live ? [live, ...steps] : steps) : []);
     const w = canvas.clientWidth,
       h = canvas.clientHeight,
       ratio = Math.min(devicePixelRatio, 2);
@@ -625,13 +630,13 @@ export async function explore(tier, model, start, heights, back) {
     g.setTransform(ratio, 0, 0, ratio, 0, 0);
     g.clearRect(0, 0, w, h);
     targets = [];
-    if (!$('exPins').checked) return;
+    if (!pins) return;
     g.font = 'bold 13px system-ui';
     g.textAlign = 'center';
     g.textBaseline = 'middle';
     // Treat the destination as a waypoint while the camera is focused on it.
     // Wall-mounted lamps may sit just inside the wall mesh.
-    let itemsForView = items;
+    let waypoint;
     const destination =
       !card.hidden && selected?.row ? selected : focusPoint === origin ? start : focusPoint;
     // A deliberate jump may target a layer that is currently hidden.
@@ -639,25 +644,16 @@ export async function explore(tier, model, start, heights, back) {
       allowWaypoint &&
       destination?.row &&
       !isLiveGroup(destination.group) &&
-      !points.some((a) => a.row === destination.row)
+      !activeRows.has(destination.row)
     ) {
-      itemsForView = [markerFor(destination.row), ...items];
+      waypoint = markerFor(destination.row);
     }
 
     const focused = (a) => a.group != null && a.group === destination?.group && a.id === destination.id;
-    const use = itemsForView
-      .filter(
-        (a) =>
-          a.y <= cut && (wide ? a.step != null || a.hero : distance(a, p) < (orbit ? zoom * 1.65 : 18)),
-      )
-      .sort(
-        (a, b) =>
-          Number(focused(b)) - Number(focused(a)) ||
-          Number(b === goal) - Number(a === goal) ||
-          distance(a, p) - distance(b, p),
-      );
+    const use = query(p, orbit ? zoom * 1.65 : 18, cut, wide, goal, destination, live, waypoint);
+    const original = $('exOriginal').checked;
     for (const a of use) {
-      const frame = !$('exOriginal').checked && a.frame;
+      const frame = !original && a.frame;
       const anchor = a.anchor;
       const q = frame
         ? world.project(frame.x, frame.y, frame.z)
