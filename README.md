@@ -12,6 +12,8 @@ The interface opens in English. Use **RU** for Russian. In **Items**, search usi
 
 Open a chest or cabinet from search and choose **3D** to inspect it. Select the model to see its card even with pins hidden. Bodies and doors are reconstructed from scene data. A marker alone can indicate a possible spawn.
 
+To trace a hidden passage, look up `181506` on tier I, open **3D** and click the purple wall outline. **Opens together** takes you to the paired door. In **View and controls**, enable **Creatures and call zones** for possible encounter locations. These come from the scene before the run. [How to follow mechanisms and keys](GUIDE.md#trace-an-interaction).
+
 **3D** opens a free camera over the selected location or current objective. Press **L** for mouse look, **Esc** to release. Fly with **WASD**, rise or descend with **E/Q** and hold **Shift** to accelerate. On a phone, move with the joystick and drag to look around. Click the floor or mini-map to move the camera. For a distant room, choose **Full tier** and click the room. **2D** returns to the plan. WebGL 2 is required. Rooms are cached as you visit them.
 
 - **Layers → Fewer spoilers** hides upcoming steps. The current hint can still reveal story details.

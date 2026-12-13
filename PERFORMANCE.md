@@ -74,3 +74,20 @@ All 160 measured 3D ticks submitted geometry. A rejected experiment waiting on G
 **Fixed viewpoints.** The lamp test submitted 239,245 → 167,654, 643,050 → 498,451, 506,665 → 410,348 and 546,723 → 437,017 triangles. It found zero moving-to-settled RGB drift on both versions. The old code already passed this check. A visibly late frame can still occur if the GPU or streaming falls behind. The median cost of ten visibility rays varied from 69.3 to 123.7 ms before and 0.8 to 1.3 ms after in these runs.
 
 **Live.** The .NET fixture uses simulated registry entries. In five simulated 600-update windows the p95 across all callbacks stayed below 0.06 ms. Active-only p95 ranged from 0.35 to 1.64 ms and exceeded 1 ms once. Unity, actual inventories and game saves still require an in-game check.
+
+## Atlas 0.17.0
+
+Compare the [recovered build](https://github.com/fadedDexofan/dargroth-atlas/commit/45646cf) with the [indexed build](https://github.com/fadedDexofan/dargroth-atlas/commit/32655c6) and [floor worker fix](https://github.com/fadedDexofan/dargroth-atlas/commit/a829fa1). For the browser probes above, use 45646cf as the baseline, separate output directories, and repeat with `--extra-layers` to include interactions and potential encounters.
+
+Run `node bench/candidates.mjs` to check ordered results against the old selector at 600 positions per tier before timing both paths. After two warm-ups, median CPU times for seven alternating batches of 600 queries were as follows on the development machine.
+
+| Tier | Linear (ms) | Indexed (ms) |
+| --- | ---: | ---: |
+| I | 99.66 | 16.44 |
+| II | 75.21 | 12.27 |
+| III | 75.33 | 12.65 |
+| IV | 89.64 | 21.59 |
+
+This measures the selection stage alone. Projection, lighting and drawing are outside this loop. At 1920 × 1080 in [headless Chromium](https://github.com/fadedDexofan/dargroth-atlas/actions/runs/49097207641), the final 2D frame interval with default browser flags had a median of 16.7 ms on every tier. The p95 range was 16.8–17.0 ms with standard layers and 17.3–20.2 ms with extra layers. Tier III with extra layers reached 33.4 ms at p99. The strict frame budget remains unmet.
+
+The [baseline](https://github.com/fadedDexofan/dargroth-atlas/actions/runs/49095698372) and [indexed](https://github.com/fadedDexofan/dargroth-atlas/actions/runs/49096607807) software WebGL runs used SwiftShader on separate hosted runners. Some tail intervals increased. For example, tier I with standard layers rose from 530 to 798 ms at p95. Tier IV dropped from 2,157 to 1,721 ms. Movement depends on elapsed time and the runners vary. These runs cannot establish a change in hardware frame rate. Repeat on the same physical GPU before drawing that conclusion.

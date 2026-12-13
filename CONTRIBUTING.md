@@ -44,6 +44,8 @@ done
 
 Use `npm run format` for web sources, `ruff format .` for Python and `clang-format -i companion/*.cs` for the mod. Generated map data and the bundled Three.js distribution use their own build tools.
 
+Run `python tests/shared_points.py` with each browser for the search, layer and spoiler checks. Run `python tests/interaction_view.py` in Chromium to click a secret wall outside its marker and follow the paired door back to the plan. For a CPU-only differential check of marker order, run `node bench/candidates.mjs`.
+
 The browser suite starts a local server under a subpath and covers offline reload, plan transfer, backups and simulated Live data. Set `CHROMIUM` to use a local Chromium executable.
 
 For a layout review, run `BROWSER=webkit uv run --with playwright==1.62.0 python tests/ui_review.py > review.jsonl`. Repeat with Chromium and Firefox. Inspect `issues`, `clips` and any Russian text in English views across seven widths. The language picker keeps its native label.

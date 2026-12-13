@@ -115,3 +115,22 @@ with placed transforms, excluding menu and background scenes.
 
 Run `node --test tests/interactions.test.mjs` to validate the graph and
 `python tests/interaction_view.py` to exercise picking and navigation.
+
+The 0.17.0 snapshot has the following inventory. A link counts a directed
+reference once. The interface can also show it on the target card. The ten
+paired references describe five pairs. There is no pairing evidence in this
+data for the other 29 doors.
+
+| Tier | Hidden doors | Additional interactions | Creature placements | Call zones | References |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| I | 10 | 41 | 190 | 63 | 149 |
+| II | 8 | 55 | 249 | 68 | 228 |
+| III | 7 | 30 | 232 | 55 | 205 |
+| IV | 14 | 78 | 268 | 45 | 336 |
+| Total | 39 | 204 | 939 | 231 | 918 |
+
+Use `node --test tests/scene-markers.test.mjs` to check counts, references,
+group pairs and anchor offsets. These checks establish consistency of the
+export. Confirm trigger conditions in the installed game before reporting
+a specific run. A scene transform can hold two actions. Preserve both its
+group and ID when navigating from the directory.

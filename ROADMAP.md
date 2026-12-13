@@ -4,7 +4,8 @@
 
 - Compare the same rooms across runs. The scenes contain 751 item positions without an obvious random placement flag. Their persistence is unverified.
 - Check cabinet compartments, shelves and chests in the game. Of 672 active container points without a random flag, 658 have reconstructed bodies or panels and 14 use existing housings. Several points can share a cabinet. Verify heights, clearances and camera angles.
-- Check overlapping stairways and door dependencies on levers and keys. The planner knows the order of objectives and their completion state. It cannot determine whether a passage is open.
+- Compare overlapping stairways, door links and keys with the game. The planner shows direct references between objects and the order of objectives. It cannot determine whether a passage is open.
+- Check call zones and possible creature positions across runs, including the effect of a blocked path. Only ten of the 39 hidden doors have an explicit paired reference in the export. Avoid inferring links for the others.
 
 ## Live
 
