@@ -1,12 +1,37 @@
 import { translate } from './language.js';
-import { origins, localizeProgress } from './catalog.js';
-import { atlasState, $, g, dist, c, standalone } from './ui.js';
+import { liveMask } from './map-layers.js';
+import { lootSource } from './live-loot.js';
+import { origins, localizeProgress, replaceLoot } from './catalog.js';
+import { atlasState, $, g, dist, c, standalone, enabled } from './ui.js';
 import { build, fit, focus, project, draw, resize } from './map.js';
 import { switchHero, save } from './storage.js';
 import { routeUI } from './route.js';
 import { startPlanner } from './planner.js';
 
 import { automaticSteps } from './story.js';
+
+const pollLoot = lootSource(
+  async (signal) => {
+    const response = await fetch('./loot', { cache: 'no-store', signal });
+    if (!response.ok) throw Error('Loot unavailable');
+
+    return response.json();
+  },
+  (frame, mask) => {
+    replaceLoot(frame, mask);
+    const status = $('lootStatus');
+    status.hidden = !!frame || !liveMask(enabled, atlasState.veil);
+    window.dispatchEvent(new Event('atlas-loot'));
+  },
+);
+
+function updateLoot() {
+  const mask = liveMask(enabled, atlasState.veil);
+  if (!mask) $('lootStatus').hidden = true;
+  else if (!Number.isInteger(atlasState.live?.lootRev)) $('lootStatus').hidden = false;
+
+  return pollLoot(atlasState.live, mask);
+}
 
 function mapPoint(t, X, Z) {
   let [ox, oz] = origins[t - 1];
@@ -148,6 +173,7 @@ function update(s) {
   if (s.progress) s.progress = localizeProgress(s.progress);
   atlasState.live = s;
   s.point = mapPoint(s.tier, s.x, s.z);
+  updateLoot();
   if (atlasState.profile !== String(s.id)) switchHero(String(s.id));
   if (s.progress?.class && (first || !previous?.progress?.class))
     window.dispatchEvent(new Event('hero-ready'));
@@ -201,6 +227,7 @@ function offline(msg) {
   if (atlasState.live) {
     save('trail', atlasState.track);
     atlasState.live = null;
+    updateLoot();
     atlasState.automatic = {};
     atlasState.lastEvent = '';
     $('status').title = '';
@@ -220,7 +247,7 @@ async function poll() {
     let c = new AbortController(),
       tm = setTimeout(() => c.abort(), 1800);
     try {
-      let r = await fetch('./state', {
+      let r = await fetch(liveMask(enabled, atlasState.veil) ? './state?loot=1' : './state', {
         cache: 'no-store',
         signal: c.signal,
       });
@@ -258,7 +285,12 @@ function startLive() {
     if (atlasState.width !== c.clientWidth || atlasState.height !== c.clientHeight) resize();
   }).observe(c);
   startPlanner();
-  if (!standalone) poll();
+  if (!standalone) {
+    $('groups').addEventListener('change', updateLoot);
+    $('clear').addEventListener('click', updateLoot);
+    $('veil').addEventListener('change', updateLoot);
+    poll();
+  }
 }
 
 export { behind, avatar, startLive };

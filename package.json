@@ -1,14 +1,19 @@
 {
   "name": "dargroth-atlas",
   "private": true,
-  "version": "0.15.1",
+  "version": "0.16.0",
   "type": "module",
   "scripts": {
     "test": "node --test tests/*.test.mjs",
-    "lint": "eslint docs tests eslint.config.js",
-    "format": "prettier --write docs tests/*.mjs eslint.config.js package.json",
-    "format:check": "prettier --check docs tests/*.mjs eslint.config.js package.json",
-    "check": "npm run lint && npm run format:check"
+    "lint": "eslint docs tests bench eslint.config.js",
+    "format": "prettier --write docs tests/*.mjs bench/*.js bench/*.mjs eslint.config.js package.json",
+    "format:check": "prettier --check docs tests/*.mjs bench/*.js bench/*.mjs eslint.config.js package.json",
+    "check": "npm run lint && npm run format:check",
+    "wasm": "cargo build --locked --target wasm32-unknown-unknown --release && node -e \"require('node:fs').copyFileSync('target/wasm32-unknown-unknown/release/atlas_layout.wasm', 'docs/src/layout.wasm')\"",
+    "bench": "npm run bench:2d && npm run bench:3d",
+    "bench:2d": "python3 bench/run.py 2d",
+    "bench:3d": "python3 bench/run.py 3d",
+    "bench:layout": "node bench/layout.mjs"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

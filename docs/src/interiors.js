@@ -67,6 +67,22 @@ export function paintInteriors(g, rows, zoom, filter, contains) {
 
 // Shared by the 2D plan and the projected view. Numbered route targets
 // reserve space first. Group coincident objects instead of dropping them.
+// One call per layer. The core owns both buffers and may grow memory during
+// layout, so only keep the input view until dispatch. Output is consumed now.
+const url = new URL('./layout.wasm', import.meta.url);
+const bytes =
+  url.protocol === 'file:'
+    ? await (await import('node:fs/promises')).readFile(url)
+    : await (await fetch(url)).arrayBuffer();
+const {
+  instance: { exports: core },
+} = await WebAssembly.instantiate(bytes);
+const directions = Float64Array.from({ length: 64 }, (_, i) =>
+  (i % 2 ? Math.sin : Math.cos)(Math.floor(i / 2) * 2.4),
+);
+
+// Each input row contains map X, Z and group. Relief projects height in JS.
+// The shared float64 ABI keeps threshold comparisons in CSS coordinates.
 export function layoutPoints(
   rows,
   project,
@@ -74,46 +90,67 @@ export function layoutPoints(
   height,
   reserved = [],
   zoom = 0,
-  blocked = () => false,
+  controls = [],
+  view,
 ) {
-  const bins = [];
+  const start = 10 + directions.length;
+  const length = start + 3 * rows.length + 2 * reserved.length + 4 * controls.length;
+  const ptr = core.prepare(length);
+  const data = new Float64Array(core.memory.buffer, ptr, length);
+  data.set([
+    width,
+    height,
+    view?.left ?? Infinity,
+    view?.top ?? Infinity,
+    zoom >= 12 ? Math.min(44, 18 + zoom * 0.55) : 0,
+    view?.x ?? 0,
+    view?.y ?? 0,
+    view?.cos ?? 1,
+    view?.sin ?? 0,
+    view ? zoom : 1,
+  ]);
+  data.set(directions, 10);
+  let pos = start;
   for (const row of rows) {
-    const [x, y] = project(row[1], row[2], row[3]);
-    if (x < 0 || x > width || y < 0 || y > height) continue;
-    const near = bins.find((b) => Math.hypot(b.x - x, b.y - y) < 25);
-    if (near) {
-      near.rows.push(row);
-      continue;
+    if (view) {
+      data[pos++] = row[1];
+      data[pos++] = row[2];
+    } else {
+      const xy = project(row[1], row[2], row[3]);
+      data[pos++] = xy[0];
+      data[pos++] = xy[1];
     }
 
-    // Keep the body of a container visible at room scale.
-    const offset = row[0] === 7 && zoom >= 12 ? Math.min(44, 18 + zoom * 0.55) : 0;
-    let u = x,
-      v = y - offset;
-    for (let i = 0; i < 32; i++) {
-      if (
-        !blocked(u, v) &&
-        u >= 12 &&
-        v >= 12 &&
-        u < width - 12 &&
-        v < height - 12 &&
-        !reserved.some(([p, q]) => Math.hypot(p - u, q - v) < 30) &&
-        !bins.some((b) => Math.hypot(b.u - u, b.v - v) < 27)
-      )
-        break;
-      const r = Math.max(30, offset) + Math.floor(i / 10) * 16;
-      u = x + r * Math.cos(i * 2.4);
-      v = y + r * Math.sin(i * 2.4);
-    }
+    data[pos++] = row[0];
+  }
 
-    if (blocked(u, v) || u < 12 || v < 12 || u > width - 12 || v > height - 12) continue;
-    const conflict = bins.find((b) => Math.hypot(b.u - u, b.v - v) < 24);
-    if (conflict) {
-      conflict.rows.push(row);
-      continue;
-    }
+  for (const point of reserved) {
+    data[pos++] = point[0];
+    data[pos++] = point[1];
+  }
 
-    bins.push({ x, y, u, v, rows: [row] });
+  for (const rect of controls) {
+    data.set(rect, pos);
+    pos += 4;
+  }
+
+  const count = core.layout(rows.length, reserved.length);
+  const placements = new Float64Array(core.memory.buffer, core.output(), count * 6);
+  const bins = [];
+  for (let i = 0; i < placements.length; i += 6) {
+    const code = placements[i + 1];
+    const group = code < 0 ? -1 - code : code;
+    const row = rows[placements[i]];
+    if (group < bins.length) bins[group].rows.push(row);
+    else
+      bins.push({
+        x: placements[i + 2],
+        y: placements[i + 3],
+        u: placements[i + 4],
+        v: placements[i + 5],
+        rows: [row],
+        connector: code >= 0,
+      });
   }
 
   return bins;
@@ -137,9 +174,9 @@ export function paintPoints(g, bins, groups) {
   g.textBaseline = 'middle';
   g.lineJoin = 'round';
   g.lineCap = 'round';
-  for (const { x, y, u, v } of bins) {
+  for (const { x, y, u, v, connector } of bins) {
     if (x === u && y === v) continue;
-    if (bins.some((b) => Math.hypot(x - b.u, y - b.v) < 12)) continue;
+    if (!connector) continue;
     g.strokeStyle = '#152326de';
     g.lineWidth = 2.6;
     g.beginPath();

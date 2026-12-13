@@ -15,7 +15,11 @@ export function rooms(buffer, tier, add) {
     const indices = new Uint16Array(buffer, pos, m * 3);
     pos += indices.byteLength;
     if (precise) pos += (m % 2) * 2; // align the next float32 batch
-    const xyz = precise ? verts : Float32Array.from(verts, (v) => v * 0.02);
+    const xyz = precise ? verts : new Float32Array(verts.length);
+    if (!precise) {
+      for (let i = 0; i < verts.length; i++) xyz[i] = verts[i] * 0.02;
+    }
+
     add(xyz, indices, kind);
   }
 }

@@ -1,8 +1,9 @@
 import { normalizeName as norm } from './item-search.js';
 import { translate } from './language.js';
-import { $, standalone, atlasState } from './ui.js';
-import { poi, notePoints, honors, creatures, archiveRows, groups } from './catalog.js';
+import { $, standalone, atlasState, enabled } from './ui.js';
+import { poi, notePoints, honors, creatures, archiveRows, groups, groupAvailable } from './catalog.js';
 import { save, read } from './storage.js';
+import { groundItems, containerLoot, layerOrder } from './map-layers.js';
 import { jumpTo } from './markers.js';
 
 function initLibrary() {
@@ -11,7 +12,32 @@ function initLibrary() {
     type = $('kind'),
     filter = $('which'),
     list = $('libRows');
-  const flat = poi.flatMap((a, n) => a.map((row) => [n, ...row]));
+  const indexes = [new WeakMap(), new WeakMap()];
+
+  function searchText(point) {
+    const searchable = indexes[atlasState.veil ? 1 : 0];
+    if (!searchable.has(point)) {
+      const [j, , , , title, , , kind, object, id, meta] = point;
+      searchable.set(
+        point,
+        norm(
+          [
+            title,
+            kind,
+            object,
+            id,
+            groups[j][0],
+            atlasState.veil ? null : meta?.hint,
+            meta?.flag,
+            meta?.search,
+          ].join(' '),
+        ),
+      );
+    }
+
+    return searchable.get(point);
+  }
+
   let initialHint = '',
     journal = false,
     last = '',
@@ -99,12 +125,18 @@ function initLibrary() {
     if (!shown) make(list, 'article', translate('No matches.'));
   }
 
-  function show(reset = true) {
+  function show(reset = true, refreshLoot = false) {
     const query = norm(search.value.trim()),
       k = type.value,
       f = filter.value,
       scroll = reset ? 0 : list.scrollTop;
-    list.replaceChildren();
+    if (refreshLoot) {
+      // Keep static search results and keyboard focus during Live updates.
+      for (const row of list.querySelectorAll(
+        `article[data-group="${groundItems}"], article[data-group="${containerLoot}"], article:not([data-group])`,
+      ))
+        row.remove();
+    } else list.replaceChildren();
     const state = standalone ? manualFound : atlasState.live?.journal?.found;
     const summary = $('libInfo');
     if (journal && ['ach', 'beasts'].includes(k)) {
@@ -178,42 +210,55 @@ function initLibrary() {
         translate('  · Listed ') +
         list.childElementCount;
     } else {
-      for (const [n, j, u, v, h, title, chance, active, kind, object, id] of flat) {
-        if (atlasState.veil && [4, 10, 11, 13, 15].includes(j)) continue;
-        if (
-          (k !== '' && j !== +k) ||
-          (f !== '' && n !== +f) ||
-          !norm([title, kind, object, id, groups[j][0]].join(' ')).includes(query)
-        )
-          continue;
-        const row = make(list, 'article', ''),
-          cell = make(row, 'div', '');
-        make(cell, 'b', title).style.color = groups[j][1];
-        make(
-          cell,
-          'small',
-          translate('Tier ') +
-            (n + 1) +
-            '  ·  Y ' +
-            h +
-            translate(' m  ·  ') +
-            groups[j][0] +
-            '  ·  #' +
-            id +
-            (!active
-              ? ' · ' + translate('May be absent')
-              : chance
-                ? ' · ' + translate('Possible location')
-                : ''),
-        );
-        make(row, 'button', translate('Show on map')).onclick = () => {
-          box.close();
-          jumpTo(n, u, v, j, id);
-        };
-      }
+      $('libHint').textContent =
+        +k >= groundItems && !enabled.has(+k)
+          ? translate('Enable this Live layer in Map layers to search it.')
+          : initialHint;
+      const liveRows = document.createDocumentFragment();
+      let total = 0;
+      for (const [n, tier] of poi.entries())
+        for (const point of tier) {
+          const [j, u, v, h, title, chance, active, , , id, meta] = point;
+          if (!groupAvailable(j, atlasState.veil)) continue;
+          total++;
+          if (refreshLoot && j < groundItems) continue;
+          if (
+            (k !== '' && j !== +k) ||
+            (f !== '' && n !== +f) ||
+            (query && !searchText(point).includes(query))
+          )
+            continue;
+          const row = make(j >= groundItems ? liveRows : list, 'article', ''),
+            cell = make(row, 'div', '');
+          row.dataset.group = j;
+          make(cell, 'b', title).style.color = groups[j][1];
+          make(
+            cell,
+            'small',
+            translate('Tier ') +
+              (n + 1) +
+              '  ·  Y ' +
+              h +
+              translate(' m  ·  ') +
+              (j >= groundItems ? meta.flag : groups[j][0]) +
+              '  ·  #' +
+              id +
+              (j < groundItems && meta?.flag ? ' · ' + meta.flag : '') +
+              (!active
+                ? ' · ' + translate('May be absent')
+                : chance
+                  ? ' · ' + translate('Possible location')
+                  : ''),
+          );
+          if (j === containerLoot && meta?.hint) make(cell, 'small', meta.hint);
+          make(row, 'button', translate('Show on map')).onclick = () => {
+            box.close();
+            jumpTo(n, u, v, j, id);
+          };
+        }
 
-      summary.textContent =
-        translate('Showing ') + list.childElementCount + translate(' of ') + flat.length;
+      list.prepend(liveRows);
+      summary.textContent = translate('Showing ') + list.childElementCount + translate(' of ') + total;
     }
 
     if (!list.childElementCount)
@@ -250,9 +295,9 @@ function initLibrary() {
           ]
         : [
             ['', translate('All types')],
-            ...groups
-              .map(([n], j) => [j, n])
-              .filter(([j]) => !atlasState.veil || ![4, 10, 11, 13, 15].includes(j)),
+            ...layerOrder
+              .filter((j) => groupAvailable(j, atlasState.veil))
+              .map((j) => [j, groups[j][0]]),
           ],
     );
     options(
@@ -269,6 +314,14 @@ function initLibrary() {
     search.focus();
   }
 
+  box.addEventListener('close', () => {
+    if (box.open || standalone || journal) return;
+    list.replaceChildren();
+    search.value = '';
+  });
+  window.addEventListener('atlas-loot', () => {
+    if (box.open && !journal) show(false, true);
+  });
   setInterval(() => {
     if (!standalone && box.open && journal) {
       const key = JSON.stringify([atlasState.profile, atlasState.live?.journal]);

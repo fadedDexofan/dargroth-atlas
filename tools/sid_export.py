@@ -21,6 +21,9 @@ import zipfile
 from pathlib import Path
 from typing import Any, Iterator
 
+INDEX_VERSION = 2
+NATIVE_LIGHT = 108
+
 Point = tuple[float, float, float]
 Face = list[Point]
 
@@ -79,7 +82,7 @@ def objects(path: Path) -> Iterator[tuple[int, int, bytes]]:
             k, o, length, t = struct.unpack_from('<qqii', b, i)
             i += 24
             typ = types[t]
-            if typ in (1, 4, 114, 115, 224):
+            if typ in (1, 4, NATIVE_LIGHT, 114, 115, 224):
                 yield k, typ, b[d + o : d + o + length]
 
 
@@ -110,7 +113,13 @@ def exact(root: Path, idx: int, out: Path) -> None:
     transforms = {}
     components = collections.defaultdict(list)
     fields = re.compile(
-        r'Action$|Trigger$|Location$|Portal|Transition|^(?:Book|Note|Key|Lock|Memory|ChestFilling|LevelManager|CreatureSpawnPoint|Switch|GrillConstruction|MechanicBridge|OpenHiddenDoor|StonePressurePlate|GreatBell|SteelGate|SleepingPlace|HiddenDoor|Artifact|Pedestal|ObjectInteraction|SaveableObject|Trap|Door|Bridge|Lamp|Altar|BatteryBox|HeroStatue|NextLevel|MapPoint|SecretRoom|Room|Quest)$'
+        r'Action$|Trigger$|Location$|Portal|Transition|'
+        r'^(?:Book|Note|Key|Lock|Memory|ChestFilling|Container|LevelManager|CreatureSpawnPoint|'
+        r'Switch|GrillConstruction|MechanicBridge|OpenHiddenDoor|StonePressurePlate|GreatBell|'
+        r'SteelGate|SleepingPlace|HiddenDoor|Artifact|Pedestal|ObjectInteraction|SaveableObject|'
+        r'Trap|Door|Bridge|Lamp|Altar|BatteryBox|HeroStatue|NextLevel|MapPoint|SecretRoom|Room|'
+        r'Quest|StaticLightPoint|CortStatueLightStone|CortStatueLibraryController|HolyBeacon|'
+        r'HeroesSunActivator|Bonfire|BonfireFlicker|LiftController|EnergyCore|ThreeHeadedStatueController)$'
     )
     with zipfile.ZipFile(out, 'w', zipfile.ZIP_DEFLATED, compresslevel=4) as z:
         with z.open('nav.xyz', 'w') as f:
@@ -142,11 +151,13 @@ def exact(root: Path, idx: int, out: Path) -> None:
                         parent,
                         struct.unpack_from('<10f', b, 12),
                     )
-                elif t == 114:
+                elif t in (114, NATIVE_LIGHT):
                     go = struct.unpack_from('<q', b, 4)[0]
-                    tag = scripts.get(num(b, 20), 'Unknown')
+                    tag = (
+                        'UnityEngine.Light' if t == NATIVE_LIGHT else scripts.get(num(b, 20), 'Unknown')
+                    )
                     components[go].append([k, tag])
-                    if fields.search(tag):
+                    if t == NATIVE_LIGHT or fields.search(tag):
                         counts[tag] += 1
                         f.write(struct.pack('<qI', k, len(b)))
                         f.write(b)
@@ -176,7 +187,7 @@ def exact(root: Path, idx: int, out: Path) -> None:
                 )
         asm = root / 'Managed/Assembly-CSharp.dll'
         report = dict(
-            version=1,
+            version=INDEX_VERSION,
             level=idx,
             origin=origin,
             objects=len(transforms),
@@ -184,7 +195,7 @@ def exact(root: Path, idx: int, out: Path) -> None:
             files={p.name: p.stat().st_size for p in files},
             assembly=hashlib.sha256(asm.read_bytes()).hexdigest() if asm.is_file() else None,
             nav='LE uint8 source (shared=0,scene=1), uint32 faces; each uint8 count, float32 xyz[count], world metres; repeat to EOF',
-            links='LE int64 component pathID, uint32 byte length, serialized MonoBehaviour; repeat to EOF',
+            links='LE int64 component pathID, uint32 byte length, serialized MonoBehaviour or UnityEngine.Light; repeat to EOF',
         )
         z.writestr('report.json', json.dumps(report, indent=2))
     print(f'Tier {idx - 1}: {len(transforms)} objects, {counts["polygons"]} polygons', flush=True)
@@ -462,8 +473,10 @@ def main() -> None:
             output = folder / f'tier-{tier}-{step}.zip'
             if output.exists():
                 with zipfile.ZipFile(output) as z:
+                    report = json.loads(z.read('report.json'))
+                    if step == 'index' and report.get('version') != INDEX_VERSION:
+                        raise ValueError('Index schema mismatch. Run without --resume.')
                     if step == 'geometry':
-                        report = json.loads(z.read('report.json'))
                         if (
                             bool(report.get('all_renderers')) != args.all_renderers
                             or bool(report.get('visual')) == args.colliders_only

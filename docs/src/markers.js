@@ -1,9 +1,10 @@
+import { layerOrder, groundItems, containerLoot, refreshStack } from './map-layers.js';
 import { translate } from './language.js';
 import { panel, $, info, enabled, atlasState, cycle, g, dist, rr } from './ui.js';
 import { draw, build, focus, project } from './map.js';
 import { routeUI } from './route.js';
 import { layoutPoints, paintPoints } from './interiors.js';
-import { groups, poi, pointInfo } from './catalog.js';
+import { groups, poi, pointInfo, groupAvailable, poiRevision } from './catalog.js';
 
 panel.classList.add('hide');
 $('show').onclick = () => {
@@ -32,21 +33,20 @@ function sync() {
 
   info.hidden = true;
   $('groups').replaceChildren();
-  groups.forEach(([name, color, symbol], j) => {
-    if (atlasState.veil && [4, 10, 11, 13, 15].includes(j)) return;
-    let count = poi[atlasState.tier].filter((o) => o[0] === j).length;
-    let el = document.createElement('label');
-    el.innerHTML =
-      '<input type="checkbox"><b style="color:' +
-      color +
-      ';font: bold 15px system-ui;width:16px;text-align:center">' +
-      symbol +
-      '</b>' +
-      name +
-      '<span>' +
-      count +
-      '</span>';
-    let box = el.firstChild;
+  layerOrder.forEach((j) => {
+    const [name, color, symbol] = groups[j];
+    if (!groupAvailable(j, atlasState.veil)) return;
+    const el = document.createElement('div');
+    el.dataset.group = j;
+    const label = document.createElement('label');
+    const box = document.createElement('input');
+    box.type = 'checkbox';
+    const icon = document.createElement('b');
+    icon.style.color = color;
+    icon.textContent = symbol;
+    icon.ariaHidden = 'true';
+    label.append(box, icon, name);
+    el.append(label);
     box.checked = enabled.has(j);
     box.onchange = () => {
       box.checked ? enabled.add(j) : enabled.delete(j);
@@ -54,11 +54,11 @@ function sync() {
       draw();
     };
 
-    let num = el.lastChild;
-    num.style.cssText = 'color:#efd5a2;text-decoration:underline;cursor:pointer;padding:0 4px';
+    const num = document.createElement('button');
     num.title = translate('Next location');
-    num.onclick = (e) => {
-      e.preventDefault();
+    el.append(num);
+    setCount(num, j);
+    num.onclick = () => {
       let key = atlasState.tier + '-' + j;
       let arr = poi[atlasState.tier].filter((o) => o[0] === j).sort((a, b) => b[6] - a[6]);
       if (!arr.length) return;
@@ -78,18 +78,45 @@ function sync() {
   });
 }
 
+function setCount(button, j) {
+  const count = poi[atlasState.tier].filter((o) => o[0] === j).length;
+  button.textContent = count;
+  button.ariaLabel = groups[j][0] + ' · ' + count + ' · ' + button.title;
+  button.disabled = !count;
+}
+
+let refreshCard;
+window.addEventListener('atlas-loot', () => {
+  for (const group of [groundItems, containerLoot]) {
+    const button = document.querySelector('#groups [data-group="' + group + '"] button');
+    if (button) setCount(button, group);
+  }
+
+  if (refreshCard) refreshCard();
+  atlasState.bins = [];
+  draw();
+});
+
+const selectionCache = new Map();
+
 function visible(zoom = atlasState.zoom, tier = atlasState.tier, auto = $('autoLoot').checked) {
   const detail = zoom >= 6 && auto && !atlasState.veil;
-  let F = $('heightFilter').selectedIndex;
+  const F = $('heightFilter').selectedIndex;
+  const signature = [poiRevision, F, detail, !!atlasState.veil, ...enabled].join('/');
+  const entry = selectionCache.get(tier);
+  if (entry?.signature === signature) return entry.rows;
 
-  return poi[tier]
+  const rows = poi[tier]
     .filter(
       ([j, , , Y, , chance, active]) =>
-        !(atlasState.veil && [4, 10, 11, 13, 15].includes(j)) &&
+        groupAvailable(j, atlasState.veil) &&
         (enabled.has(j) || (detail && (j === 7 || j === 15) && active && !chance)) &&
         (!F || F === (Y < -1.6 ? 2 : Y > 1.6 ? 3 : 1)),
     )
     .sort((a, b) => b[0] - a[0]);
+  selectionCache.set(tier, { signature, rows });
+
+  return rows;
 }
 
 function dots() {
@@ -103,7 +130,15 @@ function dots() {
     atlasState.height,
     atlasState.spots,
     atlasState.zoom,
-    (x, y) => x > left && y > top,
+    [],
+    {
+      left,
+      top,
+      x: atlasState.offsetX,
+      y: atlasState.offsetY,
+      cos: Math.cos(atlasState.angle),
+      sin: Math.sin(atlasState.angle),
+    },
   );
   paintPoints(g, atlasState.bins, groups);
 }
@@ -111,10 +146,11 @@ function dots() {
 function pick(preferred) {
   const distance = (o) => dist(atlasState.pressPoint, project(o[1], o[2]));
   const bin = !preferred && atlasState.bins.find((b) => dist(atlasState.pressPoint, [b.u, b.v]) < 14);
-  const hits = bin ? bin.rows.slice() : visible().filter((o) => distance(o) < 14);
+  let hits = bin ? bin.rows.slice() : visible().filter((o) => distance(o) < 14);
   hits.sort(
     (a, b) => Number(b[9] === preferred) - Number(a[9] === preferred) || distance(a) - distance(b),
   );
+  refreshCard = null;
   info.hidden = !hits.length;
   if (!hits.length) return;
   panel.classList.add('hide');
@@ -194,6 +230,33 @@ function pick(preferred) {
     info.scrollTop = 0;
     draw();
   }
+
+  if (hits.some((row) => row[0] >= groundItems))
+    refreshCard = () => {
+      const next = !info.hidden && refreshStack(hits, index, visible());
+      if (!next) {
+        refreshCard = null;
+        atlasState.beacon = null;
+        atlasState.inspected = null;
+        info.hidden = true;
+        info.replaceChildren();
+
+        return;
+      }
+
+      const before = hits[index];
+      const changed = hits.length !== next.rows.length || index !== next.index;
+      hits = next.rows;
+      index = next.index;
+      const after = hits[index];
+      atlasState.inspected = after;
+      if (!changed && (before === after || JSON.stringify(before) === JSON.stringify(after))) return;
+      const expanded = info.querySelector('details')?.open;
+      const scroll = info.scrollTop;
+      card();
+      info.querySelector('details').open = expanded;
+      info.scrollTop = scroll;
+    };
 
   card();
   const [x, y] = atlasState.pressPoint;

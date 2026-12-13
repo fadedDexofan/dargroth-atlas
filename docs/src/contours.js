@@ -12,8 +12,8 @@ export function outlinesPath(rings) {
   return path;
 }
 
-export function planDetails(tier, sections) {
-  const [rocks, peaks, pockets] = sections.map(outlinesPath);
+export function planDetails(tier, sections, create = outlinesPath) {
+  const [rocks, peaks, pockets] = sections.map(create);
   const silk = new Path2D();
   const folds = new Path2D();
 
@@ -48,8 +48,11 @@ export function planDetails(tier, sections) {
   return { rocks, peaks, pockets, silk, folds };
 }
 
-export function paintContours(g, detail, zoom, mini = false) {
-  const { rocks, peaks, pockets, silk, folds } = detail;
+export function paintContours(g, detail, zoom, mini = false, view) {
+  const { silk, folds } = detail;
+  const rocks = view ? detail.rocks(view) : detail.rocks;
+  const peaks = view ? detail.peaks(view) : detail.peaks;
+  const pockets = view ? detail.pockets(view) : detail.pockets;
   g.save();
   g.lineJoin = 'round';
 

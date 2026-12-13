@@ -1,5 +1,6 @@
 import { containerBatches, remainingFurniture } from './containers.js';
-import { rooms } from './rooms.js';
+import { createRoomLoader } from './room-worker.js';
+import { buildIndex, clipPlanes, createTracer, inView } from './scene-index.js';
 import { foundations, nestSurface } from './foundations.js';
 import { sectionCaps } from './sections.js';
 import { reliefTile, beyondRooms } from './walk.js';
@@ -45,7 +46,9 @@ float noise(vec2 p){
  return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1)),f.x),f.y);
 }
 void main(){
+ #ifndef BELOW_CUT
  if(pos.y>cut+.0001)discard;
+ #endif
  vec3 n=normalize(cross(dFdx(pos),dFdy(pos)));
  vec3 an=abs(n);
  vec2 uv=an.y>max(an.z,an.x)?pos.xz:(an.x>an.z?pos.zy:pos.xy);
@@ -143,6 +146,9 @@ export function dungeon(canvas, tier, terrain, invalidate, status, ground, conta
   const scene = new T.Scene(),
     camera = new T.PerspectiveCamera(fov, 1, 0.045, 120);
   scene.background = new T.Color(0.063, 0.11, 0.136);
+  const trace = createTracer();
+  const planes = new Float64Array(24);
+  const viewProjection = new T.Matrix4();
   const lamp = new T.Vector3(),
     ray = new T.Raycaster();
   const u = {
@@ -158,6 +164,7 @@ export function dungeon(canvas, tier, terrain, invalidate, status, ground, conta
   u.occluders = { value: shadowMap.depthTexture };
   u.lightVP = { value: new T.Matrix4() };
   const shadowMaterial = new T.ShaderMaterial({
+    colorWrite: false,
     side: T.DoubleSide,
     uniforms: { cut: u.cut },
     vertexShader,
@@ -168,6 +175,15 @@ export function dungeon(canvas, tier, terrain, invalidate, status, ground, conta
     side: T.DoubleSide,
     uniforms: u,
     vertexShader,
+    fragmentShader,
+  });
+  // The discard in the section shader disables early depth rejection on
+  // some GPUs. Use the same shading without that branch below the cut.
+  const unclipped = new T.ShaderMaterial({
+    side: T.DoubleSide,
+    uniforms: u,
+    vertexShader,
+    defines: { BELOW_CUT: 1 },
     fragmentShader,
   });
   const frame = new T.WebGLRenderTarget(1, 1, { depthTexture: new T.DepthTexture(1, 1) });
@@ -188,16 +204,14 @@ export function dungeon(canvas, tier, terrain, invalidate, status, ground, conta
   );
   post.add(quad);
 
-  function add(xyz, index, kind, owner) {
+  function add(xyz, index, kind, owner, spatial = buildIndex(xyz, index)) {
     const g = new T.BufferGeometry();
-    g.setAttribute('position', new T.Float32BufferAttribute(xyz, 3));
-    g.setAttribute(
-      'kind',
-      new T.Float32BufferAttribute(new Float32Array(xyz.length / 3).fill(kind), 1),
-    );
+    g.setAttribute('position', new T.BufferAttribute(xyz, 3));
+    g.setAttribute('kind', new T.BufferAttribute(new Uint8Array(xyz.length / 3).fill(kind), 1));
     g.setIndex(new T.BufferAttribute(index, 1));
     g.computeBoundingSphere();
     const mesh = new T.Mesh(g, material);
+    mesh.spatial = spatial;
     scene.add(mesh);
     owner?.push(mesh);
 
@@ -244,7 +258,7 @@ export function dungeon(canvas, tier, terrain, invalidate, status, ground, conta
       }
     }
 
-    add(v, idx, 0, plan);
+    add(v, idx, 0, plan, null, null);
     plan[0].material = overview;
     plan[0].geometry.setAttribute('kind', new T.BufferAttribute(kinds, 1));
   }
@@ -270,12 +284,45 @@ export function dungeon(canvas, tier, terrain, invalidate, status, ground, conta
     if (tier !== 1 || !nestSurface(tier, center(0), center(1), center(2))) indices.push(a, b, c);
   }
 
-  add(floor, new Uint32Array(indices), 2).derived = true;
+  // Tier-wide floor and seam buffers otherwise survive both frustum tests,
+  // even when the torch only reaches a small portion of the floor.
+  function addFloor(xyz, faces, infill) {
+    const cells = new Map();
+    for (let i = 0; i < faces.length; i += 3) {
+      const a = 3 * faces[i],
+        b = 3 * faces[i + 1],
+        c = 3 * faces[i + 2];
+      const x = Math.floor((xyz[a] + xyz[b] + xyz[c]) / 72);
+      const z = Math.floor((xyz[a + 2] + xyz[b + 2] + xyz[c + 2]) / 72);
+      const key = x * 4096 + z;
+      if (!cells.has(key)) cells.set(key, []);
+      const cell = cells.get(key);
+      for (let j = i; j < i + 3; j++) {
+        const k = 3 * faces[j];
+        cell.push(xyz[k], xyz[k + 1], xyz[k + 2]);
+      }
+    }
+
+    for (const verts of cells.values()) {
+      const positions = new Float32Array(verts),
+        indices = new Uint32Array(positions.length / 3);
+      for (let i = 0; i < indices.length; i++) indices[i] = i;
+      const m = add(positions, indices, 2);
+      m.derived = true;
+      m.infill = infill;
+    }
+  }
+
+  addFloor(floor, indices, false);
   const { stone, mound, core } = foundations(tier, terrain, ground);
+  addFloor(
+    stone,
+    Uint32Array.from({ length: stone.length / 3 }, (_, i) => i),
+    true,
+  );
   const solids = [];
   let lastTop;
   for (const [v, k] of [
-    [stone, 2],
     [mound, 8],
     [core, 1],
   ]) {
@@ -284,9 +331,11 @@ export function dungeon(canvas, tier, terrain, invalidate, status, ground, conta
       new Float32Array(v),
       Uint32Array.from({ length: v.length / 3 }, (_, i) => i),
       k,
+      null,
+      null,
     );
     mesh.derived = mesh.infill = true;
-    if (k !== 2) solids.push([mesh.geometry.attributes.position, v]);
+    solids.push([mesh.geometry.attributes.position, v]);
   }
 
   function trimSolids(cut) {
@@ -301,11 +350,53 @@ export function dungeon(canvas, tier, terrain, invalidate, status, ground, conta
   }
 
   const stop = new AbortController();
+  const loader = createRoomLoader(tier, stop.signal);
   let tiles = [],
     lastKey = '',
     busy = 0,
     wanted = [],
     failed = false;
+  let generation = 0;
+  let previousX, previousZ;
+  const pendingUploads = [];
+
+  // Spend a limited number of uploads on newly streamed room meshes per
+  // animation frame. Off-screen tiles can wait for the next batch.
+  function publish(active) {
+    // Avoid redrawing the whole scene for each small group on initial load.
+    const limit = active ? 16 : 128;
+    let count = 0;
+    while (pendingUploads.length && count < limit) {
+      const entry = pendingUploads[0];
+      const { tile, batches } = entry;
+      if (!wanted.includes(tile)) {
+        tile.staged = false;
+        tile.meshes?.forEach(unload);
+        delete tile.meshes;
+        pendingUploads.shift();
+        continue;
+      }
+
+      tile.meshes ??= [];
+      while (entry.index < batches.length && count < limit) {
+        const { xyz, indices, kind, spatial } = batches[entry.index++];
+        const mesh = add(xyz, indices, kind, tile.meshes, spatial);
+        mesh.sectionKind = kind;
+        count++;
+      }
+
+      if (entry.index === batches.length) {
+        if (!precise && (beyondRooms(tile.x, tile.z) || beyondRooms(tile.x + 64, tile.z + 64)))
+          fromPlan(tile, true);
+        tile.staged = false;
+        pendingUploads.shift();
+      }
+    }
+
+    if (count) generation++;
+    if (pendingUploads.length) invalidate();
+    pump();
+  }
 
   async function get(name) {
     const r = await fetch(asset(name), { signal: stop.signal });
@@ -326,12 +417,11 @@ export function dungeon(canvas, tier, terrain, invalidate, status, ground, conta
       const slab = new Float32Array(backing.length * 1.5);
       for (let i = 0; i < backing.length; i += 2)
         slab.set([backing[i] / 100, -0.065, backing[i + 1] / 100], (3 * i) / 2);
-      const base = add(
+      addFloor(
         slab,
         Uint32Array.from({ length: slab.length / 3 }, (_, i) => i),
-        2,
+        true,
       );
-      base.derived = base.infill = true;
     }
 
     for (const { xyz, indices, material, owners } of containerBatches(containers)) {
@@ -384,16 +474,12 @@ export function dungeon(canvas, tier, terrain, invalidate, status, ground, conta
     tile.loading = true;
     try {
       const r = await get(tile.name);
-      const buf = await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
-      if (stop.signal.aborted) return;
-      const parts = [];
-      rooms(buf, tier, (v, f, k) => {
-        const mesh = add(v, f, k, parts);
-        mesh.sectionKind = k;
-      });
-      tile.meshes = parts;
-      if (!precise && (beyondRooms(tile.x, tile.z) || beyondRooms(tile.x + 64, tile.z + 64)))
-        fromPlan(tile, true);
+      const payload = await r.arrayBuffer();
+      if (stop.signal.aborted || !wanted.includes(tile)) return;
+      const batches = await loader.decode(payload);
+      if (stop.signal.aborted || !wanted.includes(tile)) return;
+      tile.staged = true;
+      pendingUploads.push({ tile, batches, index: 0 });
     } catch {
       if (!stop.signal.aborted) {
         tile.error = true;
@@ -412,14 +498,14 @@ export function dungeon(canvas, tier, terrain, invalidate, status, ground, conta
   function pump() {
     for (const tile of wanted) {
       if (busy >= 3) break;
-      if (tile.loading || tile.meshes) continue;
+      if (tile.loading || tile.staged || tile.meshes) continue;
       if (tile.error && precise) tile.meshes = [];
       else if (tile.error || tile.name === 'relief') fromPlan(tile);
       else load(tile);
     }
 
     failed = wanted.some((t) => t.error);
-    status(failed ? 'missing' : wanted.some((t) => !t.meshes) ? 'loading' : 'ready');
+    status(failed ? 'missing' : wanted.some((t) => !t.meshes || t.staged) ? 'loading' : 'ready');
   }
 
   function stream(x, z, reach) {
@@ -431,13 +517,26 @@ export function dungeon(canvas, tier, terrain, invalidate, status, ground, conta
         Math.max(0, Math.abs(t.x + t.size / 2 - x) - t.size / 2),
         Math.max(0, Math.abs(t.z + t.size / 2 - z) - t.size / 2),
       );
-      if (t.meshes && t.dist > reach + (precise ? 10 : 27)) {
+      if (!t.staged && t.meshes && t.dist > reach + (precise ? 10 : 27)) {
         t.meshes.forEach(unload);
         delete t.meshes;
       }
     }
 
-    wanted = tiles.filter((t) => t.dist < reach + 9).sort((a, b) => a.dist - b.dist);
+    // Prioritize the next rooms along the trajectory, without allowing a
+    // teleport or an old speed sample to displace the current room.
+    const dx = x - (previousX ?? x),
+      dz = z - (previousZ ?? z);
+    previousX = x;
+    previousZ = z;
+    const length = Math.hypot(dx, dz);
+    const scale = length > 0 && length < 15 ? 8 / length : 0;
+    const priority = (t) =>
+      t.dist === 0
+        ? 0
+        : t.dist +
+          Math.hypot(t.x + t.size / 2 - x - dx * scale, t.z + t.size / 2 - z - dz * scale) * 0.35;
+    wanted = tiles.filter((t) => t.dist < reach + 9).sort((a, b) => priority(a) - priority(b));
     pump();
   }
 
@@ -455,7 +554,17 @@ export function dungeon(canvas, tier, terrain, invalidate, status, ground, conta
 
   let lid,
     lastCut,
-    sectionKey = '';
+    sectionKey = '',
+    slicing = false,
+    requestedSection;
+
+  function replaceLid({ xyz, indices, spatial }, cut, key) {
+    if (lid) unload(lid);
+    lid = indices.length ? add(xyz, indices, 7, null, spatial) : null;
+    if (lid) lid.visible = false;
+    lastCut = cut;
+    sectionKey = key;
+  }
 
   function closeWalls(cut, eye) {
     const layers = [];
@@ -477,26 +586,55 @@ export function dungeon(canvas, tier, terrain, invalidate, status, ground, conta
     }
 
     const key = layers.map((m) => m.id).join(',');
-    if (lastCut !== cut || key !== sectionKey) {
-      if (lid) unload(lid);
-      lid = null;
-      lastCut = cut;
-      sectionKey = key;
-      if (layers.length) {
-        const { xyz, indices } = sectionCaps(
-          layers.map((m) => ({
-            xyz: m.geometry.attributes.position.array,
-            faces: m.geometry.index.array,
-            kind: m.sectionKind,
-          })),
-          cut,
-        );
-        if (indices.length) lid = add(xyz, indices, 7);
-      }
+    requestedSection = { key, cut };
+    if (!layers.length) return false;
+    if (lastCut === cut && key === sectionKey) return true;
+    if (slicing || wanted.some((t) => t.staged || !t.meshes)) return false;
+    const parts = layers.map((m) => ({
+      id: m.id,
+      xyz: m.geometry.attributes.position.array,
+      faces: m.geometry.index.array,
+      kind: m.sectionKind,
+    }));
+    // Always render the requested plane. A cap belongs to one height and
+    // neighbourhood only. Coalesce edits while the worker is busy and let
+    // the next frame request the newest plane if it changed in flight.
+    if (lastCut === undefined) {
+      replaceLid(sectionCaps(parts, cut), cut, key);
+
+      return true;
     }
 
-    if (lid) lid.visible = true;
+    const current = () =>
+      !stop.signal.aborted && requestedSection?.key === key && requestedSection.cut === cut;
+    slicing = true;
+    loader
+      .section(parts, cut)
+      .then(([section]) => {
+        if (current()) replaceLid(section, cut, key);
+      })
+      .catch(() => {
+        if (current()) replaceLid(sectionCaps(parts, cut), cut, key);
+      })
+      .finally(() => {
+        slicing = false;
+        if (!stop.signal.aborted) invalidate();
+      });
+
+    return false;
   }
+
+  const nearMeshes = [];
+
+  function cull(projection, cut) {
+    clipPlanes(planes, projection);
+    for (const mesh of nearMeshes) {
+      mesh.visible = !mesh.spatial || inView(planes, mesh.spatial.bounds, cut);
+    }
+  }
+
+  let previousShadow;
+  const pose = new T.Matrix4();
 
   function draw(eye, yaw, pitch, cut, torch, orbit, active, wide = false, aerial = false) {
     const w = canvas.clientWidth,
@@ -520,6 +658,7 @@ export function dungeon(canvas, tier, terrain, invalidate, status, ground, conta
     const reach = precise ? (orbit || aerial ? 44 : 26) : orbit || aerial ? 68 : 35;
     u.cut.value = cut;
     u.reach.value = reach;
+    requestedSection = undefined;
     // Direct-to-screen rendering encodes the clear colour as sRGB.
     if (wide) {
       scene.background.setRGB(0.005, 0.012, 0.017);
@@ -538,8 +677,12 @@ export function dungeon(canvas, tier, terrain, invalidate, status, ground, conta
     scene.background.setRGB(0.063, 0.11, 0.136);
     lamp.set(-0.36, 0.29, -0.28).applyQuaternion(camera.quaternion).add(camera.position);
     u.light.value = torch ? (orbit || aerial ? 31 : 4.1) : 0;
-    trimSolids(cut);
     stream(eye[0], eye[2], reach);
+    if (pendingUploads.length) publish(active);
+    const slicingVisible = !sourceOnly && cut < 45 && eye[1] > cut;
+    const showLid = slicingVisible && closeWalls(cut, eye);
+    trimSolids(cut);
+    nearMeshes.length = 0;
     for (const m of scene.children) {
       const s = m.geometry.boundingSphere;
       m.visible =
@@ -548,6 +691,10 @@ export function dungeon(canvas, tier, terrain, invalidate, status, ground, conta
         m.material !== overview &&
         s.center.distanceTo(camera.position) < s.radius + reach &&
         s.center.y - s.radius < cut;
+      if (m.visible) {
+        m.material = m.spatial && m.spatial.bounds[4] <= cut ? unclipped : material;
+        nearMeshes.push(m);
+      }
     }
 
     if (torch) {
@@ -555,27 +702,35 @@ export function dungeon(canvas, tier, terrain, invalidate, status, ground, conta
       lightCamera.quaternion.copy(camera.quaternion);
       lightCamera.updateMatrixWorld();
       u.lightVP.value.multiplyMatrices(lightCamera.projectionMatrix, lightCamera.matrixWorldInverse);
-      scene.overrideMaterial = shadowMaterial;
-      renderer.setRenderTarget(shadowMap);
-      renderer.render(scene, lightCamera);
-      scene.overrideMaterial = null;
+      // A changed view never samples the previous lamp's depth map.
+      // Identical poses (e.g. refreshed markers) can reuse it.
+      const shadowKey = [generation, cut, reach, sourceOnly, nearMeshes.length].join();
+      if (previousShadow !== shadowKey || !pose.equals(u.lightVP.value)) {
+        pose.copy(u.lightVP.value);
+        previousShadow = shadowKey;
+        cull(u.lightVP.value, cut);
+        scene.overrideMaterial = shadowMaterial;
+        renderer.setRenderTarget(shadowMap);
+        renderer.render(scene, lightCamera);
+        scene.overrideMaterial = null;
+      }
     }
 
-    if (!sourceOnly) closeWalls(cut, eye);
+    camera.updateMatrixWorld();
+    viewProjection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+    cull(viewProjection, cut + 0.0001);
+    if (lid) lid.visible = showLid;
     renderer.setRenderTarget(frame);
     renderer.render(scene, camera);
     renderer.setRenderTarget(null);
     renderer.render(post, flat);
+    // Picking and movement must also see objects outside the current frustum.
+    for (const mesh of nearMeshes) mesh.visible = true;
   }
 
   function hitAt(x, y) {
     ray.setFromCamera({ x, y }, camera);
-    const hit = ray
-      .intersectObjects(
-        scene.children.filter((m) => m.visible),
-        false,
-      )
-      .find((t) => t.point.y <= u.cut.value + 0.0001);
+    const hit = trace(scene.children, ray, u.cut.value + 0.0001);
 
     return hit;
   }
@@ -605,6 +760,7 @@ export function dungeon(canvas, tier, terrain, invalidate, status, ground, conta
     material.dispose();
     quad.geometry.dispose();
     quad.material.dispose();
+    unclipped.dispose();
     shadowMap.dispose();
     shadowMaterial.dispose();
     frame.dispose();
@@ -614,13 +770,10 @@ export function dungeon(canvas, tier, terrain, invalidate, status, ground, conta
   function openDistance(origin, dir, max) {
     ray.set(origin, dir);
     ray.far = max;
-    const hits = ray.intersectObjects(
-      scene.children.filter((m) => m.visible && !m.infill),
-      false,
-    );
+    const hit = trace(scene.children, ray, u.cut.value, true);
     ray.far = Infinity;
 
-    return hits.find((h) => h.point.y <= u.cut.value)?.distance ?? max;
+    return hit?.distance ?? max;
   }
 
   function face(eye, yaw) {
@@ -644,12 +797,8 @@ export function dungeon(canvas, tier, terrain, invalidate, status, ground, conta
     const length = dir.length();
     ray.set(origin, dir.normalize());
     ray.far = length + 0.1;
-    const hits = ray.intersectObjects(
-      scene.children.filter((m) => m.visible),
-      false,
-    );
+    const hit = trace(scene.children, ray, u.cut.value);
     ray.far = Infinity;
-    const hit = hits.find((h) => h.point.y <= u.cut.value);
 
     return hit?.object.containerIds?.[hit.faceIndex] === target.id;
   }

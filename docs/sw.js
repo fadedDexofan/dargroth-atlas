@@ -1,12 +1,18 @@
 // Scope both the key and interception to this project on a shared github.io origin.
 const root = self.registration.scope;
-const cacheKey = 'dargroth:' + root + ':15';
+const cacheKey = 'dargroth:' + root + ':16';
 const assets = [
   './',
   'index.html',
   'icon.svg',
+  'src/layout.wasm',
   ...['atlas', 'tracker', 'library', 'lab', 'explore'].map((n) => 'styles/' + n + '.css'),
   ...[
+    'viewport',
+    'map-layers',
+    'live-loot',
+    'room-worker',
+    'scene-index',
     'containers',
     'contours',
     'interiors',
@@ -54,6 +60,7 @@ const assets = [
     'interiors',
     'heroes',
     'places',
+    'lights',
     'collections',
     'items',
     'item-names',

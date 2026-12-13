@@ -16,10 +16,14 @@ Open a chest or cabinet from search and choose **3D** to inspect it. Select the 
 
 - **Layers → Fewer spoilers** hides upcoming steps. The current hint can still reveal story details.
 - **Share → Copy link** copies a link to your build and route. To transfer progress and notes, use **Guide → My builds → Download backup**. Keep that file private.
-- **[Dargroth Live](companion/INSTALL.md)** tracks your character on a local map. Use the latest matching build of Atlas and Live (0.15.1). Only this version is supported. Live has been tested with simulated game data.
+- **[Dargroth Live](companion/INSTALL.md)** tracks your character on a local map. Use the latest matching build of Atlas and Live (0.16.0). Only this version is supported. Live has been tested with simulated game data.
+
+In **Layers**, select **Initially lit** or **Lights to activate**. The [light survey](LIGHTS.md) covers 334 locations, including 43 lamps with linked switches. The light markers describe the original scene.
+
+In Live, turn on **Ground items** or **Container loot** to search the loaded tier. Both are off by default. The [loot notes](LOOT.md) explain when closed containers have readable contents and which objects the mod can miss.
 
 ## Run locally
 
 Extract the [source archive](https://github.com/fadedDexofan/dargroth-atlas/archive/refs/heads/main.zip) and run `python3 start.py` in its root directory. Open [the English map](http://127.0.0.1:8080/). The browser saves progress separately for each address.
 
-[Player guide](GUIDE.md) · [Calculations](MECHANICS.md) · [Development](CONTRIBUTING.md) · [Known limitations](ROADMAP.md)
+[Player guide](GUIDE.md) · [Calculations](MECHANICS.md) · [Development](CONTRIBUTING.md) · [Performance](PERFORMANCE.md) · [Known limitations](ROADMAP.md)

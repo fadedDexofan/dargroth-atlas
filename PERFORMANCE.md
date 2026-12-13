@@ -1,0 +1,47 @@
+# Reproducing a slow map
+
+Run from the repository root with Python 3.12, Playwright 1.62.0 and Node 22 or newer. Keep the window in the foreground. On a laptop use the same power mode for both builds. Record the CPU, GPU, display refresh rate, OS and browser. Verify the renderer in the 3D JSON. SwiftShader and a hardware driver are different test environments.
+
+```sh
+python3 -m pip install playwright==1.62.0
+python3 -m playwright install chromium
+git worktree add --detach ../atlas-before a477f65
+node bench/layout.mjs ../atlas-before
+python3 bench/run.py 2d --headed --root ../atlas-before --output bench-results/before
+python3 bench/run.py 2d --headed --output bench-results/after
+python3 bench/run.py 3d --headed --root ../atlas-before --output bench-results/before
+python3 bench/run.py 3d --headed --output bench-results/after
+python3 tests/lamp.py --root ../atlas-before
+python3 tests/lamp.py
+```
+
+Use the same copy of the probes in both runs. The browser workload defaults to 1920 × 1080, four tiers, one discarded warm-up and five runs of 120 animation ticks. The reports include individual observations and nearest-rank p50, p95 and p99 in milliseconds. Run with no other heavy jobs. The target is a 16.7 ms interval or less at p95 on a 60 Hz desktop. Record failed targets by tier.
+
+- **2D** enables the original 16 groups, furnishings and automatic loot. It finds the busiest 60 × 48 m neighbourhood on each tier, zooms from 4 to 20 pixels per metre and pans. The same centres and inputs apply to both versions. Check group counts before comparing timings. The layout estimate subtracts marker selection and painting from the marker stage. Paint measures synchronous work, including browser stalls. The interval includes waiting for the next animation tick.
+- **3D** opens the same tier twice, moves and turns at speed, then changes camera modes. Cold and warm refer to those two openings in a fresh context. The probe counts WebGL calls, submitted triangles, uploads, skipped ticks and GPU timings where the driver supports queries. Frame is the duration of the explorer callback. It excludes deferred GPU work. Movement uses elapsed time, so paths can diverge when a browser stalls. Compare identical poses with the lamp probe.
+- **Lamp** reads WebGL pixels at X 109.365, Z 243.603, Y 9.328 after four abrupt turns. It compares a moving frame with a settled frame at the same pose and checks that disabling the lamp changes the image. It also checks rapid cut changes and times ten visibility rays. This bypasses input scheduling. It cannot establish motion-to-photon latency.
+- **Extra layers** can be tested with `--extra-layers` on the new build. Use `python3 bench/run.py 2d --live --tiers 1 --headed` for a hero on tier I. Live uses the DLL's own site on loopback, turns both loot filters on, and disables screenshots and traces. It cannot wrap the embedded functions for stage timings. Keep results private. See [Unity timing](companion/TIMING.md) for measuring the mod itself.
+- Use `--trace` for a separate diagnostic run. To check a local edition, pass the extracted directory containing docs to `--root`. Browser probes block service workers to avoid stale code. The smoke suite checks actual offline reloads separately.
+
+## Measurements for 0.16.0
+
+The baseline is 0.15.1 at a477f65. The lab had no physical GPU. Chromium 158.0.8127.0 used SwiftShader. The short browser runs below overlapped with other jobs on a shared CPU. They show where to investigate and do not establish desktop FPS. Keep both sets of results if a probe changes.
+
+**Placement.** On the same 16 views (four tiers × four scales), all group memberships and positions matched. The Node harness alternates the old linear search and the Rust/WASM implementation. It discards five pairs per view and measures 25, including data transfer. Across 400 pairs the median changed from 5.31 to 0.106 ms and p95 from 19.63 to 0.527 ms. An independent run measured 25.81 and 0.602 ms at p95. The separate phone tests cover cases where the old layout dropped a marker at the edge of a dense cluster.
+
+**Browser.** Reproduce the short runs by adding `--software --frames 20` for 2D or `--software --frames 8 --size 640x400` for 3D and removing `--headed`. The 2D software flag disables accelerated canvas. An earlier run using emulated acceleration stalled for over a minute on one tick and was excluded. Both sides below use the same flags. Each entry is p95 in ms, before → after.
+
+| Tier | 2D layout | 2D paint | 2D interval | 3D callback | 3D interval |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| I | 15.0 → 0.4 | 23.7 → 7.8 | 412 → 275 | 37.3 → 14.7 | 1,028 → 1,181 |
+| II | 12.1 → 0.5 | 22.9 → 8.0 | 430 → 331 | 50.4 → 43.2 | 858 → 2,043 |
+| III | 16.1 → 0.7 | 25.6 → 21.4 | 291 → 1,057 | 365.8 → 16.8 | 1,532 → 1,184 |
+| IV | 6.0 → 2.9 | 11.3 → 16.5 | 177 → 1,171 | 18.5 → 16.4 | 902 → 462 |
+
+Group counts matched across all 400 ticks. Mean absolute colour differences in the four final screenshots were below 0.011 on a 0–255 scale. A separate canvas holds the stonework between nearby views. Markers and hit targets are recalculated for the current transform. After 160 ms at rest the floor repaints at the final scale. PNG export always renders both layers directly.
+
+All 160 measured 3D ticks submitted geometry. A rejected experiment waiting on GPU fences submitted zero draws during continuous input. First-open times were worse in the shared test (7.2 → 9.4, 9.8 → 20.2, 9.5 → 10.4 and 4.1 → 9.7 seconds). The worst changes coincided with other browser suites. These numbers need a quiet hardware run. The 60 Hz goal remains unverified.
+
+**Fixed viewpoints.** The lamp test submitted 239,245 → 167,654, 643,050 → 498,451, 506,665 → 410,348 and 546,723 → 437,017 triangles. It found zero moving-to-settled RGB drift on both versions. The old code already passed this check. A visibly late frame can still occur if the GPU or streaming falls behind. The median cost of ten visibility rays varied from 69.3 to 123.7 ms before and 0.8 to 1.3 ms after in these runs.
+
+**Live.** The .NET fixture uses simulated registry entries. In five simulated 600-update windows the p95 across all callbacks stayed below 0.06 ms. Active-only p95 ranged from 0.35 to 1.64 ms and exceeded 1 ms once. Unity, actual inventories and game saves still require an in-game check.

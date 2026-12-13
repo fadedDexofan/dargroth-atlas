@@ -1,4 +1,4 @@
-import { routes } from './catalog.js';
+import { routes, standalone } from './catalog.js';
 
 const atlasState = {
   tier: 0,
@@ -41,7 +41,6 @@ const $ = (id) => document.getElementById(id),
   g = c.getContext('2d');
 const fingers = new Map(),
   dist = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1]);
-const standalone = location.origin !== 'http://127.0.0.1:19747';
 const originalRoutes = routes.map((a) => a.slice()),
   defaults = originalRoutes.map((a) => a.map((_, j) => j));
 

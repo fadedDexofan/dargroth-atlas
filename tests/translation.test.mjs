@@ -47,15 +47,23 @@ test('Cyrillic text is confined to translations and the Russian README', () => {
     return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
       const path = dir === '.' ? entry.name : dir + '/' + entry.name;
       if (entry.isDirectory()) {
-        return ['.git', 'node_modules', '.venv', '__pycache__', '.ruff_cache', 'bin', 'obj'].includes(
-          entry.name,
-        )
+        return [
+          '.git',
+          'node_modules',
+          '.venv',
+          '__pycache__',
+          '.ruff_cache',
+          'bin',
+          'obj',
+          'target',
+          'bench-results',
+        ].includes(entry.name)
           ? []
           : sources(path);
       }
 
       return entry.isFile() &&
-        /\.(?:md|txt|html|svg|css|js|mjs|json|cs|csproj|py|toml|ya?ml|sh|xml)$/i.test(path)
+        /\.(?:md|txt|html|svg|css|js|mjs|json|rs|cs|csproj|py|toml|ya?ml|sh|xml)$/i.test(path)
         ? [path]
         : [];
     });

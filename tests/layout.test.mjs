@@ -1,0 +1,72 @@
+import test from 'node:test';
+import { resolve } from 'node:path';
+import fs from 'node:fs';
+import assert from 'node:assert/strict';
+import * as old from './reference-layout.mjs';
+
+const current = await import(resolve('docs/src/interiors.js'));
+const file = (name) => JSON.parse(fs.readFileSync(resolve('docs/data/v0.4/' + name + '.json')));
+const tiers = file('places').poi;
+const items = file('interiors');
+let seed = 312232;
+const rng = () => ((seed = (1664525 * seed + 1013904223) >>> 0) >>> 0) / 4294967296;
+test('WASM preserves projected markers, priority, control clearance and connector visibility', () => {
+  for (const [index, tier] of tiers.entries()) {
+    const rows = [...tier, ...items[index].items].sort((a, b) => b[0] - a[0]);
+    for (let i = 0; i < 80; i++) {
+      const w = [321, 430, 740, 1024, 1920][i % 5],
+        h = w > 740 ? 650 : 813;
+      const rot = Math.PI * 2 * rng(),
+        cos = Math.cos(rot),
+        sin = Math.sin(rot),
+        zoom = [0.2, 3, 6, 11.999, 12, 18, 42, 100, 220][i % 9];
+      const point = rows[Math.floor(rows.length * rng())];
+      const x = w / 2 - zoom * (cos * point[1] - sin * point[2]),
+        y = h / 2 - zoom * (cos * point[2] + sin * point[1]);
+      const project = (u, v, yh = 0) => [
+        x + zoom * (cos * u - sin * v),
+        y + zoom * (cos * v + sin * u) - (i % 2 ? yh * zoom : 0),
+      ];
+      const left = w - 100,
+        top = h - 130;
+      const rects = [
+        [left, w, top, h],
+        [0, 35, h - 50, h],
+      ];
+      const blocked =
+        i % 2
+          ? (u, v) => rects.some(([a, b, c, d]) => u >= a && u <= b && v >= c && v <= d)
+          : (u, v) => u > left && v > top;
+      const spots = Array.from({ length: 15 }, () => [w * rng(), h * rng()]);
+      const first = old.layoutPoints(rows, project, w, h, spots, zoom, blocked);
+      const second = current.layoutPoints(
+        rows,
+        project,
+        w,
+        h,
+        spots,
+        zoom,
+        i % 2 ? rects : [],
+        i % 2 ? undefined : { x, y, cos, sin, left, top },
+      );
+      for (const b of first) b.connector = !first.some((c) => Math.hypot(b.x - c.u, b.y - c.v) < 12);
+      assert.deepEqual(second, first);
+    }
+  }
+});
+
+test('dense phone layouts retain selectable points after exhausting spiral positions', () => {
+  for (const [tier, x0, y0, zoom, ids] of [
+    [0, 153.79, 184.58, 6, [272024]],
+    [2, 127.65, 109.53, 4, [271441, 321092]],
+  ]) {
+    const rows = [...tiers[tier], ...items[tier].items].sort((a, b) => b[0] - a[0]);
+    const x = 215 - zoom * x0,
+      y = 350 - zoom * y0;
+    const project = (u, v) => [x + zoom * u, y + zoom * v];
+    const args = [rows, project, 430, 700, [[215, 350]], zoom];
+    const bins = current.layoutPoints(...args, [], { left: 330, top: 570, x, y, cos: 1, sin: 0 });
+    for (const id of ids)
+      assert.equal(bins.flatMap((b) => b.rows).filter((r) => r[9] === id).length, 1, 'point ' + id);
+  }
+});

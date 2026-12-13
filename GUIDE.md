@@ -63,7 +63,15 @@ A plan includes your class, goals, step order, pinned stats, calculator settings
 
 To switch devices, use **Guide → My builds → Download backup**. Restore the backup in the new browser. Matching entries will be overwritten. This private file includes notes and trails across local profiles. Back up each address separately before clearing browser data. Game saves are separate.
 
+## Find light
+
+Open **Layers**. The three light filters distinguish sources that start lit, lights that require an action and sources with an unknown starting state. Select the number beside a filter to jump between locations. Open a lamp card for its switch coordinates where known. Some fires burn only during rest. The starting state can differ from your current run.
+
 ## Follow a character in Live
+
+Open the local map served by the mod and choose **Layers → Live · Ground items** or **Live · Container loot**. Search for an item to find it in the loaded scene. Select a container to check the quantities. A closed box can already contain items. An unreadable inventory differs from a known empty one. The registry may omit objects and some items require a skill or an event.
+
+Each filter controls what you see. While either is on, the companion reads both sets of objects to distinguish loose items from stored ones. Turn both off or enable **Fewer spoilers** to stop requesting snapshots. The map clears these results when you switch heroes or disconnect. Loot stays out of links and backups.
 
 The hero button centres the map on your character. **Follow** keeps the character centred until you drag the map or select a step. Automatic tier switching tracks floor changes. The arrow shows character rotation, which can differ from camera direction. The turquoise trail contains the last 6,000 positions. Clearing it affects only the selected hero.
 

@@ -97,8 +97,8 @@ test('nearby markers remain selectable and leave room for the route and controls
     [7, 180, 178],
   ];
   const project = (x, y) => [x, y];
-  const blocked = (x, y) => x > 160 && y > 140;
-  const bins = layoutPoints(rows, project, 220, 220, [[60, 31]], 18, blocked);
+  const blocked = (x, y) => x >= 160 && y >= 140;
+  const bins = layoutPoints(rows, project, 220, 220, [[60, 31]], 18, [[160, Infinity, 140, Infinity]]);
   assert.equal(bins.length, 3);
   assert.deepEqual(
     bins.flatMap((b) => b.rows),

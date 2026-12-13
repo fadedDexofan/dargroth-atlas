@@ -52,6 +52,22 @@ Run `uv run --with playwright==1.62.0 python tests/explorer.py` for the Chromium
 
 The local Three.js subset includes its MIT notice. To regenerate it, run `sh tools/build_three.sh` from the repository root with npm installed. Keep the generated module in Git so the site needs no CDN. When changing room packs, bump the cache version in `docs/sw.js`.
 
+## Renderer and companion tests
+
+The checked-in WebAssembly module keeps the site usable from a static server. Rebuild it after changing the Rust placement engine. See [performance measurements](PERFORMANCE.md) for the browser scenarios.
+
+```sh
+rustup toolchain install 1.100.1 --profile minimal --component rustfmt,clippy --target wasm32-unknown-unknown
+cargo +1.100.1 fmt --all --check
+cargo +1.100.1 clippy --locked --all-targets -- -D warnings
+cargo +1.100.1 test --locked
+RUSTUP_TOOLCHAIN=1.100.1 npm run wasm
+git diff --exit-code -- docs/src/layout.wasm
+dotnet run --project tests/live -c Release
+```
+
+The .NET 8 test project uses simulated Unity objects. The game mod still targets .NET Framework 4.7.2.
+
 ## Build Live
 
 Use the .NET SDK and the Managed directory from your own Unity Mono installation of Spark in the Dark 0.4.

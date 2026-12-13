@@ -374,3 +374,10 @@ footer.exBar {
     padding: 0 6px;
   }
 }
+
+@media (pointer: coarse) and (min-height: 520px) and (max-width: 630px) {
+  #exCard {
+    bottom: calc(var(--exGap) + 128px);
+    max-height: calc(100% - 2 * var(--exGap) - 222px);
+  }
+}

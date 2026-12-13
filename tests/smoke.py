@@ -211,7 +211,20 @@ def test_site(page: Page, url: str, server: ProjectServer) -> str:
     page.click('#close')
     page.click('#directory')
     page.select_option('#which', '')
-    expect(page.locator('#libRows article')).to_have_count(3539)
+    lights = json.loads((ROOT / 'data/v0.4/lights.json').read_text())
+    expect(page.locator('#libRows article')).to_have_count(3539 + sum(map(len, lights)))
+    expect(
+        page.locator('#libRows article:not([data-group="16"],[data-group="17"],[data-group="18"])')
+    ).to_have_count(3539)
+    expect(page.locator('#kind option[value="19"]')).to_have_count(0)
+    page.fill('#term', 'light-185885')
+    page.locator('#libRows button').first.click()
+    expect(page.locator('#info')).to_contain_text(RU['Unlit at start'])
+    expect(page.locator('#info')).to_contain_text(RU['Use the linked switch.'])
+    expect(page.locator('#info')).to_contain_text('194.31')
+    page.click('#close')
+    page.click('#directory')
+    page.select_option('#which', '')
     page.fill('#term', '181008')
     page.locator('#libRows button').first.click()
     expect(page.locator('#guide')).to_have_attribute('aria-expanded', 'false')
@@ -487,9 +500,24 @@ def test_live(page: Page) -> None:
         'journal': None,
     }
 
+    calls = []
+    snapshot = {
+        'id': 72,
+        'tier': 2,
+        'rev': 1,
+        'items': [[41, 5, 0, 276, 'bandage']],
+        'containers': [[55, 150.066666, 0, 244.099982, False, ['bandage', 'bandage']]],
+    }
+
     def serve(route):
         path = urlsplit(route.request.url).path.lstrip('/') or 'index.html'
-        if path == 'state':
+        if path == 'loot':
+            calls.append(path)
+            route.fulfill(json=snapshot.copy())
+        elif path == 'state':
+            frame['lootRev'] = (
+                snapshot['rev'] if urlsplit(route.request.url).query == 'loot=1' else None
+            )
             frame['frame'] += 1
             route.fulfill(json=frame.copy())
         else:
@@ -502,6 +530,66 @@ def test_live(page: Page) -> None:
     page.route(origin + '**', serve)
     page.goto(origin + '?lang=en')
     expect(page.locator('#status')).to_contain_text('72')
+    assert not calls
+    page.click('#show')
+    loose = page.locator('#groups [data-group="19"]')
+    containers = page.locator('#groups [data-group="20"]')
+    loose.locator('input').check()
+    expect(loose.locator('button')).to_have_text('1')
+    expect(containers.locator('button')).to_have_text('0')
+    loose.locator('button').click()
+    expect(page.locator('#info')).to_contain_text('Live · On the ground')
+    expect(page.locator('#info details')).to_contain_text('#item-41')
+    page.click('#close')
+    page.click('#show')
+    containers.locator('input').check()
+    expect(containers.locator('button')).to_have_text('1')
+    page.click('#closeLayers')
+    page.click('#directory')
+    page.fill('#term', NAMES['de']['bandage'])
+    expect(page.locator('#libRows article[data-group="19"]')).to_have_count(1)
+    expect(page.locator('#libRows article').first).to_have_attribute('data-group', '19')
+    page.locator('#libRows article[data-group="20"] button').click()
+    expect(page.locator('#info')).to_contain_text('Bandage ×2')
+    expect(page.locator('#info')).to_contain_text('Live · Closed')
+    assert len(calls) == 1
+    snapshot.update(rev=2, items=[[41, 5.1, 0, 276, 'bandage'], [42, 5.2, 0, 276, 'bandage']])
+    expect(loose.locator('button')).to_have_text('2')
+    expect(page.locator('#info')).to_be_visible()
+    expect(page.locator('#info')).to_contain_text('Bandage ×2')
+    # Cycle to a nearby static pin before the Live snapshot changes.
+    page.locator('#info [aria-label="Next object"]').click()
+    expect(page.locator('#info')).not_to_contain_text('Live · Closed')
+    snapshot.update(rev=3, items=[], containers=[[55, 150.066666, 0, 244.099982, True, []]])
+    expect(loose.locator('button')).to_have_text('0')
+    expect(loose.locator('button')).to_be_disabled()
+    expect(page.locator('#info')).to_be_visible()
+    page.locator('#info [aria-label="Previous object"]').click()
+    expect(page.locator('#info')).to_contain_text('Empty')
+    expect(page.locator('#info')).to_contain_text('Live · Open')
+    page.click('#close')
+    page.click('#show')
+    snapshot.update(rev=4, containers=[[77, 150.4, 0, 244.7, None, None], [78, 5.5, 0, 276, True, []]])
+    expect(containers.locator('button')).to_have_text('2')
+    page.click('#closeLayers')
+    page.click('#directory')
+    page.fill('#term', 'container-77')
+    page.locator('#libRows button').click()
+    expect(page.locator('#info')).to_contain_text('Contents unknown')
+    expect(page.locator('#info details')).to_contain_text('#container-77')
+    page.click('#show')
+    page.check('#veil')
+    expect(containers).to_have_count(0)
+    page.click('#closeLayers')
+    page.click('#directory')
+    expect(page.locator('#kind option[value="19"], #kind option[value="20"]')).to_have_count(0)
+    page.fill('#term', 'container-77')
+    expect(page.locator('#libRows button')).to_have_count(0)
+    page.click('#libClose')
+    page.click('#show')
+    page.uncheck('#veil')
+    page.click('#closeLayers')
+    page.click('#guide')
     burial = page.locator('#steps input').nth(7)
     expect(burial).to_be_checked()
     expect(burial).to_be_disabled()
@@ -547,6 +635,8 @@ def test_live(page: Page) -> None:
     expect(page.locator('#status')).to_have_attribute('title', 'X 4   Y 0   Z 5')
     frame.update(id=73, events=[], x=1, z=1, quest=None, journal=None)
     expect(page.locator('#status')).to_contain_text('73')
+    expect(containers.locator('button')).to_have_text('0')
+    assert 'container-55' not in page.evaluate('JSON.stringify(localStorage)')
     expect(page.locator('#tracker')).not_to_be_visible()
     expect(burial).not_to_be_checked()
     assert len(page.evaluate("JSON.parse(localStorage.getItem('sid-live04.72.trail'))")) >= 2

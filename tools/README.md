@@ -38,6 +38,10 @@ In `interiors.json`, each `props` row describes the largest suitable collider pe
 
 The `items` coordinates use metres. Entries require SaveableObject, ObjectInteraction and a known type. The filter excludes duplicates, inactive nodes, apparent generators, inventories and test branches. Actual availability varies by run.
 
+## Lighting
+
+See [light controls and coverage](../LIGHTS.md) for the four-index rebuild and native emitter audit. Use a fresh export for the native lights and container records.
+
 ## Rooms and furniture
 
 ```sh
@@ -83,4 +87,6 @@ python3 tools/build_item_names.py /path/to/Data/sharedassets0.assets
 
 The floor plan and flight mini-map share two rock sections at 1.1 and 2.25 metres. Their outlines are simplified for drawing. Wall cavities use the same bounds as the 3D backing. None of these overlays affects picking or pathfinding.
 
-The second command indexes the short names of catalog items by their in-game keys. It checks the English keys against the current catalog. A missing translation stays absent. Do not commit scene archives or the game asset file.
+The second command reads `sharedassets0.assets`, `sharedassets1.assets` and `globalgamemanagers.assets` from the same directory. Keep the files together and use a single game build. It checks the English names against the equipment catalog and adds short names for pickup prefabs and supplies used in Live search.
+
+The 0.4 index has 271 English keys across 14 language packs. Eight Hungarian entries are missing. Missing translations stay absent in the index. Live falls back to the English label or a readable form of an unknown item key. This index cannot establish whether a specific item spawned in a run. Do not commit scene archives or game assets.

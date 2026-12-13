@@ -1,5 +1,6 @@
 import { itemSearch } from './item-search.js';
-import { markerSymbols, translate } from './language.js';
+import { layerGroups, lightPoint, lootPoints, groundItems } from './map-layers.js';
+import { markerSymbols, translate, locale } from './language.js';
 
 // All URLs resolve relative to this module, including on /owner/project/ deployments.
 async function load(name) {
@@ -25,6 +26,7 @@ const [
   surveys,
   contours,
   containers,
+  lights,
 ] = await Promise.all([
   load('places'),
   load('heroes'),
@@ -36,6 +38,7 @@ const [
   loadTiers('survey'),
   loadTiers('contours'),
   loadTiers('containers'),
+  load('lights'),
 ]).catch((error) => {
   document.getElementById('status').textContent = translate(
     'Could not load the map. Check your connection and reload.',
@@ -74,7 +77,16 @@ export const outlines = geometry.map((t) => t.outlines);
 export const terrainMask = geometry.map((t) => t.terrainMask);
 
 export { equipment, interiors };
-groups.push(['Items', '#a4e1ef', '◇']);
+
+export const standalone = location.origin !== 'http://127.0.0.1:19747';
+
+export function groupAvailable(group, veil) {
+  if (group >= groundItems) return !standalone && !veil;
+
+  return !veil || ![4, 10, 11, 13, 15].includes(group);
+}
+
+groups.push(['Items', '#a4e1ef', '◇'], ...layerGroups);
 for (const [i, layer] of interiors.entries()) {
   for (const row of poi[i]) {
     if (row[0] !== 7) continue;
@@ -131,6 +143,34 @@ function localizeCatalog() {
 }
 
 localizeCatalog();
+for (const [tier, rows] of lights.entries())
+  poi[tier].push(...rows.map((row) => lightPoint(row, translate)));
+
+const staticRows = poi.slice();
+const lootCatalog = new Map();
+if (!standalone) {
+  for (const [key, name] of Object.entries(itemNames.en)) {
+    lootCatalog.set(key, {
+      name: itemNames[locale]?.[key] || name,
+      search: itemSearch({ id: key, name }, itemNames),
+    });
+  }
+}
+
+export let poiRevision = 0;
+let liveTier;
+
+export function replaceLoot(frame, mask) {
+  if (liveTier != null) poi[liveTier] = staticRows[liveTier];
+  liveTier = frame ? frame.tier - 1 : null;
+  if (frame) {
+    const scene = staticRows[liveTier];
+    const points = lootPoints(frame, origins[liveTier], scene, lootCatalog, translate, mask);
+    poi[liveTier] = scene.concat(points);
+  }
+
+  poiRevision++;
+}
 
 // Scene Note.Id matches the journal. Never match by title (several pages
 // can share one title), or assume an inactive spawn is present in a run.
@@ -170,6 +210,8 @@ export function localizeProgress(p) {
 // Use the scene ID only for the join. Titles are localized and not unique.
 export function pointInfo(tier, row, hideStory) {
   const [group, , , , , chance, active, , name, id] = row;
+  if (group >= 16)
+    return hideStory ? { flag: group < groundItems ? row[10].flag : '', hint: '' } : row[10];
   let hint = '';
   if (!hideStory) {
     // The archive keeper is both a conversation and a later hand-in.

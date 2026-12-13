@@ -1,6 +1,7 @@
+import { groundItems, containerLoot, refreshStack } from './map-layers.js';
 import { explore } from './explore.js';
 import { translate } from './language.js';
-import { $, atlasState, info, key } from './ui.js';
+import { $, atlasState, info, key, enabled } from './ui.js';
 import { terrainMask, data, surveys, routes, groups, interiors, pointInfo } from './catalog.js';
 import { jumpTo, visible } from './markers.js';
 import { world } from './map.js';
@@ -8,6 +9,8 @@ import { go as goStep } from './route.js';
 import { finished } from './storage.js';
 import { terrain, raster } from './surface.js';
 import { layoutPoints, paintPoints } from './interiors.js';
+
+const lootGroups = [7, 15, groundItems, containerLoot];
 
 function initRelief() {
   const d = $('relief'),
@@ -203,9 +206,9 @@ function initRelief() {
       }
 
       const rows = visible(scale, layer, $('loot3').checked).filter(
-        (row) => row[3] <= cut && ($('loot3').checked || ![7, 15].includes(row[0])),
+        (row) => row[3] <= cut && ($('loot3').checked || !lootGroups.includes(row[0])),
       );
-      const bins = layoutPoints(rows, project, w, h, reserved, scale, blocked);
+      const bins = layoutPoints(rows, project, w, h, reserved, scale, controls);
       paintPoints(ctx, bins, groups);
       for (const b of bins) {
         const items = b.rows.map(fromRow);
@@ -289,6 +292,22 @@ function initRelief() {
     schedule();
   }
 
+  window.addEventListener('atlas-loot', () => {
+    if (!d.open) return;
+    if (stack.some((p) => p.group >= groundItems)) {
+      const next = refreshStack(
+        stack.map((p) => p.row),
+        index,
+        visible(10, layer),
+      );
+      if (next) select(next.rows.map(fromRow), next.index);
+      else select();
+    }
+
+    targets = [];
+    schedule();
+  });
+
   $('more3').onclick = () => select(stack, (index + 1) % stack.length);
 
   function home() {
@@ -348,7 +367,8 @@ function initRelief() {
     move = false;
     $('move3').setAttribute('aria-pressed', 'false');
     $('decor3').checked = $('furniture').checked;
-    $('loot3').checked = $('autoLoot').checked;
+    $('loot3').checked =
+      $('autoLoot').checked || (!atlasState.veil && lootGroups.some((group) => enabled.has(group)));
     $('decor3').disabled = $('loot3').disabled = atlasState.veil;
     d.showModal();
     home();
@@ -373,7 +393,14 @@ function initRelief() {
   $('explore3').onclick = () => {
     settings(false);
     const start = selection || (scale > 6 ? { u: ox, v: oy, h: nearest(ox, oy) } : null);
-    explore(layer, model, start, routeY, (point) => focus(point, Math.max(14, scale)));
+    explore(layer, model, start, routeY, (point) => {
+      if (point.group >= groundItems) {
+        const current = visible(10, layer).find((row) => row[9] === point.id);
+        point = current ? fromRow(current) : { u: point.u, v: point.v, h: point.h };
+      }
+
+      focus(point, Math.max(14, scale));
+    });
   };
 
   $('home3').onclick = home;
@@ -518,9 +545,13 @@ function initRelief() {
   $('stretch').oninput =
     $('walls3').onchange =
     $('points3').onchange =
-    $('loot3').onchange =
     $('decor3').onchange =
       () => schedule(true);
+  $('loot3').onchange = () => {
+    if (!$('loot3').checked && stack.some((p) => lootGroups.includes(p.group))) select();
+    schedule(true);
+  };
+
   $('cut').oninput = () => {
     select();
     schedule(true);

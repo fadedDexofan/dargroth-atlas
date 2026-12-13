@@ -3,6 +3,7 @@ import { translate as tr, compass } from './language.js';
 import { outlinesPath, planDetails, paintContours } from './contours.js';
 import { chamber } from './containers.js';
 import { containers, contours, surveys, groups, routes, pointInfo } from './catalog.js';
+import { containerLoot, groundItems } from './map-layers.js';
 import { visible, jumpTo } from './markers.js';
 import { go } from './route.js';
 import { finished } from './storage.js';
@@ -142,14 +143,9 @@ export async function explore(tier, model, start, heights, back) {
   }));
   const goal = objectives[atlasState.step] || objectives[0];
   const showGoal = $('number').checked;
-  const points = objectives.filter(
+  const steps = objectives.filter(
     (a) => showGoal && (!atlasState.veil || a === goal || finished(key(a.step))),
   );
-  for (const row of visible(10, tier, $('loot3').checked)) {
-    const [group, x, z, y, title, , , , , id] = row;
-    const [, color, text] = groups[group];
-    points.push({ x, z, y, title, group, id, color, text, row });
-  }
 
   function hero() {
     const live = atlasState.live;
@@ -170,14 +166,48 @@ export async function explore(tier, model, start, heights, back) {
   const models = atlasState.veil ? [] : containers[tier];
   const frames = new Map(models.map((row) => [row[0], chamber(row)]));
   const byId = new Map();
-  for (const point of points) {
-    if (point.group !== 7) continue;
-    point.frame = frames.get(point.id);
-    byId.set(point.id, point);
+  const points = [];
+
+  function refreshPoints() {
+    points.length = 0;
+    points.push(...steps);
+    byId.clear();
+    for (const row of visible(10, tier, $('loot3').checked)) {
+      const [group, x, z, y, title, , , , , id, meta] = row;
+      if (!$('loot3').checked && [7, 15, groundItems, containerLoot].includes(group)) continue;
+      const [, color, text] = groups[group];
+      const key = group === 7 ? id : meta?.containerId;
+      const point = { x, z, y, title, group, id, color, text, row, frame: frames.get(key) };
+      if (key != null) {
+        if (byId.has(key) && group === 7) continue;
+        byId.set(key, point);
+      }
+
+      points.push(point);
+    }
   }
 
+  refreshPoints();
+  on(window, 'atlas-loot', () => {
+    refreshPoints();
+    targets = [];
+    if (selected?.group >= groundItems) {
+      const update = points.find((p) => p.id === selected.id && p.group === selected.group);
+      if (!card.hidden && update) select(update);
+      else if (!update) card.hidden = true;
+      selected = update;
+    }
+
+    schedule();
+  });
+
   const origin = start
-    ? { x: start.u, y: start.h, z: start.v, frame: start.group === 7 ? frames.get(start.id) : null }
+    ? {
+        x: start.u,
+        y: start.h,
+        z: start.v,
+        frame: frames.get(start.group === 7 ? start.id : start.row?.[10]?.containerId),
+      }
     : goal;
 
   function aim(p) {
@@ -190,6 +220,8 @@ export async function explore(tier, model, start, heights, back) {
   function showStatus(phase) {
     if (ctrl.signal.aborted) return;
     note.hidden = phase === 'ready';
+    // The last upload can finish inside draw(), after the heading check.
+    if (phase === 'ready' && d.dataset.state !== phase && autoFace && mode === 'Walk') schedule();
     d.dataset.state = phase;
     note.textContent =
       phase === 'ready'
@@ -447,7 +479,13 @@ export async function explore(tier, model, start, heights, back) {
     if (!world || !d.open) return;
     const dt = clamp((now - clock) / 1000, 0, 0.09);
     clock = now;
+    if (autoFace && ready && d.dataset.state === 'ready' && mode === 'Walk') {
+      yaw = world.face([foot[0], foot[1] + 1.53, foot[2]], yaw);
+      autoFace = false;
+    }
+
     if (move(dt)) schedule(true);
+
     const orbit = mode === 'Orbit';
     zoom = clamp(zoom, focusPoint?.frame ? 1.4 : 3, 1800);
     pitch = orbit ? clamp(pitch, -1.54, -0.16) : clamp(pitch, -1.51, 1.51);
@@ -459,11 +497,6 @@ export async function explore(tier, model, start, heights, back) {
     }
 
     const [x, y, z] = foot;
-    if (autoFace && ready && d.dataset.state === 'ready' && mode === 'Walk') {
-      yaw = world.face([x, y + 1.53, z], yaw);
-      autoFace = false;
-    }
-
     eye = orbit
       ? [
           x - Math.sin(yaw) * zoom * Math.cos(pitch),
@@ -560,12 +593,21 @@ export async function explore(tier, model, start, heights, back) {
     g.font = 'bold 13px system-ui';
     g.textAlign = 'center';
     g.textBaseline = 'middle';
+    // Treat the destination as a waypoint while the camera is focused on it.
+    // Wall-mounted lamps may sit just inside the wall mesh.
+    const destination = focusPoint === origin ? start : focusPoint;
+    const focused = (a) => a.group != null && a.group === destination?.group && a.id === destination.id;
     const use = items
       .filter(
         (a) =>
           a.y <= cut && (wide ? a.step != null || a.hero : distance(a, p) < (orbit ? zoom * 1.65 : 18)),
       )
-      .sort((a, b) => Number(b === goal) - Number(a === goal) || distance(a, p) - distance(b, p));
+      .sort(
+        (a, b) =>
+          Number(focused(b)) - Number(focused(a)) ||
+          Number(b === goal) - Number(a === goal) ||
+          distance(a, p) - distance(b, p),
+      );
     for (const a of use) {
       const frame = !$('exOriginal').checked && a.frame;
       const q = frame
@@ -577,7 +619,7 @@ export async function explore(tier, model, start, heights, back) {
         ? Math.max(16, (world.project(frame.x, frame.top, frame.z)?.[1] ?? center) - 21)
         : center;
       if (targets.some((t) => Math.hypot(t.u - u, t.v - v) < 31)) continue;
-      if (a.group != null && !orbit && !world.clear(eye, frame || a)) continue;
+      if (a.group != null && !orbit && !focused(a) && !world.clear(eye, frame || a)) continue;
       targets.push({ u, v, a });
       if (frame) {
         g.beginPath();
@@ -592,7 +634,7 @@ export async function explore(tier, model, start, heights, back) {
       g.fillStyle = '#0b181df5';
       g.strokeStyle = a.color;
       g.beginPath();
-      g.arc(u, v, a === goal ? 15 : 12, 0, 2 * Math.PI);
+      g.arc(u, v, a === goal || focused(a) ? 15 : 12, 0, 2 * Math.PI);
       g.fill();
       g.stroke();
       g.fillStyle = a.color;

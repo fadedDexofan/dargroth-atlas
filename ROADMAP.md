@@ -10,6 +10,8 @@
 
 Test the latest build on macOS and Windows with MelonLoader 0.7.3, both with and without Cartography.
 
+- Compare unopened containers, a loose pickup and the loaded scene after restoring a save. Record missing items separately from empty containers. See [loot verification](LOOT.md) and [update timing](companion/TIMING.md).
+
 - Compare positions at a landmark, switch tiers, return to the menu and load a different character. Check that trails and goals stay separate.
 - Compare the trait queue before and after rest, then reload the save.
 - Check notes, book returns and reward collection. Character events currently cover 15 of 47 route steps.

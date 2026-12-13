@@ -1,3 +1,4 @@
+import { previewTransform, ringLayer, windowBounds } from './viewport.js';
 import { translate } from './language.js';
 import { atlasState, $, g, enabled, c } from './ui.js';
 import { bounds, contours, data, outlines, plans, surveys, interiors } from './catalog.js';
@@ -60,7 +61,7 @@ function fit(full) {
   focus(l + b / 2, t + d / 2);
 }
 
-let detail, tiles, section, treads, lines, planMode, overlay, highlight;
+let layers, lines, planMode, overlay, highlight;
 
 function build() {
   const F = $('heightFilter').selectedIndex,
@@ -83,45 +84,28 @@ function build() {
   atlasState.paths = [];
   for (const [k, rings] of planMode ? plans[atlasState.tier][0] : outlines[atlasState.tier]) {
     if (F && F !== k) continue;
-    let p = new Path2D();
-    let loops = raw
+    const loops = raw
       ? data[atlasState.tier]
           .filter((f) => (f[0] < -160 ? 2 : f[0] > 160 ? 3 : 1) === k)
           .map((f) => f.slice(2))
       : rings;
-    for (let f of loops) {
-      p.moveTo(f[0] / 100, f[1] / 100);
-      for (let j = 2; j < f.length; j += 2) p.lineTo(f[j] / 100, f[j + 1] / 100);
-      p.closePath();
-    }
-
-    atlasState.paths.push([k + palette[k], p]);
+    atlasState.paths.push([k + palette[k], ringLayer(loops)]);
   }
 
-  tiles = section = null;
-  detail = null;
-  treads = null;
+  layers = {};
   if (planMode) {
     const survey = surveys[atlasState.tier];
-
-    function contour(path, points) {
-      path.moveTo(points[0] / 100, points[1] / 100);
-      for (let j = 2; j < points.length; j += 2) path.lineTo(points[j] / 100, points[j + 1] / 100);
-      path.closePath();
-    }
-
     if (F < 2) {
-      detail = planDetails(atlasState.tier + 1, contours[atlasState.tier]);
-      tiles = new Path2D();
-      for (const ring of survey.tiles) contour(tiles, ring);
-      section = new Path2D();
-      for (const ring of survey.walls) contour(section, ring);
+      layers.detail = planDetails(atlasState.tier + 1, contours[atlasState.tier], ringLayer);
+      layers.tiles = ringLayer(survey.tiles);
+      layers.section = ringLayer(survey.walls);
     }
 
-    treads = new Path2D();
-    for (const [h, ...ring] of survey.stairs) {
-      if (!F || F === (h < -160 ? 2 : h > 160 ? 3 : 1)) contour(treads, ring);
-    }
+    layers.treads = ringLayer(
+      survey.stairs
+        .filter(([h]) => !F || F === (h < -160 ? 2 : h > 160 ? 3 : 1))
+        .map((row) => row.slice(1)),
+    );
   }
 
   lines = null;
@@ -171,7 +155,11 @@ function build() {
   draw();
 }
 
-function floorplan() {
+function floorplan(g, view) {
+  const { detail } = layers;
+  const tiles = layers.tiles?.(view),
+    section = layers.section?.(view),
+    treads = layers.treads?.(view);
   let ink = '#0d181d';
 
   function pen(p, color, width) {
@@ -180,7 +168,8 @@ function floorplan() {
     g.stroke(p);
   }
 
-  for (let [key, p] of atlasState.paths) {
+  for (const [key, layer] of atlasState.paths) {
+    const p = layer(view);
     if (tiles && key[0] === '1') {
       g.fillStyle = '#cbbd9e';
       g.fill(tiles, 'evenodd');
@@ -202,7 +191,7 @@ function floorplan() {
     }
   }
 
-  if (detail) paintContours(g, detail, atlasState.zoom);
+  if (detail) paintContours(g, detail, atlasState.zoom, false, view);
   if (highlight) {
     g.fillStyle = '#0a968477';
     g.fill(overlay);
@@ -368,34 +357,30 @@ function draw() {
     atlasState.dirty = true;
     requestAnimationFrame(() => {
       atlasState.dirty = false;
-      paint();
+      paint(false);
     });
   }
 }
 
-function paint() {
-  let r = c.width / atlasState.width;
-  g.setTransform(r, 0, 0, r, 0, 0);
-  const { width: w, height: h } = atlasState;
+let snapshot, settle;
+const floor = $('stonework');
+
+function background(g, w, h, pad, meters) {
   const wash = g.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, Math.max(w, h) * 0.62);
   wash.addColorStop(0, '#213638');
   wash.addColorStop(1, '#10191d');
   g.fillStyle = wash;
-  g.fillRect(0, 0, atlasState.width, atlasState.height);
-  const meters =
-    [0.2, 0.5, 1, 2, 5, 10, 20, 50, 100, 200, 500].find((n) => atlasState.zoom * n >= 45) || 500;
+  g.fillRect(-pad, -pad, w + pad * 2, h + pad * 2);
   const spacing = meters * atlasState.zoom;
-  $('scale').style.width = spacing + 'px';
-  $('scale').textContent = meters + translate(' m');
-  $('center').firstElementChild.style.transform = 'rotate(' + atlasState.angle + 'rad)';
+
   g.save();
   g.translate(atlasState.offsetX, atlasState.offsetY);
   g.rotate(atlasState.angle);
   const corners = [
-    [0, 0],
-    [w, 0],
-    [0, h],
-    [w, h],
+    [-pad, -pad],
+    [w + pad, -pad],
+    [-pad, h + pad],
+    [w + pad, h + pad],
   ].map(([x, y]) => world(x, y).map((n) => n / meters));
   const extent = (i) => [
     Math.floor(Math.min(...corners.map((c) => c[i]))),
@@ -418,13 +403,22 @@ function paint() {
 
   g.stroke();
   g.restore();
+}
+
+function staticLayer(g, w, h, pad) {
+  const corners = [
+    [-pad, -pad],
+    [w + pad, -pad],
+    [-pad, h + pad],
+    [w + pad, h + pad],
+  ].map(([x, y]) => world(x, y));
   g.save();
   g.translate(atlasState.offsetX, atlasState.offsetY);
   g.rotate(atlasState.angle);
   g.scale(atlasState.zoom, atlasState.zoom);
   g.lineJoin = 'round';
   g.lineWidth = 0.72 / atlasState.zoom;
-  floorplan();
+  floorplan(g, windowBounds(corners, atlasState.zoom));
   if (planMode && $('furniture').checked && !atlasState.veil) {
     paintInteriors(
       g,
@@ -435,12 +429,79 @@ function paint() {
         const [x, y] = project(u, v),
           r = size * atlasState.zoom;
 
-        return x > -r && y > -r && x < w + r && y < h + r;
+        return x > -r - pad && y > -r - pad && x < w + pad + r && y < h + pad + r;
       },
     );
   }
 
   g.restore();
+}
+
+// Keep POIs, hit targets, hero, labels and trail at the exact scale.
+// The grid, stonework and furniture share a raster between nearby views.
+function paintFloor(r, width, height, meters) {
+  const { offsetX: x, offsetY: y, angle, zoom, veil } = atlasState;
+  const band = [zoom >= 3, zoom >= 4, zoom >= 5, zoom > 5, zoom >= 6, zoom >= 7, zoom > 9].join();
+  const key = [
+    r,
+    width,
+    height,
+    angle,
+    veil,
+    band,
+    meters,
+    enabled.has(4),
+    $('furniture').checked,
+  ].join('/');
+  const reusable = snapshot?.layers === layers && snapshot?.key === key;
+  const pad = Math.floor(84 * r) / r;
+  clearTimeout(settle);
+  if ((width + 2 * pad) * (height + 2 * pad) * r * r > 5_000_000 || !width || !height) {
+    snapshot = null;
+    if (floor.width) floor.width = 0;
+    background(g, width, height, 0, meters);
+    staticLayer(g, width, height, 0);
+
+    return;
+  }
+
+  let move = reusable && previewTransform(snapshot, x, y, zoom);
+  const stationary = move && snapshot.zoom === zoom && snapshot.x === x && snapshot.y === y;
+  if (!move) {
+    floor.width = Math.ceil((width + 2 * pad) * r);
+    floor.height = Math.ceil((height + 2 * pad) * r);
+    floor.style.width = floor.width / r + 'px';
+    floor.style.height = floor.height / r + 'px';
+    const ctx = floor.getContext('2d');
+    ctx.setTransform(r, 0, 0, r, pad * r, pad * r);
+    background(ctx, width, height, pad, meters);
+    staticLayer(ctx, width, height, pad);
+    snapshot = { layers, key, x, y, zoom, width, height, pad };
+    move = { x: -pad, y: -pad, scale: 1 };
+  } else if (!stationary) {
+    settle = setTimeout(() => {
+      snapshot = null;
+      draw();
+    }, 160);
+  }
+
+  floor.style.transform = 'translate(' + move.x + 'px,' + move.y + 'px) scale(' + move.scale + ')';
+}
+
+function paint(exact = true) {
+  let r = c.width / atlasState.width;
+  g.setTransform(r, 0, 0, r, 0, 0);
+  const { width: w, height: h } = atlasState;
+  const meters =
+    [0.2, 0.5, 1, 2, 5, 10, 20, 50, 100, 200, 500].find((n) => atlasState.zoom * n >= 45) || 500;
+  if (exact) {
+    background(g, w, h, 0, meters);
+    staticLayer(g, w, h, 0);
+  } else {
+    g.clearRect(0, 0, w, h);
+    paintFloor(r, w, h, meters);
+  }
+
   behind();
   numbers();
   dots();
@@ -462,13 +523,19 @@ function paint() {
 
   avatar();
   spotlight();
-  $('hint').textContent = atlasState.pin
+  // Keep layout reads in dots() ahead of DOM writes.
+  const label = meters + translate(' m');
+  if ($('scale').textContent !== label) $('scale').textContent = label;
+  $('scale').style.width = meters * atlasState.zoom + 'px';
+  $('center').firstElementChild.style.transform = 'rotate(' + atlasState.angle + 'rad)';
+  const hint = atlasState.pin
     ? translate('Tap the map to add a marker')
     : !atlasState.storageAvailable
       ? translate('Browser storage unavailable.')
       : $('heightFilter').selectedIndex
         ? $('heightFilter').value
         : '';
+  if ($('hint').textContent !== hint) $('hint').textContent = hint;
 }
 
 function resize() {

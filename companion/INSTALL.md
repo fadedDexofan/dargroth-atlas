@@ -1,9 +1,15 @@
 # Dargroth Live
 
-Experimental companion for Spark in the Dark 0.4 (Unity Mono). Tested with simulated data only. Only the latest matching site and companion are supported. [Build Live 0.15.1 from source](https://github.com/fadedDexofan/dargroth-atlas/blob/main/CONTRIBUTING.md).
+Experimental companion for Spark in the Dark 0.4 (Unity Mono). Tested with simulated data only. Only the latest matching site and companion are supported. [Build Live 0.16.0 from source](https://github.com/fadedDexofan/dargroth-atlas/blob/main/CONTRIBUTING.md).
 
 1. Close the game. Install [MelonLoader 0.7.3](https://github.com/LavaGang/MelonLoader/releases/tag/v0.7.3).
 2. Copy only `Mods/Dargroth.Live.dll` into the game's `Mods` folder. Replace any older copy.
 3. Start the game, load a character and open [the local map](http://127.0.0.1:19747/?lang=en) on the same computer. Use **Share → Open in mod** on the website to import a plan for the same class.
 
 If the map won’t load, check port 19747 and look for `Dargroth` in `MelonLoader/Latest.log`. Other programs on this computer can read the local state. Keep it private. To uninstall, close the game and remove only `Dargroth.Live.dll`.
+
+## Live loot
+
+In **Layers**, enable ground items or container loot separately. Allow time for the loaded scene to settle and the first scan to finish. An open lid does not tell you whether anyone took an item. A missing reading, a sealed area or a skill requirement can affect what you see in the game. See the [scope and limitations](https://github.com/fadedDexofan/dargroth-atlas/blob/main/LOOT.md).
+
+The release DLL has timing diagnostics disabled. See [measuring update overhead](https://github.com/fadedDexofan/dargroth-atlas/blob/main/companion/TIMING.md) for a local test build.

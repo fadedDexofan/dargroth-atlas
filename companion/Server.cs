@@ -1,5 +1,5 @@
 using System;
-using System.IO;
+using System.Diagnostics;
 using System.Net;
 using System.Threading;
 using System.Text;
@@ -13,6 +13,11 @@ namespace Dargroth
         readonly WebAssets assets;
         internal const string Idle = "{\"live\":false}";
         internal volatile string State = Idle;
+        internal volatile LootSnapshot Loot;
+        long requestedUntil;
+        static readonly byte[] Unknown = Encoding.UTF8.GetBytes("null");
+
+        internal bool WantsLoot => Stopwatch.GetTimestamp() < Interlocked.Read(ref requestedUntil);
 
         public Server(WebAssets page)
         {
@@ -51,7 +56,8 @@ namespace Dargroth
                     r.Headers["Cache-Control"] = "no-store";
                     r.Headers["X-Content-Type-Options"] = "nosniff";
                     r.Headers["Content-Security-Policy"] =
-                        "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src " +
+                        "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; " +
+                        "style-src 'self' 'unsafe-inline'; img-src " +
                         "'self' data:; frame-ancestors 'none'; base-uri 'none'";
                     if (req.HttpMethod != "GET" || req.Headers["Host"] != "127.0.0.1:19747" ||
                         !IPAddress.IsLoopback(req.RemoteEndPoint.Address) ||
@@ -64,7 +70,15 @@ namespace Dargroth
                     if (req.Url.AbsolutePath == "/state")
                     {
                         r.ContentType = "application/json; charset=utf-8";
+                        if (req.QueryString["loot"] == "1")
+                            Interlocked.Exchange(ref requestedUntil,
+                                                 Stopwatch.GetTimestamp() + 3 * Stopwatch.Frequency);
                         payload = Encoding.UTF8.GetBytes(State);
+                    }
+                    else if (req.Url.AbsolutePath == "/loot")
+                    {
+                        r.ContentType = "application/json; charset=utf-8";
+                        payload = WantsLoot ? Loot?.Payload.Value ?? Unknown : Unknown;
                     }
                     else
                     {

@@ -19,10 +19,10 @@ export default [
     },
   },
   {
-    files: ['docs/**/*.js'],
+    files: ['docs/**/*.js', 'bench/*.js'],
     languageOptions: { globals: globals.browser },
     rules: { 'no-empty': ['error', { allowEmptyCatch: true }], 'no-duplicate-imports': 'error' },
   },
   { files: ['docs/sw.js'], languageOptions: { globals: globals.serviceworker } },
-  { files: ['tests/**/*.mjs'], languageOptions: { globals: globals.node } },
+  { files: ['tests/**/*.mjs', 'bench/*.mjs'], languageOptions: { globals: globals.node } },
 ];

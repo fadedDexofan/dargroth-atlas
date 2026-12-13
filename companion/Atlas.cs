@@ -8,13 +8,18 @@ using MelonLoader;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
-[assembly:MelonInfo(typeof(Dargroth.Atlas), "Dargroth Live Atlas", "0.15.1", "Dargroth Atlas")]
+[assembly:MelonInfo(typeof(Dargroth.Atlas), "Dargroth Live Atlas", "0.16.0", "Dargroth Atlas")]
 [assembly:MelonGame("Stellar Fish", "Spark in the Dark")]
 namespace Dargroth
 {
     public sealed class Atlas : MelonMod
     {
         Server server;
+        readonly Loot loot = new Loot();
+        bool lootWarning;
+        float retryLoot;
+        MainChar currentPlayer;
+        int sceneHandle;
         float next, refresh;
         int id, level;
         bool warned;
@@ -37,6 +42,7 @@ namespace Dargroth
 
         public override void OnDeinitializeMelon()
         {
+            loot.Clear();
             server?.Dispose();
             server = null;
         }
@@ -145,18 +151,74 @@ namespace Dargroth
                    string.Join(",", events) + "],\"links\":" + Links(floor, hero);
         }
 
+        void Invalidate()
+        {
+            server.State = Server.Idle;
+            server.Loot = loot.Clear();
+            currentPlayer = null;
+            extra = null;
+        }
+
+        void SampleLoot(MainChar mc, BestHero hero, int floor, int handle, float now)
+        {
+            try
+            {
+                server.Loot = server.WantsLoot && now >= retryLoot ? loot.Tick(mc, hero, floor, handle, now)
+                                                                   : loot.Clear();
+            }
+            catch (Exception e)
+            {
+                server.Loot = loot.Clear();
+                retryLoot = now + 1;
+                if (!lootWarning)
+                {
+                    lootWarning = true;
+                    LoggerInstance.Warning("Loot unavailable: " + e);
+                }
+            }
+        }
+
+#if ATLAS_TIMING
+        readonly UpdateTiming timing = new UpdateTiming();
+#endif
+
         public override void OnUpdate()
+        {
+#if ATLAS_TIMING
+            timing.Begin();
+            try
+            {
+                UpdateState();
+            }
+            finally
+            {
+                string result = timing.End();
+                if (result != null)
+                    LoggerInstance.Msg(result);
+            }
+#else
+            UpdateState();
+#endif
+        }
+
+        void UpdateState()
         {
             if (server == null)
                 return;
             float now = Time.realtimeSinceStartup;
-            if (now < next)
+            bool publish = now >= next;
+            if (!publish && !loot.Scanning)
                 return;
-            next = now + .1f;
+#if ATLAS_TIMING
+            timing.Processing = true;
+#endif
+            if (publish)
+                next = now + .1f;
             try
             {
                 var mc = MainChar.Instance;
-                string scene = SceneManager.GetActiveScene().name;
+                var active = SceneManager.GetActiveScene();
+                string scene = active.name;
                 int floor = scene == "Level1"   ? 1
                             : scene == "Level2" ? 2
                             : scene == "Level3" ? 3
@@ -166,11 +228,21 @@ namespace Dargroth
                     !mc.Character.IsInitialized || Necropolis.Instance == null ||
                     Necropolis.Instance.CurrentHero == null || LevelManager.Instance == null)
                 {
-                    server.State = Server.Idle;
-                    extra = null;
+                    Invalidate();
                     return;
                 }
                 var hero = Necropolis.Instance.CurrentHero;
+                if (!ReferenceEquals(currentPlayer, mc) || sceneHandle != active.handle || id != hero.Id ||
+                    level != floor)
+                {
+                    Invalidate();
+                    currentPlayer = mc;
+                    sceneHandle = active.handle;
+                    publish = true;
+                }
+                SampleLoot(mc, hero, floor, sceneHandle, now);
+                if (!publish)
+                    return;
                 var pos = mc.transform.position;
                 var dir = mc.transform.forward;
                 var hp = mc.Character.GetSpec((CharSpecType)6);
@@ -190,11 +262,12 @@ namespace Dargroth
                             "8:0.#},\"sp\":{9:0.#},\"maxSp\":{10:0.#},\"frame\":{11}",
                         id, level, pos.x, pos.z, pos.y, dir.x, dir.z, hp.CurrentValue, hp.MaxValue,
                         sp.CurrentValue, sp.MaxValue, Time.frameCount) +
-                    extra + "}";
+                    ",\"lootRev\":" +
+                    (server.Loot?.Revision.ToString(CultureInfo.InvariantCulture) ?? "null") + extra + "}";
             }
             catch (Exception e)
             {
-                server.State = Server.Idle;
+                Invalidate();
                 if (!warned)
                 {
                     warned = true;

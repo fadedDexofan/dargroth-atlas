@@ -1,6 +1,6 @@
 # Dargroth Atlas
 
-This repository contains an unofficial map and run planner for Spark in the Dark 0.4. The website runs 0.15.1. Check the release tag before describing a published Live build. See README.md for setup, GUIDE.md for player features, MECHANICS.md for formulas and assumptions, and ROADMAP.md for remaining work.
+This repository contains an unofficial map and run planner for Spark in the Dark 0.4. The website runs 0.16.0. Check the release tag before describing a published Live build. See README.md for setup, GUIDE.md for player features, MECHANICS.md for formulas and assumptions, and ROADMAP.md for remaining work.
 
 ## Project layout
 
@@ -9,6 +9,8 @@ This repository contains an unofficial map and run planner for Spark in the Dark
 - docs/src/profiles.js separates public plans from private backups. Support only the current plan, backup and Live formats. Do not add migrations or compatibility aliases. Shared plans must never include notes, hero IDs, trails, private progress or counters.
 - The standalone planner must work without the game and without a backend. Live mode is served separately on loopback by the optional MelonLoader companion. Keep the same-origin checks. The DLL embeds the site and must be rebuilt after UI changes.
 - Keep raw Unity exports, game DLLs, saves and user logs outside the public repository. Versioned navigation data is approximate. Rebuilding the geometry uses the exports described in tools/README.md. Avoid inferring exact wall or stair positions from navigation polygons alone.
+
+The static map includes docs/src/layout.wasm. Rebuild from crates/atlas-layout using the pinned Rust version in CONTRIBUTING.md. Check PERFORMANCE.md for renderer measurements. Keep Live loot out of local storage, share links and backups.
 
 ## Checks
 
