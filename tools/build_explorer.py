@@ -45,7 +45,7 @@ def material(name):
     return next((k for k, p in enumerate(MATERIALS, 1) if p.search(name)), 0)
 
 
-def surfaces(folder, n):
+def surfaces(folder, n, *, precise=False):
     scene = {}
     objects = {}
     with ZipFile(folder / f'tier-{n}-index.zip') as z:
@@ -111,6 +111,9 @@ def surfaces(folder, n):
                 # Project and cluster at material-dependent resolution. Discard UVs,
                 # textures, per-object identity, topology, normals and internal seams.
                 v = verts @ m[:3, :3].T + m[:3, 3]
+                if precise:
+                    yield k, v[f].astype("<f4")
+                    continue
                 step = [0.16, 0.54, 0.08, 0.125, 0.115, 0.12, 0.16][k]
                 snapped = np.rint(v / step) * step
                 snapped[:, 1] = (

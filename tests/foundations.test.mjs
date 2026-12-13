@@ -76,3 +76,23 @@ test('a long wall ending at a drop has no infill over the void or the opposite s
   assert.ok(covers(stone, 1, 0.4));
   assert.ok(!covers(stone, 1, -0.4) && !covers(stone, 5, 0.4) && !covers(stone, 1, 1.2));
 });
+
+test('structural backing covers both corner gaps and preserves the elevator shaft', () => {
+  const v = data('backing-1');
+  const support = [];
+  for (let i = 0; i < v.length; i += 2) support.push(v[i] / 100, -0.065, v[i + 1] / 100);
+  for (const [x, z] of [
+    [116.5, 239.5],
+    [116.97, 239],
+    [95, 245.5],
+    [93.44, 244.2],
+    [95.4, 244.6],
+  ])
+    assert.ok(covers(support, x, z));
+  for (const [x, z] of [
+    [101.5, 234.5],
+    [100, 236],
+    [101, 233],
+  ])
+    assert.ok(!covers(support, x, z));
+});

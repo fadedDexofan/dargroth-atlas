@@ -422,6 +422,7 @@ export async function explore(tier, model, start, heights, back) {
     if (fitting) $('exTip').textContent = tr('Нажми на комнату, чтобы перенестись');
     else if (!d.classList.contains('locked')) $('exTip').textContent = tip();
     $('exLamp').disabled = wide;
+    $('exOriginal').disabled = wide;
     $('exLevel').value = $('exSlice').checked ? metres(cut) : '';
     world.draw(
       eye,
@@ -686,6 +687,7 @@ export async function explore(tier, model, start, heights, back) {
     );
     schedule();
   });
+  click('exOriginal', () => world?.setSourceOnly($('exOriginal').checked));
   click('exPins', () => schedule());
   click('exSlice', () => {
     $('exHeight').disabled = !$('exSlice').checked;
@@ -752,6 +754,8 @@ export async function explore(tier, model, start, heights, back) {
     e.preventDefault();
     showStatus('unsupported');
   });
+  $('exOriginalRow').hidden = true;
+  $('exOriginal').checked = false;
   $('exStick').checked = navigator.maxTouchPoints > 0 || matchMedia('(pointer:coarse)').matches;
   pad.hidden = !$('exStick').checked;
   $('exSlice').checked = false;
@@ -770,6 +774,8 @@ export async function explore(tier, model, start, heights, back) {
     if (ctrl.signal.aborted) return;
     world = dungeon(canvas, tier + 1, model, () => schedule(), showStatus, nav.ground);
     await world.start();
+    if (ctrl.signal.aborted) return;
+    $('exOriginalRow').hidden = !world.precise;
     ready = true;
   } catch (e) {
     showStatus(e.message === 'WebGL 2' ? 'unsupported' : 'error');

@@ -1,3 +1,4 @@
+import { rooms } from './rooms.js';
 import { foundations, nestSurface } from './foundations.js';
 import { sectionCaps } from './sections.js';
 import { reliefTile, beyondRooms } from './walk.js';
@@ -124,25 +125,6 @@ void main(){
  gl_FragColor=vec4(color,1.);
 }`;
 
-function rooms(buffer, tier, add) {
-  const bytes = new DataView(buffer);
-  if (bytes.getUint32(0) !== 0x41545831 || bytes.getUint32(4, true) !== tier) throw Error('ATX');
-  let pos = 8;
-  while (pos < buffer.byteLength) {
-    const kind = bytes.getInt16(pos + 4, true),
-      n = bytes.getUint16(pos + 6, true),
-      m = bytes.getUint32(pos + 8, true);
-    pos += 12;
-    const verts = new Int16Array(buffer, pos, n * 3);
-    pos += verts.byteLength;
-    const indices = new Uint16Array(buffer, pos, m * 3);
-    pos += indices.byteLength;
-    const xyz = new Float32Array(verts.length);
-    for (let i = 0; i < verts.length; i++) xyz[i] = verts[i] * 0.02;
-    add(xyz, indices, kind);
-  }
-}
-
 const asset = (name) => new URL('../data/v0.4/' + name, import.meta.url);
 export function dungeon(canvas, tier, terrain, invalidate, status, ground) {
   const context = canvas.getContext('webgl2', { alpha: false, antialias: false });
@@ -251,6 +233,8 @@ export function dungeon(canvas, tier, terrain, invalidate, status, ground) {
     plan[0].material = overview;
     plan[0].geometry.setAttribute('kind', new T.BufferAttribute(kinds, 1));
   }
+  let precise = false,
+    sourceOnly = false;
   const floor = new Float32Array(terrain.floorCount),
     indices = [];
   for (let i = 0; i < floor.length; i += 3) {
@@ -268,7 +252,7 @@ export function dungeon(canvas, tier, terrain, invalidate, status, ground) {
       (floor[3 * a + offset] + floor[3 * b + offset] + floor[3 * c + offset]) / 3;
     if (tier !== 1 || !nestSurface(tier, center(0), center(1), center(2))) indices.push(a, b, c);
   }
-  add(floor, new Uint32Array(indices), 2);
+  add(floor, new Uint32Array(indices), 2).derived = true;
   const { stone, mound, core } = foundations(tier, terrain, ground);
   const solids = [];
   let lastTop;
@@ -283,7 +267,7 @@ export function dungeon(canvas, tier, terrain, invalidate, status, ground) {
       Uint32Array.from({ length: v.length / 3 }, (_, i) => i),
       k,
     );
-    mesh.infill = true;
+    mesh.derived = mesh.infill = true;
     if (k !== 2) solids.push([mesh.geometry.attributes.position, v]);
   }
   function trimSolids(cut) {
@@ -309,17 +293,27 @@ export function dungeon(canvas, tier, terrain, invalidate, status, ground) {
     return r;
   }
   const start = async () => {
-    const [files, furniture] = await Promise.all(
-      ['rooms', 'furniture'].map(async (name) => (await get(name + '-' + tier + '.json')).json()),
+    const [files, furniture, backing] = await Promise.all(
+      ['rooms', 'furniture', 'backing'].map(async (name) =>
+        (await get(name + '-' + tier + '.json')).json(),
+      ),
     );
     if (stop.signal.aborted) return;
+    precise = files[0]?.[4] === 32;
+    if (backing.length) {
+      const slab = new Float32Array(backing.length * 1.5);
+      for (let i = 0; i < backing.length; i += 2)
+        slab.set([backing[i] / 100, -0.065, backing[i + 1] / 100], (3 * i) / 2);
+      const base = add(
+        slab,
+        Uint32Array.from({ length: slab.length / 3 }, (_, i) => i),
+        2,
+      );
+      base.derived = base.infill = true;
+    }
     for (const { xyz, indices, material } of furnitureBatches(furniture))
-      add(new Float32Array(xyz), new Uint32Array(indices), material);
-    tiles = files.map(([name, x, z]) => ({
-      name,
-      x,
-      z,
-    }));
+      add(new Float32Array(xyz), new Uint32Array(indices), material).derived = true;
+    tiles = files.map(([name, x, z, , size = 64]) => ({ size, name, x, z }));
     lastKey = '';
     invalidate();
   };
@@ -339,10 +333,14 @@ export function dungeon(canvas, tier, terrain, invalidate, status, ground) {
   }
   function simplified(x, z) {
     return (
-      beyondRooms(x, z) ||
+      (!precise && beyondRooms(x, z)) ||
       tiles.some(
         (t) =>
-          (t.error || t.name === 'relief') && x >= t.x && x < t.x + 64 && z >= t.z && z < t.z + 64,
+          (t.error || t.name === 'relief') &&
+          x >= t.x &&
+          x < t.x + t.size &&
+          z >= t.z &&
+          z < t.z + t.size,
       )
     );
   }
@@ -361,7 +359,7 @@ export function dungeon(canvas, tier, terrain, invalidate, status, ground) {
         mesh.sectionKind = k;
       });
       tile.meshes = parts;
-      if (beyondRooms(tile.x, tile.z) || beyondRooms(tile.x + 64, tile.z + 64))
+      if (!precise && (beyondRooms(tile.x, tile.z) || beyondRooms(tile.x + 64, tile.z + 64)))
         fromPlan(tile, true);
     } catch {
       if (!stop.signal.aborted) {
@@ -381,7 +379,8 @@ export function dungeon(canvas, tier, terrain, invalidate, status, ground) {
     for (const tile of wanted) {
       if (busy >= 3) break;
       if (tile.loading || tile.meshes) continue;
-      if (tile.error || tile.name === 'relief') fromPlan(tile);
+      if (tile.error && precise) tile.meshes = [];
+      else if (tile.error || tile.name === 'relief') fromPlan(tile);
       else load(tile);
     }
     failed = wanted.some((t) => t.error);
@@ -393,10 +392,10 @@ export function dungeon(canvas, tier, terrain, invalidate, status, ground) {
     lastKey = key;
     for (const t of tiles) {
       t.dist = Math.hypot(
-        Math.max(0, Math.abs(t.x + 32 - x) - 32),
-        Math.max(0, Math.abs(t.z + 32 - z) - 32),
+        Math.max(0, Math.abs(t.x + t.size / 2 - x) - t.size / 2),
+        Math.max(0, Math.abs(t.z + t.size / 2 - z) - t.size / 2),
       );
-      if (t.meshes && t.dist > reach + 27) {
+      if (t.meshes && t.dist > reach + (precise ? 10 : 27)) {
         t.meshes.forEach(unload);
         delete t.meshes;
       }
@@ -473,7 +472,7 @@ export function dungeon(canvas, tier, terrain, invalidate, status, ground) {
     camera.updateProjectionMatrix();
     camera.position.set(...eye);
     camera.rotation.set(pitch, -yaw, 0, 'YXZ');
-    const reach = orbit || aerial ? 68 : 35;
+    const reach = precise ? (orbit || aerial ? 44 : 26) : orbit || aerial ? 68 : 35;
     u.cut.value = cut;
     u.reach.value = reach;
     // Direct-to-screen rendering encodes the clear colour as sRGB.
@@ -498,6 +497,7 @@ export function dungeon(canvas, tier, terrain, invalidate, status, ground) {
       const s = m.geometry.boundingSphere;
       m.visible =
         m !== lid &&
+        (!sourceOnly || !m.derived) &&
         m.material !== overview &&
         s.center.distanceTo(camera.position) < s.radius + reach &&
         s.center.y - s.radius < cut;
@@ -515,7 +515,7 @@ export function dungeon(canvas, tier, terrain, invalidate, status, ground) {
       renderer.render(scene, lightCamera);
       scene.overrideMaterial = null;
     }
-    closeWalls(cut, eye);
+    if (!sourceOnly) closeWalls(cut, eye);
     renderer.setRenderTarget(frame);
     renderer.render(scene, camera);
     renderer.setRenderTarget(null);
@@ -586,5 +586,22 @@ export function dungeon(canvas, tier, terrain, invalidate, status, ground) {
     if (d < 0.0001) return to;
     return openDistance(origin, delta.normalize(), d + 0.1) >= d + 0.1 ? to : from;
   }
-  return { simplified, start, draw, pick, project, dispose, face, clear, step };
+  return {
+    get precise() {
+      return precise;
+    },
+    setSourceOnly(value) {
+      sourceOnly = precise && value;
+      invalidate();
+    },
+    simplified,
+    start,
+    draw,
+    pick,
+    project,
+    dispose,
+    face,
+    clear,
+    step,
+  };
 }

@@ -155,7 +155,7 @@ def load(path:Path)->Any:
         raise ValueError(f'Не удалось открыть {path}')
     return f
 
-def export(root:Path,level:int,folder:Path,visual:bool)->None:
+def export(root:Path,level:int,folder:Path,visual:bool,all_renderers:bool=False)->None:
     name=f'level{level}'
     print(f'Читаю {name}…',flush=True)
     scene=load(root/name)
@@ -191,7 +191,7 @@ def export(root:Path,level:int,folder:Path,visual:bool)->None:
             if typ=='MeshFilter':
                 if go not in renderers:continue
                 label=scene.objects[go].read().m_Name
-                if ARCH.search(label) and not SKIP.search(label):
+                if all_renderers or (ARCH.search(label) and not SKIP.search(label)):
                     add(go,v.m_Mesh,'render',renderers[go])
                     stats['render']+=1
                 continue
@@ -279,7 +279,7 @@ def export(root:Path,level:int,folder:Path,visual:bool)->None:
         stats['meshes']=len(manifest)
         stats['missing_meshes']=len(grouped)-len(manifest)
         write('meshes.json',manifest)
-        write('report.json',dict(scene=name,visual=visual,counts=stats,errors=errors,
+        write('report.json',dict(scene=name,visual=visual,all_renderers=all_renderers,counts=stats,errors=errors,
           schema={'colliders':'GO, type, center xyz, size xyz or radius [height direction]',
           'meshes':'id, source, pathID, name, vertexCount, indexBytes, parts, instances',
           'parts':'submesh, triangleOffset, triangleCount',
@@ -304,16 +304,19 @@ def main()->None:
     parser.add_argument('--out',type=Path,default=Path.home()/'Desktop')
     parser.add_argument('--lite',action='store_true',help='Только высоты, объекты и связи')
     parser.add_argument('--colliders-only',action='store_true',help='Без визуальных мешей')
+    parser.add_argument('--all-renderers',action='store_true',help='Все включённые MeshRenderer с MeshFilter, без отбора по имени')
     parser.add_argument('--resume',type=Path,help='Папка предыдущей выгрузки этой же сборки')
     parser.add_argument('--worker',type=int,help=argparse.SUPPRESS)
     args=parser.parse_args()
+    if args.all_renderers and (args.lite or args.colliders_only):
+        parser.error('--all-renderers требует визуальной выгрузки')
     root=args.data.expanduser().resolve()
     for sub in ('Contents/Resources/Data','Resources/Data','sid.app/Contents/Resources/Data'):
         if (root/sub).is_dir():root=root/sub;break
     if not (root/'globalgamemanagers.assets').is_file():
         parser.error('Открой папку sid.app/Contents/Resources/Data или укажи --data "/путь/sid.app"')
     if args.worker:
-        export(root,args.worker+1,args.out,not args.colliders_only)
+        export(root,args.worker+1,args.out,not args.colliders_only,args.all_renderers)
         return
     args.out.mkdir(parents=True,exist_ok=True)
     folder=args.resume or Path(tempfile.mkdtemp(prefix='sid-atlas-',dir=args.out))
@@ -326,6 +329,10 @@ def main()->None:
             output=folder/f'tier-{tier}-{step}.zip'
             if output.exists():
                 with zipfile.ZipFile(output) as z:
+                    if step=='geometry':
+                        report=json.loads(z.read('report.json'))
+                        if bool(report.get('all_renderers'))!=args.all_renderers or bool(report.get('visual'))==args.colliders_only:
+                            raise ValueError('Другой режим выгрузки. Запусти без --resume.')
                     if z.testzip() is None:
                         print('Уже есть:',output.name);continue
                 raise ValueError('Архив повреждён, запусти в новой папке')
@@ -335,6 +342,7 @@ def main()->None:
                 else:
                     cmd=[sys.executable,str(Path(__file__).resolve()),'--data',str(root),'--worker',str(tier),'--out',str(folder)]
                     if args.colliders_only:cmd.append('--colliders-only')
+                    if args.all_renderers:cmd.append('--all-renderers')
                     subprocess.run(cmd,check=True)
                 verify(part)
                 print('Готово:',output.name,flush=True)
