@@ -43,3 +43,38 @@ test('Live world rejects wrong tiers, truncated data and invalid detail indices'
   assert.throws(() => worldRoom(b, 3, reject), /Invalid world batch/);
   await assert.rejects(worldFile('../state'), /Invalid world file/);
 });
+
+test('published world uses the project path, with no companion files or credentials', async (t) => {
+  const { installArt } = await import('../docs/src/art.js');
+  const { readWorld } = await import('../docs/src/world.js');
+  const original = globalThis.location;
+  t.after(() => {
+    installArt(null);
+    if (original) globalThis.location = original;
+    else delete globalThis.location;
+  });
+  globalThis.location = { origin: 'https://example.org' };
+  const key = 'a'.repeat(64);
+  const requests = [];
+  t.mock.method(globalThis, 'fetch', async (url, options) => {
+    requests.push([String(url), options.headers]);
+
+    return Response.json({ version: 1, tiers: [[[key, 16, 32, 245, 16, 2]]], surfaces: {} });
+  });
+  installArt({ models: true });
+  assert.equal(await readWorld(1), null);
+  assert.equal(requests.length, 0);
+  installArt({ models: true, world: true });
+  const world = await readWorld(1);
+  assert.ok(world.web);
+  await worldFile(world.tiles[0][0]);
+  await worldFile(key, undefined, true);
+  const base = new URL('../docs/data/v0.4/', import.meta.url);
+  assert.deepEqual(
+    requests,
+    ['world/index.json', 'world/' + key + '.bin', 'art/' + key + '.bin'].map((name) => [
+      String(new URL(name, base)),
+      undefined,
+    ]),
+  );
+});

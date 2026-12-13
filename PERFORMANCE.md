@@ -104,3 +104,11 @@ For the local comparison, a .NET harness loaded each companion's embedded site a
 | 0.19.0 with environment | 12.88 | 869, 606, 698, 589, 595, 863, 612 | 612 |
 
 The first open regressed in this single run. The new scene submitted more triangles and used the exported base maps for many surfaces. The turn sample covers one location and includes rendering stalls. It cannot predict interactive frame rates on a hardware GPU or the cost of the Unity sampler.
+
+### Browser relief on four tiers
+
+Run `python3 bench/relief.py --docs path/to/docs --output bench-results/relief` for each revision. Chromium at 1280 × 800 opens each tier's current route goal. The probe sends 16 turns, 16 pan events and 16 wheel events per tier, waiting for a rendered frame between inputs. Each sample records CPU paint time, selectable target count and elapsed time between frames. Compare the pixel data of the four settled PNGs as well as the target counts.
+
+During a drag or a sustained series of inputs, the terrain raster uses up to 360,000 pixels. The overlay, selection and labels keep their normal resolution. Fine stone joints return when input stops for 180 ms. Single wheel steps use the final density immediately. The depth buffer used for picking follows the displayed terrain. Run `python3 tests/motion.py --software` for the isolated zoom check.
+
+In the 0.19.0 web test, the median frame interval over 192 inputs went from 143.2 ms to 35.7 ms compared with 8fbca47. Median CPU paint went from 130.7 ms to 17.2 ms. Target counts matched for every input and all four settled captures matched pixel for pixel. Linux Chromium 156 used a shared CPU. Slow frames remained, including the transition into a gesture. These results do not establish refresh rates on a hardware GPU.

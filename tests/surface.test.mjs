@@ -110,3 +110,48 @@ test('nearby markers remain selectable and leave room for the route and controls
     assert.ok(Math.hypot(u - x, v - y) > 12);
   }
 });
+
+test('diagonal scanlines keep both windings, clipped edges and picking at preview density', () => {
+  const ctx = {
+    canvas: { width: 128, height: 96 },
+    createImageData: (w, h) => ({ data: new Uint8ClampedArray(w * h * 4) }),
+    putImageData() {},
+  };
+  const xyz = new Float32Array([-20, -10, -2, 150, 80, 2, 150, 90, 2]);
+  for (const order of [
+    [0, 1, 2],
+    [2, 1, 0],
+  ]) {
+    const model = { xyz, faces: new Uint32Array([...order, 0]), wallStart: 4, propStart: 4 };
+    for (const scale of [1, 0.5, 1]) {
+      const pick = raster(
+        ctx,
+        model,
+        {
+          X: 0,
+          Y: 0,
+          cos: 1,
+          sin: 0,
+          tilt: 1,
+          rise: 0,
+          stretch: 1,
+          ox: 0,
+          oy: 0,
+          scale,
+          detailScale: 1,
+        },
+        0.5,
+        true,
+      );
+      for (let x = 0; x < 125; x += 2) {
+        const f = (x + 20) / 170;
+        for (let y = 0; y < 84; y += 2) {
+          const inside = y >= -10 + 90 * f - 1e-5 && y <= -10 + 100 * f + 1e-5 && -2 + 4 * f <= 0.5;
+          const p = pick(x * scale, y * scale);
+          assert.equal(!!p, inside);
+          if (p) assert.ok(Math.abs(p[2] - (-2 + 4 * f)) < 1e-5);
+        }
+      }
+    }
+  }
+});

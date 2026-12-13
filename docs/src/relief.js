@@ -42,6 +42,27 @@ function initRelief() {
     viewKey = '',
     move = false;
 
+  let settling = 0,
+    continuous = false,
+    pickScale = 1;
+
+  // Only the terrain preview changes resolution. DOM controls, the ruler and
+  // all marker hit boxes stay in CSS coordinates throughout the gesture.
+  function motion() {
+    // A single wheel notch, key press or slider step is already the final
+    // pose. Avoid an extra low-density frame followed by a visible redraw.
+    continuous = !!settling || pointers.size > 0;
+    clearTimeout(settling);
+    settling = setTimeout(() => {
+      settling = 0;
+      if (continuous) {
+        continuous = false;
+        schedule();
+      }
+    }, 180);
+    schedule();
+  }
+
   function schedule() {
     if (!raf)
       raf = requestAnimationFrame(() => {
@@ -71,24 +92,54 @@ function initRelief() {
     ratio = Math.min(Math.max(1.5, devicePixelRatio), 2, Math.sqrt(2400000 / (w * h)));
     const W = Math.round(w * ratio),
       H = Math.round(h * ratio);
+    const density = continuous ? Math.min(ratio, 1, Math.sqrt(360000 / (w * h))) : ratio;
+    const sw = Math.round(w * density),
+      sh = Math.round(h * density);
     const decor = $('decor3').checked && !atlasState.veil && scale >= 3;
-    const id = [W, H, w, h, ox, oy, pitch, yaw, scale, cut, stretch, $('walls3').checked, decor].join(
-      '/',
-    );
+    const id = [
+      sw,
+      sh,
+      density,
+      ratio,
+      w,
+      h,
+      ox,
+      oy,
+      pitch,
+      yaw,
+      scale,
+      cut,
+      stretch,
+      $('walls3').checked,
+      decor,
+    ].join('/');
     if (id !== viewKey) {
-      if (surface.width !== W || surface.height !== H) {
-        surface.width = W;
-        surface.height = H;
+      if (surface.width !== sw || surface.height !== sh) {
+        surface.width = sw;
+        surface.height = sh;
       }
 
       pick = raster(
         solid,
         model,
-        { X: W / 2, Y: H / 2, cos, sin, tilt, rise, stretch, scale: scale * ratio, ox, oy },
+        {
+          X: sw / 2,
+          Y: sh / 2,
+          cos,
+          sin,
+          tilt,
+          rise,
+          stretch,
+          scale: scale * density,
+          detailScale: scale * ratio,
+          ox,
+          oy,
+        },
         cut,
         $('walls3').checked,
         decor,
       );
+      pickScale = density;
       viewKey = id;
     }
 
@@ -121,7 +172,7 @@ function initRelief() {
     }
 
     ctx.stroke();
-    ctx.drawImage(surface, 0, 0, W / ratio, H / ratio);
+    ctx.drawImage(surface, 0, 0, sw / pickScale, sh / pickScale);
     $('scale3').textContent = length + translate(' m');
     $('scale3').style.width = length * scale + 'px';
     $('sceneFrame').style.setProperty('--ruler', length * scale + 'px');
@@ -518,6 +569,9 @@ function initRelief() {
 
   d.onclose = () => {
     if (!d.open) {
+      clearTimeout(settling);
+      settling = 0;
+      continuous = false;
       pointers.clear();
       model = pick = paired = selection = null;
       stack = targets = links = [];
@@ -549,7 +603,7 @@ function initRelief() {
       k = next / scale;
     scale = next;
     pan((1 - k) * (x - canvas.clientWidth / 2), (1 - k) * (y - canvas.clientHeight / 2));
-    schedule();
+    motion();
   }
 
   $('plus3').onclick = () => magnify(1.5);
@@ -586,7 +640,7 @@ function initRelief() {
     }
 
     pointers.set(e.pointerId, [e.offsetX, e.offsetY]);
-    schedule();
+    motion();
   };
 
   canvas.oncontextmenu = (e) => e.preventDefault();
@@ -604,7 +658,7 @@ function initRelief() {
       .slice()
       .reverse()
       .find((p) => Math.hypot(p.x - x, p.y - y) < (p.radius ?? 14));
-    const pos = pick(x * ratio, y * ratio);
+    const pos = pick(x * pickScale, y * pickScale);
     select(target?.items || (pos ? [{ u: pos[0], v: pos[1], h: pos[2] }] : []));
   };
 
@@ -619,7 +673,7 @@ function initRelief() {
     if (Object.hasOwn(keys, e.key)) {
       e.preventDefault();
       pan(...keys[e.key]);
-      schedule();
+      motion();
     }
 
     if (e.key === '+' || e.key === '=') magnify(1.5);
@@ -627,11 +681,8 @@ function initRelief() {
     if (e.key === 'Home') home();
   };
 
-  $('stretch').oninput =
-    $('walls3').onchange =
-    $('points3').onchange =
-    $('decor3').onchange =
-      () => schedule();
+  $('stretch').oninput = motion;
+  $('walls3').onchange = $('points3').onchange = $('decor3').onchange = () => schedule();
   for (const id of ['isoInteract', 'isoSecrets', 'isoEnemies', 'isoTraps'])
     $(id).onchange = () => select();
   $('loot3').onchange = () => {
@@ -641,7 +692,7 @@ function initRelief() {
 
   $('cut').oninput = () => {
     select();
-    schedule();
+    motion();
   };
 
   new ResizeObserver(() => {

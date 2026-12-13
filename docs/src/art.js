@@ -10,6 +10,10 @@ export function bundledModels() {
   return table?.models === true;
 }
 
+export function bundledWorld() {
+  return bundledModels() && table.world === true;
+}
+
 const creatureKeys = new Map([
   ['CorpseController', 'creature_corpse_alive'],
   ['SpiderController', 'creature_spider_cave'],

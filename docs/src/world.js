@@ -1,10 +1,18 @@
-// The game serves these files from UserData. The standalone site never requests them.
+import { bundledWorld } from './art.js';
+
+// Published tiles use module-relative paths, including on GitHub Pages.
+// Only the companion may read from its separate UserData endpoint.
+const live = () => location.origin === 'http://127.0.0.1:19747';
+const file = (name, art = false) =>
+  new URL('../data/v0.4/' + (art ? 'art/' : 'world/') + name, import.meta.url);
 const hash = /^[a-f0-9]{64}$/;
 const headers = { 'X-Atlas-World': '1' };
 
 export async function readWorld(tier, signal) {
-  if (location.origin !== 'http://127.0.0.1:19747') return null;
-  const r = await fetch('/world/index.json', { signal, headers, cache: 'no-store' });
+  if (!live() && !bundledWorld()) return null;
+  const r = live()
+    ? await fetch('/world/index.json', { signal, headers, cache: 'no-store' })
+    : await fetch(file('index.json'), { signal });
   if (r.status === 204) throw Error('Missing world pack');
   if (!r.ok) throw Error('World manifest unavailable');
   const data = await r.json();
@@ -35,12 +43,14 @@ export async function readWorld(tier, signal) {
   )
     throw Error('Invalid world manifest');
 
-  return { tiles, surfaces: data.surfaces };
+  return { tiles, surfaces: data.surfaces, web: !live() };
 }
 
-export async function worldFile(id, signal) {
+export async function worldFile(id, signal, art = false) {
   if (!hash.test(id)) throw Error('Invalid world file');
-  const response = await fetch('/world/' + id + '.bin', { headers, signal });
+  const response = live()
+    ? await fetch('/world/' + id + '.bin', { headers, signal })
+    : await fetch(file(id + '.bin', art), { signal });
   if (!response.ok) throw Error('Missing world file');
 
   return response;
@@ -58,6 +68,7 @@ export function worldMaterials(entries, signal, invalidate, makeTexture, makeSha
     busy = 0;
   let queue = [];
   const loading = new Set();
+  const artFiles = new Set();
   const priorities = new Map();
 
   function free(item) {
@@ -79,7 +90,7 @@ export function worldMaterials(entries, signal, invalidate, makeTexture, makeSha
     loading.add(key);
     busy++;
     try {
-      const response = await worldFile(key, signal);
+      const response = await worldFile(key, signal, artFiles.has(key));
       const blob = await response.blob();
       signal.throwIfAborted();
       const image = await createImageBitmap(blob, { imageOrientation: 'flipY' });
@@ -126,6 +137,15 @@ export function worldMaterials(entries, signal, invalidate, makeTexture, makeSha
   }
 
   return {
+    // Container UVs were already transformed in localBatches. Negative
+    // surface IDs keep their material slots separate from Unity terrain IDs.
+    containers(rows) {
+      rows.forEach(([base, detail], i) => {
+        artFiles.add(base);
+        if (detail) artFiles.add(detail);
+        entries[-i - 1] = [base, detail, [1, 1, 0, 0], 0];
+      });
+    },
     begin() {
       frame++;
       priorities.clear();

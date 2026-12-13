@@ -6,7 +6,7 @@ An unofficial map of all four tiers in **Spark in the Dark 0.4**. Pick a class, 
 
 **Live with 3D scenery** uses a separate private pack for the four tiers. Follow the [installation instructions](companion/INSTALL.md) to copy both the DLL and `UserData/DargrothAtlas/World`. Open [Live](http://127.0.0.1:19747/?lang=en) after loading your character. The game supplies player, creature and loot updates. Nearby scenery comes from the static scene export.
 
-**Local 0.19.0 candidate** is unpublished. Run `python3 start.py` in this checkout. Search tier I for `181506` and choose **Compare in relief** to see both ends of a link, straight-line distance and elevation change. **Relief** opens directly without WebGL.
+**[Web map 0.19.0](https://fadeddexofan.github.io/dargroth-atlas/)** opens without installation. Choose **Relief** for the projected view or **3D** for textured scenery. The browser requests nearby scenery and visible textures as you explore. Search tier I for `181506` and choose **Compare in relief** to see both ends of a link, straight-line distance and elevation change. **Relief** opens directly without WebGL.
 
 Use **Layers → Creature locations** and **Creature call zones** offline. With the matching companion and **Fewer spoilers** off, enable **Live · Living creatures** and **Live · Container loot**. Positions can change between samples. Disposition toward the hero is unknown.
 
@@ -16,7 +16,7 @@ In **Map search**, choose **Containers with scene items → All tiers**. Try `ke
 
 If your copy contains `docs/data/v0.4/art/containers-1.bin`, run `python3 start.py` directly. All four tiers include container geometry. Textures load on demand in 3D. Visit a tier in 3D while online before using its cached models offline. The map and matching Live package use item and creature icons where the export gives a unique match. Conditional containers still follow the map's presence and spoiler rules. The importer below is only for copies without bundled art.
 
-### Local game models
+### Local game models for builds without bundled art
 
 Run `uv run --python 3.12 tools/game_models.py --open` once on a Mac with the Steam installation. For another location add `--data "/path/to/sid.app"`. Both `python3 start.py` and the matching Live companion use these private, per-user files. **View and controls** shows how many containers loaded. Without a local pack the map retains its reconstruction. See [model import](tools/README.md#local-container-models) for limitations.
 

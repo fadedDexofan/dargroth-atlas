@@ -556,6 +556,7 @@ export function dungeon(canvas, tier, terrain, invalidate, status, ground, conta
 
   function loadModels(local) {
     modelCount = local.found.size;
+    if (local.textures) skins.containers(local.textures);
     for (const [id, bitmap] of local.images) {
       if (id < 0) continue;
       const map = texture(bitmap);
@@ -577,7 +578,8 @@ export function dungeon(canvas, tier, terrain, invalidate, status, ground, conta
     for (const batch of local.batches) {
       const mesh = add(batch.xyz, batch.indices, batch.kind);
       mesh.geometry.setAttribute('uv', new T.BufferAttribute(batch.st, 2));
-      mesh.localSurface = surfaces.get(batch.texture);
+      if (local.textures && batch.texture >= 0) mesh.scenery = { surface: -batch.texture - 1 };
+      else mesh.localSurface = surfaces.get(batch.texture);
       mesh.containerIds = batch.owners;
     }
   }
@@ -604,7 +606,7 @@ export function dungeon(canvas, tier, terrain, invalidate, status, ground, conta
 
     let local;
     try {
-      local = await localModels(tier, modelIds, stop.signal);
+      local = await localModels(tier, modelIds, stop.signal, world?.web);
     } catch {
       modelCount = -1;
     }
@@ -623,7 +625,7 @@ export function dungeon(canvas, tier, terrain, invalidate, status, ground, conta
     } else {
       for (const { xyz, indices, material, owners } of containerBatches(containers)) {
         const mesh = add(new Float32Array(xyz), new Uint32Array(indices), material);
-        mesh.derived = true;
+        mesh.derived = !world;
         mesh.containerIds = new Uint32Array(owners);
       }
     }
@@ -863,7 +865,7 @@ export function dungeon(canvas, tier, terrain, invalidate, status, ground, conta
 
     if (world) {
       const view = [...eye, yaw, pitch, cut, torch, orbit, wide, aerial, sourceOnly, w, h, W, H].join();
-      if (view === lastView && !pendingUploads.length) return;
+      if (!world.web && view === lastView && !pendingUploads.length) return;
       lastView = view;
       if (skins?.missing) status('missing');
     }

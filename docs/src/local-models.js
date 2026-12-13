@@ -99,7 +99,7 @@ export function localBatches(pack, tier, containers) {
   return { batches, found, furniture: new Set(pack.furniture.map((m) => m.join())) };
 }
 
-export async function localModels(tier, containers, signal) {
+export async function localModels(tier, containers, signal, stream = false) {
   if (!containers?.size) return null;
   const bundled = bundledModels();
   if (!bundled && (location.hostname !== '127.0.0.1' || location.pathname !== '/')) return null;
@@ -118,6 +118,12 @@ export async function localModels(tier, containers, signal) {
   if (signal.aborted) return null;
   const result = localBatches(pack, tier, containers);
   const images = new Map();
+  if (stream && bundled) {
+    const textures = pack.images.map((key, id) => [key, pack.details?.[id]]);
+
+    return { ...result, images, textures };
+  }
+
   const pending = [...new Set(result.batches.map((b) => b.texture).filter((n) => n >= 0))];
 
   if (bundled && pack.details) {

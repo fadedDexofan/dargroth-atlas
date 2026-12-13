@@ -170,8 +170,14 @@ function shade(rgb, f) {
 // Each picker is valid until the next draw of this model.
 const buffers = new WeakMap();
 
-function frameBuffers(ctx, model, w, h) {
-  let frame = buffers.get(model);
+function frameBuffers(ctx, model, w, h, slot) {
+  let pool = buffers.get(model);
+  if (!pool) {
+    pool = { screen: new Float32Array(model.xyz.length) };
+    buffers.set(model, pool);
+  }
+
+  let frame = pool[slot];
   if (!frame || frame.width !== w || frame.height !== h) {
     const pixels = ctx.createImageData(w, h);
     frame = {
@@ -180,9 +186,9 @@ function frameBuffers(ctx, model, w, h) {
       pixels,
       color: new Uint32Array(pixels.data.buffer),
       depth: new Float32Array(w * h),
-      screen: new Float32Array(model.xyz.length),
+      screen: pool.screen,
     };
-    buffers.set(model, frame);
+    pool[slot] = frame;
   } else frame.color.fill(0);
   frame.depth.fill(-Infinity);
 
@@ -193,7 +199,9 @@ export function raster(ctx, model, view, cut, walls, furniture = true) {
   const { xyz, faces, wallStart, propStart } = model;
   const { width: w, height: h } = ctx.canvas;
   const { X, Y, cos, sin, tilt, rise, stretch, scale, ox, oy } = view;
-  const { pixels, color, depth, screen } = frameBuffers(ctx, model, w, h);
+  const detailScale = view.detailScale ?? scale;
+  const preview = detailScale !== scale;
+  const { pixels, color, depth, screen } = frameBuffers(ctx, model, w, h, preview ? 'moving' : 'full');
   for (let i = 0; i < xyz.length; i += 3) {
     const u = xyz[i] - ox,
       v = xyz[i + 1] - oy,
@@ -225,6 +233,13 @@ export function raster(ctx, model, view, cut, walls, furniture = true) {
       by = screen[b + 1],
       cx = screen[c],
       cy = screen[c + 1];
+    if (
+      (ax < 0 && bx < 0 && cx < 0) ||
+      (ay < 0 && by < 0 && cy < 0) ||
+      (ax >= w && bx >= w && cx >= w) ||
+      (ay >= h && by >= h && cy >= h)
+    )
+      continue;
     const left = Math.max(0, Math.ceil(Math.min(ax, bx, cx))),
       right = Math.min(w - 1, Math.floor(Math.max(ax, bx, cx)));
     const top = Math.max(0, Math.ceil(Math.min(ay, by, cy))),
@@ -244,10 +259,33 @@ export function raster(ctx, model, view, cut, walls, furniture = true) {
     const solid = side ? shade(materials[kind], light) : materials[kind];
     const slant =
       kind === 0 ? Math.max(0.72, 1 - 0.24 * Math.abs(ux * (hb - ha) + vx * (hc - ha)) * scale) : 1;
+    // A long diagonal wall can cover only a handful of pixels in a row.
+    // Intersect its three barycentric half-planes before stepping the span.
+    const span = right - left;
+    const sum = ux + vx;
+    // Sub-pixel mortar flickers during movement. Keep the slope lighting,
+    // then restore the fine stone pattern on the full-density pass.
+    const joints = !preview && detailScale > 7 && (kind === 0 || kind === 4 || kind === 3);
     for (let y = top; y <= bottom; y++) {
       let u = ux * (left - ax) + uy * (y - ay),
         v = vx * (left - ax) + vy * (y - ay);
-      for (let x = left; x <= right; x++, u += ux, v += vx) {
+      let first = 0,
+        last = span;
+      if (span > 24) {
+        if (ux > 0) first = Math.max(first, (-1e-6 - u) / ux);
+        else if (ux < 0) last = Math.min(last, (-1e-6 - u) / ux);
+        if (vx > 0) first = Math.max(first, (-1e-6 - v) / vx);
+        else if (vx < 0) last = Math.min(last, (-1e-6 - v) / vx);
+        if (sum > 0) last = Math.min(last, (1.000001 - u - v) / sum);
+        else if (sum < 0) first = Math.max(first, (1.000001 - u - v) / sum);
+        first = Math.floor(first);
+        last = Math.ceil(last);
+        if (first > last) continue;
+        u += ux * first;
+        v += vx * first;
+      }
+
+      for (let x = left + first; x <= left + last; x++, u += ux, v += vx) {
         if (u < -1e-6 || v < -1e-6 || u + v > 1.000001) continue;
         const height = ha + u * (hb - ha) + v * (hc - ha);
         if (height > cut) continue;
@@ -257,7 +295,7 @@ export function raster(ctx, model, view, cut, walls, furniture = true) {
         depth[j] = z;
         let pixel = kind ? solid : ramp[Math.min(4000, Math.max(0, Math.round(2000 + height * 100)))];
         // Map-space stone joints stay aligned when the view rotates or pans.
-        if (scale > 7 && (kind === 0 || kind === 4 || kind === 3)) {
+        if (joints) {
           const U = (x - X) / scale,
             V = ((y - Y) / scale) * tilt + z * rise;
           const sx = ox + U * cos + V * sin,
@@ -266,19 +304,21 @@ export function raster(ctx, model, view, cut, walls, furniture = true) {
           const tx = sx / block,
             ty = sy / block;
           const edge =
-            Math.min(Math.abs(tx - Math.round(tx)), Math.abs(ty - Math.round(ty))) * block * scale;
+            Math.min(Math.abs(tx - Math.round(tx)), Math.abs(ty - Math.round(ty))) *
+            block *
+            detailScale;
           const noise = (Math.imul(Math.floor(tx), 3457) ^ Math.imul(Math.floor(ty), 7717)) & 7;
           pixel = shade(pixel, slant * (edge < 0.65 ? 0.85 : 1 - 0.005 * noise));
         }
 
-        color[j] = pixel;
+        color[j] = preview && slant !== 1 ? shade(pixel, slant) : pixel;
       }
     }
   }
 
   // Compare reconstructed heights, not screen depth. This keeps a flat floor
   // smooth across triangle seams and adds contact shadows next to higher objects.
-  if (scale > 3) {
+  if (detailScale > 3) {
     const radius = Math.min(28, Math.max(2, Math.round(scale * 0.72)));
     const taps = [1, Math.ceil(radius * 0.35), radius].map((r) => ({
       r,

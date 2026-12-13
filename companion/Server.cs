@@ -73,8 +73,8 @@ namespace Dargroth
             response.Headers["Cross-Origin-Resource-Policy"] = "same-origin";
             if (!index)
                 response.Headers["Cache-Control"] = "private, max-age=31536000, immutable";
-            using (var stream = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.Read,
-                                               32768, FileOptions.SequentialScan))
+            using (var stream = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.Read, 32768,
+                                               FileOptions.SequentialScan))
             {
                 response.ContentLength64 = stream.Length;
                 stream.CopyTo(response.OutputStream, 32768);

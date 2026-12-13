@@ -11,7 +11,7 @@
     <PackageReference Include="LavaGang.MelonLoader" Version="0.7.3" ExcludeAssets="runtime"/>
     <Reference Include="Assembly-CSharp"><HintPath>$(GameManaged)/Assembly-CSharp.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="UnityEngine.CoreModule"><HintPath>$(GameManaged)/UnityEngine.CoreModule.dll</HintPath><Private>false</Private></Reference>
-    <EmbeddedResource Include="../docs/**/*" Exclude="../docs/.nojekyll;../docs/sw.js">
+    <EmbeddedResource Include="../docs/**/*" Exclude="../docs/data/v0.4/world/**/*;../docs/.nojekyll;../docs/sw.js">
       <LogicalName>site/%(RecursiveDir)%(Filename)%(Extension)</LogicalName>
       <WithCulture>false</WithCulture>
     </EmbeddedResource>
