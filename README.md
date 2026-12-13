@@ -12,7 +12,7 @@ Select a route step to find it on the map. Zoom in for items and containers. Whe
 
 - **Layers → Fewer spoilers** hides upcoming steps. The current hint can still reveal story details.
 - **Share → Copy link** copies a link to your build and route. To transfer progress and notes, use **Guide → My builds → Download backup**. Keep that file private.
-- **[Dargroth Live](companion/INSTALL.md)** tracks your character on a separate local map. The latest published mod embeds Atlas 0.8.0. The website runs 0.12.0. Live has only been tested with simulated game data.
+- **[Dargroth Live](companion/INSTALL.md)** tracks your character on a separate local map. The latest published mod embeds Atlas 0.8.0. The website runs 0.12.1. Live has only been tested with simulated game data.
 
 ## Run locally
 

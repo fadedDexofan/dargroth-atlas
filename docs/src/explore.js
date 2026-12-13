@@ -496,7 +496,8 @@ export async function explore(tier, model, start, heights, back) {
   function teleport(p, fromMini = false) {
     const overview = mode === 'Orbit' && zoom > 43;
     const previousYaw = yaw;
-    const ground = nav.ground(p.x, p.z, p.y);
+    // A visible ledge can have another floor far below it.
+    const ground = nav.ground(p.x, p.z, p.y, fromMini ? Infinity : 1.5);
     const target = { ...p, y: ground ?? p.y };
     if (overview) {
       if (returnMode) setMode(returnMode);
@@ -767,7 +768,7 @@ export async function explore(tier, model, start, heights, back) {
   try {
     const { dungeon } = await import('./dungeon.js');
     if (ctrl.signal.aborted) return;
-    world = dungeon(canvas, tier + 1, model, () => schedule(), showStatus);
+    world = dungeon(canvas, tier + 1, model, () => schedule(), showStatus, nav.ground);
     await world.start();
     ready = true;
   } catch (e) {

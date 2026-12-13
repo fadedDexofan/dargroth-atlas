@@ -1,6 +1,6 @@
 // Scope both the key and interception to this project on a shared github.io origin.
 const root = self.registration.scope;
-const cacheKey = 'dargroth:' + root + ':10';
+const cacheKey = 'dargroth:' + root + ':11';
 const assets = [
   './',
   'index.html',
@@ -29,6 +29,7 @@ const assets = [
     'dungeon',
     'spectator',
     'sections',
+    'foundations',
     'three',
     'surface',
     'route',
@@ -74,7 +75,7 @@ self.addEventListener('activate', (e) =>
   e.waitUntil(
     (async () => {
       await self.clients.claim();
-      for (const version of [1, 2, 3, 4, 5, 6, 7, 8, 9])
+      for (const version of [1, 2, 3, 4, 5, 6, 7, 8, 9, 10])
         await caches.delete('dargroth:' + root + ':' + version);
     })(),
   ),

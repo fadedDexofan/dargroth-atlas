@@ -1,3 +1,4 @@
+import { foundations, nestSurface } from './foundations.js';
 import { sectionCaps } from './sections.js';
 import { reliefTile, beyondRooms } from './walk.js';
 import { fov, furnitureBatches } from './spectator.js';
@@ -55,6 +56,14 @@ void main(){
  if(m==2){base=vec3(.435,.43,.39); block=vec2(.88,.74);}
  if(m==3){base=vec3(.59,.56,.485);block=vec2(1.8,.66);}
  if(m==4){base=vec3(.43,.285,.17);block=vec2(2.4,.24);tone*=.79+.34*noise(uv*vec2(2.,72.));}
+ if(m==8){
+   vec2 q=(pos.xz+pos.y*vec2(.36,.5))*3.7;
+   vec2 flow=q+.75*noise(q*.9)+.29*noise(q*3.3);
+   float thread=min(abs(sin(11.*flow.x+4.*flow.y)),abs(sin(5.*flow.y-7.*flow.x)));
+   float silk=(1.-smoothstep(.0,.2,thread))*.38;
+   base=vec3(.31,.34,.37)+silk;
+   tone*=.66+.5*noise(q)+.21*noise(q*5.);
+ }
  if(m==5){base=vec3(.30,.32,.305);}
  if(m==6){base=vec3(.575,.49,.36);}
  if(m==7){base=vec3(.72,.65,.51);block=vec2(.86,.7);tone=.9+rough*.52;}
@@ -135,7 +144,7 @@ function rooms(buffer, tier, add) {
 }
 
 const asset = (name) => new URL('../data/v0.4/' + name, import.meta.url);
-export function dungeon(canvas, tier, terrain, invalidate, status) {
+export function dungeon(canvas, tier, terrain, invalidate, status, ground) {
   const context = canvas.getContext('webgl2', { alpha: false, antialias: false });
   if (!context || !window.DecompressionStream) throw Error('WebGL 2');
   const renderer = new T.WebGLRenderer({ canvas, context, alpha: false, antialias: false });
@@ -246,12 +255,48 @@ export function dungeon(canvas, tier, terrain, invalidate, status) {
     indices = [];
   for (let i = 0; i < floor.length; i += 3) {
     floor[i] = terrain.xyz[i];
-    floor[i + 1] = terrain.xyz[i + 2] - 0.11;
+    // Avoid a visible lip between the navigation clearance and the room tiles.
+    const y = terrain.xyz[i + 2] - 0.11;
+    floor[i + 1] = Math.abs(y) < 0.18 ? -0.005 : y;
     floor[i + 2] = terrain.xyz[i + 1];
   }
-  for (let i = 0; i < terrain.faces.length && terrain.faces[i] * 3 < floor.length; i += 4)
-    indices.push(terrain.faces[i], terrain.faces[i + 1], terrain.faces[i + 2]);
+  for (let i = 0; i < terrain.faces.length && terrain.faces[i] * 3 < floor.length; i += 4) {
+    const a = terrain.faces[i],
+      b = terrain.faces[i + 1],
+      c = terrain.faces[i + 2];
+    const center = (offset) =>
+      (floor[3 * a + offset] + floor[3 * b + offset] + floor[3 * c + offset]) / 3;
+    if (tier !== 1 || !nestSurface(tier, center(0), center(1), center(2))) indices.push(a, b, c);
+  }
   add(floor, new Uint32Array(indices), 2);
+  const { stone, mound, core } = foundations(tier, terrain, ground);
+  const solids = [];
+  let lastTop;
+  for (const [v, k] of [
+    [stone, 2],
+    [mound, 8],
+    [core, 1],
+  ]) {
+    if (!v.length) continue;
+    const mesh = add(
+      new Float32Array(v),
+      Uint32Array.from({ length: v.length / 3 }, (_, i) => i),
+      k,
+    );
+    mesh.infill = true;
+    if (k !== 2) solids.push([mesh.geometry.attributes.position, v]);
+  }
+  function trimSolids(cut) {
+    if (!solids.length) return;
+    const top = Math.min(5, cut);
+    if (lastTop === top) return;
+    lastTop = top;
+    for (const [pos, src] of solids) {
+      for (let i = 1; i < src.length; i += 3)
+        pos.array[i] = top > 0 ? Math.min(top, src[i]) : src[i];
+      pos.needsUpdate = true;
+    }
+  }
   const stop = new AbortController();
   let tiles = [],
     lastKey = '',
@@ -447,6 +492,7 @@ export function dungeon(canvas, tier, terrain, invalidate, status) {
     scene.background.setRGB(0.063, 0.11, 0.136);
     lamp.set(-0.36, 0.29, -0.28).applyQuaternion(camera.quaternion).add(camera.position);
     u.light.value = torch ? (orbit || aerial ? 31 : 4.1) : 0;
+    trimSolids(cut);
     stream(eye[0], eye[2], reach);
     for (const m of scene.children) {
       const s = m.geometry.boundingSphere;
@@ -506,7 +552,7 @@ export function dungeon(canvas, tier, terrain, invalidate, status) {
     ray.set(origin, dir);
     ray.far = max;
     const hits = ray.intersectObjects(
-      scene.children.filter((m) => m.visible),
+      scene.children.filter((m) => m.visible && !m.infill),
       false,
     );
     ray.far = Infinity;
