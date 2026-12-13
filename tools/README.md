@@ -153,3 +153,24 @@ Use `uv run --python 3.12 tools/game_models.py --data "/path/to/sid.app"`. The d
 The importer starts from all 745 group 7 transforms. It checks positions against the scene origins, includes active descendants and reads MeshFilter and MeshRenderer references, static batches, UV0, material scale and offset, and supported base-colour textures. Textures are converted to JPEG at up to 2048 pixels per side. It skips illustrative fill meshes, shares cabinet bodies across sections, and keeps owners for the individual doors. It does not reproduce animation, game lighting, normal maps, equipment state or shader-specific effects. A material without a recognised texture uses Atlas shading. A counted owner has at least one mesh. Check the messages for missing parts and texture failures.
 
 By default the map shows only 672 unflagged active locations. Opening 3D for a conditional point or with a matching Live inventory can add it to that view. Missing entries in an installed pack do not receive generated replacement chests. Remove or move the local pack and reopen 3D to return to the standalone fallback.
+
+## Selective map and icon export
+
+Run this independent script against the audited 0.4 Mono installation. It defaults to the Steam copy of `sid.app` on macOS. Use `--data "$game"` to select another installation. It reads local files and never sends the output anywhere. Keep it outside the repository. Check redistribution rights before sharing game artwork.
+
+```sh
+uv run --python 3.12 tools/atlas_export.py
+uv run --python 3.12 tools/atlas_export.py --verify "$HOME/Desktop/Atlas-Map"
+uv run --python 3.12 tests/atlas_export_checks.py
+```
+
+The default writes to `~/Desktop/Atlas-Map`. Use `--containers-only` for container geometry and all linked icons in `~/Desktop/Atlas-Containers`, or `--icons-only` for icons in `~/Desktop/Atlas-Icons`. Set `--size 512`, `1024` (default) or `2048` for the maximum surface texture edge. Icons are cropped from sprites and capped at 512 pixels. Changing settings, build or script requires a new destination via `--out`.
+
+Repeat the same command to resume. Leave `.state` in place. Successful stages with matching inputs and SHA-256 hashes are reused. Only ZIP files listed in `Atlas-report.json` belong to the current run. A complete report means all requested stages ran. Check each stage's counts, issues and samples for missing content. Issues produce a nonzero exit code. Verification checks file sizes, hashes and ZIP CRCs. Each ZIP is at most 24 MiB. Concatenate any member fragments ending in `.part0001`, `.part0002` and so on in order before decoding.
+
+- `01-icons` contains PNGs and `icons/index.json.gz`. Links map a group, key and field to a Unity reference. Each reference identifies its source file and path ID. Items use Image when Icon is unset. Only selected fields on serialized items, characters, effects, notes, books and traps are scanned. Runtime-only links can be absent.
+- `02-tier-N` contains a scene hierarchy for enabled renderers in levels 2–5. It filters helpers and decorative fill samples and keeps inactive variants under selected interactive objects. Each transform row contains the transform ID, parent ID, GameObject ID, name, active flag, quaternion xyzw, translation xyz and scale xyz. Each renderer row contains the transform ID, mesh key, material keys, batch basis transform (zero for world space), first submesh, count (zero for all), inactive flag, skinned flag and enclosing BoxAction transform ID or zero. The box count can include objects outside the map's curated marker list. Check `unlinked_boxes` before assuming coverage. World coordinates map to x minus origin x, origin z minus z, and height y.
+- `03-materials` records selected surface slots, UV scales and offsets, colors and scalar parameters. It excludes shaders and baked lighting.
+- `04-box-meshes` and `05-box-textures` contain container dependencies, including shared assets. `04-meshes` and `05-textures` supply the remaining map dependencies. Merge each kind's `box-index.json.gz` and `index.json.gz` by reference. The content hash selects the NPZ or PNG. Mesh arrays contain Unity coordinates, indices and ranges of original submesh ID, first index and index count. Optional streams include normals, tangents, UVs and colors. Skinned meshes retain static geometry only.
+
+This is an intermediate format. The local viewer still uses `game_models.py`. No game code, full asset files, saves or animations are packaged.
