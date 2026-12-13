@@ -15,6 +15,7 @@ test('ATX2 keeps sub-centimetre float coordinates and the winding of odd-sized b
     p.writeUInt16LE(2, start + 48);
     p.writeUInt16LE(1, start + 52);
   }
+
   let count = 0;
   rooms(p.buffer, 3, (xyz, faces, kind) => {
     assert.deepEqual(xyz, coords);

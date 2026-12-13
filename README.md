@@ -1,21 +1,23 @@
 # Dargroth Atlas
 
-[Open the map](https://fadeddexofan.github.io/dargroth-atlas/?lang=en) · [На русском](README.ru.md)
+[Open the map](https://fadeddexofan.github.io/dargroth-atlas/) · [На русском](README.ru.md)
 
 An unofficial map of all four tiers in **Spark in the Dark 0.4**. Pick a class, plan a build and keep a separate checklist for each run. No mod or account required.
 
-[![Tier I with the route from the Crimson Swords camp](.github/images/route-en.webp)](https://fadeddexofan.github.io/dargroth-atlas/?lang=en)
+[![Tier I with the route from the Crimson Swords camp](.github/images/route-en.webp)](https://fadeddexofan.github.io/dargroth-atlas/)
 
 Select a route step to find it on the map. Zoom in for items and containers. Where passages overlap, switch to [3D](.github/images/rooms.webp) and lower **View and controls → Height cutoff**. Doors and loot can vary between runs.
+
+The interface opens in English. Use **RU** for Russian. In **Items**, search using the name shown by your game. The index covers 14 game languages. Eight Hungarian names are missing from the 0.4 files, so use English for those entries.
 
 **3D** opens a free camera over the selected location or current objective. Press **L** for mouse look, **Esc** to release. Fly with **WASD**, rise or descend with **E/Q** and hold **Shift** to accelerate. On a phone, move with the joystick and drag to look around. Click the floor or mini-map to move the camera. For a distant room, choose **Full tier** and click the room. **2D** returns to the plan. WebGL 2 is required. Rooms are cached as you visit them.
 
 - **Layers → Fewer spoilers** hides upcoming steps. The current hint can still reveal story details.
 - **Share → Copy link** copies a link to your build and route. To transfer progress and notes, use **Guide → My builds → Download backup**. Keep that file private.
-- **[Dargroth Live](companion/INSTALL.md)** tracks your character on a separate local map. The latest published mod embeds Atlas 0.8.0. The website runs 0.13.0. Live has only been tested with simulated game data.
+- **[Dargroth Live](companion/INSTALL.md)** tracks your character on a separate local map. The latest published mod embeds Atlas 0.8.0. The website runs 0.14.0. Live has only been tested with simulated game data.
 
 ## Run locally
 
-Extract the [source archive](https://github.com/fadedDexofan/dargroth-atlas/archive/refs/heads/main.zip) and run `python3 start.py` in its root directory. Open [the English map](http://127.0.0.1:8080/?lang=en). The browser saves progress separately for each address.
+Extract the [source archive](https://github.com/fadedDexofan/dargroth-atlas/archive/refs/heads/main.zip) and run `python3 start.py` in its root directory. Open [the English map](http://127.0.0.1:8080/). The browser saves progress separately for each address.
 
 [Player guide (RU)](GUIDE.md) · [Calculations (RU)](MECHANICS.md) · [Development](CONTRIBUTING.md) · [Known limitations (RU)](ROADMAP.md)

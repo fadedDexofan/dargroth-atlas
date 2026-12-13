@@ -6,6 +6,7 @@
 
 import json
 from pathlib import Path
+
 import numpy as np
 import shapely as sh
 
@@ -15,6 +16,19 @@ ROOT = Path(__file__).resolve().parents[1] / 'docs/data/v0.4'
 def area(rings):
     lines = [np.array(r + r[:2]).reshape(-1, 2) / 100 for r in rings]
     return sh.build_area(sh.node(sh.MultiLineString(lines)))
+
+
+def wall_pockets(plan, walls):
+    # Rooms can leave a closed, unmodelled cavity behind a diagonal wall.
+    # Require both wall contact and a bounded single-module footprint.
+    pockets = []
+    sh.prepare(walls)
+    for component in sh.get_parts(plan):
+        for hole in component.interiors:
+            p = sh.Polygon(hole)
+            if p.area <= 16 and p.length <= 18 and walls.intersects(p):
+                pockets.append(p)
+    return pockets
 
 
 def build(tier):
@@ -35,23 +49,11 @@ def build(tier):
         elif min(ys) < -10:
             ramps.append(poly)
     ramps.extend(
-        sh.Polygon(np.array(r[1:]).reshape(-1, 2) / 100)
-        for r in survey['stairs']
-        if -220 < r[0] < 40
+        sh.Polygon(np.array(r[1:]).reshape(-1, 2) / 100) for r in survey['stairs'] if -220 < r[0] < 40
     )
-    protected = sh.union_all(sh.make_valid(ramps), grid_size=0.02).buffer(
-        0.12, quad_segs=1
-    )
+    protected = sh.union_all(sh.make_valid(ramps), grid_size=0.02).buffer(0.12, quad_segs=1)
     nav = sh.union_all(sh.make_valid(flat), grid_size=0.02)
-    # Rooms can leave a closed, unmodelled cavity behind a diagonal wall.
-    # Require both wall contact and a bounded single-module footprint.
-    pockets = []
-    sh.prepare(walls)
-    for component in sh.get_parts(plan):
-        for hole in component.interiors:
-            p = sh.Polygon(hole)
-            if p.area <= 16 and p.length <= 18 and walls.intersects(p):
-                pockets.append(p)
+    pockets = wall_pockets(plan, walls)
     # Limit support to the reviewed room outline. Keep stairwells and
     # descending passages clear, including their margins.
     footprint = sh.union_all([plan, *pockets])
@@ -60,18 +62,11 @@ def build(tier):
     support = support.difference(protected).difference(nav.buffer(-0.08, quad_segs=1))
     support = support.simplify(0.055)
     tris = sh.get_parts(sh.constrained_delaunay_triangles(support))
-    return (
-        np.rint(sh.get_coordinates(tris).reshape(-1, 4, 2)[:, :3] * 100)
-        .astype(int)
-        .ravel()
-        .tolist()
-    )
+    return np.rint(sh.get_coordinates(tris).reshape(-1, 4, 2)[:, :3] * 100).astype(int).ravel().tolist()
 
 
 if __name__ == '__main__':
     for tier in range(1, 5):
         tri = build(tier)
         print(tier, len(tri) // 6, flush=True)
-        (ROOT / f'backing-{tier}.json').write_text(
-            json.dumps(tri, separators=(',', ':')) + '\n'
-        )
+        (ROOT / f'backing-{tier}.json').write_text(json.dumps(tri, separators=(',', ':')) + '\n')

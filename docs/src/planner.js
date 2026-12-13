@@ -19,6 +19,7 @@ function applyPlan() {
   if (!validWishes(atlasState.bookWishes)) atlasState.bookWishes = [];
   atlasState.plan.forEach((row, n) => (routes[n] = row.map((j) => originalRoutes[n][j])));
 }
+
 function selectClass() {
   const cls = planClass();
   atlasState.profile = activeRun(cls);
@@ -26,6 +27,7 @@ function selectClass() {
   try {
     localStorage.setItem(prefix + 'atlas04class', cls);
   } catch {}
+
   atlasState.manual = {
     ...guideData,
     ...presets[cls],
@@ -39,20 +41,23 @@ function selectClass() {
   atlasState.renderProgress(true);
   resize();
 }
+
 function startPlanner() {
   if (standalone) {
     document.body.classList.add('planning');
     try {
       $('classPick').value = localStorage.getItem(prefix + 'atlas04class') || 'BlackSmith';
     } catch {}
+
     if (!presets[$('classPick').value]) $('classPick').value = 'BlackSmith';
     initRuns();
     $('classPick').onchange = selectClass;
     $('classPick').disabled = false;
-    $('status').textContent = translate('Планировщик');
+    $('status').textContent = translate('Planner');
     selectClass();
   } else $('classPick').hidden = true;
 }
+
 function validOrder(o) {
   return (
     Array.isArray(o) &&
@@ -63,6 +68,7 @@ function validOrder(o) {
     )
   );
 }
+
 function validGoals(g) {
   return (
     Array.isArray(g) &&
@@ -72,6 +78,7 @@ function validGoals(g) {
     !(g.includes('steel_nerves') && g.includes('marked_by_darkness'))
   );
 }
+
 function validWishes(g) {
   return (
     Array.isArray(g) &&
@@ -80,6 +87,7 @@ function validWishes(g) {
     guideData.books.every((b) => g.filter((x) => x === b.success || x === b.failure).length <= 1)
   );
 }
+
 function swapPlan(n, j, delta) {
   const row = atlasState.plan[n],
     old = atlasState.plan[atlasState.tier][atlasState.step];
@@ -90,4 +98,5 @@ function swapPlan(n, j, delta) {
   routeUI();
   atlasState.renderProgress(true);
 }
+
 export { applyPlan, startPlanner, validOrder, validGoals, validWishes, selectClass, swapPlan };

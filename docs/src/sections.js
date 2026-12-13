@@ -3,12 +3,15 @@
 export function sectionCaps(parts, height) {
   const vertices = [],
     indices = [];
+
   function quad(ax, az, bx, bz, cx, cz, dx, dz) {
     const i = vertices.length / 3;
     vertices.push(ax, height, az, bx, height, bz, cx, height, cz, dx, height, dz);
     indices.push(i, i + 1, i + 2, i, i + 2, i + 3);
   }
+
   const bins = new Map();
+
   function edge(x, z, X, Z, kind) {
     const len = Math.hypot(X - x, Z - z);
     if (len < 0.004) return;
@@ -52,6 +55,7 @@ export function sectionCaps(parts, height) {
           quad(ax, az, bx, bz, bx - v * last, bz + u * last, ax - v * first, az + u * first);
         }
       }
+
     for (let i = left; i <= right; i++)
       for (let j = low; j <= high; j++) {
         const key = i * 4096 + j;
@@ -59,6 +63,7 @@ export function sectionCaps(parts, height) {
         bins.get(key).push(segment);
       }
   }
+
   for (const { xyz, faces, kind } of parts) {
     if (kind !== 0 && kind !== 3 && kind !== 4) continue;
     for (let i = 0; i < faces.length; i += 3) {
@@ -78,6 +83,7 @@ export function sectionCaps(parts, height) {
         a = b;
         b = t;
       }
+
       const h = height - xyz[a + 1],
         s = h / (xyz[b + 1] - xyz[a + 1]),
         t = h / (xyz[c + 1] - xyz[a + 1]);
@@ -90,5 +96,6 @@ export function sectionCaps(parts, height) {
       );
     }
   }
+
   return { xyz: new Float32Array(vertices), indices: new Uint32Array(indices) };
 }

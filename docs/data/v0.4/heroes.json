@@ -4,85 +4,85 @@
       "skills": [
         {
           "id": "WeaponSwords",
-          "name": "Мечи",
+          "name": "Swords",
           "level": 1,
           "perk": false
         },
         {
           "id": "WeaponAxes",
-          "name": "Топоры",
+          "name": "Axes",
           "level": 1,
           "perk": false
         },
         {
           "id": "WeaponHammers",
-          "name": "Молоты",
+          "name": "Hammers",
           "level": 2,
           "perk": false
         },
         {
           "id": "WeaponDaggers",
-          "name": "Кинжалы",
+          "name": "Daggers",
           "level": 1,
           "perk": false
         },
         {
           "id": "WeaponCrossbows",
-          "name": "Арбалеты",
+          "name": "Crossbows",
           "level": 1,
           "perk": false
         },
         {
           "id": "ArmorLight",
-          "name": "Легкие доспехи",
+          "name": "Light armors",
           "level": 1,
           "perk": false
         },
         {
           "id": "ArmorMedium",
-          "name": "Средние доспехи",
+          "name": "Medium armors",
           "level": 2,
           "perk": false
         },
         {
           "id": "ArmorHeavy",
-          "name": "Тяжелые доспехи",
+          "name": "Heavy armors",
           "level": 2,
           "perk": false
         },
         {
           "id": "Shields",
-          "name": "Щиты",
+          "name": "Shields",
           "level": 2,
           "perk": false
         },
         {
           "id": "WeaponOneHand",
-          "name": "Одноручное оружие",
+          "name": "One-handed weapon",
           "level": 2,
           "perk": false
         },
         {
           "id": "WeaponTwoHand",
-          "name": "Двуручное оружие",
+          "name": "Two-handed weapon",
           "level": 2,
           "perk": false
         },
         {
           "id": "KnowCrowbar",
-          "name": "Обращение с ломом",
+          "name": "Crowbar usage",
           "level": 2,
           "perk": false
         },
         {
           "id": "KnowArmorEnhancements",
-          "name": "Улучшения доспехов",
+          "name": "Armor Enhancements",
           "level": 1,
           "perk": true
         },
         {
           "id": "UnarmedCombat",
-          "name": "Рукопашный бой",
+          "name": "Unarmed Combat",
           "level": 1,
           "perk": false
         }
@@ -90,31 +90,31 @@
       "specs": [
         {
           "id": "Strength",
-          "name": "Сила",
+          "name": "Strength",
           "value": 10,
           "base": 10
         },
         {
           "id": "Dexterity",
-          "name": "Ловкость",
+          "name": "Dexterity",
           "value": 5,
           "base": 5
         },
         {
           "id": "Perception",
-          "name": "Восприятие",
+          "name": "Perception",
           "value": 5,
           "base": 5
         },
         {
           "id": "Constitution",
-          "name": "Телосложение",
+          "name": "Constitution",
           "value": 9,
           "base": 9
         },
         {
           "id": "Will",
-          "name": "Воля",
+          "name": "Will",
           "value": 4,
           "base": 4
         }
@@ -124,97 +124,97 @@
       "skills": [
         {
           "id": "WeaponSwords",
-          "name": "Мечи",
+          "name": "Swords",
           "level": 2,
           "perk": false
         },
         {
           "id": "WeaponAxes",
-          "name": "Топоры",
+          "name": "Axes",
           "level": 1,
           "perk": false
         },
         {
           "id": "WeaponHammers",
-          "name": "Молоты",
+          "name": "Hammers",
           "level": 1,
           "perk": false
         },
         {
           "id": "WeaponDaggers",
-          "name": "Кинжалы",
+          "name": "Daggers",
           "level": 1,
           "perk": false
         },
         {
           "id": "WeaponCrossbows",
-          "name": "Арбалеты",
+          "name": "Crossbows",
           "level": 1,
           "perk": false
         },
         {
           "id": "ArmorLight",
-          "name": "Легкие доспехи",
+          "name": "Light armors",
           "level": 1,
           "perk": false
         },
         {
           "id": "ArmorMedium",
-          "name": "Средние доспехи",
+          "name": "Medium armors",
           "level": 2,
           "perk": false
         },
         {
           "id": "ArmorHeavy",
-          "name": "Тяжелые доспехи",
+          "name": "Heavy armors",
           "level": 2,
           "perk": false
         },
         {
           "id": "Shields",
-          "name": "Щиты",
+          "name": "Shields",
           "level": 3,
           "perk": false
         },
         {
           "id": "WeaponOneHand",
-          "name": "Одноручное оружие",
+          "name": "One-handed weapon",
           "level": 2,
           "perk": false
         },
         {
           "id": "WeaponTwoHand",
-          "name": "Двуручное оружие",
+          "name": "Two-handed weapon",
           "level": 2,
           "perk": false
         },
         {
           "id": "PerkWarriorWill",
-          "name": "Ярость сражений",
+          "name": "Battle rage",
           "level": 1,
           "perk": true
         },
         {
           "id": "PerkCounterAttack",
-          "name": "Ответный удар",
+          "name": "Counter attack",
           "level": 1,
           "perk": true
         },
         {
           "id": "PerkWeaponSharpener",
-          "name": "Умелая заточка",
+          "name": "Skillful Sharpening",
           "level": 1,
           "perk": true
         },
         {
           "id": "KnowCrowbar",
-          "name": "Обращение с ломом",
+          "name": "Crowbar usage",
           "level": 1,
           "perk": false
         },
         {
           "id": "UnarmedCombat",
-          "name": "Рукопашный бой",
+          "name": "Unarmed Combat",
           "level": 2,
           "perk": false
         }
@@ -222,31 +222,31 @@
       "specs": [
         {
           "id": "Strength",
-          "name": "Сила",
+          "name": "Strength",
           "value": 8,
           "base": 8
         },
         {
           "id": "Dexterity",
-          "name": "Ловкость",
+          "name": "Dexterity",
           "value": 4,
           "base": 4
         },
         {
           "id": "Perception",
-          "name": "Восприятие",
+          "name": "Perception",
           "value": 5,
           "base": 5
         },
         {
           "id": "Constitution",
-          "name": "Телосложение",
+          "name": "Constitution",
           "value": 12,
           "base": 12
         },
         {
           "id": "Will",
-          "name": "Воля",
+          "name": "Will",
           "value": 4,
           "base": 4
         }
@@ -256,91 +256,91 @@
       "skills": [
         {
           "id": "WeaponSwords",
-          "name": "Мечи",
+          "name": "Swords",
           "level": 1,
           "perk": false
         },
         {
           "id": "WeaponAxes",
-          "name": "Топоры",
+          "name": "Axes",
           "level": 2,
           "perk": false
         },
         {
           "id": "WeaponHammers",
-          "name": "Молоты",
+          "name": "Hammers",
           "level": 1,
           "perk": false
         },
         {
           "id": "WeaponDaggers",
-          "name": "Кинжалы",
+          "name": "Daggers",
           "level": 1,
           "perk": false
         },
         {
           "id": "WeaponCrossbows",
-          "name": "Арбалеты",
+          "name": "Crossbows",
           "level": 3,
           "perk": false
         },
         {
           "id": "ArmorLight",
-          "name": "Легкие доспехи",
+          "name": "Light armors",
           "level": 2,
           "perk": false
         },
         {
           "id": "ArmorMedium",
-          "name": "Средние доспехи",
+          "name": "Medium armors",
           "level": 2,
           "perk": false
         },
         {
           "id": "ArmorHeavy",
-          "name": "Тяжелые доспехи",
+          "name": "Heavy armors",
           "level": 1,
           "perk": false
         },
         {
           "id": "Shields",
-          "name": "Щиты",
+          "name": "Shields",
           "level": 1,
           "perk": false
         },
         {
           "id": "WeaponOneHand",
-          "name": "Одноручное оружие",
+          "name": "One-handed weapon",
           "level": 2,
           "perk": false
         },
         {
           "id": "WeaponTwoHand",
-          "name": "Двуручное оружие",
+          "name": "Two-handed weapon",
           "level": 1,
           "perk": false
         },
         {
           "id": "KnowTraps",
-          "name": "Ловушки",
+          "name": "Traps",
           "level": 1,
           "perk": false
         },
         {
           "id": "PerkRipper",
-          "name": "Потрошитель",
+          "name": "Ripper",
           "level": 1,
           "perk": true
         },
         {
           "id": "KnowCrowbar",
-          "name": "Обращение с ломом",
+          "name": "Crowbar usage",
           "level": 1,
           "perk": false
         },
         {
           "id": "UnarmedCombat",
-          "name": "Рукопашный бой",
+          "name": "Unarmed Combat",
           "level": 1,
           "perk": false
         }
@@ -348,31 +348,31 @@
       "specs": [
         {
           "id": "Strength",
-          "name": "Сила",
+          "name": "Strength",
           "value": 5,
           "base": 5
         },
         {
           "id": "Dexterity",
-          "name": "Ловкость",
+          "name": "Dexterity",
           "value": 7,
           "base": 7
         },
         {
           "id": "Perception",
-          "name": "Восприятие",
+          "name": "Perception",
           "value": 10,
           "base": 10
         },
         {
           "id": "Constitution",
-          "name": "Телосложение",
+          "name": "Constitution",
           "value": 7,
           "base": 7
         },
         {
           "id": "Will",
-          "name": "Воля",
+          "name": "Will",
           "value": 4,
           "base": 4
         }
@@ -382,109 +382,109 @@
       "skills": [
         {
           "id": "WeaponSwords",
-          "name": "Мечи",
+          "name": "Swords",
           "level": 1,
           "perk": false
         },
         {
           "id": "WeaponAxes",
-          "name": "Топоры",
+          "name": "Axes",
           "level": 1,
           "perk": false
         },
         {
           "id": "WeaponHammers",
-          "name": "Молоты",
+          "name": "Hammers",
           "level": 1,
           "perk": false
         },
         {
           "id": "WeaponDaggers",
-          "name": "Кинжалы",
+          "name": "Daggers",
           "level": 2,
           "perk": false
         },
         {
           "id": "WeaponCrossbows",
-          "name": "Арбалеты",
+          "name": "Crossbows",
           "level": 2,
           "perk": false
         },
         {
           "id": "ArmorLight",
-          "name": "Легкие доспехи",
+          "name": "Light armors",
           "level": 3,
           "perk": false
         },
         {
           "id": "ArmorMedium",
-          "name": "Средние доспехи",
+          "name": "Medium armors",
           "level": 1,
           "perk": false
         },
         {
           "id": "ArmorHeavy",
-          "name": "Тяжелые доспехи",
+          "name": "Heavy armors",
           "level": 1,
           "perk": false
         },
         {
           "id": "Shields",
-          "name": "Щиты",
+          "name": "Shields",
           "level": 1,
           "perk": false
         },
         {
           "id": "WeaponOneHand",
-          "name": "Одноручное оружие",
+          "name": "One-handed weapon",
           "level": 2,
           "perk": false
         },
         {
           "id": "WeaponTwoHand",
-          "name": "Двуручное оружие",
+          "name": "Two-handed weapon",
           "level": 1,
           "perk": false
         },
         {
           "id": "PerkBackstab",
-          "name": "Удар в спину",
+          "name": "Backstabbing",
           "level": 1,
           "perk": true
         },
         {
           "id": "PairDaggers",
-          "name": "Парные кинжалы",
+          "name": "Twin daggers",
           "level": 1,
           "perk": true
         },
         {
           "id": "PerkShadowChild",
-          "name": "Дитя теней",
+          "name": "Child of shadows",
           "level": 1,
           "perk": true
         },
         {
           "id": "KnowPicklocks",
-          "name": "Взлом замков",
+          "name": "Picking locks",
           "level": 1,
           "perk": false
         },
         {
           "id": "KnowTrapDisaming",
-          "name": "Обезвреживание ловушек",
+          "name": "Trap disarming",
           "level": 1,
           "perk": false
         },
         {
           "id": "KnowCrowbar",
-          "name": "Обращение с ломом",
+          "name": "Crowbar usage",
           "level": 1,
           "perk": false
         },
         {
           "id": "UnarmedCombat",
-          "name": "Рукопашный бой",
+          "name": "Unarmed Combat",
           "level": 1,
           "perk": false
         }
@@ -492,31 +492,31 @@
       "specs": [
         {
           "id": "Strength",
-          "name": "Сила",
+          "name": "Strength",
           "value": 5,
           "base": 5
         },
         {
           "id": "Dexterity",
-          "name": "Ловкость",
+          "name": "Dexterity",
           "value": 10,
           "base": 10
         },
         {
           "id": "Perception",
-          "name": "Восприятие",
+          "name": "Perception",
           "value": 8,
           "base": 8
         },
         {
           "id": "Constitution",
-          "name": "Телосложение",
+          "name": "Constitution",
           "value": 6,
           "base": 6
         },
         {
           "id": "Will",
-          "name": "Воля",
+          "name": "Will",
           "value": 4,
           "base": 4
         }
@@ -530,8 +530,8 @@
     "traits": [
       {
         "id": "hardy",
-        "name": "Живучий",
-        "description": "Максимальный запас здоровья увеличен на 8%.",
+        "name": "Hardy",
+        "description": "Maximum health is increased by 8%.",
         "negative": false,
         "book": false,
         "state": "active",
@@ -541,8 +541,8 @@
       },
       {
         "id": "bad_blood",
-        "name": "Дурная кровь",
-        "description": "Вред от яда снижен на 20%, но лечебные зелья действуют на 5% слабее.",
+        "name": "Bad Blood",
+        "description": "Poison damage is reduced by 20%, but healing potions are 5% less effective.",
         "negative": true,
         "book": false,
         "state": "active",
@@ -552,8 +552,8 @@
       },
       {
         "id": "scarred",
-        "name": "Покрытый шрамами",
-        "description": "Вред от кровотечений снижен на 20%, но здоровье восстанавливается на 5% медленнее.",
+        "name": "Scarred",
+        "description": "Bleeding damage is reduced by 20%, but health regenerates 5% more slowly.",
         "negative": true,
         "book": false,
         "state": "active",
@@ -563,8 +563,8 @@
       },
       {
         "id": "lame",
-        "name": "Хромой",
-        "description": "Скорость передвижения снижена на 5%, но вред от капканов уменьшен на 20%.",
+        "name": "Lame",
+        "description": "Movement speed is reduced by 5%, but damage from traps is reduced by 20%.",
         "negative": true,
         "book": false,
         "state": "active",
@@ -574,8 +574,8 @@
       },
       {
         "id": "steel_nerves",
-        "name": "Стальные нервы",
-        "description": "Шанс сопротивления Испугу повышен на 15%.",
+        "name": "Nerves of Steel",
+        "description": "Chance to resist Fright is increased by 15%.",
         "negative": false,
         "book": false,
         "state": "active",
@@ -585,8 +585,8 @@
       },
       {
         "id": "marked_by_darkness",
-        "name": "Отмеченный Тьмой",
-        "description": "Радиус зрения без света увеличен на 10%, но предел воздействия Тьмы снижен на 10%.",
+        "name": "Marked by Darkness",
+        "description": "Vision radius without light is increased by 10%, but the Darkness exposure limit is reduced by 10%.",
         "negative": true,
         "book": false,
         "state": "active",
@@ -596,8 +596,8 @@
       },
       {
         "id": "last_effort",
-        "name": "Последнее усилие",
-        "description": "При здоровье не выше 20% уклонение повышается на 8%.",
+        "name": "Last Effort",
+        "description": "When health is not higher than 20%, dodge is increased by 8%.",
         "negative": false,
         "book": false,
         "state": "active",
@@ -607,8 +607,8 @@
       },
       {
         "id": "sharp_eye",
-        "name": "Острый глаз",
-        "description": "Меткость арбалетов повышена на 5%.",
+        "name": "Sharp Eye",
+        "description": "Crossbow accuracy is increased by 5%.",
         "negative": false,
         "book": false,
         "state": "active",
@@ -618,8 +618,8 @@
       },
       {
         "id": "light_step",
-        "name": "Лёгкая поступь",
-        "description": "Бесшумность повышена на 10%.",
+        "name": "Light Step",
+        "description": "Stealth is increased by 10%.",
         "negative": false,
         "book": false,
         "state": "active",
@@ -629,8 +629,8 @@
       },
       {
         "id": "heavy_hand",
-        "name": "Тяжёлая рука",
-        "description": "Урон топорами и молотами повышен на 7%.",
+        "name": "Heavy Hand",
+        "description": "Damage with axes and hammers is increased by 7%.",
         "negative": false,
         "book": false,
         "state": "active",
@@ -640,8 +640,8 @@
       },
       {
         "id": "thief_habit",
-        "name": "Воровская привычка",
-        "description": "При неудачном взломе есть 15% шанс не сломать отмычку.",
+        "name": "Thief's Habit",
+        "description": "After a failed lockpicking attempt, there is a 15% chance the lockpick will not break.",
         "negative": false,
         "book": false,
         "state": "active",
@@ -651,8 +651,8 @@
       },
       {
         "id": "shield_bearer",
-        "name": "Щитоносец",
-        "description": "Расход выносливости при блокировании щитом снижен на 10%.",
+        "name": "Shield-Bearer",
+        "description": "Stamina cost when blocking with a shield is reduced by 10%.",
         "negative": false,
         "book": false,
         "state": "active",
@@ -662,8 +662,8 @@
       },
       {
         "id": "stone_listener",
-        "name": "Слышащий камень",
-        "description": "Шанс пройти проверку Воли, в том числе при чтении других книг, повышен на 20%. Тьма накапливается на 50% быстрее.",
+        "name": "Stone Listener",
+        "description": "The chance of passing Will checks is increased by 20%, but Darkness accumulates 50% faster.",
         "negative": false,
         "book": true,
         "state": "book",
@@ -673,8 +673,8 @@
       },
       {
         "id": "whisper_possessed",
-        "name": "Одержимый шёпотом",
-        "description": "Шанс пройти проверку Воли, в том числе при чтении других книг, повышен на 10%. Тьма накапливается на 100% быстрее.",
+        "name": "Whisper-Possessed",
+        "description": "The chance of passing Will checks is increased by 10%, but Darkness accumulates 100% faster.",
         "negative": true,
         "book": true,
         "state": "book",
@@ -684,8 +684,8 @@
       },
       {
         "id": "light_sleeper",
-        "name": "Чуткий сон",
-        "description": "Шанс избежать вторжения на опасном привале — 50%. Бодрость длится на 35% меньше.",
+        "name": "Light Sleeper",
+        "description": "At a dangerous rest, the hero has a 50% chance to avoid an intrusion. Cheerfulness lasts 35% less time.",
         "negative": false,
         "book": true,
         "state": "book",
@@ -695,8 +695,8 @@
       },
       {
         "id": "stolen_sleep",
-        "name": "Украденный сон",
-        "description": "Шанс избежать вторжения на опасном привале — 15%. Бодрость длится на 75% меньше.",
+        "name": "Stolen Sleep",
+        "description": "At a dangerous rest, the hero has a 15% chance to avoid an intrusion. Cheerfulness lasts 75% less time.",
         "negative": true,
         "book": true,
         "state": "book",
@@ -706,8 +706,8 @@
       },
       {
         "id": "living_root",
-        "name": "Живой корень",
-        "description": "Естественное восстановление здоровья ускорено на 20%, но лечебные зелья действуют на 50% слабее.",
+        "name": "Living Root",
+        "description": "Natural Health regeneration is increased by 20%, but healing potions are 50% less effective.",
         "negative": false,
         "book": true,
         "state": "book",
@@ -717,8 +717,8 @@
       },
       {
         "id": "parasitic_root",
-        "name": "Корень-паразит",
-        "description": "Естественное восстановление здоровья ускорено на 10%, но лечебные зелья действуют на 75% слабее.",
+        "name": "Parasitic Root",
+        "description": "Natural Health regeneration is increased by 10%, but healing potions are 75% less effective.",
         "negative": true,
         "book": true,
         "state": "book",
@@ -728,8 +728,8 @@
       },
       {
         "id": "silent_chant",
-        "name": "Безмолвный напев",
-        "description": "Скрытый удар восстанавливает 100% максимальной выносливости. Во Тьме герой изредка шепчет, привлекая ближайших существ.",
+        "name": "Silent Chant",
+        "description": "A stealth attack restores 100% of maximum Stamina. In Darkness, the hero occasionally whispers, attracting nearby creatures.",
         "negative": false,
         "book": true,
         "state": "book",
@@ -739,8 +739,8 @@
       },
       {
         "id": "voiceless_singer",
-        "name": "Певец без голоса",
-        "description": "Скрытый удар восстанавливает 50% максимальной выносливости. Во Тьме герой часто шепчет, привлекая существ издалека.",
+        "name": "Voiceless Singer",
+        "description": "A stealth attack restores 50% of maximum Stamina. In Darkness, the hero often whispers, attracting creatures from afar.",
         "negative": true,
         "book": true,
         "state": "book",
@@ -750,8 +750,8 @@
       },
       {
         "id": "door_knower",
-        "name": "Знающий двери",
-        "description": "Шанс взлома повышен на 15%, но вред от ловушек увеличен на 35%.",
+        "name": "Door-Knower",
+        "description": "Lockpicking chance is increased by 15%, but damage from traps is increased by 35%.",
         "negative": false,
         "book": true,
         "state": "book",
@@ -761,8 +761,8 @@
       },
       {
         "id": "call_of_lower_doors",
-        "name": "Зов нижних дверей",
-        "description": "Шанс взлома повышен на 10%, но вред от ловушек увеличен на 75%.",
+        "name": "Call of the Lower Doors",
+        "description": "Lockpicking chance is increased by 10%, but damage from traps is increased by 75%.",
         "negative": true,
         "book": true,
         "state": "book",
@@ -772,8 +772,8 @@
       },
       {
         "id": "beyond_gaze",
-        "name": "Взгляд за грань",
-        "description": "Радиус зрения увеличен на 20%, но максимальный запас выносливости снижен на 20%.",
+        "name": "Gaze Beyond the Veil",
+        "description": "Vision radius is increased by 20%, but maximum Stamina is reduced by 20%.",
         "negative": false,
         "book": true,
         "state": "book",
@@ -783,8 +783,8 @@
       },
       {
         "id": "alien_sight",
-        "name": "Чужое зрение",
-        "description": "Радиус зрения увеличен на 10%, но максимальный запас выносливости снижен на 40%.",
+        "name": "Alien Sight",
+        "description": "Vision radius is increased by 10%, but maximum Stamina is reduced by 40%.",
         "negative": true,
         "book": true,
         "state": "book",

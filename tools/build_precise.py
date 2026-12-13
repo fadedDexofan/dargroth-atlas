@@ -5,16 +5,15 @@
 """Build an offline map outside the repository from a player's own exports."""
 
 import argparse
-from collections import defaultdict
 import gzip
 import json
-from pathlib import Path
 import shutil
 import struct
+from collections import defaultdict
+from pathlib import Path
 from tempfile import TemporaryDirectory
 
 import numpy as np
-
 from build_explorer import surfaces
 from build_survey import ROOT
 
@@ -27,9 +26,7 @@ def encode(kind, triangles):
     xyz = np.ascontiguousarray(triangles, dtype='<f4').reshape(-1, 3)
     if not np.isfinite(xyz).all():
         raise ValueError('Invalid geometry')
-    _, ids, indices = np.unique(
-        xyz.view('V12').ravel(), return_index=True, return_inverse=True
-    )
+    _, ids, indices = np.unique(xyz.view('V12').ravel(), return_index=True, return_inverse=True)
     if len(ids) > 65535:
         mid = len(triangles) // 2
         yield from encode(kind, triangles[:mid])
@@ -71,9 +68,7 @@ def pack(folder, out, tier):
             name = f'rooms-{tier}-{x}-{z}.bin'
             with (
                 (out / name).open('wb') as file,
-                gzip.GzipFile(
-                    filename='', mode='wb', fileobj=file, compresslevel=3, mtime=0
-                ) as dest,
+                gzip.GzipFile(filename='', mode='wb', fileobj=file, compresslevel=3, mtime=0) as dest,
             ):
                 dest.write(b'ATX2' + struct.pack('<I', tier))
                 for k, path in sorted(parts):
@@ -85,9 +80,7 @@ def pack(folder, out, tier):
             files.append([name, x * SIDE, z * SIDE, (out / name).stat().st_size, SIDE])
         if written != expected or not files:
             raise ValueError('Incomplete tier')
-        (out / f'rooms-{tier}.json').write_text(
-            json.dumps(files, separators=(',', ':')) + '\n'
-        )
+        (out / f'rooms-{tier}.json').write_text(json.dumps(files, separators=(',', ':')) + '\n')
         print(
             tier,
             written,
@@ -107,9 +100,7 @@ def main():
     args = parser.parse_args()
     if args.output.resolve().is_relative_to(REPO) or args.output.exists():
         parser.error('Choose a new folder outside the repository.')
-    shutil.copytree(
-        REPO / 'docs', args.output / 'docs', ignore=shutil.ignore_patterns('rooms-*')
-    )
+    shutil.copytree(REPO / 'docs', args.output / 'docs', ignore=shutil.ignore_patterns('rooms-*'))
     for name in ['GUIDE.md', 'start.py']:
         shutil.copy(REPO / name, args.output / name)
     worker = args.output / 'docs/sw.js'

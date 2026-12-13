@@ -44,6 +44,7 @@ const fingers = new Map(),
 const standalone = location.origin !== 'http://127.0.0.1:19747';
 const originalRoutes = routes.map((a) => a.slice()),
   defaults = originalRoutes.map((a) => a.map((_, j) => j));
+
 export const className = (key) =>
   Array.from($('classPick').options).find((e) => e.value === key)?.textContent || key;
 const planClass = () => (standalone ? $('classPick').value : atlasState.live?.progress?.class);
@@ -53,6 +54,7 @@ const cycle = {};
 const enabled = new Set([0, 2, 3, 10]),
   panel = document.querySelector('aside'),
   info = $('info');
+
 export {
   atlasState,
   $,
@@ -71,7 +73,6 @@ export {
   planClass,
   cycle,
 };
+
 // GitHub Pages projects on one account share a localStorage origin.
-export const prefix = !standalone
-  ? ''
-  : 'dargroth:' + new URL('../', import.meta.url).pathname + ':';
+export const prefix = !standalone ? '' : 'dargroth:' + new URL('../', import.meta.url).pathname + ':';

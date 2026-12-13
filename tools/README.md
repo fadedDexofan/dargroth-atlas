@@ -75,3 +75,16 @@ python3 "$HOME/Desktop/Atlas-Precise/start.py" --port 8130
 Фильтры активности и типов объектов в `build_explorer.py` сохраняются. Временные объекты забега, анимация, текстуры и материалы игры в сборку не входят. В режиме свободной камеры флажок **Вид и управление → Только модели из игры** убирает вспомогательные поверхности, мебель по коллайдерам и заливку срезов. Для просмотра без среза включи ручную высоту и подними её выше комнаты. В режиме «Весь ярус» отображается обзорная схема.
 
 После изменения контуров или ступеней выполни `uv run --python 3.12 tools/build_foundations.py`. Слой `backing-N.json` закрывает щели у стен и ограниченные полости. Он не участвует в расчёте доступных маршрутов.
+
+## Floor plan and item names
+
+Run the following commands from the repository root with your own Spark 0.4 exports.
+
+```sh
+uv run --python 3.12 tools/build_contours.py /path/to/exports
+python3 tools/build_item_names.py /path/to/Data/sharedassets0.assets
+```
+
+The floor plan and flight mini-map share two rock sections at 1.1 and 2.25 metres. Their outlines are simplified for drawing. Wall cavities use the same bounds as the 3D backing. None of these overlays affects picking or pathfinding.
+
+The second command indexes the short names of catalog items by their in-game keys. It checks the English keys against the current catalog. A missing translation stays absent. Do not commit scene archives or the game asset file.

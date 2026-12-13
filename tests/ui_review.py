@@ -108,9 +108,7 @@ def review(page, url, lang, w, h):
 
 if __name__ == '__main__':
     with (
-        ThreadingHTTPServer(
-            ('127.0.0.1', 0), functools.partial(Handler, directory='docs')
-        ) as server,
+        ThreadingHTTPServer(('127.0.0.1', 0), functools.partial(Handler, directory='docs')) as server,
         sync_playwright() as p,
     ):
         threading.Thread(target=server.serve_forever, daemon=True).start()
@@ -124,9 +122,7 @@ if __name__ == '__main__':
         for lang in ['ru', 'en']:
             page = browser.new_page(has_touch=True, is_mobile=ENGINE != 'firefox')
             page.set_default_timeout(10000)
-            page.on(
-                'pageerror', lambda e: print(json.dumps({'error': str(e)}), flush=True)
-            )
+            page.on('pageerror', lambda e: print(json.dumps({'error': str(e)}), flush=True))
             for w, h in SIZES:
                 review(page, f'http://127.0.0.1:{server.server_port}/', lang, w, h)
             page.close()

@@ -17,24 +17,25 @@ const beforeStep = {
   '3_15': [1, 2],
 };
 const heroMilestones = {
-  Page: translate('Страница паладина'),
-  BellNote: translate('Записка Звонаря'),
-  Paladin: translate('Паладин'),
-  AvallorPedestalActivated: translate('Активирован пьедестал Аваллора'),
-  SoolObeliskActivated: translate('Активирован обелиск Соола'),
-  AstralColliderActivated: translate('Запущен Астральный Коллайдер'),
-  DeepTowerVisited: translate('Посещение Глубинной Башни'),
-  SavedComrade: translate('Спасён воин'),
-  StellarAnvilRepaired: translate('Восстановлена Звёздная наковальня'),
-  AvallorTombRepaired: translate('Восстановлена гробница Аваллора'),
-  WarriorAltarOath: translate('Принесена клятва'),
-  YargeeBurried: translate('Йарги погребён'),
-  GreatBellActivated: translate('Прозвучал Великий Колокол'),
-  ForgeHeartActivated: translate('Запущено Сердце Кузни'),
-  TeralixorLegacyReceived: translate('Получено наследие Тераликсора'),
-  HolyBeaconActivated: translate('Зажжён Светоч'),
-  ThreeHeadedBooksSealed: translate('Книги запечатаны'),
+  Page: translate('Paladin’s page'),
+  BellNote: translate('Bell ringer’s note'),
+  Paladin: translate('Paladin'),
+  AvallorPedestalActivated: translate('Avallor pedestal activated'),
+  SoolObeliskActivated: translate('Sool obelisk activated'),
+  AstralColliderActivated: translate('Astral Collider activated'),
+  DeepTowerVisited: translate('Deep Tower visited'),
+  SavedComrade: translate('Warrior rescued'),
+  StellarAnvilRepaired: translate('Stellar anvil restored'),
+  AvallorTombRepaired: translate('Avallor’s tomb restored'),
+  WarriorAltarOath: translate('Oath taken'),
+  YargeeBurried: translate('Yargee buried'),
+  GreatBellActivated: translate('Great Bell rung'),
+  ForgeHeartActivated: translate('Forge Heart started'),
+  TeralixorLegacyReceived: translate('Teralixor’s legacy received'),
+  HolyBeaconActivated: translate('Beacon lit'),
+  ThreeHeadedBooksSealed: translate('Books sealed'),
 };
+
 function requirements() {
   const current = key(atlasState.step),
     needs = beforeStep[current] || [];
@@ -42,7 +43,7 @@ function requirements() {
   if (left.length && !finished(current)) {
     const row = document.createElement('div');
     row.className = 'needs';
-    row.textContent = translate('Сначала') + ' ';
+    row.textContent = translate('First') + ' ';
     for (const n of left) {
       const a = document.createElement('button'),
         j = atlasState.plan ? atlasState.plan[atlasState.tier].indexOf(n) : n;
@@ -50,25 +51,28 @@ function requirements() {
       a.onclick = () => go(j);
       row.append(a);
     }
+
     $('detail').append(row);
   }
+
   if (atlasState.tier === 3 && atlasState.live?.progress) {
     const book = atlasState.live.progress.books.find((b) => booksByRoute[current] === b.id);
     if (book) {
       const row = document.createElement('div');
       row.className = 'needs';
       row.textContent =
-        (book.read == null ? '—' : book.read ? translate('Прочитана') : translate('Не прочитана')) +
+        (book.read == null ? '—' : book.read ? translate('Already read') : translate('Unread')) +
         ' · ' +
         (book.held == null
           ? '—'
           : book.held
-            ? translate('В инвентаре')
-            : translate('Нет в инвентаре'));
+            ? translate('In inventory')
+            : translate('Not in inventory'));
       $('detail').append(row);
     }
   }
 }
+
 const booksByRoute = {
   '3_9': 'artifact_grimoire_song',
   '3_10': 'artifact_grimoire_voices',
@@ -76,6 +80,7 @@ const booksByRoute = {
   '3_12': 'artifact_grimoire_dream',
   '3_13': 'artifact_grimoire_roots',
 };
+
 function routeUI() {
   if (atlasState.tier !== atlasState.oldTier) {
     rr.classList.remove('mobile');
@@ -85,19 +90,18 @@ function routeUI() {
       routes[atlasState.tier].findIndex((v, j) => !finished(key(j))),
     );
   }
+
   let steps = routes[atlasState.tier],
     q = steps[atlasState.step];
   const complete = steps.filter((_, j) => finished(key(j))).length;
   $('bar').style.width = (100 * complete) / steps.length + '%';
   $('guide').setAttribute(
     'aria-expanded',
-    String(
-      innerWidth < 850 ? rr.classList.contains('mobile') : !rr.classList.contains('collapsed'),
-    ),
+    String(innerWidth < 850 ? rr.classList.contains('mobile') : !rr.classList.contains('collapsed')),
   );
   $('brief').textContent =
     (complete === steps.length
-      ? translate('Ярус пройден') + ' · '
+      ? translate('Tier complete') + ' · '
       : finished(key(atlasState.step))
         ? '✓ '
         : '') +
@@ -105,11 +109,11 @@ function routeUI() {
     ' · ' +
     q[2];
   $('progress').textContent =
-    translate('ЯРУС ') +
+    translate('TIER ') +
     (atlasState.tier + 1) +
     '   /   ' +
     steps.filter((v, j) => finished(key(j))).length +
-    translate(' ИЗ ') +
+    translate(' OF ') +
     steps.length;
   $('detail').innerHTML =
     '<small>' +
@@ -126,26 +130,27 @@ function routeUI() {
     let box = document.createElement('details');
     box.className = 'needs';
     let summary = document.createElement('summary');
-    summary.textContent = translate('Условия и последствия');
+    summary.textContent = translate('Conditions and consequences');
     box.append(summary, document.createTextNode(tip));
     $('detail').append(box);
   }
+
   const currentId = key(atlasState.step);
   if (tip || textChecks[currentId]) {
     const check = document.createElement('button');
     check.id = 'stageChecks';
-    check.textContent = translate('Открыть этап');
-    check.onclick = () =>
-      window.dispatchEvent(new CustomEvent('story-open', { detail: currentId }));
+    check.textContent = translate('Stage details');
+    check.onclick = () => window.dispatchEvent(new CustomEvent('story-open', { detail: currentId }));
     $('detail').append(check);
   }
+
   $('complete').classList.toggle('done', finished(key(atlasState.step)));
   $('complete').disabled = !!atlasState.automatic[key(atlasState.step)];
   $('complete').textContent = atlasState.automatic[key(atlasState.step)]
-    ? translate('✓ Игра')
+    ? translate('✓ Game')
     : finished(key(atlasState.step))
-      ? translate('✓ Пройдено')
-      : translate('Отметить');
+      ? translate('✓ Done')
+      : translate('Mark');
   $('prev').disabled = !atlasState.step;
   $('next').disabled = atlasState.step === steps.length - 1;
   const focused = document.activeElement;
@@ -164,12 +169,13 @@ function routeUI() {
       e.stopPropagation();
       toggleStep(j);
     };
+
     const row = document.createElement('div');
     const hitArea = document.createElement('label');
     hitArea.append(cb);
     row.append(hitArea, b);
     if (j === atlasState.step) b.setAttribute('aria-current', 'step');
-    if (cb.disabled) b.insertAdjacentHTML('beforeend', translate('<b class=via>игра</b>'));
+    if (cb.disabled) b.insertAdjacentHTML('beforeend', translate('<b class=via>game</b>'));
     row.className = j === atlasState.step ? 'step sel' : 'step';
     b.onclick = () => go(j);
     $('steps').append(row);
@@ -182,6 +188,7 @@ function routeUI() {
     s.scrollTop = b.offsetTop - 60;
   draw();
 }
+
 function go(j, zoomIn = true) {
   $('follow').checked = false;
   atlasState.step = j;
@@ -193,6 +200,7 @@ function go(j, zoomIn = true) {
   if (innerWidth < 850) {
     rr.classList.remove('mobile');
   }
+
   if (zoomIn) {
     $('heightFilter').selectedIndex = 0;
     build();
@@ -201,6 +209,7 @@ function go(j, zoomIn = true) {
     focus(...routes[atlasState.tier][atlasState.step].slice(0, 2));
   }
 }
+
 $('complete').onclick = () => toggleStep(atlasState.step);
 $('prev').onclick = () => go(atlasState.step - 1);
 $('next').onclick = () => go(atlasState.step + 1);
@@ -218,8 +227,10 @@ $('guide').onclick = () => {
     resize();
   }
 };
+
 $('brief').onclick = $('guide').onclick;
 $('number').onchange = draw;
+
 function numbers() {
   atlasState.spots = [];
   if (!$('number').checked || $('heightFilter').selectedIndex) return;
@@ -250,6 +261,7 @@ function numbers() {
       X = u + Math.cos(r * 2.4) * (27 + Math.floor(r / 9) * 15);
       Y = v + Math.sin(r * 2.4) * (27 + Math.floor(r / 9) * 15);
     }
+
     if (r === 64) continue;
     if (r) {
       g.beginPath();
@@ -262,6 +274,7 @@ function numbers() {
       g.strokeStyle = '#efc27d';
       g.stroke();
     }
+
     atlasState.spots.push([X, Y, j]);
     g.beginPath();
     if (j === atlasState.step) {
@@ -271,6 +284,7 @@ function numbers() {
       g.stroke();
       g.beginPath();
     }
+
     g.arc(X, Y, j === atlasState.step ? 14 : 11.5, 0, 7);
     g.fillStyle = j === atlasState.step ? '#ffc66d' : finished(key(j)) ? '#57d3ab' : '#19333d';
     g.fill();
@@ -280,8 +294,10 @@ function numbers() {
     g.fillStyle = j === atlasState.step || finished(key(j)) ? '#11222a' : '#fff0d1';
     g.fillText(j + 1, X, Y + 0.5);
   }
+
   g.restore();
 }
+
 function routeHit() {
   let s = atlasState.spots.find(([X, Y]) => dist(atlasState.pressPoint, [X, Y]) < 14);
   if (!s) return false;
@@ -293,48 +309,53 @@ function routeHit() {
     rr.classList.remove('collapsed');
     resize();
   }
+
   routeUI();
+
   return true;
 }
+
 export function storyHint(id) {
   const q = atlasState.live?.quest;
   const checks = {
-    '0_12': translate('Удар по колоколу выманивает тварей со II яруса.'),
+    '0_12': translate('Ringing the bell draws creatures from Tier II.'),
     '1_3': translate(
-      'Чтобы спросить Айгреда о брате, найди страницу дневника адепта Четырёх Башен. Одного черепа недостаточно.',
+      'Find a page of the Four Towers adept’s diary to ask Aygred about his brother. The skull alone will not unlock this question.',
     ),
     '1_6': translate(
-      'Собери шесть частей «Завета Аваллора» до разговора с духом. Если действует благословение пьедестала, у духа будут другие ответы.',
+      'Collect all six parts of Avallor’s Testament before speaking to the spirit. An active pedestal blessing changes the dialogue.',
     ),
     '2_6': translate(
-      'Найди «Записи Главного Архитектора» и прочти все три тома «Великого Инженера». Это откроет дополнительные реплики, но само по себе не гарантирует награду.',
+      'Find the Chief Architect’s Notes and read all three volumes of The Great Engineer. This opens dialogue options but does not guarantee the reward.',
     ),
-    '1_7': translate('Погребение Йарги и разговор с Айгредом — отдельные события.'),
-    '2_7': translate('Если хочешь получить наследие Тераликсора, поговори с ним до перехода.'),
+    '1_7': translate('Burying Yargee and speaking with Aygred are separate events.'),
+    '2_7': translate('Speak to Teralixor before leaving if you want his legacy.'),
     '3_8': translate(
-      'До первой беседы прочти «Запретный архив» или «Последнюю копию». Книга «Три голоса» открывает ещё одну тему. Возврат Граллиона снимает проклятие Айгреда и сохраняет награду за пять книг.',
+      'Read The Forbidden Archive or The Last Copy before the first conversation. Three Voices opens another topic. Returning Grallion lifts Aygred’s curse and leaves the five-book reward available.',
     ),
     '3_14': translate(
-      'Если Айгред проклял тебя, сначала верни Граллион. За пять книг можно выбрать только одну награду — усилить волю, убрать подходящую черту или снять проклятие.',
+      'If Aygred cursed you, return Grallion first. For the five books, choose just one reward — increase your willpower, remove an eligible trait or lift a curse.',
     ),
-    '3_15': translate('Здесь заканчивается маршрут версии 0.4.'),
+    '3_15': translate('The 0.4 route ends here.'),
   };
   let text = checks[id] || '';
   if (typeof q?.diary11 === 'boolean' && id === '1_3')
-    text += q.diary11 ? translate(' ✓ Дневник найден.') : translate(' Дневник пока не найден.');
-  if (q && id === '3_8' && q.grallionReturned) text += translate(' ✓ Граллион возвращён.');
+    text += q.diary11 ? translate(' ✓ Diary found.') : translate(' Diary not found yet.');
+  if (q && id === '3_8' && q.grallionReturned) text += translate(' ✓ Grallion returned.');
   if (q && id === '3_14' && q.returned != null)
     text +=
       ' · ' +
       q.returned +
       '/5' +
       (q.rewardUsed
-        ? translate(' · Награда получена')
+        ? translate(' · Reward claimed')
         : q.sealed === true && q.rewardUsed === false
-          ? translate(' · Можно выбрать награду')
+          ? translate(' · Reward available')
           : q.sealed === false && q.active && q.returned === 5
-            ? translate(' · Можно запечатать')
+            ? translate(' · Ready to seal')
             : '');
+
   return text;
 }
+
 export { go, numbers, routeHit, routeUI, beforeStep, heroMilestones };

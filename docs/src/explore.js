@@ -1,6 +1,7 @@
 import { $, atlasState, key } from './ui.js';
-import { translate as tr, english } from './language.js';
-import { groups, routes, pointInfo } from './catalog.js';
+import { translate as tr, compass } from './language.js';
+import { outlinesPath, planDetails, paintContours } from './contours.js';
+import { contours, surveys, groups, routes, pointInfo } from './catalog.js';
 import { visible, jumpTo } from './markers.js';
 import { go } from './route.js';
 import { finished } from './storage.js';
@@ -8,13 +9,11 @@ import { fitTier, flyDelta, miniTarget, miniSpan } from './spectator.js';
 import { navigation } from './walk.js';
 
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
-const metres = (n) => n.toFixed(1) + tr(' м');
+const metres = (n) => n.toFixed(1) + tr(' m');
 const distance = (p, q) => Math.hypot(p.x - q.x, p.y - q.y, p.z - q.z);
 const position = ([x, y, z]) => ({ x, y, z });
-const compass = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
-const compassRu = ['С', 'СВ', 'В', 'ЮВ', 'Ю', 'ЮЗ', 'З', 'СЗ'];
 
-function minimap(model) {
+function minimap(model, tier) {
   const map = document.createElement('canvas');
   map.width = map.height = 1920;
   const c = map.getContext('2d');
@@ -26,11 +25,21 @@ function minimap(model) {
       if (!i) c.moveTo(model.xyz[k], model.xyz[k + 1]);
       else c.lineTo(model.xyz[k], model.xyz[k + 1]);
     }
+
     c.closePath();
   }
+
   c.fillStyle = '#556967';
   c.fill();
+  paintContours(c, planDetails(tier + 1, contours[tier]), 4, true);
+  const walls = outlinesPath(surveys[tier].walls);
+  c.fillStyle = '#142325';
+  c.fill(walls, 'evenodd');
+  c.strokeStyle = '#acaaa0';
+  c.lineWidth = 0.14;
+  c.stroke(walls);
   const g = $('exMini').firstElementChild.getContext('2d');
+
   return (p, yaw, points) => {
     g.setTransform(1, 0, 0, 1, 0, 0);
     g.fillStyle = '#0d1b20';
@@ -55,10 +64,11 @@ function minimap(model) {
       g.arc((a.x - p.x) * (276 / miniSpan), (a.z - p.z) * (276 / miniSpan), 8, 0, Math.PI * 2);
       g.fill();
     }
+
     g.fillStyle = '#ffe2aa';
     g.textAlign = 'center';
     g.font = 'bold 25px system-ui';
-    g.fillText(tr('С'), 0, -105);
+    g.fillText(tr('N'), 0, -105);
     g.rotate(yaw);
     g.fillStyle = '#92f6da30';
     g.beginPath();
@@ -117,7 +127,7 @@ export async function explore(tier, model, start, heights, back) {
     targets = [],
     ready = false;
   const nav = navigation(model),
-    mini = minimap(model);
+    mini = minimap(model, tier);
   const objectives = routes[tier].map(([x, z, title, , hint], step) => ({
     x,
     z,
@@ -138,21 +148,25 @@ export async function explore(tier, model, start, heights, back) {
     const [, color, text] = groups[group];
     points.push({ x, z, y, title, group, id, color, text, row });
   }
+
   function hero() {
     const live = atlasState.live;
+
     return live?.tier === tier + 1 && live.point
       ? {
           x: live.point[0],
           y: live.y,
           z: live.point[1],
-          title: tr('Герой'),
+          title: tr('Hero'),
           text: '●',
           color: '#86ffcf',
           hero: true,
         }
       : null;
   }
+
   const origin = start ? { x: start.u, y: start.h, z: start.v } : goal;
+
   function showStatus(phase) {
     if (ctrl.signal.aborted) return;
     note.hidden = phase === 'ready';
@@ -161,13 +175,14 @@ export async function explore(tier, model, start, heights, back) {
       phase === 'ready'
         ? ''
         : phase === 'loading'
-          ? tr('Загрузка комнат…')
+          ? tr('Loading rooms…')
           : phase === 'missing'
-            ? tr('Часть комнат недоступна. Проверь соединение и открой сцену снова.')
+            ? tr('Some rooms are unavailable. Check your connection and reopen the scene.')
             : phase === 'unsupported'
-              ? tr('Для свободной камеры нужен WebGL 2 и поддержка gzip. Рельеф остаётся доступен.')
-              : tr('Не удалось загрузить сцену. Проверь соединение и попробуй снова.');
+              ? tr('Free camera requires WebGL 2 and gzip. Relief is still available.')
+              : tr('Could not load the scene. Check your connection and try again.');
   }
+
   function schedule(moving = false) {
     if (!d.open || ctrl.signal.aborted) return;
     if (moving) {
@@ -178,8 +193,10 @@ export async function explore(tier, model, start, heights, back) {
         schedule();
       }, 170);
     }
+
     if (!pending) pending = requestAnimationFrame(frame);
   }
+
   function options(open) {
     tools.hidden = !open;
     $('exOptions').setAttribute('aria-expanded', String(open));
@@ -189,14 +206,18 @@ export async function explore(tier, model, start, heights, back) {
       reset();
     } else canvas.focus();
   }
+
   function unlock() {
     if (document.pointerLockElement === canvas) document.exitPointerLock();
   }
+
   async function lock() {
     if (document.pointerLockElement === canvas) {
       unlock();
+
       return;
     }
+
     if (!canvas.requestPointerLock || mode === 'Orbit') return;
     canvas.focus();
     try {
@@ -205,23 +226,27 @@ export async function explore(tier, model, start, heights, back) {
       lockError();
     }
   }
+
   function lockError() {
-    $('exTip').textContent = tr('Захват недоступен · Тяни мышью для поворота');
+    $('exTip').textContent = tr('Mouse capture unavailable · Drag to look');
   }
+
   on(document, 'pointerlockerror', lockError);
   on(document, 'pointerlockchange', () => {
     const locked = document.pointerLockElement === canvas;
     d.classList.toggle('locked', locked);
-    $('exTip').textContent = locked ? tr('Esc — отпустить мышь') : tip();
+    $('exTip').textContent = locked ? tr('Esc to release the mouse') : tip();
     reset();
   });
+
   function tip() {
     return mode === 'Orbit'
-      ? tr('Нажми на пол для переноса · Колесо меняет масштаб')
+      ? tr('Click the floor to move · Scroll to zoom')
       : mode === 'Fly'
-        ? tr('WASD · E/Q высота · Shift ускорение · L мышь')
-        : tr('Обзор перетаскиванием · WASD для движения');
+        ? tr('WASD · E/Q height · Shift boost · L mouse')
+        : tr('Drag to look around · WASD to move');
   }
+
   function setMode(next) {
     returnMode = null;
     if (mode !== next) {
@@ -244,6 +269,7 @@ export async function explore(tier, model, start, heights, back) {
         foot = [eye[0], eye[1] - 1.53, eye[2]];
       }
     }
+
     mode = next;
     for (const name of ['Walk', 'Fly', 'Orbit'])
       $('ex' + name).setAttribute('aria-pressed', String(name === mode));
@@ -254,6 +280,7 @@ export async function explore(tier, model, start, heights, back) {
     options(false);
     schedule();
   }
+
   function visit(p) {
     returnMode = null;
     fitting = false;
@@ -267,11 +294,13 @@ export async function explore(tier, model, start, heights, back) {
       foot = foot.map((v, i) => v + offset[i]);
       foot[1] -= 0.83;
     }
+
     autoFace = mode === 'Walk';
     if ($('exSlice').checked && +$('exHeight').value < p.y + 1.7) $('exHeight').value = p.y + 2.5;
     options(false);
     schedule();
   }
+
   function fit() {
     const prior = returnMode || mode;
     setMode('Orbit');
@@ -283,11 +312,13 @@ export async function explore(tier, model, start, heights, back) {
     $('exHeight').disabled = true;
     refit();
   }
+
   function refit() {
     if (fitting && canvas.clientHeight)
       ({ foot, zoom, pitch } = fitTier(model, canvas.clientWidth / canvas.clientHeight));
     schedule();
   }
+
   function dolly(delta, event) {
     fitting = false;
     focusPoint = null;
@@ -303,6 +334,7 @@ export async function explore(tier, model, start, heights, back) {
           for (const i of [0, 2]) foot[i] += (at[i] - foot[i]) * (1 - next / zoom);
         }
       }
+
       zoom = next;
     } else if (mode === 'Fly') {
       const v = flyDelta(
@@ -316,17 +348,19 @@ export async function explore(tier, model, start, heights, back) {
       foot = foot.map((n, i) => n + v[i]);
     }
   }
+
   function toMap(p) {
     d.close();
     $('relief').close();
     if (p.step != null && atlasState.tier === tier) go(p.step);
     else jumpTo(tier, p.x, p.z, p.group, p.id);
   }
+
   function select(p) {
     unlock();
     selected = p;
     options(false);
-    card.querySelector('b').textContent = p.title || tr('Точка на карте');
+    card.querySelector('b').textContent = p.title || tr('Map point');
     const { hint, flag } = p.row ? pointInfo(tier, p.row, atlasState.veil) : p;
     const body = card.querySelector('p');
     body.textContent = hint || '';
@@ -335,6 +369,7 @@ export async function explore(tier, model, start, heights, back) {
     card.hidden = false;
     schedule();
   }
+
   function move(dt) {
     const k = (code) => Number(keys.has(code));
     const side = k('KeyD') - k('KeyA') + stickX,
@@ -365,8 +400,10 @@ export async function explore(tier, model, start, heights, back) {
         speed * dt * (k('ShiftLeft') || k('ShiftRight') ? 3 : 1),
       );
       foot = foot.map((v, i) => v + velocity[i]);
+
       return true;
     }
+
     const amount =
       (speed * dt * (k('ShiftLeft') || k('ShiftRight') ? 2 : 1)) /
       Math.max(1, Math.hypot(side, forward));
@@ -378,8 +415,10 @@ export async function explore(tier, model, start, heights, back) {
       foot[2] += dz;
       zoom *= Math.exp(-rise * dt * 1.5);
     }
+
     return true;
   }
+
   function frame(now) {
     pending = 0;
     if (!world || !d.open) return;
@@ -395,11 +434,13 @@ export async function explore(tier, model, start, heights, back) {
       foot[2] = clamp(foot[2], -margin, 373 + margin);
       foot[1] = clamp(foot[1], -35, 1800);
     }
+
     const [x, y, z] = foot;
     if (autoFace && ready && d.dataset.state === 'ready' && mode === 'Walk') {
       yaw = world.face([x, y + 1.53, z], yaw);
       autoFace = false;
     }
+
     eye = orbit
       ? [
           x - Math.sin(yaw) * zoom * Math.cos(pitch),
@@ -419,7 +460,7 @@ export async function explore(tier, model, start, heights, back) {
             ? Math.max(2.8, Math.min(eye[1] - 0.4, (focusPoint?.y ?? 0) + 2.8))
             : 70;
     d.classList.toggle('fitted', fitting);
-    if (fitting) $('exTip').textContent = tr('Нажми на комнату, чтобы перенестись');
+    if (fitting) $('exTip').textContent = tr('Select a room to go there');
     else if (!d.classList.contains('locked')) $('exTip').textContent = tip();
     $('exLamp').disabled = wide;
     $('exOriginal').disabled = wide;
@@ -441,10 +482,10 @@ export async function explore(tier, model, start, heights, back) {
     $('exName').textContent = wide
       ? tierName
       : world.simplified(x, z)
-        ? tr('Упрощённая геометрия')
+        ? tr('Simplified geometry')
         : tierName;
     $('exCoords').value = [
-      (english ? compass : compassRu)[((Math.round((yaw * 4) / Math.PI) % 8) + 8) % 8],
+      compass[((Math.round((yaw * 4) / Math.PI) % 8) + 8) % 8],
       'X ' + x.toFixed(1),
       'Z ' + z.toFixed(1),
       'Y ' + (mode === 'Fly' ? eye[1] : y).toFixed(1),
@@ -459,6 +500,7 @@ export async function explore(tier, model, start, heights, back) {
       labels.width = w * ratio;
       labels.height = h * ratio;
     }
+
     g.setTransform(ratio, 0, 0, ratio, 0, 0);
     g.clearRect(0, 0, w, h);
     targets = [];
@@ -469,8 +511,7 @@ export async function explore(tier, model, start, heights, back) {
     const use = items
       .filter(
         (a) =>
-          a.y <= cut &&
-          (wide ? a.step != null || a.hero : distance(a, p) < (orbit ? zoom * 1.65 : 18)),
+          a.y <= cut && (wide ? a.step != null || a.hero : distance(a, p) < (orbit ? zoom * 1.65 : 18)),
       )
       .sort((a, b) => Number(b === goal) - Number(a === goal) || distance(a, p) - distance(b, p));
     for (const a of use) {
@@ -492,6 +533,7 @@ export async function explore(tier, model, start, heights, back) {
       if (targets.length >= 22) break;
     }
   }
+
   // Visiting from the full map returns to the mode used before framing it.
   // The selected destination never writes to Live or changes route progress.
   function teleport(p, fromMini = false) {
@@ -520,34 +562,42 @@ export async function explore(tier, model, start, heights, back) {
       foot = [p.x + offset[0], foot[1], p.z + offset[2]];
       focusPoint = target;
     }
+
     options(false);
     schedule();
   }
+
   function tap(x, y) {
     if (!world) return;
     const marker = targets.find((t) => Math.hypot(x - t.u, y - t.v) < 18)?.a;
     if (marker) {
       if (mode === 'Orbit' && zoom > 43) teleport(marker);
       select(marker);
+
       return;
     }
+
     const p = world.pick((2 * x) / canvas.clientWidth - 1, 1 - (2 * y) / canvas.clientHeight);
     if (p) teleport(position(p));
   }
+
   function reset() {
     keys.clear();
     touches.clear();
     stickX = stickZ = lift = 0;
     pad.firstElementChild.style.transform = '';
   }
+
   on(window, 'blur', reset);
   on(document, 'visibilitychange', reset);
   on(d, 'keydown', (e) => {
     if (e.target.matches('input') || e.altKey || e.metaKey || e.ctrlKey) return;
     if (e.code === 'KeyL' && !e.repeat) {
       lock();
+
       return;
     }
+
     if (e.code === 'Space' && e.target !== canvas) return;
     if (/^(Space|Key[WASDEQ]|Arrow(Up|Down|Left|Right)|Shift(Left|Right))$/.test(e.code)) {
       e.preventDefault();
@@ -580,8 +630,10 @@ export async function explore(tier, model, start, heights, back) {
   on(canvas, 'pointerdown', (e) => {
     if (document.pointerLockElement === canvas) {
       if (e.button === 0) tap(canvas.clientWidth / 2, canvas.clientHeight / 2);
+
       return;
     }
+
     canvas.setPointerCapture(e.pointerId);
     canvas.focus();
     touches.set(e.pointerId, {
@@ -615,6 +667,7 @@ export async function explore(tier, model, start, heights, back) {
       const delta = Math.hypot(b.x - a.x, b.y - a.y) - Math.hypot(b.x - e.clientX, b.y - e.clientY);
       dolly(clamp(delta * 0.006, -0.45, 0.45));
     }
+
     if (mode === 'Orbit' && (b || e.buttons === 2 || e.shiftKey)) {
       const s = ((zoom * 1.35) / canvas.clientHeight) * (b ? 0.5 : 1);
       foot[0] -= (dx * Math.cos(yaw) - dy * Math.sin(yaw)) * s;
@@ -623,6 +676,7 @@ export async function explore(tier, model, start, heights, back) {
       yaw += dx * 0.005;
       pitch -= dy * 0.005;
     }
+
     a.x = e.clientX;
     a.y = e.clientY;
     schedule(true);
@@ -636,6 +690,7 @@ export async function explore(tier, model, start, heights, back) {
     const box = canvas.getBoundingClientRect();
     tap(e.clientX - box.left, e.clientY - box.top);
   });
+
   function stick(e) {
     const box = pad.getBoundingClientRect();
     const x = e.clientX - box.left - box.width / 2,
@@ -643,10 +698,10 @@ export async function explore(tier, model, start, heights, back) {
     const scale = Math.max(box.width * 0.31, Math.hypot(x, y));
     stickX = x / scale;
     stickZ = y / scale;
-    pad.firstElementChild.style.transform =
-      'translate(' + stickX * 30 + 'px,' + stickZ * 30 + 'px)';
+    pad.firstElementChild.style.transform = 'translate(' + stickX * 30 + 'px,' + stickZ * 30 + 'px)';
     schedule(true);
   }
+
   on(pad, 'pointerdown', (e) => {
     pad.setPointerCapture(e.pointerId);
     stick(e);
@@ -671,6 +726,7 @@ export async function explore(tier, model, start, heights, back) {
       lift = 0;
     });
   }
+
   click('exFit', fit);
   click('exLock', lock);
   click('exSpeed', () => {
@@ -701,8 +757,10 @@ export async function explore(tier, model, start, heights, back) {
   click('exMini', (e) => {
     if (!e.detail) {
       fit();
+
       return;
     }
+
     const { left, top, width, height } = $('exMini').firstElementChild.getBoundingClientRect();
     const target = miniTarget(foot, (e.clientX - left) / width, (e.clientY - top) / height);
     if (target) teleport(target, true);
@@ -716,21 +774,23 @@ export async function explore(tier, model, start, heights, back) {
   click('exHome', () => visit(origin));
   click('exHero', () => visit(hero() || goal));
   for (const m of ['Walk', 'Fly', 'Orbit']) click('ex' + m, () => setMode(m));
+
   function exit() {
     d.close();
     const p = focusPoint || position(foot);
     if ($('relief').open)
-      back(
-        focusPoint === origin && start ? start : { u: p.x, h: nav.snap(p.x, p.z, p.y)[1], v: p.z },
-      );
+      back(focusPoint === origin && start ? start : { u: p.x, h: nav.snap(p.x, p.z, p.y)[1], v: p.z });
   }
+
   click('exExit', exit);
   on(d, 'cancel', (e) => {
     e.preventDefault();
     if (document.pointerLockElement === canvas) {
       unlock();
+
       return;
     }
+
     if (!tools.hidden || !card.hidden) options(false);
     else exit();
   });

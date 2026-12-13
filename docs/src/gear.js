@@ -1,9 +1,11 @@
 import { equipment, guideData } from './catalog.js';
 
 const items = new Map([...equipment.armor, ...equipment.items].map((t) => [t.id, t]));
+
 export function validGear(ids) {
   return Array.isArray(ids) && new Set(ids).size === ids.length && ids.every((id) => items.has(id));
 }
+
 export function shoppingList(wanted, armor, wishes, collected, live) {
   const books = guideData.books
     .filter((b) => wishes.includes(b.success) || wishes.includes(b.failure))
@@ -26,5 +28,6 @@ export function shoppingList(wanted, armor, wishes, collected, live) {
       source: id === armor ? 'armor' : books.includes(id) ? 'book' : 'list',
     });
   }
+
   return result;
 }

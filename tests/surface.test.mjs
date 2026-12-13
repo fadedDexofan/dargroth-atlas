@@ -20,6 +20,7 @@ for (let n = 1; n <= 4; n++) {
       assert.equal(xy.length, 2 * heights.length);
       assert.ok(Math.abs(average - heights.reduce((a, b) => a + b, 0) / heights.length) <= 1);
     }
+
     for (const [rings, indices] of [
       [survey.tiles, survey.deck],
       [survey.walls, survey.caps],
@@ -28,9 +29,11 @@ for (let n = 1; n <= 4; n++) {
       assert.ok(count > 0 && indices.length > 0 && indices.length % 3 === 0);
       assert.ok(indices.every((k) => Number.isInteger(k) && k >= 0 && k < count));
     }
+
     for (const row of places.poi[n - 1].filter((r) => r[7] === 'Note')) {
       assert.ok(archive.has(survey.notes[row[9]]));
     }
+
     const { props, items } = interiors[n - 1];
     const existing = new Set(places.poi[n - 1].map((row) => row[9]));
     assert.ok(items.length > 0 && props.length > 0);
@@ -41,6 +44,7 @@ for (let n = 1; n <= 4; n++) {
       assert.ok(!existing.has(row[9]));
       existing.add(row[9]);
     }
+
     assert.ok(props.every((row) => row.length === 9 && row.slice(4, 7).every((x) => x > 0)));
     const { xyz, faces, propStart } = terrain(geo.data, geo.terrainMask, survey, props);
     assert.ok(faces.length > propStart);

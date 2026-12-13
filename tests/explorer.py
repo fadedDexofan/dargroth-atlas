@@ -11,9 +11,7 @@ def open_scene(page):
     page.locator('#steps button').first.wait_for(state='attached')
     page.click('#reliefBtn')
     expect(page.locator('#exFly')).to_have_attribute('aria-pressed', 'true')
-    expect(page.locator('#explorer')).to_have_attribute(
-        'data-state', 'ready', timeout=35000
-    )
+    expect(page.locator('#explorer')).to_have_attribute('data-state', 'ready', timeout=35000)
     expect(page.locator('#exCoords')).to_contain_text('Y ')
 
 
@@ -56,9 +54,7 @@ def main():
                 )
                 heading = page.inner_text('#exCoords')
                 # Headless Chromium sends zero deltas under pointer lock.
-                page.dispatch_event(
-                    '#exScene', 'mousemove', {'movementX': 600, 'movementY': 0}
-                )
+                page.dispatch_event('#exScene', 'mousemove', {'movementX': 600, 'movementY': 0})
                 expect(page.locator('#exCoords')).not_to_have_text(heading)
                 page.keyboard.press('l')
                 page.wait_for_function('!document.pointerLockElement')
@@ -162,9 +158,7 @@ def main():
         open_scene(page)
         origin = page.inner_text('#exCoords')
         mini = page.locator('#exMini canvas').bounding_box()
-        page.mouse.click(
-            mini['x'] + mini['width'] * 0.76, mini['y'] + mini['height'] * 0.5
-        )
+        page.mouse.click(mini['x'] + mini['width'] * 0.76, mini['y'] + mini['height'] * 0.5)
         expect(page.locator('#exCoords')).not_to_have_text(origin)
         expect(page.locator('#explorer')).to_be_visible()
         page.click('#exPlan')
@@ -176,7 +170,7 @@ def main():
             viewport={'width': 375, 'height': 667}, has_touch=True, is_mobile=True
         )
         mobile.on('pageerror', lambda e: errors.append(str(e)))
-        mobile.goto(url)
+        mobile.goto(url + '?lang=ru')
         open_scene(mobile)
         expect(mobile.locator('#exPad')).to_be_visible()
         expect(mobile.locator('#exWalk')).to_have_text('Пешком')
@@ -208,9 +202,7 @@ def main():
         rect = mobile.locator('#exPad').bounding_box()
         cdp = mobile.context.new_cdp_session(mobile)
         touch = {'x': rect['x'] + rect['width'] / 2, 'y': rect['y'] + 10}
-        cdp.send(
-            'Input.dispatchTouchEvent', {'type': 'touchStart', 'touchPoints': [touch]}
-        )
+        cdp.send('Input.dispatchTouchEvent', {'type': 'touchStart', 'touchPoints': [touch]})
         expect(mobile.locator('#exCoords')).not_to_have_text(coord)
         # Keep moving with one thumb while turning with the other.
         heading = mobile.inner_text('#exCoords').split(' X')[0]

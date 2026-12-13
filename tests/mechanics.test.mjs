@@ -77,10 +77,11 @@ test('stable identity and data integrity', () => {
 });
 
 import { automaticSteps, checkTexts, questFacts, textChecks } from '../docs/src/story.js';
+
 test('story links resolve to catalog records in v0.4', () => {
   const archive = new Set(json('collections').archiveRows.map(([id]) => id));
   const routes = json('places').routes;
-  const translations = json('en');
+  const translations = json('ru');
   for (const [id, groups] of Object.entries(textChecks)) {
     const [tier, step] = id.split('_');
     assert.ok(routes[tier][step]);

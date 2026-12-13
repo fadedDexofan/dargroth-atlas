@@ -1,9 +1,10 @@
 // Each box is a local collider footprint in centimetres. Decorative details
 // illustrate its category, not the texture or contents of the game asset.
 const woods = new Set(['chest', 'box', 'safe', 'jewel', 'cabinet']);
+
 export function paintInteriors(g, rows, zoom, filter, contains) {
   if (zoom < 3) return;
-  for (const [kind, x, z, y, w, d, h, angle] of rows) {
+  for (const [kind, x, z, y, w, d, , angle] of rows) {
     const band = y < -160 ? 2 : y > 160 ? 3 : 1;
     if ((filter && filter !== band) || !contains(x / 100, z / 100, Math.max(w, d) * 0.01)) continue;
     g.save();
@@ -59,6 +60,7 @@ export function paintInteriors(g, rows, zoom, filter, contains) {
         for (let n = 1; n < 4; n++) g.fillRect(a + (n * w) / 4, b, 3, d);
       }
     }
+
     g.restore();
   }
 }
@@ -83,6 +85,7 @@ export function layoutPoints(
       near.rows.push(row);
       continue;
     }
+
     // Keep the body of a container visible at room scale.
     const offset = row[0] === 7 && zoom >= 12 ? Math.min(44, 18 + zoom * 0.55) : 0;
     let u = x,
@@ -102,14 +105,17 @@ export function layoutPoints(
       u = x + r * Math.cos(i * 2.4);
       v = y + r * Math.sin(i * 2.4);
     }
+
     if (blocked(u, v) || u < 12 || v < 12 || u > width - 12 || v > height - 12) continue;
     const conflict = bins.find((b) => Math.hypot(b.u - u, b.v - v) < 24);
     if (conflict) {
       conflict.rows.push(row);
       continue;
     }
+
     bins.push({ x, y, u, v, rows: [row] });
   }
+
   return bins;
 }
 
@@ -124,6 +130,7 @@ const glyphs = {
   item: 'M0 -7L5 -1L0 7L-5 -1ZM-5 -1H5',
 };
 const icons = new Map();
+
 export function paintPoints(g, bins, groups) {
   g.save();
   g.textAlign = 'center';
@@ -147,6 +154,7 @@ export function paintPoints(g, bins, groups) {
     g.arc(x, y, 2.2, 0, 7);
     g.fill();
   }
+
   for (const { u, v, rows } of bins) {
     const [j, , , , , possible, , kind, name] = rows[0];
     const [, color, symbol] = groups[j],
@@ -170,8 +178,7 @@ export function paintPoints(g, bins, groups) {
       g.arc(8, -9, 3.7, 0, 7);
       g.fill();
     } else if (j === 7 || j === 15 || (j === 11 && kind === 'Note')) {
-      const id =
-        j === 7 ? (/chest/i.test(name) ? 'chest' : 'box') : kind === 'Note' ? 'Book' : kind;
+      const id = j === 7 ? (/chest/i.test(name) ? 'chest' : 'box') : kind === 'Note' ? 'Book' : kind;
       if (!icons.has(id)) icons.set(id, new Path2D(glyphs[id] || glyphs.item));
       g.lineWidth = 1.5;
       g.stroke(icons.get(id));
@@ -179,7 +186,9 @@ export function paintPoints(g, bins, groups) {
       g.font = 'bold 13px system-ui';
       g.fillText(symbol, 0, 0.5);
     }
+
     g.restore();
   }
+
   g.restore();
 }

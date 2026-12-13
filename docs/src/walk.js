@@ -7,7 +7,7 @@ export function navigation({ xyz, faces, floorCount }) {
   const point = (i) => [xyz[i * 3], xyz[i * 3 + 2], xyz[i * 3 + 1]];
   for (let j = 0; j < faces.length && faces[j] * 3 < floorCount; j += 4) {
     const [a, b, c] = [faces[j], faces[j + 1], faces[j + 2]].map(point);
-    const [x, y, z] = a,
+    const [x, , z] = a,
       dx = b[0] - x,
       dz = b[2] - z,
       ux = c[0] - x,
@@ -31,6 +31,7 @@ export function navigation({ xyz, faces, floorCount }) {
         grid.get(key).push(t);
       }
   }
+
   function ground(x, z, y, step = Infinity) {
     let h = null,
       dist = step;
@@ -47,8 +48,10 @@ export function navigation({ xyz, faces, floorCount }) {
         dist = Math.abs(hit - y);
       }
     }
+
     return h;
   }
+
   function snap(x, z, y = 0) {
     const hit = ground(x, z, y);
     let best = hit === null ? Infinity : (hit - y) ** 2,
@@ -80,8 +83,10 @@ export function navigation({ xyz, faces, floorCount }) {
         }
       }
     }
+
     return result;
   }
+
   function advance(p, dx, dz) {
     const count = Math.max(1, Math.ceil(Math.hypot(dx, dz) / 0.07));
     dx /= count;
@@ -100,8 +105,10 @@ export function navigation({ xyz, faces, floorCount }) {
         break;
       }
     }
+
     return p;
   }
+
   function heading([x, y, z]) {
     let best = 0,
       yaw = 0;
@@ -116,13 +123,16 @@ export function navigation({ xyz, faces, floorCount }) {
           space += offset ? 1 : 2;
         }
       }
+
       if (space > best) {
         best = space;
         yaw = a;
       }
     }
+
     return yaw;
   }
+
   return { ground, snap, advance, heading };
 }
 
@@ -153,5 +163,6 @@ export function reliefTile({ xyz, faces, floorCount }, x, z, edgeOnly = false) {
       verts.push(xyz[i], wall ? (h > 0 ? 3.85 : -0.14) : h, xyz[i + 1]);
     }
   }
+
   return batches;
 }

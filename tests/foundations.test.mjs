@@ -7,6 +7,7 @@ import { navigation } from '../docs/src/walk.js';
 
 const data = (name) =>
   JSON.parse(readFileSync(new URL('../docs/data/v0.4/' + name + '.json', import.meta.url)));
+
 function covers(v, x, z) {
   for (let i = 0; i < v.length; i += 9) {
     const ax = v[i],
@@ -21,8 +22,10 @@ function covers(v, x, z) {
       w = (dx * (z - az) - dz * (x - ax)) / d;
     if (u >= -1e-6 && w >= -1e-6 && u + w <= 1 + 1e-6) return true;
   }
+
   return false;
 }
+
 test('camp sight lines at X109.4 Z243.6: west wall, ground cutouts and east nest', () => {
   const g = data('geometry-1'),
     m = terrain(g.data, g.terrainMask, data('survey-1')),
@@ -38,6 +41,7 @@ test('camp sight lines at X109.4 Z243.6: west wall, ground cutouts and east nest
     assert.equal(nav.ground(x, z, 0, 0.35), null);
     assert.ok(covers(stone, x, z), [x, z].join());
   }
+
   assert.ok(nav.ground(111.15, 244.45, 0) < -10);
   assert.ok(covers(core, 115.6, 242.5));
   for (const [x, z] of [

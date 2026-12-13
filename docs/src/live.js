@@ -1,5 +1,5 @@
 import { translate } from './language.js';
-import { origins } from './catalog.js';
+import { origins, localizeProgress } from './catalog.js';
 import { atlasState, $, g, dist, c, standalone } from './ui.js';
 import { build, fit, focus, project, draw, resize } from './map.js';
 import { switchHero, save } from './storage.js';
@@ -7,12 +7,13 @@ import { routeUI } from './route.js';
 import { startPlanner } from './planner.js';
 
 import { automaticSteps } from './story.js';
-import { localizeProgress } from './catalog.js';
 
 function mapPoint(t, X, Z) {
   let [ox, oz] = origins[t - 1];
+
   return [X - ox, oz - Z];
 }
+
 function here(center) {
   if (!atlasState.live) return;
   if (atlasState.tier !== atlasState.live.tier - 1) {
@@ -22,11 +23,13 @@ function here(center) {
     build();
     fit(true);
   }
+
   if (center) {
     atlasState.zoom = Math.max(atlasState.zoom, 8);
     focus(...atlasState.live.point);
   }
 }
+
 function behind() {
   if (!atlasState.live || atlasState.tier + 1 !== atlasState.live.tier) return;
   g.save();
@@ -40,11 +43,13 @@ function behind() {
         prev = null;
         continue;
       }
+
       let p = project(u, v);
       if (!prev || dist([u, v], prev) > 5) g.moveTo(...p);
       else g.lineTo(...p);
       prev = [u, v];
     }
+
     g.lineWidth = 4;
     g.strokeStyle = '#061e27b0';
     g.stroke();
@@ -52,8 +57,9 @@ function behind() {
     g.strokeStyle = '#53f1ca';
     g.stroke();
   }
+
   if ($('links').checked)
-    for (let [ax, az, bx, bz, kind] of atlasState.live.links || []) {
+    for (let [ax, az, bx, bz] of atlasState.live.links || []) {
       let from = project(...mapPoint(atlasState.tier + 1, ax * 0.5 + 0.25, az * 0.5 + 0.25)),
         to = project(...mapPoint(atlasState.tier + 1, bx * 0.5 + 0.25, bz * 0.5 + 0.25));
       g.beginPath();
@@ -74,8 +80,10 @@ function behind() {
         g.fill();
       }
     }
+
   g.restore();
 }
+
 function avatar() {
   if (!atlasState.live || atlasState.live.tier !== atlasState.tier + 1) return;
   let [u, v] = project(...atlasState.live.point);
@@ -99,11 +107,14 @@ function avatar() {
   g.fill();
   g.restore();
 }
+
 function update(s) {
   if (!s.live) {
-    offline(translate('Ожидание героя'));
+    offline(translate('Waiting for hero'));
+
     return;
   }
+
   if (
     !Number.isInteger(s.id) ||
     !Number.isInteger(s.tier) ||
@@ -115,10 +126,13 @@ function update(s) {
     atlasState.lastFrame = s.frame;
     atlasState.lastAdvance = Date.now();
   }
+
   if (Date.now() - atlasState.lastAdvance > 3500) {
-    offline(translate('Игра приостановлена'));
+    offline(translate('Game paused'));
+
     return;
   }
+
   const first = !atlasState.live || atlasState.live.id !== s.id || atlasState.live.tier !== s.tier;
   const previous = atlasState.live;
   const newHero = atlasState.profile !== String(s.id);
@@ -129,6 +143,7 @@ function update(s) {
     $('info').hidden = true;
     atlasState.lastSave = 0;
   }
+
   s.events = Array.isArray(s.events) ? s.events : null;
   if (s.progress) s.progress = localizeProgress(s.progress);
   atlasState.live = s;
@@ -142,6 +157,7 @@ function update(s) {
     atlasState.lastEvent = signature;
     routeUI();
   }
+
   let prev = atlasState.track[atlasState.track.length - 1];
   if (!prev || prev[0] !== s.tier || dist(s.point, prev.slice(1)) > 0.55) {
     atlasState.track.push([s.tier, ...s.point.map((v) => +v.toFixed(2))]);
@@ -151,27 +167,28 @@ function update(s) {
       atlasState.lastSave = Date.now();
     }
   }
+
   if ($('follow').checked) here(true);
   else if (first && $('autoTier').checked) here(false);
-  $('status').textContent = translate('● Герой ') + s.id + ' · ' + s.tier + translate(' ярус');
+  $('status').textContent = translate('● Hero ') + s.id + ' · ' + translate('Tier ') + s.tier;
   $('metrics').textContent =
-    translate('Жизнь ') +
+    translate('Health ') +
     s.hp +
     '/' +
     s.maxHp +
-    translate('   ·   Выносливость ') +
+    translate('   · Stamina ') +
     s.sp +
     '/' +
     s.maxSp +
-    translate('   ·   Убийства ') +
+    translate('   · Kills ') +
     s.kills +
-    translate('   ·   Секреты ') +
+    translate('   · Secrets ') +
     s.secrets +
     '/' +
     s.total +
-    translate('   ·   Замки ') +
+    translate('   · Locks ') +
     s.locks +
-    translate('   ·   Артефакты ') +
+    translate('   · Artifacts ') +
     s.artifacts;
   atlasState.renderProgress();
   if ($('lab').open) window.dispatchEvent(new Event('live-update'));
@@ -179,6 +196,7 @@ function update(s) {
   $('linkCount').textContent = s.links?.length ?? '—';
   draw();
 }
+
 function offline(msg) {
   if (atlasState.live) {
     save('trail', atlasState.track);
@@ -188,6 +206,7 @@ function offline(msg) {
     $('status').title = '';
     routeUI();
   }
+
   atlasState.renderProgress();
   if ($('lab').open) window.dispatchEvent(new Event('live-update'));
   $('status').textContent = msg;
@@ -195,6 +214,7 @@ function offline(msg) {
   $('linkCount').textContent = '—';
   draw();
 }
+
 async function poll() {
   try {
     let c = new AbortController(),
@@ -210,23 +230,27 @@ async function poll() {
       clearTimeout(tm);
     }
   } catch {
-    offline(translate('Нет связи с игрой'));
+    offline(translate('Game disconnected'));
   }
+
   setTimeout(poll, atlasState.live ? 110 : 950);
 }
+
 function startLive() {
   $('loc').onclick = () => here(true);
   $('follow').onchange = () => {
     if ($('follow').checked) here(true);
   };
+
   $('links').onchange = $('trail').onchange = draw;
   $('resetTrack').onclick = () => {
-    if (atlasState.live && confirm(translate('Удалить след этого героя?'))) {
+    if (atlasState.live && confirm(translate('Delete this trail?'))) {
       atlasState.track = [];
       save('trail', atlasState.track);
       draw();
     }
   };
+
   window.addEventListener('pagehide', () => {
     if (!atlasState.restoring && atlasState.live) save('trail', atlasState.track);
   });
@@ -236,4 +260,5 @@ function startLive() {
   startPlanner();
   if (!standalone) poll();
 }
+
 export { behind, avatar, startLive };

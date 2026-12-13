@@ -12,10 +12,11 @@ import struct
 from functools import lru_cache
 from pathlib import Path
 from zipfile import ZipFile
+
 import numpy as np
+from build_survey import ASSEMBLY, ROOT
 from scipy.spatial import cKDTree
 from scipy.spatial.transform import Rotation
-from build_survey import ASSEMBLY, ROOT
 
 # Inactive variants, particle cards, transparent decals and moving parts
 # would otherwise paint over openings or create floating walls.
@@ -52,9 +53,7 @@ def surfaces(folder, n, *, precise=False):
         report = json.loads(z.read('report.json'))
         assert report['assembly'] == ASSEMBLY and report['level'] == n + 1
         x0, z0 = report['origin']
-        assert np.allclose(
-            [x0, z0], json.loads((ROOT / 'places.json').read_text())['origins'][n - 1]
-        )
+        assert np.allclose([x0, z0], json.loads((ROOT / 'places.json').read_text())['origins'][n - 1])
         with z.open(f'scene-{n + 1}.jsonl') as f:
             next(f)
             for tid, parent, go, name, on, v, _ in map(json.loads, f):
@@ -68,9 +67,7 @@ def surfaces(folder, n, *, precise=False):
     @lru_cache(None)
     def world(t):
         if not t:
-            return np.array(
-                [[1, 0, 0, -x0], [0, 1, 0, 0], [0, 0, -1, z0], [0, 0, 0, 1]]
-            )
+            return np.array([[1, 0, 0, -x0], [0, 1, 0, 0], [0, 0, -1, z0], [0, 0, 0, 1]])
         parent, _, v = scene[t]
         m = np.eye(4)
         m[:3, :3] = Rotation.from_quat(v[:4]).as_matrix() * v[7:]
@@ -81,9 +78,7 @@ def surfaces(folder, n, *, precise=False):
         details = json.loads(z.read('report.json'))
         if details['scene'] != f'level{n + 1}' or not details['visual']:
             raise ValueError('Need matching visual export')
-        for mid, _, _, _, nv, stride, parts, instances in json.loads(
-            z.read('meshes.json')
-        ):
+        for mid, _, _, _, nv, stride, parts, instances in json.loads(z.read('meshes.json')):
             keep = []
             for go, kind, *args in instances:
                 if kind != 'render':
@@ -112,21 +107,17 @@ def surfaces(folder, n, *, precise=False):
                 # textures, per-object identity, topology, normals and internal seams.
                 v = verts @ m[:3, :3].T + m[:3, 3]
                 if precise:
-                    yield k, v[f].astype("<f4")
+                    yield k, v[f].astype('<f4')
                     continue
                 step = [0.16, 0.54, 0.08, 0.125, 0.115, 0.12, 0.16][k]
                 snapped = np.rint(v / step) * step
                 snapped[:, 1] = (
-                    np.rint(v[:, 1] / min(0.065, step)) * min(0.065, step)
-                    if k != 1
-                    else snapped[:, 1]
+                    np.rint(v[:, 1] / min(0.065, step)) * min(0.065, step) if k != 1 else snapped[:, 1]
                 )
                 triangles = snapped[f]
                 a, b, c = triangles.transpose(1, 0, 2)
                 area = np.linalg.norm(np.cross(b - a, c - a), axis=1)
-                valid = (area > [0.006, 0.16, 0.005, 0.006, 0.006, 0.006, 0.008][k]) & (
-                    area < 650
-                )
+                valid = (area > [0.006, 0.16, 0.005, 0.006, 0.006, 0.006, 0.008][k]) & (area < 650)
                 if valid.any():
                     yield k, triangles[valid].astype('f4')
 
@@ -142,7 +133,7 @@ def build(folder, n):
             (x * 0.01, y * 0.01, z * 0.01)
             for j in g['terrainMask']
             for y, _, *xy in [g['data'][j]]
-            for x, z in zip(xy[::2], xy[1::2])
+            for x, z in zip(xy[::2], xy[1::2], strict=True)
         ]
     )
     tree = cKDTree(nav)
@@ -153,9 +144,7 @@ def build(folder, n):
         tri = np.concatenate(pile)
         pile.clear()
         centers = tri.mean(axis=1)
-        ok = (abs(centers[:, 1]) < 45) & (np.abs(centers[:, [0, 2]] - 140) < 183).all(
-            axis=1
-        )
+        ok = (abs(centers[:, 1]) < 45) & (np.abs(centers[:, [0, 2]] - 140) < 183).all(axis=1)
         if k == 1:
             ok &= tree.query(centers, distance_upper_bound=5.2, workers=2)[0] < 5.2
         key = np.floor(centers[ok, 0] / 16) * 100 + np.floor(centers[ok, 2] / 16)
@@ -186,13 +175,9 @@ def build(folder, n):
             if len(ids) > 65535:
                 raise ValueError('cell overflow')
             verts = coords[ids].astype('<i2')
-            faces = np.unique(np.sort(indices.reshape(-1, 3), axis=1), axis=0).astype(
-                '<u2'
-            )
+            faces = np.unique(np.sort(indices.reshape(-1, 3), axis=1), axis=0).astype('<u2')
             out += (
-                struct.pack('<ihHI', key, k, len(ids), len(faces))
-                + verts.tobytes()
-                + faces.tobytes()
+                struct.pack('<ihHI', key, k, len(ids), len(faces)) + verts.tobytes() + faces.tobytes()
             )
             total += len(faces)
     manifest = []
@@ -202,15 +187,11 @@ def build(folder, n):
         if (n, x, z) in {(1, 0, 0), (2, 2, 3)}:
             manifest.append(['relief', x * 64, z * 64, 0])
             continue
-        data = gzip.compress(
-            b'ATX1' + struct.pack('<I', n) + out, compresslevel=6, mtime=0
-        )
+        data = gzip.compress(b'ATX1' + struct.pack('<I', n) + out, compresslevel=6, mtime=0)
         name = f'rooms-{n}-{x}-{z}.bin'
         (ROOT / name).write_bytes(data)
         manifest.append([name, x * 64, z * 64, len(data)])
-    (ROOT / f'rooms-{n}.json').write_text(
-        json.dumps(manifest, separators=(',', ':')) + '\n'
-    )
+    (ROOT / f'rooms-{n}.json').write_text(json.dumps(manifest, separators=(',', ':')) + '\n')
     print(n, len(cells), total, len(manifest), sum(m[3] for m in manifest), flush=True)
 
 

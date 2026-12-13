@@ -1,7 +1,7 @@
 // Active pivot_Wall_Hole{1,2}_001ATL_SpiderEggs transforms in the 0.4 index.
 // Local depth points from the opening back into the rubble. The baked Web
 // navigation island over each nest is a collision proxy, not a tiled bridge.
-const nests = [
+export const nests = [
   [73.5, 208.5, 1, 0],
   [111.5, 258.5, 0, 1],
   [117.5, 244.5, 1, 0],
@@ -11,9 +11,11 @@ const nests = [
 
 export function nestSurface(tier, x, y, z) {
   if (tier !== 1 || y < 0.9 || y > 3.15) return false;
+
   return nests.some(([a, b, u, v]) => {
     const d = (a - x) * u + (b - z) * v,
       side = (x - a) * v - (z - b) * u;
+
     return d > 0 && d < 6.4 && Math.abs(side) < 1.75;
   });
 }
@@ -24,9 +26,11 @@ export function foundations(tier, terrain, ground) {
     mound = [],
     core = [];
   sealVoids(terrain, ground, stone);
+
   function quad(buf, a, b, c, d) {
     buf.push(...a, ...b, ...c, ...a, ...c, ...d);
   }
+
   // Continue the floor underneath the wall plinths. The baked walkable
   // contour stops short of walls by the navigation agent's clearance.
   const foot = (i) => [xyz[3 * i], -0.012, xyz[3 * i + 1]];
@@ -65,13 +69,10 @@ export function foundations(tier, terrain, ground) {
       }
     }
   }
+
   if (tier === 1)
     for (const [x, z, u, v] of nests) {
-      const at = (depth, side, height) => [
-        x - depth * u + side * v,
-        height,
-        z - depth * v - side * u,
-      ];
+      const at = (depth, side, height) => [x - depth * u + side * v, height, z - depth * v - side * u];
       quad(
         stone,
         at(-0.1, -3.9, -0.016),
@@ -92,12 +93,15 @@ export function foundations(tier, terrain, ground) {
             [3.85, 0.88],
             [4.25, 0.18],
           ];
+
           function corner(j, l) {
             const a = (j * 2 * Math.PI) / 9 + 0.14 * l;
             const [y, w] = levels[l];
             const radius = w * (1 + 0.11 * Math.cos(a * 3 + depth));
+
             return at(depth + 1.09 * radius * Math.cos(a), centre + 0.91 * radius * Math.sin(a), y);
           }
+
           for (let j = 0; j < 9; j++) {
             for (let l = 0; l < 4; l++)
               quad(core, corner(j, l), corner(j + 1, l), corner(j + 1, l + 1), corner(j, l + 1));
@@ -105,8 +109,10 @@ export function foundations(tier, terrain, ground) {
           }
         }
       }
+
       const rings = 14,
         steps = 48;
+
       function point(i, j) {
         const angle = ((j % steps) * 2 * Math.PI) / steps;
         const r = i / rings;
@@ -117,8 +123,10 @@ export function foundations(tier, terrain, ground) {
         const folds =
           0.14 * Math.sin(5 * d + 2 * s) * Math.cos(4 * s - d) + 0.07 * Math.cos(7 * s - 3 * d);
         const h = crest + folds - 2.9 * r ** 3.2 + ripple * 2.8 * r;
+
         return at(d, s, h);
       }
+
       for (let i = 0; i < rings; i++)
         for (let j = 0; j < steps; j++) {
           const a = point(i, j),
@@ -129,6 +137,7 @@ export function foundations(tier, terrain, ground) {
           else mound.push(...a, ...b, ...c);
         }
     }
+
   return { stone, mound, core };
 }
 
@@ -155,6 +164,7 @@ function sealVoids({ xyz, faces, floorCount }, ground, stone) {
       coords.set(u, p);
     }
   }
+
   const links = new Map();
   for (const [a, b] of edges.values()) {
     if (!links.has(a)) links.set(a, []);
@@ -162,6 +172,7 @@ function sealVoids({ xyz, faces, floorCount }, ground, stone) {
     links.get(a).push(b);
     links.get(b).push(a);
   }
+
   const seen = new Set();
   for (const start of links.keys()) {
     if (seen.has(start)) continue;
@@ -176,6 +187,7 @@ function sealVoids({ xyz, faces, floorCount }, ground, stone) {
       ring.push([xyz[p], -0.012, xyz[p + 1]]);
       [prev, at] = [at, neighbours.find((n) => n !== prev)];
     }
+
     if (at !== start || ring.length < 3 || ring.length > 18) continue;
     const x = ring.reduce((s, p) => s + p[0], 0) / ring.length,
       z = ring.reduce((s, p) => s + p[2], 0) / ring.length;
@@ -186,6 +198,7 @@ function sealVoids({ xyz, faces, floorCount }, ground, stone) {
       const a = (i * Math.PI) / 4;
       if (ground(x + Math.cos(a) * 0.87, z + Math.sin(a) * 0.87, 0, 0.31) === null) valid = false;
     }
+
     if (valid)
       for (let i = 0; i < ring.length; i++)
         stone.push(x, -0.012, z, ...ring[i], ...ring[(i + 1) % ring.length]);

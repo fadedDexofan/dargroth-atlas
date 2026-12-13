@@ -7,6 +7,7 @@ function face(x, X, z, angle, kind = 0) {
   const c = Math.cos(angle),
     s = Math.sin(angle);
   const point = (u, y) => [u * c - z * s, y, z * c + u * s];
+
   return {
     xyz: [...point(x, 0), ...point(X, 0), ...point(x, 4), ...point(X, 4)],
     faces: [0, 1, 2, 2, 3, 1],
@@ -19,10 +20,12 @@ function covered({ xyz, indices }, x, z) {
     const edges = [0, 1, 2].map((k) => {
       const a = indices[j + k] * 3,
         b = indices[j + ((k + 1) % 3)] * 3;
+
       return (x - xyz[a]) * (xyz[b + 2] - xyz[a + 2]) - (z - xyz[a + 2]) * (xyz[b] - xyz[a]);
     });
     if (edges.every((v) => v >= -1e-6) || edges.every((v) => v <= 1e-6)) return true;
   }
+
   return false;
 }
 
@@ -50,6 +53,7 @@ test('wall tops meet across batches, keep the opening and respect the chosen hei
       assert.equal(at(2.5, 0.25), false);
       assert.equal(at(1, -1), false);
     }
+
     assert.equal(sectionCaps(parts, 6).indices.length, 0);
   }
 });

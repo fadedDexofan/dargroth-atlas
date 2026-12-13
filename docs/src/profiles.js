@@ -12,6 +12,7 @@ import { routeUI } from './route.js';
 export function snapshot() {
   const cls = planClass();
   if (!cls) return null;
+
   return {
     format: 'atlas-04-plan-1',
     class: cls,
@@ -24,6 +25,7 @@ export function snapshot() {
     config: read('config', emptyConfig()),
   };
 }
+
 export function validPlan(a) {
   return (
     a &&
@@ -45,21 +47,22 @@ export function validPlan(a) {
     (a.config === undefined || validConfig(a.config))
   );
 }
+
 export function usePlan(a) {
   if (!validPlan(a)) throw Error('plan');
   if (!standalone && planClass() !== a.class)
     return alert(
-      translate('Для этого плана загрузи героя нужного класса (') + className(a.class) + ').',
+      translate('Load a character of the class used in this plan (') + className(a.class) + ').',
     );
   if (
     !confirm(
-      translate('Заменить план для «') +
+      translate('Replace the plan for ') +
         className(a.class) +
         (standalone && namedRun.test(activeRun(a.class))
           ? ' · ' +
             JSON.parse(localStorage.getItem(prefix + 'sid-live04.' + activeRun(a.class) + '.name'))
           : '') +
-        translate('»? Прогресс и заметки сохранятся.'),
+        translate('? Your progress and notes will be kept.'),
     )
   )
     return;
@@ -67,8 +70,10 @@ export function usePlan(a) {
     document.getElementById('classPick').value = a.class;
     selectClass();
   }
+
   return writePlan(a);
 }
+
 export function writePlan(a) {
   for (const [k, v] of Object.entries({
     gear: a.gear ?? [],
@@ -84,10 +89,13 @@ export function writePlan(a) {
   atlasState.oldTier = -1;
   routeUI();
   atlasState.renderProgress(true);
-  if (!atlasState.storageAvailable) alert(translate('Нет доступа к хранилищу браузера.'));
+  if (!atlasState.storageAvailable) alert(translate('Browser storage unavailable.'));
+
   return true;
 }
+
 export const shelfKey = prefix + 'atlas.shelf';
+
 export function shelf() {
   try {
     return JSON.parse(localStorage.getItem(shelfKey) || '[]').filter((x) => validPlan(x.plan));
@@ -95,17 +103,21 @@ export function shelf() {
     return [];
   }
 }
+
 export function updateShelf(list) {
   try {
     localStorage.setItem(shelfKey, JSON.stringify(list));
+
     return true;
   } catch {
     return false;
   }
 }
+
 const safeInt = (x) => Number.isInteger(x) && x >= 0;
 const listing = (o, fn) =>
   o && typeof o === 'object' && !Array.isArray(o) && Object.entries(o).every(([k, v]) => fn(k, v));
+
 function allowed(k, v) {
   if (k === shelfKey.slice(prefix.length))
     return (
@@ -115,12 +127,14 @@ function allowed(k, v) {
   if (k === 'atlas04class') return Object.keys(presets).includes(v);
   if (k.startsWith('atlas.active.')) {
     const cls = k.slice('atlas.active.'.length);
+
     return (
       Object.hasOwn(presets, cls) &&
       typeof v === 'string' &&
       (v === 'plan-' + cls || namedRun.exec(v)?.[1] === cls)
     );
   }
+
   const parts =
     /^sid-live04\.(?:plan-(?:Warrior|Thief|BlackSmith|Hunter)(?:-[a-f0-9]{24})?|-?\d+)\.([\w-]+)$/.exec(
       k,
@@ -166,8 +180,7 @@ function allowed(k, v) {
       return validGoals(v);
     case 'pins':
       return (
-        Array.isArray(v) &&
-        v.every((x) => typeof x === 'string' && /^[tbsclra]\/\w{1,100}$/.test(x))
+        Array.isArray(v) && v.every((x) => typeof x === 'string' && /^[tbsclra]\/\w{1,100}$/.test(x))
       );
     case 'targets':
       return listing(v, (id, x) => /^[a-zA-Z]\w{0,90}$/.test(id) && safeInt(x) && x <= 10);
@@ -178,6 +191,7 @@ function allowed(k, v) {
       );
   }
 }
+
 function stored() {
   const entries = [];
   for (let j = 0; j < localStorage.length; j++) {
@@ -194,12 +208,16 @@ function stored() {
     const value = k === 'atlas04class' ? val : JSON.parse(val);
     if (allowed(k, value)) entries.push([k, value]);
   }
+
   return entries;
 }
+
 export function backup() {
   if (atlasState.live) save('trail', atlasState.track);
+
   return { format: 'dargroth-local-1', entries: stored() };
 }
+
 export function restore(data) {
   if (
     data?.format !== 'dargroth-local-1' ||
@@ -207,8 +225,7 @@ export function restore(data) {
     !data.entries.length ||
     new Set(data.entries.map((row) => row?.[0])).size !== data.entries.length ||
     !data.entries.every(
-      (row) =>
-        Array.isArray(row) && row.length === 2 && typeof row[0] === 'string' && allowed(...row),
+      (row) => Array.isArray(row) && row.length === 2 && typeof row[0] === 'string' && allowed(...row),
     )
   )
     throw Error('invalid backup');
@@ -218,14 +235,12 @@ export function restore(data) {
       .filter((parts) => parts[0] === 'sid-live04')
       .map((parts) => parts[1]),
   );
-  const replaced = data.entries.filter(
-    ([key]) => localStorage.getItem(prefix + key) !== null,
-  ).length;
+  const replaced = data.entries.filter(([key]) => localStorage.getItem(prefix + key) !== null).length;
   const summary = [
-    translate('Профилей в копии') + ' · ' + profiles.size,
-    translate('Записей к восстановлению') + ' · ' + data.entries.length,
-    translate('Из них будут заменены') + ' · ' + replaced,
-    translate('Восстановить данные? Совпадающие записи будут заменены.'),
+    translate('Profiles in backup') + ' · ' + profiles.size,
+    translate('Entries to restore') + ' · ' + data.entries.length,
+    translate('Existing entries to replace') + ' · ' + replaced,
+    translate('Restore backup? Matching entries will be replaced.'),
   ];
   if (!confirm(summary.join('\n'))) return;
   const old = new Map();
@@ -240,6 +255,7 @@ export function restore(data) {
     for (const [key, value] of old) if (value !== null) localStorage.setItem(key, value);
     throw e;
   }
+
   atlasState.restoring = true;
   location.reload();
 }

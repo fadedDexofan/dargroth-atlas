@@ -16,14 +16,17 @@ function initLibrary() {
     journal = false,
     last = '',
     manualFound = {};
-  const labels = [translate('Не найдено'), translate('Найдено'), translate('Просмотрено')];
+  const labels = [translate('Missing'), translate('Found'), translate('Read')];
+
   function make(parent, tag, str, cl) {
     let node = document.createElement(tag);
     node.textContent = str;
     if (cl) node.className = cl;
     parent.append(node);
+
     return node;
   }
+
   function records(view, q, f) {
     const achievement = view === 'ach',
       items = achievement ? honors : creatures;
@@ -38,16 +41,16 @@ function initLibrary() {
       const description = achievement
         ? extra[0]
         : [
-            translate('Базовое здоровье ') + extra[0],
-            translate('Ночное зрение ') + extra[1],
+            translate('Base health ') + extra[0],
+            translate('Night vision ') + extra[1],
             extra[2]
-              ? translate('Иммунитет к негативным эффектам')
+              ? translate('Immune to debuffs')
               : extra[3] && extra[4]
-                ? translate('Иммунитет к яду и кровотечению')
+                ? translate('Immune to poison and bleeding')
                 : extra[3]
-                  ? translate('Иммунитет к яду')
+                  ? translate('Immune to poison')
                   : extra[4]
-                    ? translate('Иммунитет к кровотечению')
+                    ? translate('Immune to bleeding')
                     : '',
           ]
             .filter(Boolean)
@@ -59,19 +62,20 @@ function initLibrary() {
         continue;
       const row = make(list, 'article', ''),
         cell = make(row, 'div', '');
-      make(cell, 'b', name + (achievement && extra[1] ? translate('  ·  Скрытое') : ''));
+      make(cell, 'b', name + (achievement && extra[1] ? translate('  · Hidden') : ''));
       make(cell, 'small', description);
-      let status = done ? translate('✓ Готово') : translate('Отметить');
+      let status = done ? translate('✓ Complete') : translate('Mark');
       if (!standalone) {
-        if (!entry) status = state && !achievement ? translate('Нет записи') : '—';
+        if (!entry) status = state && !achievement ? translate('No record') : '—';
         else if (achievement)
           status = done
-            ? translate('✓ Открыто')
+            ? translate('✓ Unlocked')
             : entry[1] > 1
               ? entry[0] + ' / ' + entry[1]
-              : translate('В процессе');
-        else status = (done ? translate('✓ Изучено · ') : '') + translate('Убито ') + entry[0];
+              : translate('In progress');
+        else status = (done ? translate('✓ Studied · ') : '') + translate('Kills ') + entry[0];
       }
+
       const btn = make(row, standalone ? 'button' : 'span', status, done ? 'yes' : '');
       if (standalone)
         btn.onclick = () => {
@@ -79,21 +83,22 @@ function initLibrary() {
           save('archive', manualFound);
           show(false);
         };
+
       shown++;
     }
+
     $('libInfo').textContent =
       (state
-        ? translate('Выполнено ') + complete + translate(' из ') + items.length
-        : translate('Нет данных игры')) +
-      translate('  ·  В списке ') +
+        ? translate('Completed ') + complete + translate(' of ') + items.length
+        : translate('No game data')) +
+      translate('  · Listed ') +
       shown;
     $('libHint').textContent = achievement
-      ? translate('Показаны и скрытые достижения. В игре прогресс достижений общий для профиля.')
-      : translate(
-          'Характеристики шаблона. Здоровье в забеге может меняться. Ночное зрение указано в единицах игры.',
-        );
-    if (!shown) make(list, 'article', translate('Совпадений нет.'));
+      ? translate('Includes hidden achievements. Unlocks apply across the game profile.')
+      : translate('Template values. Actual health may vary. Night vision uses game units.');
+    if (!shown) make(list, 'article', translate('No matches.'));
   }
+
   function show(reset = true) {
     const query = norm(search.value.trim()),
       k = type.value,
@@ -105,8 +110,10 @@ function initLibrary() {
     if (journal && ['ach', 'beasts'].includes(k)) {
       records(k, query, f);
       list.scrollTop = scroll;
+
       return;
     }
+
     if (journal) {
       const subset = archiveRows.filter(([key]) => !k || key[0] === k);
       const known = subset.filter(([key]) => state?.[key]).length,
@@ -126,12 +133,12 @@ function initLibrary() {
           'small',
           [
             {
-              b: translate('Книга'),
-              n: translate('Записка'),
-              p: translate('Стихи'),
+              b: translate('Book'),
+              n: translate('Note'),
+              p: translate('Poems'),
             }[key[0]],
             series,
-            level ? translate('Уровень ') + level : '',
+            level ? translate('Level ') + level : '',
             '#' + key.slice(1),
           ]
             .filter(Boolean)
@@ -139,11 +146,12 @@ function initLibrary() {
         );
         const point = notePoints.get(key);
         if (point && !atlasState.veil) {
-          make(cell, 'button', translate('На карте'), 'locateNote').onclick = () => {
+          make(cell, 'button', translate('Show on map'), 'locateNote').onclick = () => {
             box.close();
             jumpTo(...point);
           };
         }
+
         const btn = make(
           row,
           standalone ? 'button' : 'span',
@@ -157,16 +165,17 @@ function initLibrary() {
             show(false);
           };
       }
+
       summary.textContent =
         (state
-          ? translate('Найдено ') +
+          ? translate('Found ') +
             known +
-            translate(' из ') +
+            translate(' of ') +
             subset.length +
-            translate('  ·  Просмотрено ') +
+            translate('  · Read ') +
             seen
-          : translate('Нет данных игры')) +
-        translate('  ·  В списке ') +
+          : translate('No game data')) +
+        translate('  · Listed ') +
         list.childElementCount;
     } else {
       for (const [n, j, u, v, h, title, chance, active, kind, object, id] of flat) {
@@ -183,61 +192,64 @@ function initLibrary() {
         make(
           cell,
           'small',
-          translate('Ярус ') +
+          translate('Tier ') +
             (n + 1) +
             '  ·  Y ' +
             h +
-            translate(' м  ·  ') +
+            translate(' m  ·  ') +
             groups[j][0] +
             '  ·  #' +
             id +
             (!active
-              ? ' · ' + translate('Появляется не всегда')
+              ? ' · ' + translate('May be absent')
               : chance
-                ? ' · ' + translate('Возможное место')
+                ? ' · ' + translate('Possible location')
                 : ''),
         );
-        make(row, 'button', translate('На карте')).onclick = () => {
+        make(row, 'button', translate('Show on map')).onclick = () => {
           box.close();
           jumpTo(n, u, v, j, id);
         };
       }
+
       summary.textContent =
-        translate('Показано ') + list.childElementCount + translate(' из ') + flat.length;
+        translate('Showing ') + list.childElementCount + translate(' of ') + flat.length;
     }
+
     if (!list.childElementCount)
-      make(list, 'article', translate('Совпадений нет. Попробуй изменить фильтр.'));
+      make(list, 'article', translate('No matches. Try a different filter.'));
     list.scrollTop = scroll;
   }
+
   function options(select, rows) {
     select.replaceChildren();
     for (const [v, name] of rows) select.add(new Option(name, v));
   }
+
   function openLib(view) {
     journal = view;
     search.value = '';
     manualFound = read('archive', {});
     last = '';
-    $('libTitle').textContent = view ? translate('Коллекции') : translate('Поиск на карте');
+    $('libTitle').textContent = view ? translate('Collections') : translate('Map search');
     $('libHint').textContent = view
       ? (standalone
-          ? translate('Нажимай на статус, чтобы изменить отметку. ')
-          : translate('Статусы берутся из инвентаря героя. ')) +
-        translate('Часть записей появляется случайно.')
-      : translate('Для поиска на других ярусах выбери «Все ярусы».');
+          ? translate('Select the status to change it. ')
+          : translate('Statuses come from inventory. ')) + translate('Some entries appear at random.')
+      : translate('Choose All tiers to search the entire map.');
     options(
       type,
       view
         ? [
-            ['', translate('Все тексты')],
-            ['ach', translate('Достижения')],
-            ['beasts', translate('Бестиарий')],
-            ['b', translate('Книги')],
-            ['n', translate('Записки')],
-            ['p', translate('Стихи')],
+            ['', translate('All texts')],
+            ['ach', translate('Achievements')],
+            ['beasts', translate('Bestiary')],
+            ['b', translate('Books')],
+            ['n', translate('Notes')],
+            ['p', translate('Poems')],
           ]
         : [
-            ['', translate('Все типы')],
+            ['', translate('All types')],
             ...groups
               .map(([n], j) => [j, n])
               .filter(([j]) => !atlasState.veil || ![4, 10, 11, 13, 15].includes(j)),
@@ -246,11 +258,8 @@ function initLibrary() {
     options(
       filter,
       view
-        ? [['', translate('Все статусы')], ...labels.map((l, j) => [j, l])]
-        : [
-            ['', translate('Все ярусы')],
-            ...[0, 1, 2, 3].map((n) => [n, translate('Ярус ') + (n + 1)]),
-          ],
+        ? [['', translate('All statuses')], ...labels.map((l, j) => [j, l])]
+        : [['', translate('All tiers')], ...[0, 1, 2, 3].map((n) => [n, translate('Tier ') + (n + 1)])],
     );
     if (!view) filter.value = atlasState.tier;
     initialHint = $('libHint').textContent;
@@ -259,6 +268,7 @@ function initLibrary() {
     box.showModal();
     search.focus();
   }
+
   setInterval(() => {
     if (!standalone && box.open && journal) {
       const key = JSON.stringify([atlasState.profile, atlasState.live?.journal]);
@@ -273,15 +283,16 @@ function initLibrary() {
   $('libClose').onclick = () => box.close();
   const controls = $('libSections');
   for (const [key, label] of [
-    ['', translate('Тексты')],
-    ['ach', translate('Достижения')],
-    ['beasts', translate('Бестиарий')],
+    ['', translate('Texts')],
+    ['ach', translate('Achievements')],
+    ['beasts', translate('Bestiary')],
   ]) {
     make(controls, 'button', label).onclick = () => {
       type.value = key;
       type.onchange();
     };
   }
+
   type.onchange = () => {
     if (journal) {
       const rec = ['ach', 'beasts'].includes(type.value);
@@ -289,19 +300,22 @@ function initLibrary() {
         filter,
         rec
           ? [
-              ['', translate('Все статусы')],
-              ['1', translate('Готово')],
-              ['0', translate('Осталось')],
+              ['', translate('All statuses')],
+              ['1', translate('Done')],
+              ['0', translate('Remaining')],
             ]
-          : [['', translate('Все статусы')], ...labels.map((l, j) => [j, l])],
+          : [['', translate('All statuses')], ...labels.map((l, j) => [j, l])],
       );
       $('libHint').textContent = initialHint;
       Array.from(controls.children).forEach((b, j) =>
         b.classList.toggle('on', j === (rec ? (type.value === 'ach' ? 1 : 2) : 0)),
       );
     }
+
     show();
   };
+
   search.oninput = filter.onchange = () => show();
 }
+
 export { initLibrary };

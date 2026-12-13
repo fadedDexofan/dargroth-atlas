@@ -15,3 +15,6 @@ Managed/
 *.resS
 *.resource
 level[0-9]*
+
+node_modules/
+.ruff_cache/

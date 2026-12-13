@@ -1,4 +1,5 @@
 import { equipment } from './catalog.js';
+
 export function emptyConfig() {
   return {
     base: 100,
@@ -17,8 +18,10 @@ export function emptyConfig() {
     damaged: false,
   };
 }
+
 export function validConfig(o) {
   const between = (x, min, max) => Number.isFinite(x) && x >= min && x <= max;
+
   return (
     o &&
     typeof o === 'object' &&

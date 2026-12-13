@@ -22,6 +22,7 @@ function initRelief() {
     move = false,
     settle,
     interacting = false;
+
   function schedule(active = false) {
     if (active === true) {
       interacting = true;
@@ -31,12 +32,14 @@ function initRelief() {
         schedule();
       }, 130);
     }
+
     if (!raf)
       raf = requestAnimationFrame(() => {
         raf = 0;
         if (d.open && model && !$('explorer').open) render();
       });
   }
+
   function render() {
     const w = canvas.clientWidth,
       h = canvas.clientHeight;
@@ -57,26 +60,15 @@ function initRelief() {
     const W = Math.round(w * ratio),
       H = Math.round(h * ratio);
     const decor = $('decor3').checked && !atlasState.veil && scale >= 3;
-    const id = [
-      W,
-      H,
-      w,
-      h,
-      ox,
-      oy,
-      pitch,
-      yaw,
-      scale,
-      cut,
-      stretch,
-      $('walls3').checked,
-      decor,
-    ].join('/');
+    const id = [W, H, w, h, ox, oy, pitch, yaw, scale, cut, stretch, $('walls3').checked, decor].join(
+      '/',
+    );
     if (id !== viewKey) {
       if (surface.width !== W || surface.height !== H) {
         surface.width = W;
         surface.height = H;
       }
+
       pick = raster(
         solid,
         model,
@@ -87,10 +79,12 @@ function initRelief() {
       );
       viewKey = id;
     }
+
     if (canvas.width !== W || canvas.height !== H) {
       canvas.width = W;
       canvas.height = H;
     }
+
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
     ctx.clearRect(0, 0, w + 1, h + 1);
     const project = (u, v, y = 0) => [
@@ -106,15 +100,17 @@ function initRelief() {
       ctx.moveTo(...a);
       ctx.lineTo(...b);
     };
+
     for (let i = -Math.ceil(extent / length); i <= Math.ceil(extent / length); i++) {
       const x = (Math.round(ox / length) + i) * length,
         y = (Math.round(oy / length) + i) * length;
       line(project(x, oy - extent), project(x, oy + extent));
       line(project(ox - extent, y), project(ox + extent, y));
     }
+
     ctx.stroke();
     ctx.drawImage(surface, 0, 0, W / ratio, H / ratio);
-    $('scale3').textContent = length + translate(' м');
+    $('scale3').textContent = length + translate(' m');
     $('scale3').style.width = length * scale + 'px';
     $('sceneFrame').style.setProperty('--ruler', length * scale + 'px');
     $('pitch3').textContent = Math.round((pitch * 180) / Math.PI) + '°';
@@ -123,15 +119,14 @@ function initRelief() {
     $('iso3').setAttribute('aria-pressed', String(pitch !== Math.PI / 2));
     targets = [];
     const reserved = [];
-    const controls = [...d.querySelectorAll('.scenePreset,.sceneRail,#scale3,#pitch3')].map(
-      (el) => [
-        el.offsetLeft - 14,
-        el.offsetLeft + el.offsetWidth + 14,
-        el.offsetTop - 14,
-        el.offsetTop + el.offsetHeight + 14,
-      ],
-    );
+    const controls = [...d.querySelectorAll('.scenePreset,.sceneRail,#scale3,#pitch3')].map((el) => [
+      el.offsetLeft - 14,
+      el.offsetLeft + el.offsetWidth + 14,
+      el.offsetTop - 14,
+      el.offsetTop + el.offsetHeight + 14,
+    ]);
     const blocked = (x, y) => controls.some(([l, r, t, b]) => x >= l && x <= r && y >= t && y <= b);
+
     function badge(p, active) {
       const [x, y] = project(p.u, p.v, p.h);
       if (p.h > cut || x < 0 || x > w || y < 0 || y > h) return;
@@ -151,6 +146,7 @@ function initRelief() {
         a = x + Math.cos(i * 2.4) * r;
         b = y + Math.sin(i * 2.4) * r;
       }
+
       if (blocked(a, b) || a < 14 || a > w - 14 || b < 14 || b > h - 14) return;
       if (a !== x || b !== y) {
         ctx.beginPath();
@@ -166,6 +162,7 @@ function initRelief() {
         ctx.lineWidth = 1;
         ctx.stroke();
       }
+
       ctx.fillStyle = active ? p.color : '#13292e';
       ctx.strokeStyle = active ? '#122126' : p.color;
       ctx.lineWidth = 2;
@@ -181,6 +178,7 @@ function initRelief() {
       targets.push({ x: a, y: b, items: [p] });
       reserved.push([a, b]);
     }
+
     if ($('points3').checked) {
       if ($('number').checked) {
         const order = routes[layer]
@@ -203,6 +201,7 @@ function initRelief() {
           );
         }
       }
+
       const rows = visible(scale, layer, $('loot3').checked).filter(
         (row) => row[3] <= cut && ($('loot3').checked || ![7, 15].includes(row[0])),
       );
@@ -214,10 +213,11 @@ function initRelief() {
         if (b.x !== b.u || b.y !== b.v) targets.unshift({ x: b.x, y: b.y, items });
         reserved.push([b.u, b.v]);
       }
+
       for (const [n, u, v, title] of atlasState.notes)
-        if (n === layer)
-          badge({ u, v, title, h: nearest(u, v), text: '✦', color: '#f39863' }, false);
+        if (n === layer) badge({ u, v, title, h: nearest(u, v), text: '✦', color: '#f39863' }, false);
     }
+
     const live = atlasState.live;
     if (live?.tier === layer + 1)
       badge(
@@ -225,7 +225,7 @@ function initRelief() {
           u: live.point[0],
           v: live.point[1],
           h: live.y,
-          title: translate('Герой'),
+          title: translate('Hero'),
           text: '●',
           color: '#48ffc8',
         },
@@ -243,10 +243,13 @@ function initRelief() {
       ctx.stroke();
     }
   }
+
   function fromRow(row) {
     const [group, u, v, h, title, , , , , id] = row;
+
     return { group, u, v, h, title, id, row };
   }
+
   function nearest(x, y) {
     let best = Infinity,
       value = 0;
@@ -257,10 +260,13 @@ function initRelief() {
         value = model.xyz[k + 2];
       }
     }
+
     return value;
   }
+
   let stack = [],
     index = 0;
+
   function select(points = [], j = 0) {
     stack = points;
     index = j;
@@ -269,20 +275,22 @@ function initRelief() {
     $('more3').textContent = j + 1 + ' / ' + points.length + ' ›';
     $('locate3').disabled = !selection;
     $('object3').textContent =
-      selection?.title || translate(selection ? 'Точка на карте' : 'Выбери место или метку');
+      selection?.title || translate(selection ? 'Map point' : 'Select a location or marker');
     $('read3').textContent = selection
       ? [
           selection.row ? pointInfo(layer, selection.row, atlasState.veil).flag : '',
           'X ' + selection.u.toFixed(1),
           'Z ' + selection.v.toFixed(1),
-          'Y ' + selection.h.toFixed(2) + translate(' м'),
+          'Y ' + selection.h.toFixed(2) + translate(' m'),
         ]
           .filter(Boolean)
           .join(' · ')
-      : translate('Вращай карту или приближай комнаты');
+      : translate('Rotate the map or zoom into a room');
     schedule();
   }
+
   $('more3').onclick = () => select(stack, (index + 1) % stack.length);
+
   function home() {
     yaw = -0.48;
     pitch = 0.87;
@@ -302,6 +310,7 @@ function initRelief() {
       t = Math.min(t, v);
       b = Math.max(b, v);
     }
+
     ox = ((l + r) * cos + (t + b) * sin) / 2;
     oy = ((t + b) * cos - (l + r) * sin) / 2;
     scale = Math.min(
@@ -311,6 +320,7 @@ function initRelief() {
     scale = Math.max(0.25, scale);
     select();
   }
+
   function focus(point, zoom) {
     scale = zoom;
     const offset = (point.h * +$('stretch').value) / Math.tan(pitch);
@@ -319,15 +329,17 @@ function initRelief() {
     if (point.h > +$('cut').value) $('cut').value = 10;
     select([point]);
   }
+
   function settings(open) {
     $('scenePanel').hidden = !open;
     $('settings3').setAttribute('aria-expanded', String(open));
   }
+
   $('closeSettings3').onclick = () => settings(false);
   $('settings3').onclick = () => settings($('scenePanel').hidden);
   $('reliefBtn').onclick = () => {
     layer = atlasState.tier;
-    $('reliefTitle').textContent = translate('Рельеф · Ярус ') + (layer + 1);
+    $('reliefTitle').textContent = translate('3D map · Tier ') + (layer + 1);
     $('sceneName').textContent = $('tier').selectedOptions[0].textContent.split(' · ').pop();
     model = terrain(data[layer], terrainMask[layer], surveys[layer], interiors[layer].props);
     routeY = routes[layer].map(([u, v]) => nearest(u, v));
@@ -347,41 +359,46 @@ function initRelief() {
       yaw = atlasState.angle - 0.38;
       focus({ u, v, h: nearest(u, v) }, atlasState.zoom);
     }
+
     $('explore3').click();
   };
+
   $('goal3').onclick = () => {
     const j = atlasState.step,
       [u, v, title] = routes[layer][j];
     settings(false);
-    focus(
-      { u, v, h: routeY[j], title, step: j },
-      Math.max(14, Math.min(30, canvas.clientWidth / 30)),
-    );
+    focus({ u, v, h: routeY[j], title, step: j }, Math.max(14, Math.min(30, canvas.clientWidth / 30)));
   };
+
   $('explore3').onclick = () => {
     settings(false);
     const start = selection || (scale > 6 ? { u: ox, v: oy, h: nearest(ox, oy) } : null);
     explore(layer, model, start, routeY, (point) => focus(point, Math.max(14, scale)));
   };
+
   $('home3').onclick = home;
   $('iso3').onclick = () => {
     pitch = 0.8;
     yaw = -0.48;
     schedule();
   };
+
   $('top3').onclick = () => {
     pitch = Math.PI / 2;
     yaw = 0;
     schedule();
   };
+
   $('north3').onclick = () => {
     yaw = 0;
     schedule();
   };
+
   $('move3').onclick = () => {
     move = !move;
     $('move3').setAttribute('aria-pressed', String(move));
   };
+
   $('reliefClose').onclick = () => d.close();
   d.oncancel = (e) => {
     if (!$('scenePanel').hidden) {
@@ -389,6 +406,7 @@ function initRelief() {
       settings(false);
     }
   };
+
   d.onclose = () => {
     if (!d.open) {
       pointers.clear();
@@ -397,19 +415,23 @@ function initRelief() {
       surface.width = canvas.width = 1;
     }
   };
+
   function go() {
     if (!selection) return;
     d.close();
     if (selection.step != null && layer === atlasState.tier) goStep(selection.step);
     else jumpTo(layer, selection.u, selection.v, selection.group, selection.id);
   }
+
   $('locate3').onclick = go;
+
   function pan(dx, dy) {
     const a = dx / scale,
       b = dy / (scale * Math.sin(pitch));
     ox -= a * Math.cos(yaw) + b * Math.sin(yaw);
     oy -= b * Math.cos(yaw) - a * Math.sin(yaw);
   }
+
   function magnify(f, x = canvas.clientWidth / 2, y = canvas.clientHeight / 2) {
     const next = Math.min(160, Math.max(0.22, scale * f)),
       k = next / scale;
@@ -417,18 +439,21 @@ function initRelief() {
     pan((1 - k) * (x - canvas.clientWidth / 2), (1 - k) * (y - canvas.clientHeight / 2));
     schedule(true);
   }
+
   $('plus3').onclick = () => magnify(1.5);
   $('minus3').onclick = () => magnify(1 / 1.5);
   canvas.onwheel = (e) => {
     e.preventDefault();
     magnify(Math.exp(-e.deltaY * 0.0018), e.offsetX, e.offsetY);
   };
+
   canvas.onpointerdown = (e) => {
     settings(false);
     canvas.setPointerCapture(e.pointerId);
     pointers.set(e.pointerId, [e.offsetX, e.offsetY]);
     start = pointers.size === 1 && e.button === 0 ? [e.offsetX, e.offsetY] : null;
   };
+
   canvas.onpointermove = (e) => {
     const old = pointers.get(e.pointerId);
     if (!old) return;
@@ -447,14 +472,17 @@ function initRelief() {
       yaw += x * 0.008;
       pitch = Math.max(0.2, Math.min(Math.PI / 2, pitch + y * 0.007));
     }
+
     pointers.set(e.pointerId, [e.offsetX, e.offsetY]);
     schedule(true);
   };
+
   canvas.oncontextmenu = (e) => e.preventDefault();
   canvas.onpointercancel = (e) => {
     pointers.delete(e.pointerId);
     start = null;
   };
+
   canvas.onpointerup = (e) => {
     pointers.delete(e.pointerId);
     if (!start || !pick) return;
@@ -467,6 +495,7 @@ function initRelief() {
     const pos = pick(x * ratio, y * ratio);
     select(target?.items || (pos ? [{ u: pos[0], v: pos[1], h: pos[2] }] : []));
   };
+
   canvas.ondblclick = go;
   canvas.onkeydown = (e) => {
     const keys = {
@@ -480,10 +509,12 @@ function initRelief() {
       pan(...keys[e.key]);
       schedule(true);
     }
+
     if (e.key === '+' || e.key === '=') magnify(1.5);
     if (e.key === '-') magnify(1 / 1.5);
     if (e.key === 'Home') home();
   };
+
   $('stretch').oninput =
     $('walls3').onchange =
     $('points3').onchange =
@@ -494,6 +525,7 @@ function initRelief() {
     select();
     schedule(true);
   };
+
   new ResizeObserver(() => schedule()).observe(canvas);
   setInterval(() => {
     if (d.open && atlasState.live) {
@@ -502,4 +534,5 @@ function initRelief() {
     }
   }, 300);
 }
+
 export { initRelief };

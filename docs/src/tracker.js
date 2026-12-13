@@ -1,3 +1,4 @@
+import { supplies } from './supplies.js';
 import { translate } from './language.js';
 import { $, standalone, atlasState, originalRoutes } from './ui.js';
 import { read, save, finished } from './storage.js';
@@ -9,87 +10,89 @@ function initTracker() {
   const d = $('tracker'),
     grid = $('cards'),
     tabNames = [
-      translate('Черты'),
-      translate('Гримуары'),
-      translate('Навыки'),
-      translate('Характеристики'),
-      translate('Ярус'),
-      translate('События'),
-      translate('Маршрут'),
-      translate('Запасы'),
-      translate('Забег'),
+      translate('Traits'),
+      translate('Grimoires'),
+      translate('Skills'),
+      translate('Attributes'),
+      translate('Tier'),
+      translate('Events'),
+      translate('Route'),
+      translate('Supplies'),
+      translate('Run'),
     ];
   let tab = 0,
     signature = '',
     pins = [],
     owner = null;
   const rules = {
-    hardy: translate('Переходы к 20% здоровья или ниже'),
-    bad_blood: translate('Отравления'),
-    scarred: translate('Кровотечения'),
-    lame: translate('Травмы от капканов'),
-    steel_nerves: translate('Успешные сопротивления испугу'),
-    marked_by_darkness: translate('Переходы к 80% тьмы или выше'),
-    last_effort: translate('Убийства при здоровье до 20% включительно'),
-    sharp_eye: translate('Попадания из арбалета с 6 м и дальше'),
-    light_step: translate('Удары в спину'),
-    heavy_hand: translate('Убийства топором или молотом'),
-    thief_habit: translate('Успешные взломы с шансом ниже 50%'),
-    shield_bearer: translate('Блоки щитом'),
+    hardy: translate('Crossing down to 20% health or less'),
+    bad_blood: translate('Poisonings'),
+    scarred: translate('Bleeds'),
+    lame: translate('Bear trap injuries'),
+    steel_nerves: translate('Successful fright resistance'),
+    marked_by_darkness: translate('Reaching 80% darkness'),
+    last_effort: translate('Kills at 20% health or less'),
+    sharp_eye: translate('Crossbow hits at 6 m or farther'),
+    light_step: translate('Backstabs'),
+    heavy_hand: translate('Axe or hammer kills'),
+    thief_habit: translate('Successful lockpicks below 50% chance'),
+    shield_bearer: translate('Shield blocks'),
   };
   const books = {
-    artifact_grimoire_voices: translate('О голосах в камне'),
-    artifact_grimoire_dream: translate('Сон без спящего'),
-    artifact_grimoire_roots: translate('О корнях, растущих в плоти'),
-    artifact_grimoire_song: translate('Песнь нижних залов'),
-    artifact_grimoire_doors: translate('Двери под сердцем Даргрота'),
-    artifact_grallion_book: translate('Граллион'),
+    artifact_grimoire_voices: translate('On Voices in Stone'),
+    artifact_grimoire_dream: translate('Dream Without a Sleeper'),
+    artifact_grimoire_roots: translate('On Roots Growing in Flesh'),
+    artifact_grimoire_song: translate('Song of the Lower Halls'),
+    artifact_grimoire_doors: translate('Doors Beneath the Heart of Dargroth'),
+    artifact_grallion_book: translate('Grallion'),
   };
   const stats = {
-    Points: translate('Очки'),
-    KilledCreatures: translate('Убито существ'),
-    KilledCreaturesWeight: translate('Вес убийств'),
-    OpenedLocks: translate('Открыто замков'),
-    OpenedLocksWeight: translate('Вес замков'),
-    FoundSecrets: translate('Найдено секретов'),
-    FoundArtifacts: translate('Найдено артефактов'),
-    ActivatedArtifacts: translate('Активировано артефактов'),
-    FoundRings: translate('Найдено колец'),
-    DreamcatchersUsed: translate('Использовано ловцов снов'),
-    ShadowShoots: translate('Выстрелы из тени'),
-    TotalShoots: translate('Всего выстрелов'),
-    Backstabs: translate('Удары в спину'),
-    MeleeAttacks: translate('Атаки в ближнем бою'),
-    ShieldReflections: translate('Блоки щитом'),
-    WeaponBlockReflections: translate('Блоки оружием'),
-    DamagedNumber: translate('Случаи получения урона'),
-    AlmostDeadTimes: translate('На грани смерти'),
-    KilledByBolt: translate('Убито болтом'),
-    KilledByTrap: translate('Убито ловушкой'),
-    KilledByMelee: translate('Убито в ближнем бою'),
-    PoisonedNumber: translate('Отравления'),
-    OnlyLightArmorWearing: translate('Только лёгкая броня'),
-    OnlyMidArmorWearing: translate('Только средняя броня'),
-    OnlyHeavyArmorWearing: translate('Только тяжёлая броня'),
+    Points: translate('Points'),
+    KilledCreatures: translate('Creatures killed'),
+    KilledCreaturesWeight: translate('Kill weight'),
+    OpenedLocks: translate('Locks opened'),
+    OpenedLocksWeight: translate('Lock weight'),
+    FoundSecrets: translate('Secrets found'),
+    FoundArtifacts: translate('Artifacts found'),
+    ActivatedArtifacts: translate('Artifacts activated'),
+    FoundRings: translate('Rings found'),
+    DreamcatchersUsed: translate('Dreamcatchers used'),
+    ShadowShoots: translate('Shots from shadows'),
+    TotalShoots: translate('Total shots'),
+    Backstabs: translate('Backstabs'),
+    MeleeAttacks: translate('Melee attacks'),
+    ShieldReflections: translate('Shield blocks'),
+    WeaponBlockReflections: translate('Weapon blocks'),
+    DamagedNumber: translate('Hits taken'),
+    AlmostDeadTimes: translate('Near death'),
+    KilledByBolt: translate('Bolt kills'),
+    KilledByTrap: translate('Trap kills'),
+    KilledByMelee: translate('Melee kills'),
+    PoisonedNumber: translate('Poisonings'),
+    OnlyLightArmorWearing: translate('Light armor only'),
+    OnlyMidArmorWearing: translate('Medium armor only'),
+    OnlyHeavyArmorWearing: translate('Heavy armor only'),
   };
   const state = {
-    owned: translate('Получена'),
-    queued: translate('Отдых №'),
-    conflict: translate('Несовместима'),
-    book: translate('Возможный исход'),
-    full: translate('Лимит достигнут'),
-    unknown: translate('Нет данных'),
-    active: translate('Копится'),
+    owned: translate('Owned'),
+    queued: translate('Rest #'),
+    conflict: translate('Conflict'),
+    book: translate('Possible outcome'),
+    full: translate('Limit reached'),
+    unknown: translate('Unknown'),
+    active: translate('Tracking'),
   };
-  const clean = (x) =>
-    String(x ?? '—').replace(/<\/?(?:color|size|b|i|sprite|style|u)\b[^>]*>/gi, '');
+  const clean = (x) => String(x ?? '—').replace(/<\/?(?:color|size|b|i|sprite|style|u)\b[^>]*>/gi, '');
+
   function el(parent, tag, text, cls = '') {
     let e = document.createElement(tag);
     e.className = cls;
     if (text != null) e.textContent = clean(text);
     parent.append(e);
+
     return e;
   }
+
   function paint(force = false) {
     const p = standalone ? atlasState.manual : atlasState.live?.progress,
       hash = JSON.stringify([
@@ -108,6 +111,7 @@ function initTracker() {
       pins = read('pins', []);
       if (!Array.isArray(pins)) pins = [];
     }
+
     const bar = $('pins'),
       top = $('trackerTitle'),
       hint = $('explain');
@@ -117,26 +121,29 @@ function initTracker() {
     grid.replaceChildren();
     grid.classList.toggle('order', tab === 6);
     if (!p) {
-      top.textContent = translate('Дневник героя');
+      top.textContent = translate('Hero journal');
       hint.textContent = atlasState.live
-        ? translate('Нет данных о прогрессе. Проверь версию мода и строки Progress в Latest.log.')
-        : translate('Ожидание данных игры');
+        ? translate('No progress data. Check your mod version and the Progress entries in Latest.log.')
+        : translate('Waiting for game data');
+
       return;
     }
+
     const cls =
       {
-        BlackSmith: translate('Кузнец'),
-        Warrior: translate('Воин'),
-        Thief: translate('Вор'),
-        Hunter: translate('Охотник'),
-        Monk: translate('Монах'),
+        BlackSmith: translate('Blacksmith'),
+        Warrior: translate('Warrior'),
+        Thief: translate('Thief'),
+        Hunter: translate('Hunter'),
+        Monk: translate('Monk'),
       }[p.class] || p.class;
     top.textContent = standalone
-      ? cls + translate('  /  План билда')
-      : cls + '  ·  №' + atlasState.profile + translate('   /   Ярус ') + atlasState.live.tier;
+      ? cls + translate('  / Planned build')
+      : cls + '  ·  №' + atlasState.profile + translate('   / Tier ') + atlasState.live.tier;
     const byId = Object.fromEntries(p.traits.map((t) => [t.id, t]));
     const ratio = (t) => String(t.value ?? '—') + (t.goal > 0 ? ' / ' + t.goal : '');
     const label = (t) => (state[t.state] || t.state) + (t.queue ? ' ' + t.queue : '');
+
     function card(page, key, title, val, detail = '', row = null, badge = '', negative = false) {
       if (pins.includes(key)) {
         const b = el(bar, 'button', title + '  ' + val + (badge ? ' · ' + badge : ''));
@@ -150,12 +157,13 @@ function initTracker() {
           target?.closest('article').scrollIntoView({ block: 'center' });
         };
       }
+
       if (!d.open || page !== tab) return;
       const c = el(grid, 'article'),
         line = el(c, 'div', null, 'row'),
         pin = el(line, 'button', pins.includes(key) ? '★' : '☆');
       pin.dataset.pin = key;
-      pin.title = translate('Закрепить на карте · ') + title;
+      pin.title = translate('Pin to map · ') + title;
       pin.setAttribute('aria-pressed', pins.includes(key));
       pin.onclick = () => {
         pins = pins.includes(key) ? pins.filter((k) => k !== key) : [...pins, key];
@@ -163,70 +171,75 @@ function initTracker() {
         paint(true);
         resize();
       };
+
       el(line, 'b', title);
       el(line, 'b', val, 'count');
       if (row?.goal > 0 && row.value != null) {
         const track = el(c, 'div', null, 'meter');
-        el(track, 'div').style.width =
-          Math.min(100, Math.max(0, (100 * row.value) / row.goal)) + '%';
+        el(track, 'div').style.width = Math.min(100, Math.max(0, (100 * row.value) / row.goal)) + '%';
       }
+
       if (badge) el(c, 'span', badge, negative ? 'red' : 'accent');
       if (detail) el(c, 'div', detail, 'detail');
+
       return c;
     }
+
     const free = Math.max(0, p.limit - p.used - p.queued);
     hint.textContent = [
-      translate('Получено ') +
+      translate('Obtained ') +
         p.used +
-        translate(' из ') +
+        translate(' of ') +
         p.limit +
-        translate('   ·   В очереди ') +
+        translate('   · Queued ') +
         p.queued +
-        translate('   ·   Свободно ') +
+        translate('   · Free ') +
         free +
         '     ' +
         (free
-          ? translate('За отдых выдаётся одна черта.')
-          : translate('Накопление остановлено. Очередь занимает места.')),
-      translate('Книги не занимают места обычных черт. У каждой два возможных исхода.'),
-      translate('Прогресс к следующему уровню и перки героя.'),
-      translate('Текущее, исходное и максимальное значения.'),
-      translate('Статистика текущего яруса. При переходе значения могут измениться.'),
-      translate('События и находки, подтверждённые игрой.'),
+          ? translate('One trait granted per rest.')
+          : translate('Counters paused. Queued traits occupy slots.')),
+      translate('Books have two possible outcomes and use no regular slots.'),
+      translate('Level progress and perks.'),
+      translate('Current, base and maximum values.'),
+      translate('Statistics for the current tier.'),
+      translate('Events confirmed by the game.'),
     ][tab];
     if (standalone)
       hint.textContent =
         [
-          translate('Выбери до трёх целей. Счётчики заполняются вручную. Цели ') +
+          translate('Choose up to three targets. Edit counters manually. Goals ') +
             atlasState.goals.length +
             ' / 3',
-          translate('Выбери желаемый исход для каждой книги. В игре результат зависит от броска.'),
-          translate('Нажми на звезду, чтобы видеть уровень навыка на карте.'),
-          translate('Стартовые характеристики выбранного класса.'),
+          translate(
+            'Choose the outcome you want for each book. A roll determines the result in the game.',
+          ),
+          translate('Select the star to pin a skill to the map.'),
+          translate('Starting class attributes.'),
         ][tab] || '';
     if (tab === 0 && atlasState.goals.length)
       hint.textContent += '  ·  ' + atlasState.goals.map((id) => byId[id]?.name || id).join(' → ');
     if (tab === 7 || tab === 8)
       hint.textContent = atlasState.live?.journal
         ? tab === 7
-          ? translate('Содержимое инвентаря и время в игре')
-          : translate('Итоги по данным игры · GetTotalStatistics')
-        : translate('Нет данных журнала');
-    for (const [k, v] of Object.entries(atlasState.live?.journal?.supplies || {}))
-      card(7, 'r/' + Object.keys(atlasState.live.journal.supplies).indexOf(k), translate(k), v);
+          ? translate('Inventory and time in game')
+          : translate('Run totals')
+        : translate('Journal unavailable');
+    for (const { slot, label, value } of supplies(atlasState.live?.journal?.supplies))
+      card(7, 'r/' + slot, translate(label), value);
     for (const [k, v] of Object.entries(atlasState.live?.journal?.total || {}))
       card(
         8,
         'a/' + k,
         stats[k] || k,
-        typeof v === 'boolean' ? (v ? translate('Да') : translate('Нет')) : v,
+        typeof v === 'boolean' ? (v ? translate('Yes') : translate('No')) : v,
       );
     if (tab === 6 && d.open) {
       hint.textContent = translate(
-        'Стрелки меняют порядок. Подсветка показывает, какие связанные этапы стоят позже.',
+        'Use arrows to reorder. Highlights indicate earlier steps placed later.',
       );
       atlasState.plan.forEach((row, n) => {
-        el(grid, 'b', translate('Ярус ') + (n + 1), 'accent');
+        el(grid, 'b', translate('Tier ') + (n + 1), 'accent');
         row.forEach((j, ix) => {
           const box = el(grid, 'article', null, 'row');
           for (const delta of [-1, 1]) {
@@ -234,9 +247,7 @@ function initTracker() {
             button.disabled = ix + delta < 0 || ix + delta >= row.length;
             button.dataset.move = n + '-' + j;
             button.ariaLabel =
-              (delta < 0 ? translate('Выше по списку') : translate('Ниже по списку')) +
-              ' · ' +
-              (ix + 1);
+              (delta < 0 ? translate('Move up') : translate('Move down')) + ' · ' + (ix + 1);
             button.onclick = () => {
               swapPlan(n, ix, delta);
               const buttons = [...grid.querySelectorAll('[data-move="' + n + '-' + j + '"]')];
@@ -244,6 +255,7 @@ function initTracker() {
               (same.disabled ? buttons.find((b) => !b.disabled) : same)?.focus();
             };
           }
+
           const late = (beforeStep[n + '_' + j] || []).filter(
             (v) => row.indexOf(v) > ix && !finished(n + '_' + v),
           );
@@ -252,10 +264,11 @@ function initTracker() {
             el(
               box,
               'small',
-              translate('Сначала № ') + late.map((v) => row.indexOf(v) + 1).join(', '),
+              translate('First # ') + late.map((v) => row.indexOf(v) + 1).join(', '),
               'red',
             );
           }
+
           el(
             box,
             'div',
@@ -272,10 +285,11 @@ function initTracker() {
         });
       });
     }
+
     for (const t of p.traits.filter((t) => !t.book)) {
       const left = () =>
         t.state === 'active' && t.goal && t.value != null
-          ? translate(' · осталось ') + Math.max(0, t.goal - t.value)
+          ? translate(' · remaining ') + Math.max(0, t.goal - t.value)
           : '';
       const conflict =
         t.state === 'conflict'
@@ -286,10 +300,10 @@ function initTracker() {
             )
           : null;
       const badge = () =>
-        (standalone ? translate('Вручную') : label(t)) +
+        (standalone ? translate('Manual') : label(t)) +
         left() +
         (conflict ? ' · ' + conflict.name : '') +
-        (t.negative ? translate(' · отрицательная') : '');
+        (t.negative ? translate(' · negative') : '');
       const tile = card(
         0,
         't/' + t.id,
@@ -302,23 +316,21 @@ function initTracker() {
       );
       if (tile) {
         const selected = atlasState.goals.includes(t.id),
-          next = selected
-            ? atlasState.goals.filter((x) => x !== t.id)
-            : [...atlasState.goals, t.id];
+          next = selected ? atlasState.goals.filter((x) => x !== t.id) : [...atlasState.goals, t.id];
         const button = el(
           tile,
           'button',
           selected
-            ? translate('✓ Цель ') + (atlasState.goals.indexOf(t.id) + 1) + ' / 3'
-            : translate('В план'),
+            ? translate('✓ Target ') + (atlasState.goals.indexOf(t.id) + 1) + ' / 3'
+            : translate('Add to build'),
           'pick' + (selected ? ' chosen' : ''),
         );
         button.onclick = () => {
           if (!validGoals(next))
             return alert(
               next.length > 3
-                ? translate('Можно выбрать до трёх черт.')
-                : translate('Стальные нервы и Отмеченный Тьмой несовместимы.'),
+                ? translate('Choose up to three traits.')
+                : translate('You can’t combine Nerves of Steel and Marked by Darkness.'),
             );
           atlasState.goals = next;
           save('goals', atlasState.goals);
@@ -329,8 +341,9 @@ function initTracker() {
             .querySelector('.pick')
             .focus({ preventScroll: true });
         };
+
         if (standalone) {
-          const l = el(tile, 'label', translate('Счётчик  '), 'accent'),
+          const l = el(tile, 'label', translate('Counter  '), 'accent'),
             input = el(l, 'input');
           input.type = 'number';
           input.min = 0;
@@ -350,6 +363,7 @@ function initTracker() {
         }
       }
     }
+
     for (const b of p.books) {
       const outcomes = [byId[b.success], byId[b.failure]].filter(Boolean),
         got = outcomes.find((t) => t.state === 'owned');
@@ -358,14 +372,14 @@ function initTracker() {
         'b/' + b.id,
         books[b.id] || b.id,
         standalone
-          ? translate('План')
+          ? translate('Plan')
           : got?.name ||
-              (b.read == null ? '—' : b.read ? translate('Прочитана') : translate('Не прочитана')),
+              (b.read == null ? '—' : b.read ? translate('Already read') : translate('Unread')),
         '',
         null,
         [
-          b.held ? translate('В инвентаре') : '',
-          b.read ? (got ? translate('Прочитана') : translate('Сейчас без черты')) : '',
+          b.held ? translate('In inventory') : '',
+          b.read ? (got ? translate('Already read') : translate('No current trait')) : '',
         ]
           .filter(Boolean)
           .join(' · '),
@@ -383,7 +397,7 @@ function initTracker() {
           el(
             c,
             'button',
-            chosen ? translate('✓ Желаемый исход') : translate('Выбрать исход'),
+            chosen ? translate('✓ Desired outcome') : translate('Choose outcome'),
             'pick' + (chosen ? ' chosen' : ''),
           ).onclick = () => {
             atlasState.bookWishes = atlasState.bookWishes.filter(
@@ -395,29 +409,30 @@ function initTracker() {
           };
         }
     }
+
     for (const t of p.skills) {
       const goal = atlasState.targets[t.id],
         detail = goal
           ? t.level >= goal
-            ? translate('✓ Цель достигнута')
-            : translate('Цель · ур. ') + goal
+            ? translate('✓ Target met')
+            : translate('Target · Lv. ') + goal
           : '';
       const tile = card(
         2,
         's/' + t.id,
         t.name,
-        (t.perk ? translate('Перк') : translate('Ур. ') + t.level) +
+        (t.perk ? translate('Perk') : translate('Lv. ') + t.level) +
           (t.goal > 0 ? ' · ' + ratio(t) : '') +
           (goal ? ' → ' + goal : ''),
         detail,
         t,
       );
       if (tile && !t.perk) {
-        const field = el(tile, 'label', translate('Цель  '), 'accent'),
+        const field = el(tile, 'label', translate('Goal  '), 'accent'),
           sel = el(field, 'select');
         sel.setAttribute('aria-label', t.name);
-        el(sel, 'option', translate('Без цели')).value = '';
-        for (let l = 1; l <= 10; l++) el(sel, 'option', translate('Ур. ') + l).value = l;
+        el(sel, 'option', translate('No target')).value = '';
+        for (let l = 1; l <= 10; l++) el(sel, 'option', translate('Lv. ') + l).value = l;
         sel.value = goal || '';
         sel.onchange = () => {
           if (sel.value) atlasState.targets[t.id] = +sel.value;
@@ -427,6 +442,7 @@ function initTracker() {
         };
       }
     }
+
     for (const t of p.specs)
       card(
         3,
@@ -434,20 +450,20 @@ function initTracker() {
         t.name,
         t.value,
         standalone
-          ? translate('Старт')
-          : translate('База ') + t.base + translate('   ·   Максимум ') + t.max,
+          ? translate('Start')
+          : translate('Base ') + t.base + translate('   · Maximum ') + t.max,
       );
     for (const [id, v] of Object.entries(p.stats || {}))
       card(
         4,
         'l/' + id,
         stats[id] || id,
-        typeof v === 'boolean' ? (v ? translate('Да') : translate('Нет')) : v,
+        typeof v === 'boolean' ? (v ? translate('Yes') : translate('No')) : v,
       );
     if (!standalone && d.open && tab === 5)
       for (const event of atlasState.live.events ?? [])
         el(grid, 'article', '✓  ' + (heroMilestones[event] || event));
-    if (d.open && !grid.childElementCount) el(grid, 'article', translate('Пока нет записей'));
+    if (d.open && !grid.childElementCount) el(grid, 'article', translate('No entries yet'));
     if (focus)
       Array.from(grid.querySelectorAll('button'))
         .find((x) => x.dataset.pin === focus)
@@ -460,6 +476,7 @@ function initTracker() {
       resize();
     }
   }
+
   function openPage(n) {
     tab = n;
     if (!d.open) d.showModal();
@@ -468,6 +485,7 @@ function initTracker() {
     grid.scrollTop = 0;
     paint(true);
   }
+
   tabNames.forEach((name, i) => {
     let b = el($('tabsLive'), 'button', name);
     b.onclick = () => openPage(i);
@@ -480,8 +498,9 @@ function initTracker() {
       paint(force);
     } catch (e) {
       console.warn(e);
-      $('explain').textContent = translate('Ошибка данных трекера');
+      $('explain').textContent = translate('Tracker data error');
     }
   };
 }
+
 export { initTracker };

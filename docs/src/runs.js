@@ -7,42 +7,52 @@ import { snapshot, writePlan } from './profiles.js';
 const activeKey = (cls) => prefix + 'atlas.active.' + cls;
 const keyFor = (id) => prefix + 'sid-live04.' + id + '.';
 const defaultId = (cls) => 'plan-' + cls;
+
 export const namedRun = /^plan-(Warrior|Thief|BlackSmith|Hunter)-[a-f0-9]{24}$/;
+
 export const validName = (s) => typeof s === 'string' && s.length <= 42 && !!s.trim();
-const error = () => alert(translate('Нет доступа к хранилищу браузера.'));
+const error = () => alert(translate('Browser storage unavailable.'));
+
 export function activeRun(cls) {
   try {
     const id = JSON.parse(localStorage.getItem(activeKey(cls)));
     if (namedRun.exec(id)?.[1] === cls && validName(runName(id))) return id;
   } catch {}
+
   return defaultId(cls);
 }
+
 function runName(id) {
   return JSON.parse(localStorage.getItem(keyFor(id) + 'name'));
 }
+
 export function showRun() {
   const id = atlasState.profile;
-  const name = namedRun.test(id) ? runName(id) : translate('Забеги');
+  const name = namedRun.test(id) ? runName(id) : translate('Runs');
   $('runButton').querySelector('span').textContent = name;
-  $('runButton').title =
-    translate('Забеги') + ' · ' + (namedRun.test(id) ? name : translate('Основной'));
+  $('runButton').title = translate('Runs') + ' · ' + (namedRun.test(id) ? name : translate('Default'));
 }
+
 function choose(id) {
   try {
     localStorage.setItem(activeKey(planClass()), JSON.stringify(id));
   } catch {
     return error();
   }
+
   selectClass();
   $('runs').close();
 }
+
 function button(row, text, fn) {
   const btn = document.createElement('button');
   btn.textContent = text;
   btn.onclick = fn;
   row.append(btn);
+
   return btn;
 }
+
 function render() {
   const cls = planClass(),
     base = defaultId(cls);
@@ -55,7 +65,7 @@ function render() {
     .filter((id) => namedRun.test(id))
     .sort();
   for (const id of [base, ...ids]) {
-    const name = id === base ? translate('Основной') : runName(id);
+    const name = id === base ? translate('Default') : runName(id);
     const row = document.createElement('div');
     row.className = 'line';
     const selected = atlasState.profile === id;
@@ -63,8 +73,8 @@ function render() {
     btn.classList.toggle('on', selected);
     btn.dataset.run = id;
     if (id !== base) {
-      button(row, translate('Переименовать'), () => {
-        const value = prompt(translate('Название забега'), name)?.trim();
+      button(row, translate('Rename'), () => {
+        const value = prompt(translate('Run name'), name)?.trim();
         if (!validName(value)) return;
         try {
           localStorage.setItem(keyFor(id) + 'name', JSON.stringify(value));
@@ -74,17 +84,19 @@ function render() {
           error();
         }
       });
-      button(row, translate('Удалить'), () => {
-        if (!confirm(translate('Удалить забег со всеми отметками?') + '\n' + name)) return;
+      button(row, translate('Delete'), () => {
+        if (!confirm(translate('Delete this run and all its progress?') + '\n' + name)) return;
         for (const k of Object.keys(localStorage))
           if (k.startsWith(keyFor(id))) localStorage.removeItem(k);
         if (selected) choose(base);
         else render();
       });
     }
+
     list.append(row);
   }
 }
+
 export function initRuns() {
   $('runButton').onclick = () => {
     try {
@@ -92,11 +104,13 @@ export function initRuns() {
     } catch {
       return error();
     }
+
     $('runOffline').textContent = $('offlineStatus').textContent;
     $('createRun').reset();
     $('copyBuild').checked = false;
     $('runs').showModal();
   };
+
   $('closeRuns').onclick = () => $('runs').close();
   $('createRun').onsubmit = (e) => {
     e.preventDefault();
@@ -114,6 +128,7 @@ export function initRuns() {
     } catch {
       return error();
     }
+
     choose(id);
     if (template && atlasState.profile === id) writePlan(template);
   };

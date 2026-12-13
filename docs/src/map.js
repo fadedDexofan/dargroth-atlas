@@ -1,7 +1,8 @@
 import { translate } from './language.js';
 import { atlasState, $, g, enabled, c } from './ui.js';
-import { bounds, data, outlines, plans, surveys, interiors } from './catalog.js';
+import { bounds, contours, data, outlines, plans, surveys, interiors } from './catalog.js';
 import { paintInteriors } from './interiors.js';
+import { planDetails, paintContours } from './contours.js';
 import { sync, dots, spotlight } from './markers.js';
 import { behind, avatar } from './live.js';
 import { numbers } from './route.js';
@@ -14,6 +15,7 @@ function project(u, v) {
       atlasState.zoom * (v * Math.cos(atlasState.angle) + u * Math.sin(atlasState.angle)),
   ];
 }
+
 function world(u, v) {
   return [
     ((u - atlasState.offsetX) * Math.cos(atlasState.angle) +
@@ -24,12 +26,14 @@ function world(u, v) {
       atlasState.zoom,
   ];
 }
+
 function focus(u, v, X = atlasState.width / 2, Y = atlasState.height / 2) {
   let [p, q] = project(u, v);
   atlasState.offsetX += X - p;
   atlasState.offsetY += Y - q;
   draw();
 }
+
 function fit(full) {
   atlasState.fitMode = full ? 1 : 0;
   let [l, t, b, d] = bounds[atlasState.tier];
@@ -43,6 +47,7 @@ function fit(full) {
         d = Math.max(d, f[j + 1] / 100 + 2);
       }
   }
+
   let C = Math.abs(Math.cos(atlasState.angle)),
     S = Math.abs(Math.sin(atlasState.angle));
   atlasState.zoom =
@@ -54,7 +59,9 @@ function fit(full) {
   atlasState.offsetX = atlasState.offsetY = 0;
   focus(l + b / 2, t + d / 2);
 }
-let tiles, section, treads, lines, planMode, overlay, highlight;
+
+let detail, tiles, section, treads, lines, planMode, overlay, highlight;
+
 function build() {
   const F = $('heightFilter').selectedIndex,
     raw = $('dim').selectedIndex === 2;
@@ -69,6 +76,7 @@ function build() {
           for (let j = 2; j < f.length; j += 2) overlay.lineTo(f[j] / 100, f[j + 1] / 100);
           overlay.closePath();
         }
+
   const palette = planMode
     ? ['', '#e2d6b8', '#78bac6', '#e7a359']
     : ['', '#e6d8b6', '#70b3c7', '#f2a355'];
@@ -86,31 +94,39 @@ function build() {
       for (let j = 2; j < f.length; j += 2) p.lineTo(f[j] / 100, f[j + 1] / 100);
       p.closePath();
     }
+
     atlasState.paths.push([k + palette[k], p]);
   }
+
   tiles = section = null;
+  detail = null;
   treads = null;
   if (planMode) {
     const survey = surveys[atlasState.tier];
+
     function contour(path, points) {
       path.moveTo(points[0] / 100, points[1] / 100);
       for (let j = 2; j < points.length; j += 2) path.lineTo(points[j] / 100, points[j + 1] / 100);
       path.closePath();
     }
+
     if (F < 2) {
+      detail = planDetails(atlasState.tier + 1, contours[atlasState.tier]);
       tiles = new Path2D();
       for (const ring of survey.tiles) contour(tiles, ring);
       section = new Path2D();
       for (const ring of survey.walls) contour(section, ring);
     }
+
     treads = new Path2D();
     for (const [h, ...ring] of survey.stairs) {
       if (!F || F === (h < -160 ? 2 : h > 160 ? 3 : 1)) contour(treads, ring);
     }
   }
+
   lines = null;
   if (planMode && F < 2) {
-    let [, , , hid, , jamb, pass, tip] = (lines = Array.from(
+    let [, , , , , jamb, pass, tip] = (lines = Array.from(
       {
         length: 8,
       },
@@ -132,41 +148,49 @@ function build() {
             tip.moveTo(X + 1.14 * s * U - 0.56 * V, Y + 1.14 * s * V + 0.56 * U);
             tip.lineTo(X + 1.14 * s * U + 0.56 * V, Y + 1.14 * s * V - 0.56 * U);
           }
+
           pass.moveTo(X - 1.07 * U, Y - 1.07 * V);
           pass.lineTo(X + 1.07 * U, Y + 1.07 * V);
           continue;
         }
+
         p.moveTo(u, v);
         for (let t = 2; t < f.length; t += 2) p.lineTo(f[t] / 100, f[t + 1] / 100);
       }
     });
   }
+
   sync();
   $('meta').textContent = highlight
-    ? translate(' · Бирюзовый — сетка ИИ')
+    ? translate(' · Teal shows navigation')
     : planMode
-      ? translate(' · Медный штрих — проём')
+      ? translate(' · Copper marks thresholds')
       : raw
-        ? translate(' · Исходная сетка')
-        : translate(' · Контуры');
+        ? translate(' · Original mesh')
+        : translate(' · Outlines');
   draw();
 }
+
 function floorplan() {
   let ink = '#0d181d';
+
   function pen(p, color, width) {
     g.strokeStyle = color;
     g.lineWidth = width;
     g.stroke(p);
   }
+
   for (let [key, p] of atlasState.paths) {
     if (tiles && key[0] === '1') {
       g.fillStyle = '#cbbd9e';
       g.fill(tiles, 'evenodd');
     }
+
     if (planMode) {
       pen(p, '#070f14', Math.max(0.68, 2 / atlasState.zoom));
       pen(p, '#62787a', Math.max(0.4, 0.95 / atlasState.zoom));
     }
+
     g.fillStyle = key.slice(1);
     g.fill(p);
     if (!planMode) pen(p, key.slice(1), 0.72 / atlasState.zoom);
@@ -177,15 +201,19 @@ function floorplan() {
       g.restore();
     }
   }
+
+  if (detail) paintContours(g, detail, atlasState.zoom);
   if (highlight) {
     g.fillStyle = '#0a968477';
     g.fill(overlay);
   }
+
   if (treads && atlasState.zoom >= 3) {
     g.fillStyle = '#bd895e';
     g.fill(treads);
     pen(treads, '#594332', Math.min(0.1, 0.8 / atlasState.zoom));
   }
+
   if (!lines) return;
   let [, , , hid, , jamb, pass, tip] = lines;
   g.lineJoin = 'round';
@@ -194,16 +222,21 @@ function floorplan() {
     g.lineJoin = 'round';
     if (atlasState.zoom >= 4) {
       g.save();
-      g.translate(0.28, 0.35);
-      pen(section, '#372c2052', 0.45);
+      g.strokeStyle = '#44372218';
+      g.lineWidth = 1.12;
+      g.stroke(section);
+      g.translate(0.19, 0.24);
+      pen(section, '#372c2052', 0.34);
       g.restore();
     }
+
     pen(section, '#f7e8bd', 0.18);
     g.fillStyle = atlasState.zoom < 5 ? ink : '#243336';
     g.fill(section, 'evenodd');
     pen(section, '#18272c', Math.max(0.08, 0.78 / atlasState.zoom));
     if (atlasState.zoom > 9) pen(section, '#677672', 0.036);
   }
+
   for (let p of [jamb]) {
     pen(p, '#fff3ce', 0.98);
     pen(p, ink, Math.max(0.77, 1.1 / atlasState.zoom));
@@ -219,50 +252,52 @@ function floorplan() {
     g.setLineDash([]);
   }
 }
+
 const captions = [
   [
-    [45, 20, translate('Коллайдер')],
-    [129, 107, translate('Главный зал')],
-    [210, 307, translate('Тюрьма')],
-    [246, 201, translate('Храм Соола')],
-    [66, 247, translate('Раненый воин')],
-    [129, 242, translate('Колокол')],
-    [94, 130, translate('Кладовая')],
-    [176, 185, translate('Мастерская')],
-    [114, 234, translate('Лагерь')],
-    [174, 166, translate('Комната управления')],
-    [163, 206, translate('Оружейный склад')],
+    [45, 20, translate('Collider')],
+    [129, 107, translate('Great hall')],
+    [210, 307, translate('Prison')],
+    [246, 201, translate('Temple of Sool')],
+    [66, 247, translate('Wounded warrior')],
+    [129, 242, translate('Bell')],
+    [94, 130, translate('Storage')],
+    [176, 185, translate('Workshop')],
+    [114, 234, translate('Camp')],
+    [174, 166, translate('Control room')],
+    [163, 206, translate('Armory')],
   ],
   [
-    [72, 147, translate('Зал Героев')],
-    [104, 153, translate('Библиотека')],
-    [145, 81, translate('Алхимическая')],
-    [181, 230, translate('Гробница Аваллора')],
-    [216, 192, translate('Зал Погребения')],
-    [81, 116, translate('Казармы')],
-    [159, 122, translate('Мастерская')],
-    [140, 226, translate('Алтарь Ордена')],
-    [170, 80, translate('Лазарет')],
+    [72, 147, translate('The Hall of Heroes')],
+    [104, 153, translate('Library')],
+    [145, 81, translate('Alchemy room')],
+    [181, 230, translate('Avallor’s tomb')],
+    [216, 192, translate('Burial hall')],
+    [81, 116, translate('Barracks')],
+    [159, 122, translate('Workshop')],
+    [140, 226, translate('Order altar')],
+    [170, 80, translate('Infirmary')],
   ],
   [
-    [71, 76, translate('Сердце Кузни')],
-    [112, 109, translate('Кузница')],
-    [280, 230, translate('Зал Тераликсора')],
-    [53, 139, translate('Врата')],
-    [120, 123, translate('Покои Архитектора')],
-    [145, 200, translate('Склад оружия')],
-    [304, 106, translate('Боковые комнаты')],
+    [71, 76, translate('The Heart of the Forge')],
+    [112, 109, translate('Forge')],
+    [280, 230, translate('Teralixor’s hall')],
+    [53, 139, translate('Gate')],
+    [120, 123, translate('Architect’s quarters')],
+    [145, 200, translate('Weapons store')],
+    [304, 106, translate('Side rooms')],
   ],
   [
-    [151, 156, translate('Светоч')],
-    [173, 78, translate('Подъёмник')],
-    [212, 327, translate('Трёхглавый')],
-    [72, 156, translate('Завал')],
-    [118, 248, translate('Музей')],
-    [210, 35, translate('Башня')],
-    [72, 295, translate('Винокурня')],
+    [151, 156, translate('Beacon')],
+    [173, 78, translate('Lift')],
+    [212, 327, translate('Three-Headed One')],
+    [72, 156, translate('Debris')],
+    [118, 248, translate('Museum')],
+    [210, 35, translate('Tower')],
+    [72, 295, translate('Distillery')],
   ],
 ];
+
 function printNames() {
   if (atlasState.veil || !$('names').checked || $('heightFilter').selectedIndex) return;
   g.save();
@@ -324,8 +359,10 @@ function printNames() {
       break;
     }
   }
+
   g.restore();
 }
+
 function draw() {
   if (!atlasState.dirty) {
     atlasState.dirty = true;
@@ -335,6 +372,7 @@ function draw() {
     });
   }
 }
+
 function paint() {
   let r = c.width / atlasState.width;
   g.setTransform(r, 0, 0, r, 0, 0);
@@ -348,7 +386,7 @@ function paint() {
     [0.2, 0.5, 1, 2, 5, 10, 20, 50, 100, 200, 500].find((n) => atlasState.zoom * n >= 45) || 500;
   const spacing = meters * atlasState.zoom;
   $('scale').style.width = spacing + 'px';
-  $('scale').textContent = meters + translate(' м');
+  $('scale').textContent = meters + translate(' m');
   $('center').firstElementChild.style.transform = 'rotate(' + atlasState.angle + 'rad)';
   g.save();
   g.translate(atlasState.offsetX, atlasState.offsetY);
@@ -372,10 +410,12 @@ function paint() {
     g.moveTo(x * spacing, y0 * spacing);
     g.lineTo(x * spacing, y1 * spacing);
   }
+
   for (let y = y0; y <= y1; y++) {
     g.moveTo(x0 * spacing, y * spacing);
     g.lineTo(x1 * spacing, y * spacing);
   }
+
   g.stroke();
   g.restore();
   g.save();
@@ -394,10 +434,12 @@ function paint() {
       (u, v, size) => {
         const [x, y] = project(u, v),
           r = size * atlasState.zoom;
+
         return x > -r && y > -r && x < w + r && y < h + r;
       },
     );
   }
+
   g.restore();
   behind();
   numbers();
@@ -417,16 +459,18 @@ function paint() {
       g.strokeText(s, X + 10, Y + 4);
       g.fillText(s, X + 10, Y + 4);
     }
+
   avatar();
   spotlight();
   $('hint').textContent = atlasState.pin
-    ? translate('Нажми на карту, чтобы добавить метку')
+    ? translate('Tap the map to add a marker')
     : !atlasState.storageAvailable
-      ? translate('Нет доступа к хранилищу браузера.')
+      ? translate('Browser storage unavailable.')
       : $('heightFilter').selectedIndex
         ? $('heightFilter').value
         : '';
 }
+
 function resize() {
   const center =
     atlasState.width && atlasState.height && atlasState.zoom
@@ -439,10 +483,12 @@ function resize() {
   if (center && !atlasState.fitMode) focus(...center);
   else fit(atlasState.fitMode);
 }
+
 function zoom(f, X = atlasState.width / 2, Y = atlasState.height / 2) {
   atlasState.fitMode = 0;
   let p = world(X, Y);
   atlasState.zoom = Math.min(220, Math.max(0.2, atlasState.zoom * f));
   focus(...p, X, Y);
 }
+
 export { build, fit, zoom, world, focus, draw, paint, project, resize };

@@ -1,4 +1,4 @@
-import { translate } from './language.js';
+import { switchLanguage, translate } from './language.js';
 import { initLab } from './lab.js';
 import { initGestures } from './gestures.js';
 import { initTracker } from './tracker.js';
@@ -21,15 +21,18 @@ document.addEventListener('keydown', (e) => {
     else if ($('route').classList.contains('mobile')) $('guide').click();
     else if (atlasState.pin) $('marker').click();
   }
+
   if (e.key === '/' && !e.target.matches('input,select,textarea')) {
     e.preventDefault();
     $('directory').click();
   }
 });
 import { prefix } from './storage.js';
+
 try {
   atlasState.veil = localStorage.getItem(prefix + 'veil') === '1';
 } catch {}
+
 $('veil').checked = !!atlasState.veil;
 $('veil').onchange = () => {
   atlasState.veil = $('veil').checked;
@@ -37,15 +40,13 @@ $('veil').onchange = () => {
   try {
     localStorage.setItem(prefix + 'veil', atlasState.veil ? '1' : '0');
   } catch {}
+
   info.hidden = true;
   build();
   atlasState.renderProgress(true);
 };
-$('language').onclick = () => {
-  const url = new URL(location.href);
-  url.searchParams.set('lang', url.searchParams.get('lang') === 'en' ? 'ru' : 'en');
-  location.href = url.href;
-};
+
+$('language').onclick = switchLanguage;
 initLab();
 initGestures();
 initTracker();
@@ -61,8 +62,9 @@ initSharing();
 if (standalone && 'serviceWorker' in navigator) {
   const badge = $('offlineStatus');
   const status = () => {
-    badge.textContent = navigator.onLine ? translate('Доступно офлайн') : translate('Без сети');
+    badge.textContent = navigator.onLine ? translate('Available offline') : translate('Offline');
   };
+
   navigator.serviceWorker
     .register(new URL('../sw.js', import.meta.url))
     .then(() => navigator.serviceWorker.ready)
@@ -72,6 +74,6 @@ if (standalone && 'serviceWorker' in navigator) {
       window.addEventListener('offline', status);
     })
     .catch(() => {
-      badge.textContent = translate('Офлайн-кэш недоступен');
+      badge.textContent = translate('Offline cache unavailable');
     });
 }

@@ -116,9 +116,7 @@ def build(folder, n):
                     or world(t) is None
                 ):
                     continue
-                v = np.frombuffer(
-                    geo.read(f'mesh/{mid}.bin'), '<f4', 3 * count
-                ).reshape(-1, 3)
+                v = np.frombuffer(geo.read(f'mesh/{mid}.bin'), '<f4', 3 * count).reshape(-1, 3)
                 lo, hi = v.min(axis=0), v.max(axis=0)
                 hull = ConvexHull(v[:, [0, 2]]).equations
                 width = (hi[0] - lo[0]) / 6
@@ -156,9 +154,7 @@ def build(folder, n):
             inv = np.linalg.inv(m)
             for box in boxes:
                 loc = np.array(box[:3]) / 100
-                supports.append(
-                    ((m @ [*loc, 1])[:3], inv, loc, np.array(box[3:]) / 200)
-                )
+                supports.append(((m @ [*loc, 1])[:3], inv, loc, np.array(box[3:]) / 200))
         tree = cKDTree([row[0] for row in supports]) if supports else None
 
         def supported(m, box):
@@ -182,11 +178,7 @@ def build(folder, n):
             needs_support = typ == 'book' or nodes[t][1].lower().startswith('boxsmall')
             if needs_support and not any(supported(world(t), b) for b in boxes):
                 continue
-            if (
-                typ in ('cabinet', 'table')
-                and len(boxes) == 1
-                and 'collider' in nodes[t][1].lower()
-            ):
+            if typ in ('cabinet', 'table') and len(boxes) == 1 and 'collider' in nodes[t][1].lower():
                 continue
             k = (typ, tuple(sorted(boxes)))
             sid = shapes.setdefault(k, len(shapes))

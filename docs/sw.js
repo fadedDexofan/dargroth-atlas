@@ -1,12 +1,13 @@
 // Scope both the key and interception to this project on a shared github.io origin.
 const root = self.registration.scope;
-const cacheKey = 'dargroth:' + root + ':12';
+const cacheKey = 'dargroth:' + root + ':13';
 const assets = [
   './',
   'index.html',
   'icon.svg',
   ...['atlas', 'tracker', 'library', 'lab', 'explore'].map((n) => 'styles/' + n + '.css'),
   ...[
+    'contours',
     'interiors',
     'catalog',
     'gestures',
@@ -19,6 +20,12 @@ const assets = [
     'gear',
     'runs',
     'lab',
+    'calculator',
+    'items',
+    'item-search',
+    'controls',
+    'walkthrough',
+    'builds',
     'mechanics',
     'language',
     'config',
@@ -37,6 +44,8 @@ const assets = [
     'sharing',
     'storage',
     'story',
+    'supplies',
+    'locales',
     'tracker',
     'ui',
   ].map((n) => 'src/' + n + '.js'),
@@ -46,7 +55,8 @@ const assets = [
     'places',
     'collections',
     'items',
-    'en',
+    'item-names',
+    'ru',
     'geometry-1',
     'geometry-2',
     'geometry-3',
@@ -55,6 +65,7 @@ const assets = [
     'survey-2',
     'survey-3',
     'survey-4',
+    ...[1, 2, 3, 4].map((n) => 'contours-' + n),
     ...[1, 2, 3, 4].map((n) => 'furniture-' + n),
     ...[1, 2, 3, 4].map((n) => 'backing-' + n),
     'rooms-1',
@@ -77,7 +88,7 @@ self.addEventListener('activate', (e) =>
   e.waitUntil(
     (async () => {
       await self.clients.claim();
-      for (const version of [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11])
+      for (const version of [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12])
         await caches.delete('dargroth:' + root + ':' + version);
     })(),
   ),
@@ -100,10 +111,12 @@ self.addEventListener('fetch', (e) => {
         const existing = await cache.match(url.href);
         if (existing) return existing;
       }
+
       try {
         const res = await fetch(req);
         if (res.ok && !res.redirected) await cache.put(url.href, res.clone()).catch(() => {});
         if (res.status >= 500) return (await cache.match(url.href)) || res;
+
         return res;
       } catch (error) {
         const stored = await cache.match(url.href);

@@ -32,7 +32,7 @@ def audit(folder, tier):
         objects = {}
         with index.open(f'scene-{tier + 1}.jsonl') as f:
             next(f)
-            for t, p, g, name, on, v, _ in map(json.loads, f):
+            for t, p, g, name, on, _v, _ in map(json.loads, f):
                 nodes[t] = p, on, name
                 objects[g] = t
 
@@ -44,9 +44,7 @@ def audit(folder, tier):
         invalid = []
         rendered = set()
         colliders = set()
-        for mid, _, _, name, n, stride, parts, refs in json.loads(
-            geo.read('meshes.json')
-        ):
+        for mid, _, _, _name, n, stride, parts, refs in json.loads(geo.read('meshes.json')):
             counts['meshes'] += 1
             raw = geo.read(f'mesh/{mid}.bin')
             xyz = np.frombuffer(raw, '<f4', 3 * n)
@@ -59,9 +57,7 @@ def audit(folder, tier):
             ):
                 invalid.append((mid, 'geometry'))
             ranges = {j: (o, c) for j, o, c in parts}
-            if any(
-                o < 0 or c < 0 or 3 * (o + c) > indices.size for o, c in ranges.values()
-            ):
+            if any(o < 0 or c < 0 or 3 * (o + c) > indices.size for o, c in ranges.values()):
                 invalid.append((mid, 'range'))
             for go, k, *args in refs:
                 t = objects[go]
@@ -88,13 +84,9 @@ def audit(folder, tier):
             colliders.add(objects[go])
             if not np.isfinite(v).all():
                 invalid.append((go, k))
-        counts['active_collider_only_nodes'] = sum(
-            bool(active(t)) for t in colliders - rendered
-        )
+        counts['active_collider_only_nodes'] = sum(bool(active(t)) for t in colliders - rendered)
         counts['missing_meshes'] = info['counts']['missing_meshes']
-        counts['missing_collider_refs'] = (
-            info['counts']['MeshCollider'] - counts['collider']
-        )
+        counts['missing_collider_refs'] = info['counts']['MeshCollider'] - counts['collider']
         counts['invalid'] = len(invalid)
         print(tier, dict(counts), invalid[:5], flush=True)
         return len(invalid)

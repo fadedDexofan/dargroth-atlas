@@ -10,19 +10,30 @@ cd dargroth-atlas
 python3 start.py
 ```
 
-Check [Russian](http://127.0.0.1:8080/) and [English](http://127.0.0.1:8080/?lang=en). GitHub Pages serves `main/docs` under `/dargroth-atlas/`. Keep URLs relative.
+Check [Russian](http://127.0.0.1:8080/?lang=ru) and [English](http://127.0.0.1:8080/). GitHub Pages serves `main/docs` under `/dargroth-atlas/`. Keep URLs relative.
 
 - Start at `docs/src/main.js`. Map rendering uses `map.js`, `markers.js`, `interiors.js`, `relief.js` and `surface.js`.
-- `catalog.js` loads `docs/data/v0.4/`. Update `en.json` alongside Russian UI text. [Rebuild scene layers](tools/README.md) only when the underlying data changes.
+- `catalog.js` loads `docs/data/v0.4/`. Write UI and catalog content in English and update `ru.json` for Russian. [Rebuild scene layers](tools/README.md) only when the underlying data changes.
 - `profiles.js` separates shareable plans from private backups. Preserve route IDs, `routeOrder` and storage keys. Test old plans before changing either format.
 - List new web assets in `docs/sw.js`. Check their content types in `companion/WebAssets.cs` and rebuild Live after UI changes.
+
+## Language and data
+
+English is the source language. The English page works without a translation file. A missing message or an unsupported locale falls back to English. Keep labels out of the Live protocol. For example, `journal.supplies.coins` always carries a number. The tracker chooses the label. Preserve the slot order in `supplies.js` for pinned counters from older profiles.
+
+For an additional UI language, register its code in `locales.js`, add its dictionary next to `ru.json`, register it in the offline cache and extend the browser tests. Use the English message as a dictionary key. Object IDs, saved profiles and links must work across locales. The item search index is independent of interface translations.
 
 ## Checks
 
 From the repository root, with [uv](https://docs.astral.sh/uv/) installed, run
 
 ```sh
-node --test tests/*.test.mjs
+npm ci --ignore-scripts
+npm run check
+npm test
+uv run --with-requirements requirements-dev.txt ruff check .
+uv run --with-requirements requirements-dev.txt ruff format --check .
+uv run --with-requirements requirements-dev.txt clang-format --dry-run --Werror companion/*.cs
 python3 tests/export_message.py
 uv run --with playwright==1.62.0 python -m playwright install chromium firefox webkit
 for browser in chromium firefox webkit
@@ -30,6 +41,8 @@ do
     BROWSER="$browser" uv run --with playwright==1.62.0 python tests/smoke.py || exit 1
 done
 ```
+
+Use `npm run format` for web sources, `ruff format .` for Python and `clang-format -i companion/*.cs` for the mod. Generated map data and the bundled Three.js distribution use their own build tools.
 
 The browser suite starts a local server under a subpath and covers offline reload, plan transfer, backups and simulated Live data. Set `CHROMIUM` to use a local Chromium executable.
 

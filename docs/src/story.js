@@ -1,29 +1,37 @@
 // Version 0.4. These predicates describe independent dialogue checks, not quest completion.
 export const textChecks = {
-  '0_1': [['Прочесть записку Звонаря', ['n1017'], 2]],
+  '0_1': [['Read the bell ringer’s note', ['n1017'], 2]],
   '1_3': [
     [
-      'Найти страницу дневника адепта Четырёх Башен',
+      'Find a page from the Four Towers adept’s diary',
       ['n110', 'n111', 'n112', 'n113', 'n114', 'n116', 'n117', 'n118', 'n119'],
       1,
       true,
     ],
   ],
-  '1_6': [['Собрать «Завет Аваллора»', ['p3-12', 'p3-13', 'p3-14', 'p3-15', 'p3-16', 'p3-17'], 1]],
-  '2_1': [['Найти записи Главного Архитектора', ['n3007'], 1]],
+  '1_6': [
+    [
+      'Collect all six parts of Avallor’s testament',
+      ['p3-12', 'p3-13', 'p3-14', 'p3-15', 'p3-16', 'p3-17'],
+      1,
+    ],
+  ],
+  '2_1': [['Find the Chief Architect’s records', ['n3007'], 1]],
   '2_6': [
-    ['Найти записи Главного Архитектора', ['n3007'], 1],
-    ['Прочесть серию «Великий Инженер»', ['b305', 'b306', 'b307'], 2],
+    ['Find the Chief Architect’s records', ['n3007'], 1],
+    ['Read the Great Engineer series', ['b305', 'b306', 'b307'], 2],
   ],
   '3_8': [
-    ['Прочесть одну из двух книг об архиве', ['b401', 'b408'], 2, true],
-    ['Прочесть «Три голоса»', ['b419'], 2],
+    ['Read either book about the archive', ['b401', 'b408'], 2, true],
+    ['Read Three Voices', ['b419'], 2],
   ],
 };
+
 export function checkTexts(step, found) {
   return (textChecks[step] || []).map(([title, ids, threshold, any]) => {
     const count = found ? ids.filter((id) => found[id] >= threshold).length : null;
     const target = any ? 1 : ids.length;
+
     return {
       title,
       ids,
@@ -34,6 +42,7 @@ export function checkTexts(step, found) {
     };
   });
 }
+
 export const signals = {
   Page: '0_0',
   BellNote: '0_1',
@@ -51,11 +60,13 @@ export const signals = {
   HolyBeaconActivated: '3_7',
   ThreeHeadedBooksSealed: '3_14',
 };
+
 export function automaticSteps(events) {
   return Object.fromEntries(
     (events ?? []).filter((e) => Object.hasOwn(signals, e)).map((e) => [signals[e], true]),
   );
 }
+
 // False is meaningful. Never interpret an unavailable section as a failed condition.
 export function questFacts(step, live) {
   const q = live?.quest ?? {},
@@ -63,43 +74,49 @@ export function questFacts(step, live) {
   const flag = (label, value) => rows.push([label, typeof value === 'boolean' ? value : null]);
   const event = (name) => live?.events?.includes(name);
   if (step === '1_3') {
-    flag('Найдена страница дневника адепта', q.diary11);
-    flag('Разговор с Айгредом завершён', q.aygredSpoken);
-    flag('Проклятие Айгреда действует', q.aygredCurse);
+    flag('Adept’s diary page found', q.diary11);
+    flag('Conversation with Aygred completed', q.aygredSpoken);
+    flag('Aygred’s curse active', q.aygredCurse);
   }
+
   if (step === '1_6') {
-    flag('Пьедестал Аваллора активирован', event('AvallorPedestalActivated'));
-    flag('Гробница восстановлена', event('AvallorTombRepaired'));
-    flag('Награда Аваллора получена', q.avallorReward);
+    flag('Avallor’s pedestal activated', event('AvallorPedestalActivated'));
+    flag('Tomb restored', event('AvallorTombRepaired'));
+    flag('Avallor’s reward claimed', q.avallorReward);
   }
+
   if (step === '1_7') {
-    flag('Йарги погребён', event('YargeeBurried'));
-    flag('Проклятие Йарги действует', q.yargeeCurse);
+    flag('Yargee buried', event('YargeeBurried'));
+    flag('Yargee’s curse active', q.yargeeCurse);
   }
+
   if (['2_6', '2_7'].includes(step)) {
-    flag('Сердце Кузни запущено', event('ForgeHeartActivated'));
-    flag('Наследие получено', event('TeralixorLegacyReceived'));
+    flag('Forge Heart activated', event('ForgeHeartActivated'));
+    flag('Legacy claimed', event('TeralixorLegacyReceived'));
   }
+
   if (step === '3_8') {
-    flag('Граллион в инвентаре', q.items?.includes('artifact_grallion_book'));
-    flag('Граллион возвращён', q.grallionReturned);
-    flag('Проклятие Айгреда действует', q.aygredCurse);
+    flag('Grallion in inventory', q.items?.includes('artifact_grallion_book'));
+    flag('Grallion returned', q.grallionReturned);
+    flag('Aygred’s curse active', q.aygredCurse);
   }
+
   if (step === '3_14') {
-    flag('Статуя активна', q.active);
-    flag('Возвращены все пять книг', Number.isInteger(q.returned) ? q.returned === 5 : null);
-    flag('Книги запечатаны', q.sealed ?? event('ThreeHeadedBooksSealed'));
-    flag('Награда использована', q.rewardUsed);
+    flag('Statue awake', q.active);
+    flag('All five books returned', Number.isInteger(q.returned) ? q.returned === 5 : null);
+    flag('Books sealed', q.sealed ?? event('ThreeHeadedBooksSealed'));
+    flag('Reward used', q.rewardUsed);
     if (q.sealed === true && q.rewardUsed === false) {
-      flag('Можно очистить проклятие Айгреда', q.aygredCurse);
-      flag('Граллион возвращён', q.grallionReturned);
-      flag('Можно очистить проклятие Йарги', q.yargeeCurse);
+      flag('Aygred’s curse can be lifted', q.aygredCurse);
+      flag('Grallion returned', q.grallionReturned);
+      flag('Yargee’s curse can be lifted', q.yargeeCurse);
       flag(
-        'Можно снять отрицательную черту',
+        'A negative trait can be removed',
         live?.progress?.traits?.some((t) => t.negative && t.state === 'owned'),
       );
     }
   }
+
   return rows;
 }
 
@@ -108,34 +125,36 @@ export const branches = {
   '1_3': [
     [
       'peace',
-      'Мирный исход',
-      'Найди дневник на I ярусе. Спроси о брате, покажи записи Берреда и выслушай Айгреда. Он отдаст Граллион без проклятия.',
+      'Peaceful resolution',
+      'Find the diary on tier I. Ask about his brother, show Berred’s notes and hear Aygred out. He will give you the Grallion without a curse.',
     ],
     [
       'curse',
-      'Проклятие Айгреда',
-      'Если забрать книгу вопреки запрету, герой получит проклятие. На IV ярусе верни Граллион до выбора награды.',
+      'Aygred’s curse',
+      'Taking the book against his wishes curses your hero. Return the Grallion on tier IV before choosing a reward.',
     ],
   ],
   '1_6': [
     [
       'standard',
-      'Благословение',
-      'Без печати и полного «Завета» доступен обычный ответ у саркофага.',
+      'Blessing',
+      'Without the seal or a complete Testament, use the ordinary reply at the sarcophagus.',
     ],
     [
       'double',
-      'Усиленное благословение',
-      'Собери все шесть частей «Завета» до встречи. Реплика о скрижалях доступна без действующей печати.',
+      'Enhanced blessing',
+      'Collect all six parts of the Testament before the meeting. The tablets reply requires the seal to be inactive.',
     ],
     [
       'ring',
-      'Кольцо Аваллора',
-      'Сначала восстанови статую. Пока действует благословение, поправь крышку саркофага и расскажи о статуе. Эта реплика имеет приоритет над «Заветом».',
+      'Avallor’s ring',
+      'Restore the statue first. While the blessing is active, fix the lid and mention the statue. This reply takes priority over the Testament.',
     ],
   ],
 };
+
 export const branchKey = (id) => (id === '1_3' ? 'aygredOutcome' : 'avallorOutcome');
+
 export function validOutcomes(value) {
   return (
     value &&

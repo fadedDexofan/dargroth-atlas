@@ -24,59 +24,56 @@ test('walk follows slopes, slides at the edge and cannot hop to a stacked floor 
   assert.deepEqual(nav.snap(-4, 2, 6), [0, 6, 2]);
 });
 for (const tier of [1, 2, 3, 4]) {
-  test(
-    'tier ' + tier + ' has valid room streams with local indices and walkable route starts',
-    () => {
-      const manifest = data('rooms-' + tier);
-      let count = 0;
-      for (const [name, x, z, length] of manifest) {
-        if (name === 'relief') {
-          assert.equal(length, 0);
-          const src = data('geometry-' + tier);
-          const batches = reliefTile(
-            terrain(src.data, src.terrainMask, data('survey-' + tier)),
-            x,
-            z,
-          );
-          assert.ok(batches.get(0).length > 90);
-          assert.ok(batches.get(2).length > 0);
-          for (const vertices of batches.values()) {
-            assert.equal(vertices.length % 9, 0);
-            assert.ok(vertices.every(Number.isFinite));
-          }
-          continue;
+  test('tier ' + tier + ' has valid room streams with local indices and walkable route starts', () => {
+    const manifest = data('rooms-' + tier);
+    let count = 0;
+    for (const [name, x, z, length] of manifest) {
+      if (name === 'relief') {
+        assert.equal(length, 0);
+        const src = data('geometry-' + tier);
+        const batches = reliefTile(terrain(src.data, src.terrainMask, data('survey-' + tier)), x, z);
+        assert.ok(batches.get(0).length > 90);
+        assert.ok(batches.get(2).length > 0);
+        for (const vertices of batches.values()) {
+          assert.equal(vertices.length % 9, 0);
+          assert.ok(vertices.every(Number.isFinite));
         }
-        assert.equal(name, 'rooms-' + tier + '-' + x / 64 + '-' + z / 64 + '.bin');
-        const blob = read(name);
-        assert.equal(blob.length, length);
-        const buf = gunzipSync(blob);
-        assert.equal(buf.toString('ascii', 0, 4), 'ATX1');
-        assert.equal(buf.readUInt32LE(4), tier);
-        let offset = 8;
-        while (offset < buf.length) {
-          const kind = buf.readInt16LE(offset + 4),
-            n = buf.readUInt16LE(offset + 6),
-            m = buf.readUInt32LE(offset + 8);
-          assert.ok(n >= 3 && m > 0 && kind >= 0 && kind <= 6);
-          offset += 12 + 6 * n;
-          for (let k = 0; k < m * 3; k++, offset += 2)
-            if (buf.readUInt16LE(offset) >= n) assert.fail('bad index ' + name);
-          count += m;
-        }
-        assert.equal(offset, buf.length);
+
+        continue;
       }
-      assert.ok(count > 0);
-      const geo = data('geometry-' + tier);
-      const nav = navigation(terrain(geo.data, geo.terrainMask, data('survey-' + tier)));
-      for (const [x, z, title] of data('places').routes[tier - 1]) {
-        const p = nav.snap(x, z);
-        assert.ok(p.every(Number.isFinite), title);
-        assert.ok(nav.ground(p[0], p[2], p[1], 0.1) !== null, title);
-        assert.ok(
-          manifest.some(([, u, v]) => Math.abs(u + 32 - p[0]) < 43 && Math.abs(v + 32 - p[2]) < 43),
-          title,
-        );
+
+      assert.equal(name, 'rooms-' + tier + '-' + x / 64 + '-' + z / 64 + '.bin');
+      const blob = read(name);
+      assert.equal(blob.length, length);
+      const buf = gunzipSync(blob);
+      assert.equal(buf.toString('ascii', 0, 4), 'ATX1');
+      assert.equal(buf.readUInt32LE(4), tier);
+      let offset = 8;
+      while (offset < buf.length) {
+        const kind = buf.readInt16LE(offset + 4),
+          n = buf.readUInt16LE(offset + 6),
+          m = buf.readUInt32LE(offset + 8);
+        assert.ok(n >= 3 && m > 0 && kind >= 0 && kind <= 6);
+        offset += 12 + 6 * n;
+        for (let k = 0; k < m * 3; k++, offset += 2)
+          if (buf.readUInt16LE(offset) >= n) assert.fail('bad index ' + name);
+        count += m;
       }
-    },
-  );
+
+      assert.equal(offset, buf.length);
+    }
+
+    assert.ok(count > 0);
+    const geo = data('geometry-' + tier);
+    const nav = navigation(terrain(geo.data, geo.terrainMask, data('survey-' + tier)));
+    for (const [x, z, title] of data('places').routes[tier - 1]) {
+      const p = nav.snap(x, z);
+      assert.ok(p.every(Number.isFinite), title);
+      assert.ok(nav.ground(p[0], p[2], p[1], 0.1) !== null, title);
+      assert.ok(
+        manifest.some(([, u, v]) => Math.abs(u + 32 - p[0]) < 43 && Math.abs(v + 32 - p[2]) < 43),
+        title,
+      );
+    }
+  });
 }

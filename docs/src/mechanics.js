@@ -1,22 +1,30 @@
 // Spark in the Dark 0.4. Pure calculations. See MECHANICS.md for the game methods.
 export function nearestEven(n) {
   const a = Math.floor(n);
+
   return n - a === 0.5 ? a + (a % 2 !== 0 ? 1 : 0) : Math.round(n);
 }
+
 export function grimoireChance(will, bonusPercent = 0) {
   const threshold = will + nearestEven((bonusPercent * 26) / 100);
+
   return Math.min(26, Math.max(0, Math.ceil(threshold))) / 26;
 }
+
 export function skillCost(level, target, current = 0) {
   if (target <= level) return 0;
   let sum = 0;
   for (let k = level; k < Math.min(10, target); k++) sum += 70 + k * 30;
+
   return Math.max(0, sum - current);
 }
+
 export function overload(weight, limit) {
   if (weight <= 0 || weight <= limit) return 0;
+
   return limit / weight >= 0.85 ? 1 : limit / weight >= 0.7 ? 2 : 3;
 }
+
 export function armorValues(item, tier) {
   if (!item) return { weight: 0, defense: [0, 0], durability: [0, 0] };
   const k = item.kind,
@@ -28,16 +36,19 @@ export function armorValues(item, tier) {
   const weight = baseWeight + item.adj;
   const range = (n, factor) => {
     const a = nearestEven(n);
+
     return [(10 * n - a) / 10, (10 * n + a - 1) / 10].map(
       (v) => (nearestEven((v + 1e-10) * 10) / 10) * factor,
     );
   };
+
   return {
     weight,
     defense: range(defense, (weight / baseWeight) * [1, 0.8, 0.6][item.quality]),
     durability: range(durability, (1 + 0.2 * item.adj) * [1, 0.8, 0.6][item.quality]),
   };
 }
+
 export function compute(specs, traits, config, item) {
   const values = Object.fromEntries(
     specs.map((t) => [t.id, Math.max(1, t.value + (config.delta[t.id] || 0))]),
@@ -64,6 +75,7 @@ export function compute(specs, traits, config, item) {
     (config.location === 1 ? 0.75 : config.location === 4 && config.beacon ? 1 / 1.5 : 1) *
     (1 - (config.resist || 0) / 100);
   const rate = (0.65 - w * 0.045) * darknessRate;
+
   return {
     hp: (config.base + 12 * c) * (has('hardy') ? 1.08 : 1),
     stamina,

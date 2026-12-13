@@ -3,10 +3,13 @@
 export function terrain(data, mask, survey, props = []) {
   const xyz = [],
     faces = [];
+
   function point(u, v, h) {
     xyz.push(u / 100, v / 100, h / 100);
+
     return xyz.length / 3 - 1;
   }
+
   function polygon(xy, h, ys, kind) {
     const base = xyz.length / 3;
     for (let j = 0; j < xy.length; j += 2) {
@@ -14,6 +17,7 @@ export function terrain(data, mask, survey, props = []) {
       if (i >= base + 2) faces.push(base, i - 1, i, kind);
     }
   }
+
   for (const i of mask) {
     const clipped = survey.clip[i];
     if (clipped) {
@@ -22,21 +26,26 @@ export function terrain(data, mask, survey, props = []) {
         for (let k = j; k < j + 9; k += 3) point(clipped[k], clipped[k + 1], clipped[k + 2]);
         faces.push(start, start + 1, start + 2, 0);
       }
+
       continue;
     }
+
     const [avg, , ...xy] = data[i];
     polygon(xy, avg, survey.slopes[i], 0);
   }
+
   const floorCount = xyz.length;
   for (const [h, ...xy] of survey.stairs) polygon(xy, h, null, 1);
   const deckStart = xyz.length / 3;
   for (const ring of survey.tiles) {
     for (let j = 0; j < ring.length; j += 2) point(ring[j], ring[j + 1], 0);
   }
+
   for (let i = 0; i < survey.deck.length; i += 3) {
     for (let k = 0; k < 3; k++) faces.push(deckStart + survey.deck[i + k]);
     faces.push(4);
   }
+
   const wallStart = faces.length,
     start = xyz.length / 3;
   for (const ring of survey.walls) {
@@ -48,15 +57,18 @@ export function terrain(data, mask, survey, props = []) {
       faces.push(a, b, b + 1, 2, a, b + 1, a + 1, 2);
     }
   }
+
   for (let i = 0; i < survey.caps.length; i += 3) {
     for (let k = 0; k < 3; k++) faces.push(start + survey.caps[i + k] * 2);
     faces.push(3);
   }
+
   const propStart = faces.length;
   for (const [kind, x, z, y, w, d, h, angle] of props) {
     const a = (angle * Math.PI) / 180,
       cos = Math.cos(a),
       sin = Math.sin(a);
+
     // Build small, oriented solids from collider centres, extents and rotations.
     function box(u, v, bottom, width, depth, height, material) {
       const k = xyz.length / 3;
@@ -72,13 +84,16 @@ export function terrain(data, mask, survey, props = []) {
           point(x + i * cos - j * sin, z + i * sin + j * cos, y + level);
         }
       }
+
       for (let i = 0; i < 4; i++) {
         const q = k + i,
           b = k + ((i + 1) % 4);
         faces.push(q, b, b + 4, material + 1, q, b + 4, q + 4, material + 1);
       }
+
       faces.push(k + 4, k + 5, k + 6, material, k + 4, k + 6, k + 7, material);
     }
+
     if (kind === 'table' || kind === 'seat') {
       const top = Math.min(h, 12);
       box(0, 0, h - top, w, d, top, 5);
@@ -97,6 +112,7 @@ export function terrain(data, mask, survey, props = []) {
       box(0, 0, 0, w, d, h, kind === 'statue' ? 15 : 5);
     }
   }
+
   return {
     xyz: Float32Array.from(xyz),
     faces: Uint32Array.from(faces),
@@ -111,10 +127,12 @@ function tint(r, g, b, f = 1) {
     (255 << 24) | (Math.min(255, b * f) << 16) | (Math.min(255, g * f) << 8) | Math.min(255, r * f)
   );
 }
+
 const ramp = Array.from({ length: 4001 }, (_, i) => {
   const h = (i - 2000) / 100;
   if (h < -1.6) return tint(115, 201, 211, Math.max(0.52, 1 + (h + 1.6) * 0.042));
   if (h > 1.6) return tint(249, 172, 83, Math.min(1.2, 1 + (h - 1.6) * 0.027));
+
   return tint(232, 216, 179, 1 + h * 0.052);
 });
 
@@ -137,6 +155,7 @@ const materials = [
   tint(144, 151, 144),
   tint(83, 92, 89),
 ];
+
 function shade(rgb, f) {
   return (
     ((rgb & 255) * f) |
@@ -146,6 +165,7 @@ function shade(rgb, f) {
     0xff000000
   );
 }
+
 export function raster(ctx, model, view, cut, walls, furniture = true) {
   const { xyz, faces, wallStart, propStart } = model;
   const { width: w, height: h } = ctx.canvas;
@@ -163,12 +183,14 @@ export function raster(ctx, model, view, cut, walls, furniture = true) {
     screen[i + 1] = Y + scale * (t * tilt - height * rise);
     screen[i + 2] = t * rise + height * tilt;
   }
+
   const end = furniture ? faces.length : propStart;
   for (let i = 0; i < end; i += 4) {
     if (!walls && i >= wallStart && i < propStart) {
       i = propStart - 4;
       continue;
     }
+
     const a = 3 * faces[i],
       b = 3 * faces[i + 1],
       c = 3 * faces[i + 2],
@@ -198,9 +220,7 @@ export function raster(ctx, model, view, cut, walls, furniture = true) {
       zb = screen[b + 2] - za,
       zc = screen[c + 2] - za;
     const side = kind === 2 || (kind >= 6 && kind % 2 === 0);
-    const light = side
-      ? 0.68 + 0.32 * Math.abs((bx - ax) / (Math.hypot(bx - ax, by - ay) || 1))
-      : 1;
+    const light = side ? 0.68 + 0.32 * Math.abs((bx - ax) / (Math.hypot(bx - ax, by - ay) || 1)) : 1;
     const solid = side ? shade(materials[kind], light) : materials[kind];
     const slant =
       kind === 0 ? Math.max(0.72, 1 - 0.24 * Math.abs(ux * (hb - ha) + vx * (hc - ha)) * scale) : 1;
@@ -215,9 +235,7 @@ export function raster(ctx, model, view, cut, walls, furniture = true) {
           z = za + u * zb + v * zc;
         if (z < depth[j]) continue;
         depth[j] = z;
-        let pixel = kind
-          ? solid
-          : ramp[Math.min(4000, Math.max(0, Math.round(2000 + height * 100)))];
+        let pixel = kind ? solid : ramp[Math.min(4000, Math.max(0, Math.round(2000 + height * 100)))];
         // Map-space stone joints stay aligned when the view rotates or pans.
         if (scale > 7 && (kind === 0 || kind === 4 || kind === 3)) {
           const U = (x - X) / scale,
@@ -232,10 +250,12 @@ export function raster(ctx, model, view, cut, walls, furniture = true) {
           const noise = (Math.imul(Math.floor(tx), 3457) ^ Math.imul(Math.floor(ty), 7717)) & 7;
           pixel = shade(pixel, slant * (edge < 0.65 ? 0.85 : 1 - 0.005 * noise));
         }
+
         color[j] = pixel;
       }
     }
   }
+
   // Compare reconstructed heights, not screen depth. This keeps a flat floor
   // smooth across triangle seams and adds contact shadows next to higher objects.
   if (scale > 3) {
@@ -250,15 +270,16 @@ export function raster(ctx, model, view, cut, walls, furniture = true) {
         for (const r of taps) {
           const delta = stretch * 0.1 + (r / scale) * 0.34;
           if (x >= r && (depth[i - r] - d) * tilt > delta) shadeFactor -= 0.075;
-          if (y >= r && (depth[i - r * w] - d) * tilt + (r / scale) * rise > delta)
-            shadeFactor -= 0.09;
+          if (y >= r && (depth[i - r * w] - d) * tilt + (r / scale) * rise > delta) shadeFactor -= 0.09;
         }
-        if (x && y && (depth[i - w] === -Infinity || depth[i - 1] === -Infinity))
-          shadeFactor *= 0.8;
+
+        if (x && y && (depth[i - w] === -Infinity || depth[i - 1] === -Infinity)) shadeFactor *= 0.8;
         if (shadeFactor < 1) color[i] = shade(color[i], shadeFactor);
       }
   }
+
   ctx.putImageData(pixels, 0, 0);
+
   return (x, y) => {
     if (x < 0 || y < 0 || x >= w || y >= h) return null;
     x = Math.floor(x);
@@ -268,6 +289,7 @@ export function raster(ctx, model, view, cut, walls, furniture = true) {
     const u = (x - X) / scale,
       v = (y - Y) / scale,
       t = v * tilt + z * rise;
+
     return [ox + u * cos + t * sin, oy - u * sin + t * cos, (z * tilt - v * rise) / stretch];
   };
 }

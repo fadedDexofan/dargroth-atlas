@@ -12,17 +12,20 @@ $('show').onclick = () => {
   rr.classList.remove('mobile');
   routeUI();
 };
+
 $('clear').onclick = () => {
   enabled.clear();
   $('autoLoot').checked = false;
   sync();
   draw();
 };
+
 $('furniture').onchange = draw;
 $('autoLoot').onchange = () => {
   info.hidden = true;
   draw();
 };
+
 function sync() {
   $('autoLoot').disabled = $('furniture').disabled = !!atlasState.veil;
   routeUI();
@@ -50,9 +53,10 @@ function sync() {
       info.hidden = true;
       draw();
     };
+
     let num = el.lastChild;
     num.style.cssText = 'color:#efd5a2;text-decoration:underline;cursor:pointer;padding:0 4px';
-    num.title = translate('Перейти к следующей точке');
+    num.title = translate('Next location');
     num.onclick = (e) => {
       e.preventDefault();
       let key = atlasState.tier + '-' + j;
@@ -69,21 +73,25 @@ function sync() {
       pick(pt[9]);
       atlasState.pressPoint = null;
     };
+
     $('groups').append(el);
   });
 }
+
 function visible(zoom = atlasState.zoom, tier = atlasState.tier, auto = $('autoLoot').checked) {
   const detail = zoom >= 6 && auto && !atlasState.veil;
   let F = $('heightFilter').selectedIndex;
+
   return poi[tier]
     .filter(
-      ([j, u, v, Y, , chance, active]) =>
+      ([j, , , Y, , chance, active]) =>
         !(atlasState.veil && [4, 10, 11, 13, 15].includes(j)) &&
         (enabled.has(j) || (detail && (j === 7 || j === 15) && active && !chance)) &&
         (!F || F === (Y < -1.6 ? 2 : Y > 1.6 ? 3 : 1)),
     )
     .sort((a, b) => b[0] - a[0]);
 }
+
 function dots() {
   const nav = $('plus').parentElement;
   const left = nav.offsetLeft - 14,
@@ -99,10 +107,10 @@ function dots() {
   );
   paintPoints(g, atlasState.bins, groups);
 }
+
 function pick(preferred) {
   const distance = (o) => dist(atlasState.pressPoint, project(o[1], o[2]));
-  const bin =
-    !preferred && atlasState.bins.find((b) => dist(atlasState.pressPoint, [b.u, b.v]) < 14);
+  const bin = !preferred && atlasState.bins.find((b) => dist(atlasState.pressPoint, [b.u, b.v]) < 14);
   const hits = bin ? bin.rows.slice() : visible().filter((o) => distance(o) < 14);
   hits.sort(
     (a, b) => Number(b[9] === preferred) - Number(a[9] === preferred) || distance(a) - distance(b),
@@ -111,25 +119,30 @@ function pick(preferred) {
   if (!hits.length) return;
   panel.classList.add('hide');
   let index = 0;
+
   function card() {
     const row = hits[index];
     const [j, u, v, h, title, , , kind, name, id] = row;
     atlasState.inspected = row;
     info.replaceChildren();
+
     function make(parent, tag, text, cls) {
       const el = document.createElement(tag);
       if (cls) el.className = cls;
       el.textContent = text;
       parent.append(el);
+
       return el;
     }
+
     const close = make(info, 'button', '×');
     close.id = 'close';
-    close.ariaLabel = translate('Закрыть');
+    close.ariaLabel = translate('Close');
     close.onclick = () => {
       info.hidden = true;
       draw();
     };
+
     const heading = make(info, 'h3', title);
     heading.style.color = groups[j][1];
     const { hint, flag } = pointInfo(atlasState.tier, row, atlasState.veil);
@@ -140,25 +153,27 @@ function pick(preferred) {
       for (const delta of [-1, 1]) {
         if (delta === 1) make(bar, 'span', index + 1 + ' / ' + hits.length);
         const b = make(bar, 'button', delta < 0 ? '‹' : '›');
-        b.ariaLabel = translate(delta < 0 ? 'Предыдущий объект' : 'Следующий объект');
+        b.ariaLabel = translate(delta < 0 ? 'Previous object' : 'Next object');
         b.onclick = () => {
           index = (index + delta + hits.length) % hits.length;
           card();
         };
       }
     }
+
     const zoom = make(bar, 'button', '+');
-    zoom.ariaLabel = zoom.title = translate('Приблизить');
+    zoom.ariaLabel = zoom.title = translate('Zoom in');
     zoom.onclick = () => {
       atlasState.fitMode = 0;
       atlasState.zoom = Math.min(160, Math.max(24, atlasState.zoom * 2));
       focus(u, v, atlasState.width / 2, (atlasState.height - info.offsetHeight) / 2);
     };
+
     const open = make(bar, 'button', '3D');
-    open.ariaLabel = translate('Свободная камера 3D');
+    open.ariaLabel = translate('Free camera in 3D');
     open.onclick = () => $('reliefBtn').click();
     const details = make(info, 'details', '');
-    make(details, 'summary', translate('Координаты и ID'));
+    make(details, 'summary', translate('Coordinates and ID'));
     make(
       details,
       'div',
@@ -168,7 +183,7 @@ function pick(preferred) {
         v +
         ' · Y ' +
         h +
-        translate(' м') +
+        translate(' m') +
         ' · #' +
         id +
         ' · ' +
@@ -179,6 +194,7 @@ function pick(preferred) {
     info.scrollTop = 0;
     draw();
   }
+
   card();
   const [x, y] = atlasState.pressPoint;
   if (x < info.offsetLeft + info.offsetWidth + 20 && y > info.offsetTop - 34) {
@@ -188,6 +204,7 @@ function pick(preferred) {
     else focus(u, v, (atlasState.width + info.offsetWidth - 52) / 2, atlasState.height / 2);
   }
 }
+
 function spotlight() {
   const coords =
     !info.hidden && atlasState.inspected
@@ -205,6 +222,7 @@ function spotlight() {
   g.stroke();
   g.restore();
 }
+
 function jumpTo(n, u, v, group, id) {
   info.hidden = true;
   $('follow').checked = false;
@@ -235,4 +253,5 @@ function jumpTo(n, u, v, group, id) {
     pick(id);
   }
 }
+
 export { sync, visible, dots, spotlight, pick, jumpTo };

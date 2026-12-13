@@ -1,10 +1,11 @@
 """Build the optional companion locally, then package only the distributable files."""
+
 from __future__ import annotations
 
 import argparse
+import subprocess
 from hashlib import sha256
 from pathlib import Path
-import subprocess
 from xml.etree import ElementTree
 from zipfile import ZIP_DEFLATED, ZipFile
 

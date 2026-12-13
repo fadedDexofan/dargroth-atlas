@@ -53,6 +53,7 @@ for (const n of [1, 2, 3, 4]) {
     }
   });
 }
+
 test('camp cupboard bodies retain their roll and fifteen parts beside the detached doors', () => {
   const { shapes, instances } = data('furniture-1');
   for (const [x, z] of [
@@ -79,9 +80,8 @@ test('outer rooms on tier four have survey walls and floors past the stream cuto
   assert.ok(outside.get(2).length > 90);
   for (const v of outside.values())
     for (let i = 0; i < v.length; i += 9) {
-      assert.ok(
-        beyondRooms((v[i] + v[i + 3] + v[i + 6]) / 3, (v[i + 2] + v[i + 5] + v[i + 8]) / 3),
-      );
+      assert.ok(beyondRooms((v[i] + v[i + 3] + v[i + 6]) / 3, (v[i + 2] + v[i + 5] + v[i + 8]) / 3));
     }
+
   assert.equal(reliefTile(t, 128, 128, true).size, 0);
 });

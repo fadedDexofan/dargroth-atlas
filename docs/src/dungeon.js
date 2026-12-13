@@ -126,6 +126,7 @@ void main(){
 }`;
 
 const asset = (name) => new URL('../data/v0.4/' + name, import.meta.url);
+
 export function dungeon(canvas, tier, terrain, invalidate, status, ground) {
   const context = canvas.getContext('webgl2', { alpha: false, antialias: false });
   if (!context || !window.DecompressionStream) throw Error('WebGL 2');
@@ -177,6 +178,7 @@ export function dungeon(canvas, tier, terrain, invalidate, status, ground) {
     }),
   );
   post.add(quad);
+
   function add(xyz, index, kind, owner) {
     const g = new T.BufferGeometry();
     g.setAttribute('position', new T.Float32BufferAttribute(xyz, 3));
@@ -189,8 +191,10 @@ export function dungeon(canvas, tier, terrain, invalidate, status, ground) {
     const mesh = new T.Mesh(g, material);
     scene.add(mesh);
     owner?.push(mesh);
+
     return mesh;
   }
+
   // At tier scale draw the surveyed walls and floor without loading every room.
   const overview = new T.ShaderMaterial({
     uniforms: { cut: u.cut },
@@ -212,6 +216,7 @@ export function dungeon(canvas, tier, terrain, invalidate, status, ground) {
     }`,
   });
   const plan = [];
+
   function buildPlan() {
     const { xyz, faces, propStart } = terrain;
     const v = new Float32Array(xyz.length);
@@ -229,10 +234,12 @@ export function dungeon(canvas, tier, terrain, invalidate, status, ground) {
         v[i + 2] = xyz[i + 1];
       }
     }
+
     add(v, idx, 0, plan);
     plan[0].material = overview;
     plan[0].geometry.setAttribute('kind', new T.BufferAttribute(kinds, 1));
   }
+
   let precise = false,
     sourceOnly = false;
   const floor = new Float32Array(terrain.floorCount),
@@ -244,6 +251,7 @@ export function dungeon(canvas, tier, terrain, invalidate, status, ground) {
     floor[i + 1] = Math.abs(y) < 0.18 ? -0.005 : y;
     floor[i + 2] = terrain.xyz[i + 1];
   }
+
   for (let i = 0; i < terrain.faces.length && terrain.faces[i] * 3 < floor.length; i += 4) {
     const a = terrain.faces[i],
       b = terrain.faces[i + 1],
@@ -252,6 +260,7 @@ export function dungeon(canvas, tier, terrain, invalidate, status, ground) {
       (floor[3 * a + offset] + floor[3 * b + offset] + floor[3 * c + offset]) / 3;
     if (tier !== 1 || !nestSurface(tier, center(0), center(1), center(2))) indices.push(a, b, c);
   }
+
   add(floor, new Uint32Array(indices), 2).derived = true;
   const { stone, mound, core } = foundations(tier, terrain, ground);
   const solids = [];
@@ -270,28 +279,32 @@ export function dungeon(canvas, tier, terrain, invalidate, status, ground) {
     mesh.derived = mesh.infill = true;
     if (k !== 2) solids.push([mesh.geometry.attributes.position, v]);
   }
+
   function trimSolids(cut) {
     if (!solids.length) return;
     const top = Math.min(5, cut);
     if (lastTop === top) return;
     lastTop = top;
     for (const [pos, src] of solids) {
-      for (let i = 1; i < src.length; i += 3)
-        pos.array[i] = top > 0 ? Math.min(top, src[i]) : src[i];
+      for (let i = 1; i < src.length; i += 3) pos.array[i] = top > 0 ? Math.min(top, src[i]) : src[i];
       pos.needsUpdate = true;
     }
   }
+
   const stop = new AbortController();
   let tiles = [],
     lastKey = '',
     busy = 0,
     wanted = [],
     failed = false;
+
   async function get(name) {
     const r = await fetch(asset(name), { signal: stop.signal });
     if (!r.ok) throw Error(name);
+
     return r;
   }
+
   const start = async () => {
     const [files, furniture, backing] = await Promise.all(
       ['rooms', 'furniture', 'backing'].map(async (name) =>
@@ -311,16 +324,19 @@ export function dungeon(canvas, tier, terrain, invalidate, status, ground) {
       );
       base.derived = base.infill = true;
     }
+
     for (const { xyz, indices, material } of furnitureBatches(furniture))
       add(new Float32Array(xyz), new Uint32Array(indices), material).derived = true;
     tiles = files.map(([name, x, z, , size = 64]) => ({ size, name, x, z }));
     lastKey = '';
     invalidate();
   };
+
   function unload(mesh) {
     scene.remove(mesh);
     mesh.geometry.dispose();
   }
+
   function fromPlan(tile, edgeOnly = false) {
     if (!edgeOnly) tile.meshes = [];
     for (const [kind, v] of reliefTile(terrain, tile.x, tile.z, edgeOnly)) {
@@ -331,6 +347,7 @@ export function dungeon(canvas, tier, terrain, invalidate, status, ground) {
       if (kind === 0) surface.sectionKind = 0;
     }
   }
+
   function simplified(x, z) {
     return (
       (!precise && beyondRooms(x, z)) ||
@@ -344,14 +361,13 @@ export function dungeon(canvas, tier, terrain, invalidate, status, ground) {
       )
     );
   }
+
   async function load(tile) {
     busy++;
     tile.loading = true;
     try {
       const r = await get(tile.name);
-      const buf = await new Response(
-        r.body.pipeThrough(new DecompressionStream('gzip')),
-      ).arrayBuffer();
+      const buf = await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
       if (stop.signal.aborted) return;
       const parts = [];
       rooms(buf, tier, (v, f, k) => {
@@ -375,6 +391,7 @@ export function dungeon(canvas, tier, terrain, invalidate, status, ground) {
       }
     }
   }
+
   function pump() {
     for (const tile of wanted) {
       if (busy >= 3) break;
@@ -383,9 +400,11 @@ export function dungeon(canvas, tier, terrain, invalidate, status, ground) {
       else if (tile.error || tile.name === 'relief') fromPlan(tile);
       else load(tile);
     }
+
     failed = wanted.some((t) => t.error);
     status(failed ? 'missing' : wanted.some((t) => !t.meshes) ? 'loading' : 'ready');
   }
+
   function stream(x, z, reach) {
     const key = [Math.floor(x / 3), Math.floor(z / 3), reach].join();
     if (key === lastKey || !tiles.length) return;
@@ -400,10 +419,13 @@ export function dungeon(canvas, tier, terrain, invalidate, status, ground) {
         delete t.meshes;
       }
     }
+
     wanted = tiles.filter((t) => t.dist < reach + 9).sort((a, b) => a.dist - b.dist);
     pump();
   }
+
   let planHeight = 2.97;
+
   function trimPlan(height) {
     const top = Math.min(2.97, Math.max(0, height));
     if (planHeight === top) return;
@@ -413,9 +435,11 @@ export function dungeon(canvas, tier, terrain, invalidate, status, ground) {
     position.needsUpdate = true;
     planHeight = top;
   }
+
   let lid,
     lastCut,
     sectionKey = '';
+
   function closeWalls(cut, eye) {
     const layers = [];
     // Keep one neighbourhood while panning, rather than rebuilding on every
@@ -434,6 +458,7 @@ export function dungeon(canvas, tier, terrain, invalidate, status, ground) {
         layers.push(mesh);
       }
     }
+
     const key = layers.map((m) => m.id).join(',');
     if (lastCut !== cut || key !== sectionKey) {
       if (lid) unload(lid);
@@ -452,8 +477,10 @@ export function dungeon(canvas, tier, terrain, invalidate, status, ground) {
         if (indices.length) lid = add(xyz, indices, 7);
       }
     }
+
     if (lid) lid.visible = true;
   }
+
   function draw(eye, yaw, pitch, cut, torch, orbit, active, wide = false, aerial = false) {
     const w = canvas.clientWidth,
       h = canvas.clientHeight;
@@ -466,6 +493,7 @@ export function dungeon(canvas, tier, terrain, invalidate, status, ground) {
       frame.setSize(W, H);
       pixel.set(1 / W, 1 / H);
     }
+
     camera.near = wide ? 0.65 : 0.045;
     camera.far = wide ? 2600 : 120;
     camera.aspect = w / h;
@@ -486,8 +514,10 @@ export function dungeon(canvas, tier, terrain, invalidate, status, ground) {
       for (const m of scene.children) m.visible = m.material === overview;
       renderer.setRenderTarget(null);
       renderer.render(scene, camera);
+
       return;
     }
+
     scene.background.setRGB(0.063, 0.11, 0.136);
     lamp.set(-0.36, 0.29, -0.28).applyQuaternion(camera.quaternion).add(camera.position);
     u.light.value = torch ? (orbit || aerial ? 31 : 4.1) : 0;
@@ -502,25 +532,25 @@ export function dungeon(canvas, tier, terrain, invalidate, status, ground) {
         s.center.distanceTo(camera.position) < s.radius + reach &&
         s.center.y - s.radius < cut;
     }
+
     if (torch) {
       lightCamera.position.copy(lamp);
       lightCamera.quaternion.copy(camera.quaternion);
       lightCamera.updateMatrixWorld();
-      u.lightVP.value.multiplyMatrices(
-        lightCamera.projectionMatrix,
-        lightCamera.matrixWorldInverse,
-      );
+      u.lightVP.value.multiplyMatrices(lightCamera.projectionMatrix, lightCamera.matrixWorldInverse);
       scene.overrideMaterial = shadowMaterial;
       renderer.setRenderTarget(shadowMap);
       renderer.render(scene, lightCamera);
       scene.overrideMaterial = null;
     }
+
     if (!sourceOnly) closeWalls(cut, eye);
     renderer.setRenderTarget(frame);
     renderer.render(scene, camera);
     renderer.setRenderTarget(null);
     renderer.render(post, flat);
   }
+
   function pick(x, y) {
     ray.setFromCamera({ x, y }, camera);
     const hit = ray
@@ -529,13 +559,17 @@ export function dungeon(canvas, tier, terrain, invalidate, status, ground) {
         false,
       )
       .find((t) => t.point.y <= u.cut.value + 0.0001);
+
     return hit?.point.toArray();
   }
+
   function project(x, y, z) {
     const p = new T.Vector3(x, y, z).project(camera);
     if (p.z < 0 || p.z > 1 || Math.abs(p.x) > 1 || Math.abs(p.y) > 1) return null;
+
     return [((p.x + 1) * canvas.clientWidth) / 2, ((1 - p.y) * canvas.clientHeight) / 2];
   }
+
   function dispose() {
     stop.abort();
     scene.children.slice().forEach(unload);
@@ -548,6 +582,7 @@ export function dungeon(canvas, tier, terrain, invalidate, status, ground) {
     frame.dispose();
     renderer.dispose();
   }
+
   function openDistance(origin, dir, max) {
     ray.set(origin, dir);
     ray.far = max;
@@ -556,36 +591,43 @@ export function dungeon(canvas, tier, terrain, invalidate, status, ground) {
       false,
     );
     ray.far = Infinity;
+
     return hits.find((h) => h.point.y <= u.cut.value)?.distance ?? max;
   }
+
   function face(eye, yaw) {
     const origin = new T.Vector3(...eye);
     const spaces = Array.from({ length: 20 }, (_, i) => {
       const a = yaw + (i * Math.PI) / 10;
+
       return openDistance(origin, new T.Vector3(Math.sin(a), -0.07, -Math.cos(a)).normalize(), 14);
     });
     const scores = spaces.map(
       (v, i) =>
-        v +
-        0.46 * (spaces[(i + 1) % 20] + spaces[(i + 19) % 20]) +
-        1.7 * Math.cos((i * Math.PI) / 10),
+        v + 0.46 * (spaces[(i + 1) % 20] + spaces[(i + 19) % 20]) + 1.7 * Math.cos((i * Math.PI) / 10),
     );
+
     return yaw + (scores.indexOf(Math.max(...scores)) * Math.PI) / 10;
   }
+
   function clear(eye, p) {
     const origin = new T.Vector3(...eye),
       dir = new T.Vector3(p.x, p.y + 0.48, p.z).sub(origin);
     const d = dir.length();
+
     return openDistance(origin, dir.normalize(), d) >= d - 0.68;
   }
+
   function step(from, to) {
     const origin = new T.Vector3(...from);
     origin.y += 0.92;
     const delta = new T.Vector3(to[0] - from[0], 0, to[2] - from[2]);
     const d = delta.length();
     if (d < 0.0001) return to;
+
     return openDistance(origin, delta.normalize(), d + 0.1) >= d + 0.1 ? to : from;
   }
+
   return {
     get precise() {
       return precise;

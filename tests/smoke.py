@@ -1,4 +1,5 @@
 """Smoke tests for a Project Pages URL, a fresh recipient and offline cache."""
+
 from __future__ import annotations
 
 import base64
@@ -31,18 +32,40 @@ class ProjectHandler(SimpleHTTPRequestHandler):
         if not self.path.startswith(PREFIX):
             self.send_error(404)
             return
-        self.path = self.path[len(PREFIX) - 1:]
+        self.path = self.path[len(PREFIX) - 1 :]
         super().do_GET()
 
     def log_message(self, *args) -> None:
         pass
 
 
+def test_languages(page: Page, url: str) -> None:
+    page.goto(url)
+    expect(page.locator('#status')).to_have_text('Planner')
+    for code, label, query in [
+        ('en', 'Chainmail Garment', '链甲束衣'),
+        ('ru', 'Кольчужное одеяние', 'Kettenkleidung'),
+    ]:
+        expect(page.locator('html')).to_have_attribute('lang', code)
+        page.click('#labButton')
+        page.locator('#labTabs button').nth(2).click()
+        page.locator('#labBody input[type=search]').fill(query)
+        expect(page.locator('.itemGrid .subCard b').first).to_have_text(label)
+        page.click('#labClose')
+        page.click('#language')
+        expect(page.locator('#status')).to_have_text('Планировщик' if code == 'en' else 'Planner')
+    page.goto(url + '?lang=ja')
+    expect(page.locator('#status')).to_have_text('Planner')
+    expect(page.locator('html')).to_have_attribute('lang', 'en')
+
+
 def test_control_layout(browser, engine: str, url: str) -> None:
     """Check actual boxes and Safari form styling, including the iPhone in-app viewport."""
     page = browser.new_page(
-        viewport={'width': 430, 'height': 727}, device_scale_factor=3,
-        is_mobile=engine != 'firefox', has_touch=True,
+        viewport={'width': 430, 'height': 727},
+        device_scale_factor=3,
+        is_mobile=engine != 'firefox',
+        has_touch=True,
     )
     page.set_default_timeout(6000)
 
@@ -59,18 +82,20 @@ def test_control_layout(browser, engine: str, url: str) -> None:
         for box in boxes:
             assert box['height'] == size and not box['native'], (selector, boxes)
             assert box['radius'] == boxes[0]['radius'], (selector, boxes)
-            assert box['x'] >= -0.5 and box['x'] + box['width'] <= page.viewport_size['width'] + .5, boxes
+            assert box['x'] >= -0.5 and box['x'] + box['width'] <= page.viewport_size['width'] + 0.5, (
+                boxes
+            )
         if selector == '#controls button':
             assert page.locator('#controls').evaluate('el => el.scrollWidth <= el.clientWidth'), boxes
         if same_row:
-            for a, b in zip(boxes, boxes[1:]):
-                assert abs(a['y'] - b['y']) < 0.5 and a['x'] + a['width'] <= b['x'] + .5, boxes
+            for a, b in zip(boxes, boxes[1:], strict=False):
+                assert abs(a['y'] - b['y']) < 0.5 and a['x'] + a['width'] <= b['x'] + 0.5, boxes
 
     for lang in ('ru', 'en'):
         page.goto(url + '?lang=' + lang)
         page.locator('#steps button').first.wait_for(state='attached')
-        for width, height in [(320,568), (390,844), (844,390), (1024,768), (1440,900), (430,727)]:
-            page.set_viewport_size({'width':width, 'height':height})
+        for width, height in [(320, 568), (390, 844), (844, 390), (1024, 768), (1440, 900), (430, 727)]:
+            page.set_viewport_size({'width': width, 'height': height})
             controls('#classPick, #runButton, #language', 3)
             controls('#tier, .toolset', 2)
             if width >= 850:
@@ -87,15 +112,20 @@ def test_control_layout(browser, engine: str, url: str) -> None:
         assert page.locator('#steps label').nth(2).bounding_box()['height'] == 44
         page.tap('#closeRoute')
         for opener, closer, selector, count in [
-            ('runButton','closeRuns','#runName, #createRun button',2),
-            ('directory','libClose','#term, #kind, #which',3),
-            ('sendPlan','closeShare','#shareActions button, #toLive',4),
-            ('labButton','labClose','#labClose, #armorPick, #labBody .primary',3),
-            ('showTracker','closeTracker','#closeTracker, #cards article:first-child input[type=number]',2),
+            ('runButton', 'closeRuns', '#runName, #createRun button', 2),
+            ('directory', 'libClose', '#term, #kind, #which', 3),
+            ('sendPlan', 'closeShare', '#shareActions button, #toLive', 4),
+            ('labButton', 'labClose', '#labClose, #armorPick, #labBody .primary', 3),
+            (
+                'showTracker',
+                'closeTracker',
+                '#closeTracker, #cards article:first-child input[type=number]',
+                2,
+            ),
         ]:
-            page.tap('#'+opener)
-            controls(selector,count,same_row=False)
-            page.tap('#'+closer)
+            page.tap('#' + opener)
+            controls(selector, count, same_row=False)
+            page.tap('#' + closer)
     page.close()
 
 
@@ -105,24 +135,35 @@ def test_route_taps(page: Page, url: str) -> None:
     page.locator('#steps button').first.wait_for(state='attached')
     for tier, count in enumerate((14, 9, 8, 16)):
         page.select_option('#tier', index=tier)
-        page.wait_for_function("""async count => {
+        page.wait_for_function(
+            """async count => {
             const {atlasState} = await import('./src/ui.js');
             return atlasState.spots.length === count;
-        }""", arg=count)
+        }""",
+            arg=count,
+        )
         for index in range(count):
             # Selecting a step can move nearby numbers on the next paint.
-            x, y = page.evaluate("""async index => {
+            x, y = page.evaluate(
+                """async index => {
                 const {atlasState} = await import('./src/ui.js');
                 await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
                 const [x,y] = atlasState.spots.find(s => s[2] === index);
                 const rect = document.querySelector('#map').getBoundingClientRect();
                 return [rect.left + x, rect.top + y];
-            }""", index)
+            }""",
+                index,
+            )
             page.touchscreen.tap(x, y)
             # Let the browser finish dispatching any compatibility click.
-            page.evaluate('() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))')
+            page.evaluate(
+                '() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))'
+            )
             assert page.is_visible('#closeRoute'), (tier, index)
-            assert page.locator('#steps button').nth(index).get_attribute('aria-current') == 'step', (tier, index)
+            assert page.locator('#steps button').nth(index).get_attribute('aria-current') == 'step', (
+                tier,
+                index,
+            )
             assert page.locator('#steps input:checked').count() == 0, (tier, index)
             page.tap('#closeRoute')
 
@@ -130,7 +171,7 @@ def test_route_taps(page: Page, url: str) -> None:
 def test_site(page: Page, url: str, server: ProjectServer) -> str:
     requested: list[str] = []
     page.on('request', lambda req: requested.append(req.url))
-    page.goto(url)
+    page.goto(url + '?lang=ru')
     expect(page.locator('#status')).to_have_text('Планировщик')
     expect(page.locator('#offlineStatus')).to_have_text('Доступно офлайн', timeout=15000)
     second = page.locator('#steps button').nth(1)
@@ -171,13 +212,13 @@ def test_site(page: Page, url: str, server: ProjectServer) -> str:
     expect(page.locator('#libRows article')).to_have_count(3539)
     page.fill('#term', '181008')
     page.locator('#libRows button').first.click()
-    expect(page.locator('#guide')).to_have_attribute('aria-expanded','false')
+    expect(page.locator('#guide')).to_have_attribute('aria-expanded', 'false')
     expect(page.locator('#info')).to_contain_text('Сундук')
     page.click('#info .objectsBar button:last-child')
     page.click('#exExit')
     expect(page.locator('#object3')).to_have_text('Сундук')
     page.click('#top3')
-    expect(page.locator('#top3')).to_have_attribute('aria-pressed','true')
+    expect(page.locator('#top3')).to_have_attribute('aria-pressed', 'true')
     page.click('#locate3')
     assert '#181008' in page.locator('#info details').text_content()
     page.click('#close')
@@ -191,11 +232,11 @@ def test_site(page: Page, url: str, server: ProjectServer) -> str:
         page.uncheck('#points3')
         page.uncheck('#walls3')
         page.click('#closeSettings3')
-        page.wait_for_function('''() => {
+        page.wait_for_function("""() => {
           const c=document.querySelector('#terrain');
           return c.width>300 && c.getContext('2d').getImageData(0,0,c.width,c.height).data.some(v=>v);
-        }''')
-        xy = page.locator('#terrain').evaluate('''async c => {
+        }""")
+        xy = page.locator('#terrain').evaluate("""async c => {
           await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
           const {width:w,height:h}=c, box=c.getBoundingClientRect();
           const pixels=c.getContext('2d').getImageData(0,0,w,h).data;
@@ -204,7 +245,7 @@ def test_site(page: Page, url: str, server: ProjectServer) -> str:
             if(pixels[i-3]>150 && pixels[i]===255 && pixels[i+12] && pixels[i-12] && pixels[i-12*w] && pixels[i+12*w])
               return [box.left+1+x*c.clientWidth/w,box.top+1+y*c.clientHeight/h];
           }
-        }''')
+        }""")
         assert xy, tier
         page.mouse.click(*xy)
         expect(page.locator('#read3')).to_contain_text('Y ')
@@ -217,10 +258,20 @@ def test_site(page: Page, url: str, server: ProjectServer) -> str:
         assert page.locator('#tier').evaluate('el => el.selectedIndex') == tier
     page.click('#sendPlan')
     link = page.input_value('#shareUrl')
-    assert link.startswith(url + '#plan=')
+    assert link.startswith(url + '?lang=ru#plan=')
     encoded = urlsplit(link).fragment[5:]
     payload = json.loads(base64.urlsafe_b64decode(encoded + '==='))
-    assert set(payload) == {'format', 'class', 'order', 'goals', 'targets', 'wishes', 'pins', 'config', 'gear'}
+    assert set(payload) == {
+        'format',
+        'class',
+        'order',
+        'goals',
+        'targets',
+        'wishes',
+        'pins',
+        'config',
+        'gear',
+    }
     assert payload['class'] == 'Hunter' and payload['order'][0][0] == 1
     assert payload['goals'] == ['sharp_eye']
     assert all(r.startswith(url) and not r.endswith('/state') for r in requested)
@@ -262,7 +313,11 @@ def test_backup(page: Page, url: str) -> None:
     broken = {**data, 'entries': data['entries'] + [data['entries'][0]]}
     with page.expect_event('dialog') as warning:
         page.locator('#labBody input[type=file]').set_input_files(
-            {'name': 'duplicate.json', 'mimeType': 'application/json', 'buffer': json.dumps(broken).encode()}
+            {
+                'name': 'duplicate.json',
+                'mimeType': 'application/json',
+                'buffer': json.dumps(broken).encode(),
+            }
         )
     assert warning.value.type == 'alert'
     assert page.evaluate('JSON.stringify(localStorage)') == before
@@ -284,7 +339,7 @@ def test_backup(page: Page, url: str) -> None:
 
 def test_story(page: Page, url: str) -> None:
     page.set_default_timeout(7000)
-    page.goto(url)
+    page.goto(url + '?lang=ru')
     expect(page.locator('#status')).to_have_text('Планировщик')
     page.select_option('#tier', index=2)
     page.locator('#steps button').nth(1).click()
@@ -303,7 +358,7 @@ def test_story(page: Page, url: str) -> None:
     page.click('#labClose')
     expect(page.locator('#steps input').nth(6)).not_to_be_checked()
     page.click('#journalBtn')
-    page.fill('#term','n3007')
+    page.fill('#term', 'n3007')
     expect(page.locator('#libRows article button')).to_have_text('Найдено')
     page.click('#libClose')
     page.click('#sendPlan')
@@ -311,17 +366,17 @@ def test_story(page: Page, url: str) -> None:
     shared = base64.urlsafe_b64decode(fragment + '===')
     assert b'n3007' not in shared and b'b307' not in shared
     page.click('#closeShare')
-    page.select_option('#classPick','Hunter')
+    page.select_option('#classPick', 'Hunter')
     page.click('#labButton')
     page.locator('#labTabs button').nth(3).click()
-    page.select_option('#labBody select',index=2)
+    page.select_option('#labBody select', index=2)
     expect(record).to_have_text('Не найдено')
     page.goto(url + '?lang=en')
     expect(page.locator('#status')).to_have_text('Planner')
-    page.select_option('#classPick','BlackSmith')
+    page.select_option('#classPick', 'BlackSmith')
     page.click('#labButton')
     page.locator('#labTabs button').nth(3).click()
-    page.select_option('#labBody select',index=2)
+    page.select_option('#labBody select', index=2)
     expect(second.locator('.satisfied')).to_have_count(2)
     expect(second).to_contain_text('Great Engineer')
 
@@ -329,7 +384,7 @@ def test_story(page: Page, url: str) -> None:
 def test_runs(page: Page, url: str) -> None:
     page.set_default_timeout(7500)
     page.on('dialog', lambda d: d.accept())
-    page.goto(url)
+    page.goto(url + '?lang=ru')
     page.click('#showTracker')
     first = page.locator('#cards article').first
     first.locator('input').fill('19')
@@ -360,7 +415,7 @@ def test_runs(page: Page, url: str) -> None:
     assert not {'outcomes', 'collected', 'name', 'profile'}.intersection(public)
     page.click('#closeShare')
     page.click('#runButton')
-    page.fill('#runName','Second <slot>')
+    page.fill('#runName', 'Second <slot>')
     page.check('#copyBuild')
     page.click('#createRun button')
     page.reload()
@@ -378,10 +433,10 @@ def test_runs(page: Page, url: str) -> None:
     tab.nth(4).click()
     expect(page.locator('[data-gear=ring_avallor]')).to_be_checked()
     tab.nth(3).click()
-    page.select_option('#labBody select',index=1)
+    page.select_option('#labBody select', index=1)
     expect(page.locator('[name="outcome-1_6"][value="ring"]')).to_be_checked()
     page.click('#labClose')
-    page.set_viewport_size({'width':320,'height':568})
+    page.set_viewport_size({'width': 320, 'height': 568})
     expect(page.locator('#brief')).to_be_visible()
     page.click('#showTracker')
     assert page.locator('#explain').bounding_box()['height'] >= 30
@@ -394,9 +449,9 @@ def test_runs(page: Page, url: str) -> None:
     assert page.locator('#info').bounding_box()['y'] > page.locator('#map').bounding_box()['y'] + 120
     page.keyboard.press('Escape')
     expect(page.locator('#info')).not_to_be_visible()
-    for w,h in [(844,390),(530,320),(850,390)]:
-        page.set_viewport_size({'width':w,'height':h})
-        for selector in ('#runButton','#classPick','#plus'):
+    for w, h in [(844, 390), (530, 320), (850, 390)]:
+        page.set_viewport_size({'width': w, 'height': h})
+        for selector in ('#runButton', '#classPick', '#plus'):
             page.locator(selector).click(trial=True)
 
 
@@ -405,11 +460,29 @@ def test_live(page: Page) -> None:
     page.set_default_timeout(7500)
     origin = 'http://127.0.0.1:19747/'
     frame = {
-        'live': True, 'id': 72, 'tier': 2, 'frame': 0, 'x': 0, 'y': 0, 'z': 0,
-        'dx': 1, 'dz': 0, 'events': ['YargeeBurried'], 'links': None,
-        'hp': 10, 'maxHp': 24, 'sp': 3, 'maxSp': 4, 'kills': 0, 'secrets': 0,
-        'total': 10, 'locks': 0, 'artifacts': 1,
-        'quest': {}, 'progress': None, 'journal': None,
+        'live': True,
+        'id': 72,
+        'tier': 2,
+        'frame': 0,
+        'x': 0,
+        'y': 0,
+        'z': 0,
+        'dx': 1,
+        'dz': 0,
+        'events': ['YargeeBurried'],
+        'links': None,
+        'hp': 10,
+        'maxHp': 24,
+        'sp': 3,
+        'maxSp': 4,
+        'kills': 0,
+        'secrets': 0,
+        'total': 10,
+        'locks': 0,
+        'artifacts': 1,
+        'quest': {},
+        'progress': None,
+        'journal': None,
     }
 
     def serve(route):
@@ -449,11 +522,14 @@ def test_live(page: Page) -> None:
     page.click('#showTracker')
     page.locator('#tabsLive button').nth(7).click()
     expect(page.locator('#cards')).to_contain_text('Coins')
+    frame['journal']['supplies'] = {'bandages': 3, 'coins': 12}
+    expect(page.locator('#cards')).to_contain_text('Bandages')
+    expect(page.locator('#cards')).to_contain_text('Coins')
     page.click('#closeTracker')
     page.click('#labButton')
     tabs = page.locator('#labTabs button')
     tabs.nth(2).click()
-    page.select_option('#labBody select','ring')
+    page.select_option('#labBody select', 'ring')
     page.click('[data-want=ring_avallor]')
     tabs.nth(4).click()
     ring = page.locator('[data-gear=ring_avallor]')
@@ -476,7 +552,7 @@ def test_live(page: Page) -> None:
     expect(burial).to_be_checked()
     frame.update(live=False)
     expect(burial).not_to_be_checked()
-    expect(page.locator('#status')).to_have_attribute('title','')
+    expect(page.locator('#status')).to_have_attribute('title', '')
 
 
 def test_plan_file(page: Page, url: str, locale: str) -> None:
@@ -507,9 +583,7 @@ def test_plan_file(page: Page, url: str, locale: str) -> None:
         page.click('#exportPlan')
     data = dl.value.path().read_bytes()
     assert b'Private run 734' not in data
-    assert json.loads(data) == json.loads(
-        base64.urlsafe_b64decode(urlsplit(link).fragment[5:] + '===')
-    )
+    assert json.loads(data) == json.loads(base64.urlsafe_b64decode(urlsplit(link).fragment[5:] + '==='))
     assert set(json.loads(data)) == set(
         'class config format gear goals order pins targets wishes'.split()
     )
@@ -546,8 +620,14 @@ def main() -> None:
     url = f'http://127.0.0.1:{server.server_port}{PREFIX}'
     errors: list[str] = []
     with sync_playwright() as p:
-        engine = os.getenv('BROWSER','chromium')
-        browser = getattr(p,engine).launch(executable_path=os.getenv('CHROMIUM') if engine=='chromium' else None)
+        engine = os.getenv('BROWSER', 'chromium')
+        browser = getattr(p, engine).launch(
+            executable_path=os.getenv('CHROMIUM') if engine == 'chromium' else None
+        )
+        language = browser.new_page()
+        language.on('pageerror', lambda err: errors.append(str(err)))
+        test_languages(language, url)
+        language.close()
         test_control_layout(browser, engine, url)
         for locale in ('ru', 'en'):
             files = browser.new_page()
@@ -555,8 +635,12 @@ def main() -> None:
             files.set_default_timeout(8000)
             test_plan_file(files, url, locale)
             files.close()
-        taps = browser.new_page(viewport={'width': 430, 'height': 727}, has_touch=True,
-                                is_mobile=engine != 'firefox', device_scale_factor=3)
+        taps = browser.new_page(
+            viewport={'width': 430, 'height': 727},
+            has_touch=True,
+            is_mobile=engine != 'firefox',
+            device_scale_factor=3,
+        )
         taps.on('pageerror', lambda err: errors.append(str(err)))
         test_route_taps(taps, url)
         taps.close()
@@ -575,7 +659,7 @@ def main() -> None:
         expect(guest.locator('#classPick')).to_have_value('Hunter')
         expect(guest.locator('#steps input').first).not_to_be_checked()
         expect(guest.locator('#pins')).to_contain_text('45')
-        assert guest.url == url
+        assert guest.url == url + '?lang=ru'
         guest.click('#showTracker')
         expect(guest.locator('#cards .chosen')).to_have_count(1)
         guest.click('#closeTracker')
@@ -584,7 +668,11 @@ def main() -> None:
         del legacy['gear']
         legacy['class'] = 'Warrior'
         guest.locator('#planFile').set_input_files(
-            {'name':'legacy.json','mimeType':'application/json','buffer':json.dumps(legacy).encode()}
+            {
+                'name': 'legacy.json',
+                'mimeType': 'application/json',
+                'buffer': json.dumps(legacy).encode(),
+            }
         )
         expect(guest.locator('#classPick')).to_have_value('Warrior')
         guest.close()

@@ -1,6 +1,7 @@
 import { translate } from './language.js';
 import { snapshot, usePlan as apply } from './profiles.js';
 import { planClass, $, standalone } from './ui.js';
+
 export function initSharing() {
   $('exportPlan').onclick = () => {
     const data = snapshot();
@@ -15,6 +16,7 @@ export function initSharing() {
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 10000);
   };
+
   $('importPlan').onclick = () => $('planFile').click();
   $('planFile').onchange = async (e) => {
     const f = e.target.files[0];
@@ -27,30 +29,31 @@ export function initSharing() {
       invalid();
     }
   };
+
   function invalid() {
     alert(
       translate(
-        'Не удалось открыть план. Выбери JSON из раздела «Обмен». Для резервной копии открой «Мои билды».',
+        'Could not open this plan. Select a JSON file exported from Share. For a backup, open My builds.',
       ),
     );
   }
+
   const dialog = $('share');
   const shareHint = () =>
     standalone
       ? translate(
-          'Если атлас запущен локально, отправь другу файл через «Скачать план». Для переноса в Live загрузи героя того же класса.',
+          'Running locally? Use Export plan to share the file with a friend. To import into Live, load a character of the same class.',
         )
       : translate(
-          'Ссылка работает только с модом. Чтобы поделиться планом без мода, скачай JSON и открой его на сайте.',
+          'This link requires the mod. To share with someone who plays without it, export the plan and open it on the website.',
         );
   $('sendPlan').onclick = () => {
     const plan = snapshot();
     if (!plan) return;
     const url = new URL(location.href);
-    url.search = document.documentElement.lang === 'en' ? '?lang=en' : '';
+    url.search = document.documentElement.lang === 'en' ? '' : '?lang=' + document.documentElement.lang;
     url.hash =
-      'plan=' +
-      btoa(JSON.stringify(plan)).replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, '');
+      'plan=' + btoa(JSON.stringify(plan)).replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, '');
     $('shareUrl').value = url.href;
     $('toLive').hidden = !standalone;
     $('toLive').href = 'http://127.0.0.1:19747/' + url.search + url.hash;
@@ -58,17 +61,19 @@ export function initSharing() {
     dialog.showModal();
     $('shareUrl').select();
   };
+
   $('copyLink').onclick = async () => {
     try {
       await navigator.clipboard.writeText($('shareUrl').value);
-      $('shareInfo').textContent = translate('Ссылка скопирована.') + ' ' + shareHint();
+      $('shareInfo').textContent = translate('Link copied.') + ' ' + shareHint();
     } catch {
       $('shareUrl').select();
-      $('shareInfo').textContent =
-        translate('Скопируй выделенную ссылку вручную.') + ' ' + shareHint();
+      $('shareInfo').textContent = translate('Copy the selected link manually.') + ' ' + shareHint();
     }
   };
+
   $('closeShare').onclick = () => dialog.close();
+
   function loadLink() {
     if (!location.hash.startsWith('#plan=')) return;
     if (!standalone && !planClass()) return;
@@ -81,6 +86,7 @@ export function initSharing() {
       invalid();
     }
   }
+
   loadLink();
   window.addEventListener('hashchange', loadLink);
   if (!standalone) window.addEventListener('hero-ready', loadLink);

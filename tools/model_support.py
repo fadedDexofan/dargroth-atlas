@@ -58,7 +58,7 @@ def plan(n):
     survey = json.loads((ROOT / f'survey-{n}.json').read_text())
     geom = json.loads((ROOT / f'geometry-{n}.json').read_text())
     vertices = [
-        (x, 0, z) for ring in survey['tiles'] for x, z in zip(ring[::2], ring[1::2])
+        (x, 0, z) for ring in survey['tiles'] for x, z in zip(ring[::2], ring[1::2], strict=True)
     ]
     faces = survey['deck']
     for j in geom['terrainMask']:
@@ -72,7 +72,7 @@ def plan(n):
         h, _, *xy = geom['data'][j]
         heights = survey['slopes'].get(str(j), [h] * (len(xy) // 2))
         start = len(vertices)
-        vertices.extend(zip(xy[::2], heights, xy[1::2]))
+        vertices.extend(zip(xy[::2], heights, xy[1::2], strict=True))
         for k in range(start + 2, len(vertices)):
             faces.extend((start, k - 1, k))
     return locator(np.asarray(vertices) * 0.01, faces)
@@ -123,9 +123,7 @@ def supported_instances(n, shapes, instances):
     for name, x, z, _ in json.loads((ROOT / f'rooms-{n}.json').read_text()):
         if name == 'relief':
             continue
-        group = np.flatnonzero(
-            (abs(cloud[:, 0] - x - 32) < 35) & (abs(cloud[:, 2] - z - 32) < 35)
-        )
+        group = np.flatnonzero((abs(cloud[:, 0] - x - 32) < 35) & (abs(cloud[:, 2] - z - 32) < 35))
         if len(group):
             check(room(ROOT / name), group)
     todo = list(anchors)

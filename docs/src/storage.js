@@ -4,6 +4,7 @@ import { applyPlan } from './planner.js';
 import { routeUI } from './route.js';
 
 const slot = (k) => prefix + 'sid-live04.' + atlasState.profile + '.' + k;
+
 function read(k, def) {
   try {
     return JSON.parse(localStorage.getItem(slot(k))) ?? def;
@@ -11,6 +12,7 @@ function read(k, def) {
     return def;
   }
 }
+
 function save(k, v) {
   try {
     localStorage.setItem(slot(k), JSON.stringify(v));
@@ -18,6 +20,7 @@ function save(k, v) {
     atlasState.storageAvailable = false;
   }
 }
+
 function switchHero(id) {
   atlasState.profile = id;
   atlasState.beacon = null;
@@ -32,7 +35,9 @@ function switchHero(id) {
   atlasState.track = read('trail', []);
   routeUI();
 }
+
 const finished = (k) => !!(atlasState.done[k] || atlasState.automatic[k]);
+
 function toggleStep(j) {
   if (!atlasState.automatic[key(j)]) {
     atlasState.done[key(j)] = !atlasState.done[key(j)];
@@ -40,4 +45,5 @@ function toggleStep(j) {
     routeUI();
   }
 }
+
 export { save, switchHero, finished, toggleStep, read };

@@ -13,11 +13,13 @@ function initGestures() {
     build();
     fit(true);
   };
+
   $('dim').onchange = $('heightFilter').onchange = build;
   $('center').onclick = () => {
     atlasState.angle = 0;
     fit(true);
   };
+
   $('all').onclick = () => fit(true);
   $('plus').onclick = () => zoom(1.45);
   $('minus').onclick = () => zoom(1 / 1.45);
@@ -27,11 +29,13 @@ function initGestures() {
     if (atlasState.fitMode) fit(true);
     else focus(...p);
   };
+
   $('marker').onclick = () => {
     atlasState.pin = !atlasState.pin;
     $('marker').classList.toggle('on', atlasState.pin);
     draw();
   };
+
   $('png').onclick = () => {
     paint();
     let d = document.createElement('a');
@@ -39,10 +43,12 @@ function initGestures() {
     d.href = c.toDataURL();
     d.click();
   };
+
   c.onwheel = (e) => {
     e.preventDefault();
     zoom(Math.exp(-e.deltaY * 0.0015), e.offsetX, e.offsetY);
   };
+
   // pointerup handles the tap. WebKit may send a subsequent click to
   // the newly opened route sheet, even to its completion button.
   c.addEventListener('touchend', (e) => e.preventDefault(), { passive: false });
@@ -52,6 +58,7 @@ function initGestures() {
     fingers.set(e.pointerId, [e.offsetX, e.offsetY]);
     atlasState.pressPoint = fingers.size === 1 ? [e.offsetX, e.offsetY] : null;
   };
+
   c.onpointermove = (e) => {
     let old = fingers.get(e.pointerId);
     if (!old) return;
@@ -67,10 +74,12 @@ function initGestures() {
       zoom(dist(p, q) / Math.max(1, dist(old, q)), ...q);
     }
   };
+
   c.onpointercancel = (e) => {
     fingers.delete(e.pointerId);
     atlasState.pressPoint = null;
   };
+
   c.onpointerup = (e) => {
     fingers.delete(e.pointerId);
     if (!atlasState.pressPoint || dist(atlasState.pressPoint, [e.offsetX, e.offsetY]) > 6) return;
@@ -80,10 +89,12 @@ function initGestures() {
     if (idx < 0 && !atlasState.pin) {
       if (routeHit()) return;
       pick();
+
       return;
     }
+
     let s = prompt(
-      idx < 0 ? translate('Название метки') : translate('Изменить метку или очистить для удаления'),
+      idx < 0 ? translate('Marker name') : translate('Edit marker or clear to delete'),
       idx < 0 ? '' : atlasState.notes[idx][3],
     );
     if (s === null) return;
@@ -95,8 +106,10 @@ function initGestures() {
     } catch {
       atlasState.storageAvailable = false;
     }
+
     if (atlasState.pin) $('marker').click();
     draw();
   };
 }
+
 export { initGestures };
