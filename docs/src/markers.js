@@ -8,7 +8,7 @@ import {
   refreshStack,
 } from './map-layers.js';
 import { linkButtons, sceneLayers, outline } from './interactions.js';
-import { connection } from './comparison.js';
+import { closestBadge, connection } from './comparison.js';
 import { translate, compass } from './language.js';
 import { panel, $, info, enabled, atlasState, cycle, g, dist, rr } from './ui.js';
 import { draw, build, focus, project } from './map.js';
@@ -210,7 +210,7 @@ function pick(preferred, group) {
   // One transform can host both a quest action and an ordinary door.
   const requested = (row) => row[9] === preferred && row[0] === group;
   const distance = (o) => dist(atlasState.pressPoint, project(o[1], o[2]));
-  const bin = !preferred && atlasState.bins.find((b) => dist(atlasState.pressPoint, [b.u, b.v]) < 14);
+  const bin = !preferred && closestBadge(atlasState.bins, ...atlasState.pressPoint, 14);
   let hits = bin ? bin.rows.slice() : visible().filter((o) => distance(o) < 14);
   hits.sort((a, b) => Number(requested(b)) - Number(requested(a)) || distance(a) - distance(b));
   refreshCard = null;

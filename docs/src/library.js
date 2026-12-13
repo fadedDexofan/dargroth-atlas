@@ -1,3 +1,4 @@
+import { elevation } from './comparison.js';
 import { decorate } from './art.js';
 import { normalizeName as norm } from './item-search.js';
 import { translate } from './language.js';
@@ -239,6 +240,7 @@ function initLibrary() {
             chunk = make(list, 'div', '', 'mapResults');
           const row = make(isLiveGroup(j) ? liveRows : chunk, 'article', ''),
             cell = make(row, 'div', '');
+          const height = elevation(h, translate);
           row.dataset.group = j;
           make(cell, 'b', title).style.color = groups[j][1];
           make(
@@ -246,9 +248,8 @@ function initLibrary() {
             'small',
             translate('Tier ') +
               (n + 1) +
-              '  ·  Y ' +
-              h +
-              translate(' m  ·  ') +
+              '  ·  ' +
+              (height ? height + '  ·  ' : '') +
               (isLiveGroup(j) ? meta.flag : groups[j][0]) +
               '  ·  #' +
               id +

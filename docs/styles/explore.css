@@ -188,6 +188,8 @@ header.exBar {
   transform: translateX(-50%);
 }
 #exCard b {
+  min-width: 0;
+  overflow-wrap: anywhere;
   font:
     normal 20px Georgia,
     serif;
@@ -379,5 +381,38 @@ footer.exBar {
   #exCard {
     bottom: calc(var(--exGap) + 128px);
     max-height: calc(100% - 2 * var(--exGap) - 222px);
+  }
+}
+
+#exDismiss {
+  flex-shrink: 0;
+}
+#exMeta:empty {
+  display: none;
+}
+/* Keep the camera target visible above the card on short phones. */
+@media (max-width: 699px) and (max-height: 720px) {
+  #exCard {
+    bottom: var(--exGap);
+    max-height: calc(48% - var(--exGap));
+  }
+  .exView:has(#exCard:not([hidden])) :is(#exPad, #exLift) {
+    display: none;
+  }
+}
+
+/* Leave the center of a shallow landscape view clear, between the controls. */
+@media (min-width: 700px) and (max-height: 620px) {
+  #exCard {
+    left: auto;
+    right: calc(66px + var(--exGap));
+    transform: none;
+    width: min(310px, 50% - 134px);
+    max-height: calc(100% - 2 * var(--exGap) - 82px);
+    padding: 8px;
+  }
+  #explorer .exView:has(#exCard:not([hidden])) #exMini {
+    width: 74px;
+    height: 74px;
   }
 }

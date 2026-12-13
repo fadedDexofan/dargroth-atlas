@@ -90,3 +90,46 @@ export function drawPair(ctx, a, b, project, targets) {
 
   ctx.restore();
 }
+
+export function elevation(y, tr) {
+  if (!Number.isFinite(y) || Math.abs(y) < 0.05) return '';
+
+  return tr('Height') + ' ' + (y < 0 ? '−' : '+') + Math.abs(y).toFixed(1) + tr(' m');
+}
+
+export function markerSummary(p, tier, live, category, flag, tr) {
+  const { x, y, z } = p;
+  const near =
+    !p.hero &&
+    live?.tier === tier + 1 &&
+    [x, y, z, live.point?.[0], live.y, live.point?.[1]].every(Number.isFinite);
+  const label = p.step != null ? tr('Route step') + ' ' + (p.step + 1) : category;
+
+  return [
+    label !== p.title && label !== flag ? label : '',
+    flag,
+    near
+      ? tr('From hero') +
+        ' ' +
+        Math.hypot(x - live.point[0], y - live.y, z - live.point[1]).toFixed(1) +
+        tr(' m')
+      : '',
+    elevation(y, tr),
+  ]
+    .filter(Boolean)
+    .join(' · ');
+}
+
+export function closestBadge(badges, x, y, radius) {
+  let closest,
+    best = radius * radius;
+  for (const b of badges) {
+    const d = (x - b.u) ** 2 + (y - b.v) ** 2;
+    if (d < best) {
+      closest = b;
+      best = d;
+    }
+  }
+
+  return closest;
+}

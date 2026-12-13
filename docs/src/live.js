@@ -196,6 +196,8 @@ function update(s) {
 
   if ($('follow').checked) here(true);
   else if (first && $('autoTier').checked) here(false);
+  if (first || previous.x !== s.x || previous.z !== s.z || previous.y !== s.y)
+    window.dispatchEvent(new Event('atlas-position'));
   $('status').textContent = translate('● Hero ') + s.id + ' · ' + translate('Tier ') + s.tier;
   $('metrics').textContent =
     translate('Health ') +
@@ -228,6 +230,7 @@ function offline(msg) {
     save('trail', atlasState.track);
     atlasState.live = null;
     updateLoot();
+    window.dispatchEvent(new Event('atlas-position'));
     atlasState.automatic = {};
     atlasState.lastEvent = '';
     $('status').title = '';

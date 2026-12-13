@@ -48,9 +48,10 @@ export async function readWorld(tier, signal) {
 
 export async function worldFile(id, signal, art = false) {
   if (!hash.test(id)) throw Error('Invalid world file');
-  const response = live()
-    ? await fetch('/world/' + id + '.bin', { headers, signal })
-    : await fetch(file(id + '.bin', art), { signal });
+  const response =
+    live() && !art
+      ? await fetch('/world/' + id + '.bin', { headers, signal })
+      : await fetch(file(id + '.bin', art), { signal });
   if (!response.ok) throw Error('Missing world file');
 
   return response;

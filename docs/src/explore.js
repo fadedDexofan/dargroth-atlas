@@ -1,3 +1,4 @@
+import { closestBadge, markerSummary } from './comparison.js';
 import { decorate, pointKeys } from './art.js';
 import { $, atlasState, key } from './ui.js';
 import { translate as tr, compass } from './language.js';
@@ -145,7 +146,7 @@ export async function explore(tier, model, start, heights, back) {
     z,
     y: heights[step],
     title,
-    hint,
+    hint: atlasState.veil ? '' : hint,
     step,
     color: finished(key(step)) ? '#95dbbf' : '#ffd28c',
     text: String(step + 1),
@@ -493,7 +494,7 @@ export async function explore(tier, model, start, heights, back) {
     }
 
     body.hidden = !hint;
-    const text = [flag, 'Y ' + metres(p.y)].filter(Boolean).join(' · ');
+    const text = markerSummary(p, tier, atlasState.live, groups[p.group]?.[0], flag, tr);
     if ($('exMeta').textContent !== text) $('exMeta').textContent = text;
   }
 
@@ -770,7 +771,7 @@ export async function explore(tier, model, start, heights, back) {
   function tap(x, y) {
     if (!world) return;
     const marker = (
-      targets.find((t) => Math.hypot(x - t.u, y - t.v) < 18) ??
+      closestBadge(targets, x, y, 18) ??
       targets.find(
         (t) =>
           t.shape &&
@@ -1011,15 +1012,20 @@ export async function explore(tier, model, start, heights, back) {
   });
   const observer = new ResizeObserver(refit);
   observer.observe(canvas);
-  const watch = setInterval(() => {
-    if (atlasState.live || !$('exHero').hidden) schedule();
-  }, 650);
+  on(window, 'atlas-position', () => {
+    if (!card.hidden && selected) {
+      if (selected.hero) selected = hero();
+      if (selected) updateCard(selected);
+      else card.hidden = true;
+    }
+
+    schedule();
+  });
   on(d, 'close', () => {
     unlock();
     d.classList.remove('locked', 'fitted');
     ctrl.abort();
     cancelAnimationFrame(pending);
-    clearInterval(watch);
     observer.disconnect();
     world?.dispose();
     canvas.width = labels.width = 1;

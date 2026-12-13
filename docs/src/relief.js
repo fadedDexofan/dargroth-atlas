@@ -1,6 +1,6 @@
 import { isLiveGroup, groundItems, containerLoot, refreshStack } from './map-layers.js';
 import { explore } from './explore.js';
-import { describeLink, drawPair, pairView } from './comparison.js';
+import { markerSummary, describeLink, drawPair, pairView } from './comparison.js';
 import { outline } from './interactions.js';
 import { translate, compass } from './language.js';
 import { $, atlasState, info, key, enabled } from './ui.js';
@@ -16,7 +16,7 @@ import {
   interactionIndex,
 } from './catalog.js';
 import { jumpTo, visible, sceneRows } from './markers.js';
-import { world } from './map.js';
+import { draw, world } from './map.js';
 import { go as goStep } from './route.js';
 import { finished } from './storage.js';
 import { terrain, raster } from './surface.js';
@@ -302,6 +302,7 @@ function initRelief() {
           u: live.point[0],
           v: live.point[1],
           h: live.y,
+          hero: true,
           title: translate('Hero'),
           text: '●',
           color: '#48ffc8',
@@ -374,17 +375,24 @@ function initRelief() {
 
   function readSelection() {
     const details = selection?.row && pointInfo(layer, selection.row, atlasState.veil);
-    const text = selection
-      ? [
+    let text = translate('Rotate the map or zoom into a room');
+    if (selection) {
+      const { u: x, v: z, h: y, group, step } = selection;
+      if (selection.row || step != null) {
+        const summary = markerSummary(
+          { x, y, z, step, title: selection.title },
+          layer,
+          atlasState.live,
+          groups[group]?.[0],
           details?.flag,
-          [7, containerLoot].includes(selection.group) ? details?.hint : '',
-          'X ' + selection.u.toFixed(1),
-          'Z ' + selection.v.toFixed(1),
-          'Y ' + selection.h.toFixed(2) + translate(' m'),
-        ]
-          .filter(Boolean)
-          .join(' · ')
-      : translate('Rotate the map or zoom into a room');
+          translate,
+        );
+        const hint = step != null && !atlasState.veil ? routes[layer][step][4] : details?.hint;
+        text = [summary, hint].filter(Boolean).join(' · ');
+      } else
+        text = 'X ' + x.toFixed(1) + ' · Z ' + z.toFixed(1) + ' · Y ' + y.toFixed(2) + translate(' m');
+    }
+
     if ($('read3').textContent !== text) $('read3').textContent = text;
   }
 
@@ -578,6 +586,7 @@ function initRelief() {
       pairs.replaceChildren();
       viewKey = '';
       surface.width = canvas.width = 1;
+      draw();
     }
   };
 
@@ -698,12 +707,24 @@ function initRelief() {
   new ResizeObserver(() => {
     if (renderedWidth !== canvas.clientWidth || renderedHeight !== canvas.clientHeight) schedule();
   }).observe(canvas);
-  setInterval(() => {
-    if (d.open && atlasState.live) {
-      if (layer !== atlasState.tier) d.close();
-      else schedule();
+  window.addEventListener('atlas-position', () => {
+    if (!d.open) return;
+    if (layer !== atlasState.tier) {
+      $('explorer').close();
+      d.close();
+
+      return;
     }
-  }, 300);
+
+    const live = atlasState.live;
+    if (selection?.hero) {
+      if (live?.tier !== layer + 1) select();
+      else Object.assign(selection, { u: live.point[0], v: live.point[1], h: live.y });
+    }
+
+    if (selection && !paired) readSelection();
+    schedule();
+  });
 }
 
 export { initRelief };

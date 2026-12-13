@@ -1,7 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { measureLink, pairView } from '../docs/src/comparison.js';
+import {
+  measureLink,
+  pairView,
+  markerSummary,
+  elevation,
+  closestBadge,
+} from '../docs/src/comparison.js';
 
 test('North is decreasing Z and measurements keep vertical separation', () => {
   const start = [4, 1, 2, 3];
@@ -69,4 +75,29 @@ test('Both endpoints fit the relief viewport, including tall shafts and coincide
   assert.equal(checked, 918);
   const p = [4, 1, 1, 2];
   assert.equal(pairView(p, p, 320, 335, 0, 0.8, 2).scale, 75);
+});
+
+test('marker summaries use same-tier hero distance and never display rounded zero elevation', () => {
+  const tr = (s) => s;
+  const live = { tier: 2, point: [2, 6], y: 4 };
+  const point = { x: 2, z: 3, y: 0, title: 'Chest' };
+  const summary = (tier, hero) => markerSummary(point, tier, hero, 'Containers', '', tr);
+  assert.equal(summary(1, live), 'Containers · From hero 5.0 m');
+  assert.equal(summary(0, live), 'Containers');
+  assert.equal(summary(1, { ...live, y: null }), 'Containers');
+  assert.equal(summary(1, null), 'Containers');
+  for (const y of [0, -0.01, 0.049, undefined, NaN]) assert.equal(elevation(y, tr), '');
+  assert.equal(elevation(-1.26, tr), 'Height −1.3 m');
+  assert.equal(elevation(0.2, tr), 'Height +0.2 m');
+  assert.equal(markerSummary({ ...point, step: 0 }, 1, null, '', '', tr), 'Route step 1');
+});
+
+test('taps near two badges prefer the nearest center and respect the hit radius', () => {
+  const badges = [
+    { u: 0, v: 1 },
+    { u: 22, v: 1 },
+  ];
+  assert.equal(closestBadge(badges, 13, 1, 14), badges[1]);
+  assert.equal(closestBadge(badges, 8, 1, 14), badges[0]);
+  assert.equal(closestBadge(badges, 0, 15, 14), undefined);
 });

@@ -606,7 +606,7 @@ export function dungeon(canvas, tier, terrain, invalidate, status, ground, conta
 
     let local;
     try {
-      local = await localModels(tier, modelIds, stop.signal, world?.web);
+      local = await localModels(tier, modelIds, stop.signal, !!world);
     } catch {
       modelCount = -1;
     }

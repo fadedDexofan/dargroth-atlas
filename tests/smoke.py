@@ -674,7 +674,23 @@ def test_live(page: Page) -> None:
     assert len(page.evaluate("JSON.parse(localStorage.getItem('sid-live04.72.trail'))")) >= 2
     frame.update(events=['YargeeBurried'])
     expect(burial).to_be_checked()
+    # Tier 2 chest 239972 is at (150.066666, 0, 244.099982) in game coordinates.
+    frame.update(x=147.066666, y=4, z=244.099982)
+    page.click('#directory')
+    page.fill('#term', '239972')
+    result = page.locator('#libRows article').first
+    expect(result).not_to_contain_text('Y 0')
+    result.locator('button').click()
+    page.click('#openRelief')
+    summary = page.locator('#read3')
+    expect(summary).to_contain_text('From hero 5.0 m')
+    expect(summary).not_to_contain_text('Y 0')
+    frame.update(y=0)
+    expect(summary).to_contain_text('From hero 3.0 m')
     frame.update(live=False)
+    expect(summary).not_to_contain_text('From hero')
+    expect(summary).to_contain_text('Chests and crates')
+    page.click('#reliefClose')
     expect(burial).not_to_be_checked()
     expect(page.locator('#status')).to_have_attribute('title', '')
 

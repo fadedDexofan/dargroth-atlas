@@ -208,6 +208,8 @@ function printNames() {
 }
 
 function draw() {
+  // The full-screen terrain covers the map. Its close handler paints the latest state.
+  if ($('relief').open) return;
   if (!atlasState.dirty) {
     atlasState.dirty = true;
     requestAnimationFrame(() => {

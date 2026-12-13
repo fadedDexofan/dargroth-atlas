@@ -150,6 +150,8 @@ def main():
         assert 0 < badge < box['height'] / 2
         page.mouse.click(box['x'] + box['width'] / 2, box['y'] + badge)
         expect(page.locator('#exCard b')).to_have_text('Chest')
+        expect(page.locator('#exMeta')).to_contain_text('Chests and crates')
+        expect(page.locator('#exMeta')).not_to_contain_text('Y 0.0')
         page.click('#exDismiss')
         page.click('#exOptions')
         page.uncheck('#exPins')
