@@ -37,3 +37,28 @@ test('other tiers, invalid mesh indices and missing textures cannot enter a batc
   const broken = [mesh[0], mesh[1], bytes(new Uint32Array([0, 1, 3]))];
   assert.throws(() => localBatches({ ...pack, meshes: [broken] }, 1, new Set([13])));
 });
+
+test('world-baked batches keep distinct cells and material passes', () => {
+  const a = [...instance(13), 9, [2, 0, 5]];
+  const b = [...instance(14), 9, [21, 0, 5]];
+  const c = [...instance(15), 10, [2, 0, 5]];
+  const selected = new Set([13, 14, 15]);
+  const loaded = localBatches({ ...pack, instances: [a, b, c] }, 1, selected);
+  assert.deepEqual(
+    loaded.batches.map((batch) => batch.kind),
+    [9, 9, 10],
+  );
+  assert.deepEqual(
+    loaded.batches.map((batch) => batch.owners[0]),
+    [13, 14, 15],
+  );
+  for (const extra of [
+    [9, [0, 1, NaN]],
+    [9, [0]],
+    [98, [1, 2, 3]],
+  ]) {
+    assert.throws(() =>
+      localBatches({ ...pack, instances: [[...instance(13), ...extra]] }, 1, selected),
+    );
+  }
+});

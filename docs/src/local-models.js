@@ -1,4 +1,6 @@
-// Private packs come only from the user's loopback server. No service-worker cache.
+import { bundledModels } from './art.js';
+
+// Only the bundled edition can fetch art from a non-loopback origin.
 function decode(text, Type) {
   const raw = atob(text);
   const bytes = new Uint8Array(raw.length);
@@ -13,9 +15,12 @@ export function localBatches(pack, tier, containers) {
   const cells = new Map(),
     shapes = new Map(),
     found = new Set();
-  for (const [owner, ref, texture, m, uv] of pack.instances) {
+  for (const [owner, ref, texture, m, uv, kind = 9, center] of pack.instances) {
     if (owner && !ids.has(owner)) continue;
     if (
+      ![2, 9, 10, 11, 12].includes(kind) ||
+      (center !== undefined &&
+        (!Array.isArray(center) || center.length !== 3 || !center.every(Number.isFinite))) ||
       !Number.isInteger(texture) ||
       texture < -1 ||
       texture >= pack.images.length ||
@@ -46,8 +51,13 @@ export function localBatches(pack, tier, containers) {
       shapes.set(ref, geometry);
     }
 
-    const key = [texture, Math.floor(m[3] / 16), Math.floor(m[11] / 16)].join();
-    if (!cells.has(key)) cells.set(key, { texture, parts: [], vertices: 0, elements: 0 });
+    const key = [
+      texture,
+      kind,
+      Math.floor((center?.[0] ?? m[3]) / 16),
+      Math.floor((center?.[2] ?? m[11]) / 16),
+    ].join();
+    if (!cells.has(key)) cells.set(key, { texture, kind, parts: [], vertices: 0, elements: 0 });
     const batch = cells.get(key);
     batch.vertices += geometry.n;
     batch.elements += geometry.indices.length;
@@ -56,7 +66,7 @@ export function localBatches(pack, tier, containers) {
   }
 
   const batches = [];
-  for (const { parts, vertices, elements, texture } of cells.values()) {
+  for (const { parts, vertices, elements, texture, kind } of cells.values()) {
     const xyz = new Float32Array(vertices * 3),
       st = new Float32Array(vertices * 2);
     const indices = new Uint32Array(elements),
@@ -83,35 +93,60 @@ export function localBatches(pack, tier, containers) {
       v += geometry.n;
     }
 
-    batches.push({ xyz, st, indices, owners, texture });
+    batches.push({ xyz, st, indices, owners, texture, kind });
   }
 
   return { batches, found, furniture: new Set(pack.furniture.map((m) => m.join())) };
 }
 
 export async function localModels(tier, containers, signal) {
-  if (!containers?.size || location.hostname !== '127.0.0.1' || location.pathname !== '/') return null;
-  const res = await fetch('/local/containers-' + tier + '.bin', {
-    headers: { 'X-Atlas-Local': '1' },
-    cache: 'no-store',
-    signal,
-  });
-  if (res.status === 204 || res.status === 404) return null;
+  if (!containers?.size) return null;
+  const bundled = bundledModels();
+  if (!bundled && (location.hostname !== '127.0.0.1' || location.pathname !== '/')) return null;
+  const name = 'containers-' + tier + '.bin';
+  const url = (file) => new URL('../data/v0.4/art/' + file, import.meta.url);
+  const res = bundled
+    ? await fetch(url(name), { signal })
+    : await fetch('/local/' + name, {
+        headers: { 'X-Atlas-Local': '1' },
+        cache: 'no-store',
+        signal,
+      });
+  if (!bundled && (res.status === 204 || res.status === 404)) return null;
   if (!res.ok) throw Error('Failed to read local pack');
   const pack = await new Response(res.body.pipeThrough(new DecompressionStream('gzip'))).json();
   if (signal.aborted) return null;
   const result = localBatches(pack, tier, containers);
   const images = new Map();
-  try {
-    for (const { texture } of result.batches) {
-      if (texture < 0 || images.has(texture)) continue;
-      const blob = new Blob([decode(pack.images[texture], Uint8Array)], { type: 'image/jpeg' });
+  const pending = [...new Set(result.batches.map((b) => b.texture).filter((n) => n >= 0))];
+
+  if (bundled && pack.details) {
+    for (const id of pending.slice()) if (pack.details[id]) pending.push(-id - 1);
+  }
+
+  async function load() {
+    while (pending.length) {
+      signal.throwIfAborted();
+      const texture = pending.pop();
+      let blob;
+      const source = texture < 0 ? pack.details[-texture - 1] : pack.images[texture];
+      if (bundled) {
+        if (!/^[0-9a-f]{64}$/.test(source)) throw Error('Invalid texture reference');
+        const image = await fetch(url(source + '.bin'), { signal });
+        if (!image.ok) throw Error('Missing model texture');
+        blob = new Blob([await image.arrayBuffer()], { type: 'image/jpeg' });
+      } else blob = new Blob([decode(source, Uint8Array)], { type: 'image/jpeg' });
       images.set(texture, await createImageBitmap(blob, { imageOrientation: 'flipY' }));
       signal.throwIfAborted();
     }
-  } catch (error) {
+  }
+
+  const loaded = await Promise.allSettled(Array.from({ length: Math.min(pending.length, 4) }, load));
+  const failure = loaded.find((job) => job.status === 'rejected');
+  if (failure || signal.aborted) {
     for (const image of images.values()) image.close();
-    throw error;
+    signal.throwIfAborted();
+    throw failure.reason;
   }
 
   return { ...result, images };

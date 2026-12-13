@@ -1,3 +1,4 @@
+import { decorate } from './art.js';
 import { normalizeName } from './item-search.js';
 import { shoppingList } from './gear.js';
 import { translate } from './language.js';
@@ -77,7 +78,7 @@ export function gearPage(root, { openPage }) {
       };
 
       const text = element(title, 'div');
-      element(text, 'b', item.name, found ? 'positive' : '');
+      decorate(element(text, 'b', item.name, found ? 'positive' : ''), [item.id]);
       const reason = studied
         ? translate('Already read')
         : held
@@ -152,7 +153,7 @@ export function indexPage(root, { openPage }) {
     for (const t of data) {
       if (!t.search.includes(query)) continue;
       const card = element(list, 'div', '', 'subCard');
-      element(card, 'b', t.name);
+      decorate(element(card, 'b', t.name), [t.id]);
       if (k !== 'recipes' && planClass()) {
         const action = click(card, '', () => {
           const ids = read('gear', []);

@@ -4,11 +4,15 @@
 
 An unofficial map of all four tiers in **Spark in the Dark 0.4**. Pick a class, plan a build and keep a separate checklist for each run. No mod or account required.
 
-**Local 0.18.1 candidate** is unpublished. Run `python3 start.py` in this checkout. Search tier I for `181506` and choose **Compare in relief** to see both ends of a link, straight-line distance and elevation change. **Relief** opens directly without WebGL.
+**Local 0.18.2 candidate** is unpublished. Run `python3 start.py` in this checkout. Search tier I for `181506` and choose **Compare in relief** to see both ends of a link, straight-line distance and elevation change. **Relief** opens directly without WebGL.
 
 Use **Layers → Creature locations** and **Creature call zones** offline. With the matching companion and **Fewer spoilers** off, enable **Live · Living creatures** and **Live · Container loot**. Positions can change between samples. Disposition toward the hero is unknown.
 
 In **Map search**, choose **Containers with scene items → All tiers**. Try `key` or `205877`. Of 745 map boxes, 76 have nonempty lists before generation. All entries have names in 56 lists. The other 20 include unidentified slots with counts. A missing list tells you nothing about whether a box is empty during play. A matched Live reading takes priority in the card.
+
+### Bundled container art
+
+If your copy contains `docs/data/v0.4/art/containers-1.bin`, run `python3 start.py` directly. All four tiers include container geometry. Textures load on demand in 3D. Visit a tier in 3D while online before using its cached models offline. The map and matching Live package use item and creature icons where the export gives a unique match. Conditional containers still follow the map's presence and spoiler rules. The importer below is only for copies without bundled art.
 
 ### Local game models
 

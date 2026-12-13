@@ -1,6 +1,6 @@
 // Scope both the key and interception to this project on a shared github.io origin.
 const root = self.registration.scope;
-const cacheKey = 'dargroth:' + root + ':22';
+const cacheKey = 'dargroth:' + root + ':23';
 const assets = [
   './',
   'index.html',
@@ -8,6 +8,7 @@ const assets = [
   'src/layout.wasm',
   ...['atlas', 'tracker', 'library', 'lab', 'explore'].map((n) => 'styles/' + n + '.css'),
   ...[
+    'art',
     'viewport',
     'floor',
     'floor-worker',
@@ -64,6 +65,7 @@ const assets = [
   ].map((n) => 'src/' + n + '.js'),
   ...[
     'interiors',
+    'art',
     'heroes',
     'places',
     'prefills',
@@ -121,7 +123,9 @@ self.addEventListener('fetch', (e) => {
   // Room packs are optional. A visit should not force every phone to fetch all tiers.
   const pack =
     url.href.startsWith(root) &&
-    /^data\/v0\.4\/rooms-[1-4]--?\d+--?\d+\.bin$/.test(url.href.slice(root.length));
+    /^data\/v0\.4\/(?:rooms-[1-4]--?\d+--?\d+|art\/(?:containers-[1-4]|[a-f0-9]{64}))\.bin$/.test(
+      url.href.slice(root.length),
+    );
   if (!pack && !known.has(url.href)) return;
   e.respondWith(
     (async () => {

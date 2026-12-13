@@ -211,6 +211,7 @@ export function lootPoints(frame, origin, scene, catalog, tr, mask) {
         'container-' + id,
         {
           flag,
+          keys,
           hint: inventory(keys, catalog, tr),
           search: keys?.map(search).join(' '),
           containerId: match?.[9],

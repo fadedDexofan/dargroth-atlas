@@ -1,3 +1,4 @@
+import { installArt } from './art.js';
 import { indexInteractions, interactionHint } from './interactions.js';
 import { itemSearch } from './item-search.js';
 import { layerGroups, lightPoint, lootPoints, isLiveGroup, inventory } from './map-layers.js';
@@ -30,6 +31,7 @@ const [
   lights,
   interactions,
   prefills,
+  art,
 ] = await Promise.all([
   load('places'),
   load('heroes'),
@@ -44,12 +46,14 @@ const [
   load('lights'),
   load('interactions'),
   load('prefills'),
+  load('art'),
 ]).catch((error) => {
   document.getElementById('status').textContent = translate(
     'Could not load the map. Check your connection and reload.',
   );
   throw error;
 });
+installArt(art);
 // Use the explicit route order even when the JSON rows are rearranged.
 places.routes = places.routes.map((rows, n) => {
   const index = new Map(rows.map((row) => [row[6], row]));
@@ -189,6 +193,7 @@ for (const [tier, scene] of staticRows.entries()) {
       continue;
     keys.forEach(indexItem);
     row[10] = {
+      keys,
       hint: translate('Scene items') + ' · ' + inventory(keys, lootCatalog, translate),
       search: [...new Set(keys)].map((key) => lootCatalog.get(key).search).join(' '),
     };
@@ -209,7 +214,7 @@ export function replaceLoot(frame, mask) {
     const points = lootPoints(frame, origins[liveTier], scene, lootCatalog, translate, mask);
     for (const row of points) {
       const id = row[10]?.containerId;
-      if (id != null) observedBoxes.set(id, observedBoxes.has(id) ? null : row[10].hint);
+      if (id != null) observedBoxes.set(id, observedBoxes.has(id) ? null : row[10]);
     }
 
     poi[liveTier] = scene.concat(points);
@@ -258,6 +263,7 @@ export function pointInfo(tier, row, hideStory) {
   const [group, , , , , chance, active, , name, id] = row;
   if ((group >= 16 && group <= 18) || isLiveGroup(group))
     return hideStory ? { flag: !isLiveGroup(group) ? row[10].flag : '', hint: '' } : row[10];
+  let keys;
   let hint = '';
   if (!hideStory) {
     // The archive keeper is both a conversation and a later hand-in.
@@ -287,8 +293,9 @@ export function pointInfo(tier, row, hideStory) {
 
   if (group === 7 && !hideStory) {
     const seen = tier === liveTier && observedBoxes.get(id);
+    keys = seen ? seen.keys : row[10]?.keys;
     const details = seen
-      ? translate('Live · Contents') + ' · ' + seen
+      ? translate('Live · Contents') + ' · ' + seen.hint
       : row[10]?.hint
         ? row[10].hint + '. ' + translate('Contents can change during a run.')
         : translate('No verified scene contents.');
@@ -301,5 +308,5 @@ export function pointInfo(tier, row, hideStory) {
       ? translate('Possible location')
       : '';
 
-  return { hint, flag };
+  return { hint, flag, keys };
 }

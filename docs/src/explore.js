@@ -1,3 +1,4 @@
+import { decorate, pointKeys } from './art.js';
 import { $, atlasState, key } from './ui.js';
 import { translate as tr, compass } from './language.js';
 import { outlinesPath, planDetails, paintContours } from './contours.js';
@@ -472,11 +473,20 @@ export async function explore(tier, model, start, heights, back) {
   }
 
   // Passive observations must preserve pointer lock, options and reading position.
+  let artSignature;
+
   function updateCard(p) {
     const title = p.title || tr('Map point');
     const heading = card.querySelector('b');
-    if (heading.textContent !== title) heading.textContent = title;
-    const { hint, flag } = p.row ? pointInfo(tier, p.row, atlasState.veil) : p;
+    const { hint, flag, keys: items } = p.row ? pointInfo(tier, p.row, atlasState.veil) : p;
+    const sprites = atlasState.veil ? [] : pointKeys(p.row, items);
+    const signature = sprites.join('\0');
+    if (heading.textContent !== title || artSignature !== signature) {
+      heading.textContent = title;
+      decorate(heading, sprites);
+      artSignature = signature;
+    }
+
     const body = card.querySelector('p');
     if (body.textContent !== (hint || '')) {
       body.textContent = hint || '';

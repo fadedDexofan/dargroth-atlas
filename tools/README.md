@@ -173,4 +173,17 @@ Repeat the same command to resume. Leave `.state` in place. Successful stages wi
 - `03-materials` records selected surface slots, UV scales and offsets, colors and scalar parameters. It excludes shaders and baked lighting.
 - `04-box-meshes` and `05-box-textures` contain container dependencies, including shared assets. `04-meshes` and `05-textures` supply the remaining map dependencies. Merge each kind's `box-index.json.gz` and `index.json.gz` by reference. The content hash selects the NPZ or PNG. Mesh arrays contain Unity coordinates, indices and ranges of original submesh ID, first index and index count. Optional streams include normals, tangents, UVs and colors. Skinned meshes retain static geometry only.
 
-This is an intermediate format. The local viewer still uses `game_models.py`. No game code, full asset files, saves or animations are packaged.
+This is an intermediate format. No game code, full asset files, saves or animations are packaged.
+
+### Build a private copy with embedded models
+
+Use the full selective export. The builder checks ZIP sizes, SHA-256 and CRC, joins split members, verifies selected asset digests and matches every container transform against the map. Work in a fresh copy outside the repository to avoid committing art. From the repository root run
+
+```sh
+release="$(mktemp -d)"
+cp -R docs start.py "$release/"
+uv run --python 3.12 tools/build_art.py "$HOME/Desktop/Atlas-Map" "$release/docs/data/v0.4"
+python3 "$release/start.py"
+```
+
+The output supplements the existing rooms with original containers, shared cabinet parts, albedo maps and selected normal and gloss maps. It uses only the selected submeshes from static batches. The layered Living 021ATL surfaces use the matching baked 021ATL atlas. Materials without an exported base texture use map shading. The unchanged room geometry, dynamic actors and runtime effects are outside this build step. The optional art manifest only maps unambiguous item, buff and creature keys to sprites. The default manifest holds no art and preserves private loopback imports. Use separate release directories for different packs. When replacing an existing deployment, change the service worker cache version so different model packs cannot share an old cache.

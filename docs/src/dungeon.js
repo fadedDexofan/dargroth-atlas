@@ -33,6 +33,9 @@ uniform vec3 lamp;
 uniform sampler2D occluders;
 #ifdef LOCAL_MODEL
 uniform sampler2D surfaceMap;
+#ifdef SURFACE_DETAIL
+uniform sampler2D detailMap;
+#endif
 varying vec2 atlasUV;
 #endif
 uniform mat4 lightVP;
@@ -112,6 +115,17 @@ void main(){
   normal=normalize(n+.64*bevel*(tangent-n*dot(tangent,n)));
   if(m!=4)base*=mix(vec3(.92,.98,1.06),vec3(1.08,1.02,.93),stone);
  }
+ #ifdef SURFACE_DETAIL
+ // Derive a cotangent frame from the same UVs as the albedo, including mirrored islands.
+ vec3 detail=texture2D(detailMap,atlasUV).rgb;
+ vec3 px=dFdx(pos),py=dFdy(pos);
+ vec2 du=dFdx(atlasUV),dv=dFdy(atlasUV);
+ vec3 a=cross(py,n),b=cross(n,px);
+ vec3 t=a*du.x+b*dv.x,bt=a*du.y+b*dv.y;
+ float strength=.68*inversesqrt(max(1.e-14,max(dot(t,t),dot(bt,bt))));
+ vec2 slope=detail.xy*2.-1.;
+ normal=normalize(n*sqrt(max(.08,1.-dot(slope,slope)))+strength*(t*slope.x+bt*slope.y));
+ #endif
  vec3 toEye=cameraPosition-pos;
  float dist=length(toEye);
  vec3 L=lamp-pos;
@@ -136,6 +150,10 @@ void main(){
  tone=1.;
  #endif
  vec3 col=(cold+fire)*base*tone;
+ #ifdef SURFACE_DETAIL
+ float spec=pow(max(0.,dot(normal,normalize(incident+eye))),mix(14.,76.,detail.b));
+ col+=vec3(1.,.81,.61)*spec*min(warmth,2.)*(.04+.84*detail.b);
+ #endif
  if(m==7)col=(vec3(.67,.69,.71)+fire*.25)*base*tone;
  // Reflected lamp light follows the same visibility and falloff as diffuse light.
  if(m==5||m==10||m==11){
@@ -438,23 +456,36 @@ export function dungeon(canvas, tier, terrain, invalidate, status, ground, conta
 
   function loadModels(local) {
     modelCount = local.found.size;
-    for (const [id, bitmap] of local.images) {
+
+    function texture(bitmap) {
       const map = new T.Texture(bitmap);
       map.wrapS = map.wrapT = T.RepeatWrapping;
       map.flipY = false;
       map.needsUpdate = true;
+
+      return map;
+    }
+
+    for (const [id, bitmap] of local.images) {
+      if (id < 0) continue;
+      const map = texture(bitmap);
+      const detail = local.images.get(-id - 1);
       const shader = new T.ShaderMaterial({
         side: T.DoubleSide,
-        uniforms: { ...u, surfaceMap: { value: map } },
+        uniforms: {
+          ...u,
+          surfaceMap: { value: map },
+          ...(detail ? { detailMap: { value: texture(detail) } } : {}),
+        },
         vertexShader,
         fragmentShader,
-        defines: { LOCAL_MODEL: 1 },
+        defines: { LOCAL_MODEL: 1, ...(detail ? { SURFACE_DETAIL: 1 } : {}) },
       });
       surfaces.set(id, shader);
     }
 
     for (const batch of local.batches) {
-      const mesh = add(batch.xyz, batch.indices, 9);
+      const mesh = add(batch.xyz, batch.indices, batch.kind);
       mesh.geometry.setAttribute('uv', new T.BufferAttribute(batch.st, 2));
       mesh.localSurface = surfaces.get(batch.texture);
       mesh.containerIds = batch.owners;
@@ -498,7 +529,7 @@ export function dungeon(canvas, tier, terrain, invalidate, status, ground, conta
       furniture.instances = furniture.instances.filter(
         ([, ...matrix]) => !local.furniture.has(matrix.join()),
       );
-    } else if (modelCount === null) {
+    } else {
       for (const { xyz, indices, material, owners } of containerBatches(containers)) {
         const mesh = add(new Float32Array(xyz), new Uint32Array(indices), material);
         mesh.derived = true;
@@ -835,9 +866,12 @@ export function dungeon(canvas, tier, terrain, invalidate, status, ground, conta
     stop.abort();
     scene.children.slice().forEach(unload);
     for (const shader of surfaces.values()) {
-      const map = shader.uniforms.surfaceMap.value;
-      map.image.close();
-      map.dispose();
+      for (const map of [shader.uniforms.surfaceMap.value, shader.uniforms.detailMap?.value]) {
+        if (!map) continue;
+        map.image.close();
+        map.dispose();
+      }
+
       shader.dispose();
     }
 

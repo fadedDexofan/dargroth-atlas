@@ -1,3 +1,4 @@
+import { decorate, pointKeys } from './art.js';
 import {
   isLiveGroup,
   layerOrder,
@@ -244,8 +245,9 @@ function pick(preferred, group) {
 
     const heading = make(info, 'h3', title);
     heading.style.color = groups[j][1];
-    const { hint, flag } = pointInfo(atlasState.tier, row, atlasState.veil);
+    const { hint, flag, keys } = pointInfo(atlasState.tier, row, atlasState.veil);
     lastHint = hint;
+    if (!atlasState.veil) decorate(heading, pointKeys(row, keys));
     if (flag) make(info, 'div', flag, 'pointFlag');
     if (hint) make(info, 'p', hint, 'pointHint');
     const links = linkedPoints(atlasState.tier, row, atlasState.veil);

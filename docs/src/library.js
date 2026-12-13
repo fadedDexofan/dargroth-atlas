@@ -1,3 +1,4 @@
+import { decorate } from './art.js';
 import { normalizeName as norm } from './item-search.js';
 import { translate } from './language.js';
 import { $, standalone, atlasState, enabled } from './ui.js';
@@ -88,7 +89,8 @@ function initLibrary() {
         continue;
       const row = make(list, 'article', ''),
         cell = make(row, 'div', '');
-      make(cell, 'b', name + (achievement && extra[1] ? translate('  · Hidden') : ''));
+      const heading = make(cell, 'b', name + (achievement && extra[1] ? translate('  · Hidden') : ''));
+      if (!achievement) decorate(heading, [id]);
       make(cell, 'small', description);
       let status = done ? translate('✓ Complete') : translate('Mark');
       if (!standalone) {

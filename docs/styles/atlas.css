@@ -1103,3 +1103,15 @@ dialog p {
   padding: 7px 10px;
   color: var(--mint);
 }
+
+.atlasSprite {
+  width: 2em;
+  height: 2em;
+  object-fit: contain;
+  vertical-align: middle;
+  margin: 0.08em 0.38em 0.08em 0;
+  padding: 0.14em;
+  border: 1px solid #92745180;
+  border-radius: 5px;
+  background: #171512;
+}
