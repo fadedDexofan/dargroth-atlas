@@ -6,7 +6,7 @@ An unofficial map of all four tiers in **Spark in the Dark 0.4**. Pick a class, 
 
 **Live with 3D scenery** uses a separate private pack for the four tiers. Follow the [installation instructions](companion/INSTALL.md) to copy both the DLL and `UserData/DargrothAtlas/World`. Open [Live](http://127.0.0.1:19747/?lang=en) after loading your character. The game supplies player, creature and loot updates. Nearby scenery comes from the static scene export.
 
-**[Web map 0.19.0](https://fadeddexofan.github.io/dargroth-atlas/)** opens without installation. Choose **Relief** for the projected view or **3D** for textured scenery. The browser requests nearby scenery and visible textures as you explore. Search tier I for `181506` and choose **Compare in relief** to see both ends of a link, straight-line distance and elevation change. **Relief** opens directly without WebGL.
+**[Web map 0.19.1](https://fadeddexofan.github.io/dargroth-atlas/)** opens without installation. Choose **Relief** for the projected view or **3D** for textured scenery. The browser requests nearby scenery and visible textures as you explore. Search tier I for `181506` and choose **Compare in relief** to see both ends of a link, straight-line distance and elevation change. **Relief** opens directly without WebGL.
 
 Use **Layers → Creature locations** and **Creature call zones** offline. With the matching companion and **Fewer spoilers** off, enable **Live · Living creatures** and **Live · Container loot**. Positions can change between samples. Disposition toward the hero is unknown.
 
