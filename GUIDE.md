@@ -1,71 +1,72 @@
-# Даргрот · Spark in the Dark 0.4
+# Dargroth Atlas for Spark in the Dark 0.4
 
-[Карта](https://fadeddexofan.github.io/dargroth-atlas/?lang=ru) · [English map](https://fadeddexofan.github.io/dargroth-atlas/?lang=en) · [Установка Live](https://github.com/fadedDexofan/dargroth-atlas/blob/main/companion/INSTALL.md)
+[Open the map](https://fadeddexofan.github.io/dargroth-atlas/) · [Russian interface](https://fadeddexofan.github.io/dargroth-atlas/?lang=ru) · [Install Live](https://github.com/fadedDexofan/dargroth-atlas/blob/main/companion/INSTALL.md)
 
-## Начать забег
+## Start a run
 
-Выбери класс вверху экрана. Чтобы пройти игру тем же классом ещё раз, открой **Забеги**, введи имя и при желании отметь перенос билда без прогресса. Нажми **Создать**. После выбора именного забега кнопка показывает имя забега.
+Choose a class at the top of the map. To play the same class again, open **Runs**, enter a name and choose whether to copy the build without its progress. Select **Create**. The button now shows the name of your run.
 
-Нажми на этап в **Маршруте**. На телефоне разверни список, коснувшись текущей задачи под картой. Галочка отмечает этап. Чтобы поменять порядок, открой **Персонаж → Маршрут** и используй стрелки. Нумерация обновится, отметки останутся у своих целей.
+Select a step in **Route** to see the destination. On a phone, tap the current task under the map to expand the list. Check a step when you finish it. Use the arrows in **Character → Route** to reorder steps. Each check stays with its objective.
 
-**Справочник → Прохождение → Следующая цель** выбирает первый незавершённый этап выбранного яруса, для которого отмечены нужные предыдущие шаги. Записки и исходы разговоров проверяй отдельно. Если путь закрыт, проверь соседние проходы. Атлас не видит состояние дверей.
+**Guide → Walkthrough → Next objective** finds the first unfinished step on this tier whose prerequisite steps are complete. Check notes and conversation outcomes separately. The atlas cannot tell which doors are open in your run.
 
-## Найти предмет или проход
+## Find an item or a passage
 
-1. Нажми лупу или `/`. Поиск работает по названию, ID и имени объекта Unity. По умолчанию выбран текущий ярус. Для поиска по всей карте выбери **Все ярусы**. Если предметы скрыты, отключи **Слои → Меньше спойлеров**.
-2. Нажми **На карте**. При приближении появятся предметы и контейнеры. Пунктир обозначает возможное расположение. Число с точкой объединяет соседние метки. Листай их стрелками в карточке.
-3. Нажми **3D**, затем стрелку **Рельеф** слева вверху. Перетаскивание вращает камеру, колесо меняет масштаб. Для сдвига удерживай Shift или включи кнопку с четырьмя стрелками. На телефоне двигай и масштабируй карту двумя пальцами.
-4. Открой **Вид** и снижай **Срез Y**, пока не увидишь нижний проход. Высота указана в метрах до растяжения рельефа. Для цели маршрута она приблизительная. Выбери точку и нажми **На карте**, чтобы вернуться в 2D.
+1. Select the magnifying glass or press `/`. Search by name, ID or Unity object name. Search starts on the current tier. Choose **All tiers** to widen it. Turn off **Layers → Fewer spoilers** to reveal hidden items.
+2. Choose **Show on map** and zoom in. Dotted outlines indicate possible locations. A number next to a dot groups nearby markers. Use the arrows on the card to move between them.
+3. Select **3D**. For a reconstructed container, the camera aims at the chest or compartment. Click its body or the pin above it to open the card. A drawer and the door next to it can have separate cards. The models show where to look. Contents and availability depend on the run.
+4. For a height map, use the **Relief** arrow at the top left. Drag to rotate and scroll to zoom. Hold Shift or toggle the four-arrow button to pan. On a phone, use two fingers to pan and zoom.
+5. Lower the Y cutoff in the view controls until the lower passage appears. Heights are in metres before vertical exaggeration. Route heights are approximate. Select a point and return to the map to see its location in 2D.
 
-В слоях можно скрыть обстановку, отключить автоматические метки предметов, выбрать высоту и скачать PNG. Чтобы оставить заметку, нажми **Метка** и укажи место. Для редактирования нажми свою метку ещё раз.
+Use **Layers** to hide furnishings, disable automatic item markers, filter by height or export a PNG. To leave a note, select the pin tool and a location. Select your pin again to edit it.
 
-## Свободная камера
+## Explore in 3D
 
-Нажми **3D** на карте или в карточке объекта. Камера зависнет над выбранным местом. Если открыт весь план, полёт начнётся у текущей цели.
+Open **3D** from the map or an object card. With the whole tier in view, the camera starts near your current objective.
 
-- **Полёт** позволяет проходить сквозь стены. Нажми **L**, чтобы поворачивать камеру мышью без зажатой кнопки. **Esc** освобождает курсор. **WASD** двигают камеру, **E/Q** меняют высоту, **Shift** ускоряет движение. Кнопка **1×** переключает скорость. На телефоне двигайся джойстиком и поворачивай камеру другим пальцем.
-- Нажми на пол или на мини-карту, чтобы переместить камеру. Для перехода в дальнюю комнату нажми **Весь ярус**, затем один раз нажми на нужную комнату. Герой в игре останется на месте.
-- В режиме **Орбита** тяни мышью или пальцем для вращения. Колесо и щипок меняют масштаб. Сдвигай центр правой кнопкой мыши, двумя пальцами или клавишами WASD.
-- В режиме **Пешком** камера следует навигационной сетке. При входе она перемещается на ближайшую доступную поверхность.
-- Нажми на метку для карточки. Кнопка цели ведёт к текущему этапу. Кнопка **2D** возвращает на план. Стрелка слева вверху открывает рельеф. В Live выбери **Вид и управление → К герою**, чтобы найти игрока.
+- **Fly** passes through walls. Press **L** for mouse look and **Esc** to release the cursor. Move with **WASD**, rise or descend with **E/Q** and hold **Shift** to accelerate. Select **1×** to change speed. On a phone, move with the joystick and drag with another finger to look around.
+- Click the floor or the mini-map to move the camera. For a distant room, select **Full tier** and click the room. Your character stays put.
+- In **Orbit**, drag to rotate and scroll or pinch to zoom. Pan with the right mouse button, two fingers or WASD.
+- **Walk** starts on the nearest reachable surface and follows the navigation mesh.
+- Select a pin to open its card. The objective button takes you to the current step. **2D** returns to the plan. In Live, use the hero button in **View and controls** to find your character.
 
-На сайте у Астрального Коллайдера на первом ярусе, Алтаря Ордена и Гробницы Аваллора на втором появится пометка «Упрощённая геометрия». Так же отмечены внешние участки за 323 м по X или Z. Стены здесь построены по контурам карты.
+The website displays **Simplified geometry** near the Astral Collider on tier I, the Order altar and Avallor’s tomb on tier II, and beyond 323 m on either horizontal axis. Walls in these areas follow the relief contours.
 
-Геометрия упрощена, материалы нарисованы процедурно. Открытые двери, доступность проходов и состав добычи зависят от забега. Для свободной камеры нужны WebGL 2 и распаковка gzip в браузере. На сайте без сети доступны уже загруженные участки, пока браузер хранит их в кэше. Локальная копия и Live содержат все четыре яруса.
+The viewer uses procedural materials and reconstructed surfaces. WebGL 2 and browser gzip support are required. The website caches room data as you visit it. Offline access lasts until the browser evicts those files. The full offline package and Live include all four tiers.
 
-## Спланировать билд
+## Plan a build
 
-В разделе **Персонаж** выбери до трёх обычных черт. «Стальные нервы» и «Отмеченный Тьмой» несовместимы. Счётчики без мода заполняются вручную. Для каждого гримуара можно выбрать один желаемый исход. Эти черты занимают отдельные места. Звезда закрепляет показатель на карте.
+In **Character**, choose up to three regular traits. Nerves of Steel and Marked by Darkness conflict. Enter counters manually without Live. Choose one desired outcome per grimoire. These traits have separate slots. Select a star to pin a stat to the map.
 
-В **Справочник → Расчёт** выбери броню, ярус её генерации и вес остального груза. Ярус для расчёта тьмы задаётся отдельно. Сохрани билд, измени параметры и выбери исходный вариант в **Сравнить с**. Рост перегрузки или скорости накопления тьмы ухудшает результат.
+In the calculator under **Guide**, choose armor, its generation tier and the rest of your load. Set the tier for darkness separately. Save the build, adjust the inputs and choose the saved build under **Compare with**. Higher overload and faster darkness accumulation are penalties.
 
-В **Предметах** ищи вещи по названию из игры на любом из 14 языков. В венгерском наборе отсутствуют восемь названий, для них используй английское имя. Если имена совпадают, сравни массу и защиту. В **Что найти** попадают отмеченные вещи, броня из расчёта и выбранные гримуары. Включи **Только недостающее**, чтобы убрать найденное.
+Search **Items** with the in-game name in any of 14 languages. Use English for the eight missing Hungarian names. If names repeat, compare weight and protection. **Item list** includes marked items, armor used in the calculator and selected grimoires. Select **Missing only** to hide the ones you have.
 
-## Коллекции и сюжет
+## Collections and story
 
-В **Коллекциях** нажимай на статус записи, чтобы сменить его с «Не найдено» на «Найдено», затем на «Просмотрено». Эти отметки видны и в **Прохождении**. Часть текстов появляется случайно. Для записок с известной привязкой доступна кнопка **На карте**. В режиме **Меньше спойлеров** она скрыта.
+Click a collection entry’s status to cycle through **Missing**, **Found** and **Read**. The walkthrough uses those marks too. Some texts appear randomly. Notes with a known location link to the map unless **Fewer spoilers** is enabled.
 
-В **Прохождении** отмечай исход разговора отдельно от завершения этапа. Если у этапа есть дополнительные условия, на панели маршрута появится кнопка **Открыть этап**.
+Record conversation outcomes separately from step completion. For additional requirements, open the step from the route panel.
 
 <details>
-<summary>Подсказки к диалогам и награде IV яруса</summary>
+<summary>Dialogue requirements and the tier IV reward</summary>
 
-- Айгреду достаточно страницы дневника группы 11. Для Аваллора важно действующее благословение или все шесть частей серии 3.
-- У Тераликсора отдельно проверяются записи Главного Архитектора и чтение книг 305–307. У Трёхглавого есть проверки книг 401 или 408 и книги 419.
-- Если Айгред проклял героя, верни Граллион до получения награды за пять книг. Возврат снимает проклятие и сохраняет выбор награды.
+- Aygred accepts a diary page from group 11. Avallor checks for an active blessing or all six parts of series 3.
+- Teralixor checks the Chief Architect’s records separately from books 305–307. The Three-Headed Statue checks book 401 or 408 and book 419.
+- If Aygred cursed your character, return Grallion before claiming the five-book reward. This removes the curse and keeps the reward choice open.
 
 </details>
 
-## Поделиться или перенести прогресс
+## Share a plan or move progress
 
-План содержит класс, цели, порядок этапов, закреплённые показатели, настройки расчёта и список вещей. На сайте выбери **Обмен → Копировать ссылку** и отправь её другу. Если атлас запущен локально, выбери **Скачать план** и отправь файл. Друг сможет загрузить его через **Обмен → Открыть план**. После подтверждения заменится только план. Отметки и заметки сохранятся.
+A plan includes your class, goals, step order, pinned stats, calculator settings and shopping list. On the website, use **Share → Copy link**. For local copies, use **Download plan** and send the file. The recipient can use **Share → Open plan**. Confirming replaces the plan and keeps progress and notes. Use the latest release on both devices.
 
-Для смены устройства открой **Справочник → Мои билды → Скачать резервную копию**. В новом браузере выбери **Восстановить из копии**. Совпадающие записи заменятся. Файл содержит личные данные всех местных профилей, включая заметки и след. Сделай отдельную копию для каждого адреса до очистки браузера. Сохранения игры в неё не входят.
+To switch devices, use **Guide → My builds → Download backup**. Restore the backup in the new browser. Matching entries will be overwritten. This private file includes notes and trails across local profiles. Back up each address separately before clearing browser data. Game saves are separate.
 
-## С модом
+## Follow a character in Live
 
-**К герою** возвращает камеру к персонажу. **Следовать** удерживает его в центре до перетаскивания карты или выбора этапа. **Автоярус** переключает этаж. Стрелка показывает поворот персонажа, который может отличаться от направления взгляда. Бирюзовая линия хранит последние 6000 точек. **Очистить след** удаляет их у выбранного героя.
+The hero button centres the map on your character. **Follow** keeps the character centred until you drag the map or select a step. Automatic tier switching tracks floor changes. The arrow shows character rotation, which can differ from camera direction. The turquoise trail contains the last 6,000 positions. Clearing it affects only the selected hero.
 
-Фиолетовый пунктир связывает входы и выходы из Cartography. Прочерк означает отсутствие данных, ноль — пустой список. Если кадры перестали обновляться, маркер героя исчезает через 3,5 секунды.
+Purple dashed lines link Cartography entrances and exits. A dash indicates missing data and zero means an empty list. The hero marker disappears after 3.5 seconds without updates.
 
-Отметки «Игра» зависят от сохранения и могут исчезнуть после загрузки. Ручные данные привязаны к ID героя. При повторном использовании ID прогресс может смешаться. Вкладки **Запасы** и **Забег** показывают инвентарь и статистику. Полученные черты и очередь вместе занимают до трёх мест. За отдых выдаётся одна черта. Цели в плане не меняют порядок выдачи.
+Game-derived marks can disappear after loading a save. Manual progress is keyed by hero ID. Reusing an ID can mix progress. Check supplies and run statistics in the corresponding tabs. Acquired and queued regular traits share three slots. Rest grants one trait. Planned targets cannot change the queue.

@@ -11,14 +11,14 @@ test('default language, unsupported requests, regional codes and missing labels'
   for (const request of [null, '', 'en', 'en-GB', 'fr', '../../test', 'constructor'])
     assert.equal(resolveLocale(request), 'en');
   for (const request of ['ru', 'ru_RU', 'RU-ru']) assert.equal(resolveLocale(request), 'ru');
-  const translate = translator({ Found: 'Найдено', Empty: ' ', Bad: [] });
-  assert.equal(translate('Found'), 'Найдено');
+  const translate = translator({ Found: data('ru').Found, Empty: ' ', Bad: [] });
+  assert.equal(translate('Found'), data('ru').Found);
   for (const msg of ['Empty', 'Bad', 'Missing', 'constructor']) assert.equal(translate(msg), msg);
 });
 
-test('all Live counter IDs map to fixed pin slots in both languages, including previous companions', () => {
+test('all Live counter IDs map to fixed pin slots in both languages', () => {
   const source = readFileSync('companion/Journal.cs', 'utf8');
-  assert.doesNotMatch(source, /[а-яё]/i);
+  assert.doesNotMatch(source, /\p{Script=Cyrillic}/u);
   const ids = [...source.matchAll(/Count\("([a-zA-Z]+)"/g)].map((m) => m[1]);
   const expected = [
     'weight',
@@ -34,10 +34,10 @@ test('all Live counter IDs map to fixed pin slots in both languages, including p
   for (const [slot, id] of ids.entries()) {
     const rows = supplies({ [id]: 0 });
     assert.equal(rows[0].slot, slot);
-    const legacy = tr(rows[0].label);
-    assert.notEqual(legacy, rows[0].label);
-    assert.deepEqual(supplies({ [legacy]: 0 }), rows);
-    assert.deepEqual(supplies({ [id]: 0, [legacy]: 11 }), rows);
+    const localized = tr(rows[0].label);
+    assert.notEqual(localized, rows[0].label);
+    assert.deepEqual(supplies({ [localized]: 0 }), []);
+    assert.deepEqual(supplies({ [id]: 0, [localized]: 11 }), rows);
   }
 
   assert.deepEqual(supplies({ coins: NaN, weight: null, days: 2 }), [

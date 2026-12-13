@@ -1,80 +1,76 @@
-# Данные карты · macOS
+# Rebuilding map data on macOS
 
-Для запуска атласа выгрузка не нужна. Скрипты ниже пересобирают слои для Spark in the Dark 0.4 поверх существующих `geometry-*.json` и `places.json`. Команды выполняются из корня репозитория с [uv](https://docs.astral.sh/uv/).
+The atlas runs without a game export. These tools rebuild Spark in the Dark 0.4 layers using the existing `geometry-*.json` and `places.json`. Run commands from the repository root with [uv](https://docs.astral.sh/uv/).
 
-Перед экспортом проверь сборку. Для `build_survey.py` SHA-256 файла `sid.app/Contents/Resources/Data/Managed/Assembly-CSharp.dll` должен совпадать со значением `ASSEMBLY` в скрипте. Даже у двух версий 0.4 хеши могут отличаться.
+Check the SHA-256 of your assembly against `ASSEMBLY` in `build_survey.py`. Builds labelled 0.4 can differ.
 
 ```sh
-shasum -a 256 "/путь к игре/sid.app/Contents/Resources/Data/Managed/Assembly-CSharp.dll"
+game="/path/to/sid.app"
+shasum -a 256 "$game/Contents/Resources/Data/Managed/Assembly-CSharp.dll"
 grep "^ASSEMBLY =" tools/build_survey.py
+uv run --python 3.12 tools/sid_export.py --data "$game"
 ```
 
-## Экспорт
+## Export files
+
+Each tier (scenes level2 through level5) produces two files in a new `~/Desktop/sid-atlas-…` directory.
+
+- `tier-N-index.zip` contains navigation polygons, the hierarchy, transforms and components.
+- `tier-N-geometry.zip` contains meshes, colliders and triggers. Check `report.json` for omissions. Textures and materials are excluded.
+
+Use `--tier 1` for a trial run. Resume with `--resume "$export_dir"` using the same game build and export mode. Completed ZIP files with valid CRCs are skipped. A `.partial` file is incomplete. Keep all exports outside Git.
+
+Use `--colliders-only` to omit render meshes. For indices alone, Python 3.10+ can run `python3 tools/sid_export.py --lite --data "$game"`. The default geometry export selects architecture by name. Use `--all-renderers` for every enabled MeshRenderer with a MeshFilter.
+
+## Rebuild layers
+
+Set the directory to the one containing all four matching index and geometry pairs.
 
 ```sh
-uv run --python 3.12 tools/sid_export.py --data "/путь к игре/sid.app"
-```
-
-В папке `~/Desktop/sid-atlas-…` появятся пары архивов для четырёх ярусов (сцены level2–level5).
-
-- `tier-N-index.zip` содержит NavMesh, иерархию, преобразования координат и компоненты.
-- `tier-N-geometry.zip` содержит меши, коллайдеры и триггеры. Пропуски перечислены в `report.json`. Текстуры и материалы не извлекаются.
-
-Для пробы добавь `--tier 1`. Чтобы продолжить, укажи `--resume ~/Desktop/sid-atlas-ИМЯ`. Готовые ZIP с верной CRC пропускаются. Файл `.partial` ещё не готов. Не смешивай версии игры и режимы экспорта. Оставь архивы вне Git.
-
-`--colliders-only` исключает визуальные меши. Для одних индексов достаточно Python 3.10+ и команды `python3 tools/sid_export.py --lite --data "/путь к игре/sid.app"`.
-
-## Пересборка
-
-Подставь имя папки с четырьмя полными парами архивов одной сборки.
-
-```sh
-export_dir="$HOME/Desktop/sid-atlas-ИМЯ"
+export_dir="$HOME/Desktop/sid-atlas-EXAMPLE"
 uv run --python 3.12 tools/build_survey.py "$export_dir"
 uv run --python 3.12 tools/build_interiors.py "$export_dir"
 ```
 
-`survey-N.json` хранит высоты и контуры в сантиметрах. Для плоских граней используется высота из geometry, на новых границах высоты интерполируются. Срез коллайдеров на 1,1 м упрощён. Записки связаны с журналом по Note.Id. Для одного яруса укажи `--tier 1` в первой команде.
+`survey-N.json` stores heights and outlines in centimetres. Flat faces use the geometry height. New boundaries use interpolated heights. The collider section at 1.1 m is simplified. Notes use `Note.Id` for journal links. Pass `--tier 1` to the survey script to rebuild a single tier.
 
-В `interiors.json` массив `props` описывает крупнейший подходящий коллайдер каждого Transform. Поля идут в порядке «тип, вправо, вниз, низ по Y, ширина, глубина, высота, угол в градусах, ID». Длины в сантиметрах. Детали моделей и тени условные.
+In `interiors.json`, each `props` row describes the largest suitable collider per Transform. Fields are type, right, down, bottom Y, width, depth, height, angle in degrees and ID. Lengths are in centimetres. Details and shadows are illustrative.
 
-Координаты `items` указаны в метрах. Нужны SaveableObject, ObjectInteraction и известный тип. Фильтр исключает дубли, неактивные узлы, очевидные генераторы, инвентари и тестовые ветки. Статическая сцена не подтверждает доступность предмета в забеге.
+The `items` coordinates use metres. Entries require SaveableObject, ObjectInteraction and a known type. The filter excludes duplicates, inactive nodes, apparent generators, inventories and test branches. Actual availability varies by run.
 
-## Свободная камера
-
-После сборки слоёв запусти `uv run --python 3.12 tools/build_explorer.py "$export_dir"`. Для одного яруса добавь его номер в конце команды. Нужны парные архивы индекса и полной геометрии.
-
-Скрипт учитывает иерархию Transform и пакеты статических объектов. Он объединяет вершины по пространственной сетке, удаляет мелкие грани и дубликаты. В `rooms-N.json` перечислены участки по 64 м. Каждая запись содержит имя файла, начало участка по X и Z в метрах и длину в байтах. Файлы `.bin` содержат сжатые gzip поверхности ATX1 с локальными индексами и координатами в шагах по 2 см. Исходные архивы, текстуры, материалы и идентификаторы моделей в них не входят.
-
-В двух записях вместо имени файла указано `relief`. Для этих участков браузер строит стены, ступени и мебель из данных обычного рельефа. Такой же вид используется в остальных комнатах при недоступности файла.
-
-В той же папке с парными выгрузками проверь геометрию и собери отдельный слой предметов.
+## Rooms and furniture
 
 ```sh
+uv run --python 3.12 tools/build_explorer.py "$export_dir"
 uv run --python 3.12 tools/audit_models.py "$export_dir"
 uv run --python 3.12 tools/build_furniture.py "$export_dir"
+uv run --python 3.12 tools/build_containers.py "$export_dir"
 ```
 
-Проверка охватывает конечность координат, индексы вершин, диапазоны частей мешей и ссылки статических пакетов. Пропуски исходной выгрузки учитываются отдельно. Корректная структура данных сама по себе не подтверждает внешний вид.
+Append a tier number to the first command for a single tier. The room builder resolves Transform hierarchies and static batches, welds vertices on a grid and removes small or duplicate faces. Each `rooms-N.json` record gives the filename, X and Z origin in metres and byte length of a 64 m tile. Gzipped ATX1 tiles use local indices and 2 cm coordinate increments. They exclude source archives, textures, materials and model identifiers.
 
-В `furniture-N.json` хранятся размеры и центры примитивов в сантиметрах и матрицы размещения 3×4 в тысячных долях. Слой воспроизводит часть объектов без видимой модели по их коллайдерам. Угол наклона берётся из цепочки Transform. Столешницы, ножки, обручи и материалы условны. Варианты случайного спавна, служебные объёмы и части персонажей не используются для восстановления мебели.
+Two website records use `relief` in place of a filename. These areas and unavailable tiles use walls, stairs and furnishings from the relief layers.
 
-Сначала собери `rooms-N.json` и поверхности ATX1. Затем `model_support.py` проверит точки на гранях и внутри каждого объёма. Группа предметов остаётся, если хотя бы одна точка находится в пределах 15,5 см от поверхности комнаты или плана. Для контакта соседей допуск равен 9 см в локальных координатах. Это эвристика для статической карты. Она может пропускать подвесные детали и считать касание стены опорой. За границей пакетов ATX1 (323 м по X или Z) используются контуры рельефа.
+The audit checks finite coordinates, vertex indices, submesh ranges and static batch references. It reports missing export data separately. Inspect the resulting scene visually as well.
 
-## Локальная сборка с исходной точностью
+`furniture-N.json` stores primitive sizes and centres in centimetres and 3×4 placement matrices scaled by 1,000. Collider reconstructions inherit orientation from the Transform chain. Legs, tabletops, hoops and materials are estimates. The builder excludes random spawn variants, utility volumes and character parts.
 
-Для сборки нужны четыре пары индексов и геометрии. По умолчанию экспортёр отбирает архитектуру по имени. Для расширенной выгрузки можно добавить `--all-renderers`. В этом режиме экспортёр читает все включённые MeshRenderer с MeshFilter. Флаг для повторного запуска с `--resume` должен совпадать с первоначальным.
+Build ATX1 surfaces and room manifests before furniture. `model_support.py` samples points on and inside volumes. A group survives if one sample lies within 15.5 cm of a room or plan surface. Adjacent objects use a 9 cm tolerance in local coordinates. This can exclude hanging objects or treat a wall as support. Beyond 323 m on either horizontal axis the check uses relief outlines.
+
+`containers-N.json` uses the map point ID, style, 3×4 matrix scaled by 1,000 and local boxes in millimetres. Each box stores centre XYZ followed by size XYZ. Cabinet doors and drawers use child bounds in the interaction frame. The shelf panel is an estimate. Mounted interactions have no extra body. Active points with a random flag stay out of the model layer. Mesh picking uses the owning point ID per triangle.
+
+## High-detail local build
 
 ```sh
 uv run --python 3.12 tools/build_precise.py "$export_dir" "$HOME/Desktop/Atlas-Precise"
 python3 "$HOME/Desktop/Atlas-Precise/start.py" --port 8130
 ```
 
-Выбери новую папку вне репозитория. Не публикуй её содержимое. Участки ATX2 по 32 м хранят координаты в метрах в формате float32. После применения иерархии Transform и разбора статических пакетов сохраняются все грани выбранных поверхностей, включая мелкие. Загрузчик также читает компактные участки ATX1.
+Use a new directory outside this repository and keep the result private. ATX2 tiles cover 32 m and store float32 coordinates in metres. After resolving transforms and static batches, the builder keeps every face of selected surfaces. The website uses compact ATX1 tiles.
 
-Фильтры активности и типов объектов в `build_explorer.py` сохраняются. Временные объекты забега, анимация, текстуры и материалы игры в сборку не входят. В режиме свободной камеры флажок **Вид и управление → Только модели из игры** убирает вспомогательные поверхности, мебель по коллайдерам и заливку срезов. Для просмотра без среза включи ручную высоту и подними её выше комнаты. В режиме «Весь ярус» отображается обзорная схема.
+The activity and object filters in `build_explorer.py` still apply. Runtime spawns, animations, textures and game materials are excluded. Select **View and controls → Game meshes only** to hide backing surfaces, reconstructed furniture, container panels and section caps. Raise the manual cutoff above the room to inspect it without clipping. **Full tier** displays an overview.
 
-После изменения контуров или ступеней выполни `uv run --python 3.12 tools/build_foundations.py`. Слой `backing-N.json` закрывает щели у стен и ограниченные полости. Он не участвует в расчёте доступных маршрутов.
+After changing contours or stairs, run `uv run --python 3.12 tools/build_foundations.py`. The `backing-N.json` layer fills wall gaps and bounded cavities. It has no effect on navigation.
 
 ## Floor plan and item names
 

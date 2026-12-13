@@ -13,6 +13,8 @@ from urllib.parse import urlsplit
 from playwright.sync_api import Page, expect, sync_playwright
 
 ROOT = Path(__file__).resolve().parents[1] / 'docs'
+RU = json.loads((ROOT / 'data/v0.4/ru.json').read_text())
+NAMES = json.loads((ROOT / 'data/v0.4/item-names.json').read_text())
 PREFIX = '/spark-atlas/'
 
 
@@ -43,8 +45,8 @@ def test_languages(page: Page, url: str) -> None:
     page.goto(url)
     expect(page.locator('#status')).to_have_text('Planner')
     for code, label, query in [
-        ('en', 'Chainmail Garment', '链甲束衣'),
-        ('ru', 'Кольчужное одеяние', 'Kettenkleidung'),
+        ('en', NAMES['en']['Armor_Medium_FourTowers'], NAMES['zh']['Armor_Medium_FourTowers']),
+        ('ru', NAMES['ru']['Armor_Medium_FourTowers'], NAMES['de']['Armor_Medium_FourTowers']),
     ]:
         expect(page.locator('html')).to_have_attribute('lang', code)
         page.click('#labButton')
@@ -53,7 +55,7 @@ def test_languages(page: Page, url: str) -> None:
         expect(page.locator('.itemGrid .subCard b').first).to_have_text(label)
         page.click('#labClose')
         page.click('#language')
-        expect(page.locator('#status')).to_have_text('Планировщик' if code == 'en' else 'Planner')
+        expect(page.locator('#status')).to_have_text(RU['Planner'] if code == 'en' else 'Planner')
     page.goto(url + '?lang=ja')
     expect(page.locator('#status')).to_have_text('Planner')
     expect(page.locator('html')).to_have_attribute('lang', 'en')
@@ -172,8 +174,8 @@ def test_site(page: Page, url: str, server: ProjectServer) -> str:
     requested: list[str] = []
     page.on('request', lambda req: requested.append(req.url))
     page.goto(url + '?lang=ru')
-    expect(page.locator('#status')).to_have_text('Планировщик')
-    expect(page.locator('#offlineStatus')).to_have_text('Доступно офлайн', timeout=15000)
+    expect(page.locator('#status')).to_have_text(RU['Planner'])
+    expect(page.locator('#offlineStatus')).to_have_text(RU['Available offline'], timeout=15000)
     second = page.locator('#steps button').nth(1)
     page.click('#show')
     page.check('#veil')
@@ -205,7 +207,7 @@ def test_site(page: Page, url: str, server: ProjectServer) -> str:
     expect(page.locator('.locateNote')).to_have_count(23)
     page.fill('#term', 'n1017')
     page.click('.locateNote')
-    expect(page.locator('#info')).to_contain_text('Звонаря')
+    expect(page.locator('#info')).to_contain_text(RU['Bell ringer’s note'].split()[-1])
     page.click('#close')
     page.click('#directory')
     page.select_option('#which', '')
@@ -213,10 +215,10 @@ def test_site(page: Page, url: str, server: ProjectServer) -> str:
     page.fill('#term', '181008')
     page.locator('#libRows button').first.click()
     expect(page.locator('#guide')).to_have_attribute('aria-expanded', 'false')
-    expect(page.locator('#info')).to_contain_text('Сундук')
+    expect(page.locator('#info')).to_contain_text(RU['Chest'])
     page.click('#info .objectsBar button:last-child')
     page.click('#exExit')
-    expect(page.locator('#object3')).to_have_text('Сундук')
+    expect(page.locator('#object3')).to_have_text(RU['Chest'])
     page.click('#top3')
     expect(page.locator('#top3')).to_have_attribute('aria-pressed', 'true')
     page.click('#locate3')
@@ -340,16 +342,16 @@ def test_backup(page: Page, url: str) -> None:
 def test_story(page: Page, url: str) -> None:
     page.set_default_timeout(7000)
     page.goto(url + '?lang=ru')
-    expect(page.locator('#status')).to_have_text('Планировщик')
+    expect(page.locator('#status')).to_have_text(RU['Planner'])
     page.select_option('#tier', index=2)
     page.locator('#steps button').nth(1).click()
     page.click('#stageChecks')
     record = page.locator('[data-stage="2_1"] [data-entry="n3007"]')
     record.click()
-    expect(record).to_have_text('Найдено')
+    expect(record).to_have_text(RU['Found'])
     second = page.locator('[data-stage="2_6"]')
     second.locator('summary').click()
-    expect(second.locator('[data-entry="n3007"]')).to_have_text('Найдено')
+    expect(second.locator('[data-entry="n3007"]')).to_have_text(RU['Found'])
     for n in range(305, 308):
         book = second.locator(f'[data-entry="b{n}"]')
         book.click()
@@ -359,7 +361,7 @@ def test_story(page: Page, url: str) -> None:
     expect(page.locator('#steps input').nth(6)).not_to_be_checked()
     page.click('#journalBtn')
     page.fill('#term', 'n3007')
-    expect(page.locator('#libRows article button')).to_have_text('Найдено')
+    expect(page.locator('#libRows article button')).to_have_text(RU['Found'])
     page.click('#libClose')
     page.click('#sendPlan')
     fragment = urlsplit(page.input_value('#shareUrl')).fragment[5:]
@@ -370,7 +372,7 @@ def test_story(page: Page, url: str) -> None:
     page.click('#labButton')
     page.locator('#labTabs button').nth(3).click()
     page.select_option('#labBody select', index=2)
-    expect(record).to_have_text('Не найдено')
+    expect(record).to_have_text(RU['Missing'])
     page.goto(url + '?lang=en')
     expect(page.locator('#status')).to_have_text('Planner')
     page.select_option('#classPick', 'BlackSmith')
@@ -390,7 +392,7 @@ def test_runs(page: Page, url: str) -> None:
     first.locator('input').fill('19')
     first.locator('.pick').click()
     expect(first.locator('.pick')).to_have_class('pick chosen')
-    expect(first).to_contain_text('осталось 1')
+    expect(first).to_contain_text(RU[' · remaining '].strip(' ·') + ' 1')
     first.locator('[data-pin]').click()
     page.click('#closeTracker')
     page.click('#labButton')
@@ -508,7 +510,7 @@ def test_live(page: Page) -> None:
     card = page.locator('[data-stage="1_3"]')
     expect(card.locator('[data-entry=n110]')).to_have_text('—')
     expect(card.locator('.textEntry b').first).to_have_text('—')
-    frame.update(quest={'diary11': False}, journal={'found': {}, 'supplies': {'Монеты': 12}})
+    frame.update(quest={'diary11': False}, journal={'found': {}, 'supplies': {'coins': 12}})
     expect(card.locator('.textEntry b').first).to_have_text('No')
     frame['quest'] = {'diary11': True, 'aygredOutcome': 'peace'}
     expect(card.locator('.branch .positive')).to_have_text('✓ Peaceful resolution')
@@ -608,7 +610,7 @@ def test_plan_file(page: Page, url: str, locale: str) -> None:
     expect(page.locator('#classPick')).to_have_value('BlackSmith')
     expect(page.locator('#steps input').first).to_be_checked()
     assert all(
-        'BlackSmith' not in x and ('Кузнец' if locale == 'ru' else 'Blacksmith') in x
+        'BlackSmith' not in x and (RU['Blacksmith'] if locale == 'ru' else 'Blacksmith') in x
         for x in dialogs[1:]
     )
     assert 'Atlas 0.4' not in dialogs[0]
@@ -663,18 +665,20 @@ def main() -> None:
         guest.click('#showTracker')
         expect(guest.locator('#cards .chosen')).to_have_count(1)
         guest.click('#closeTracker')
-        legacy = json.loads(base64.urlsafe_b64decode(urlsplit(link).fragment[5:] + '==='))
-        del legacy['config']
-        del legacy['gear']
-        legacy['class'] = 'Warrior'
-        guest.locator('#planFile').set_input_files(
-            {
-                'name': 'legacy.json',
-                'mimeType': 'application/json',
-                'buffer': json.dumps(legacy).encode(),
-            }
-        )
-        expect(guest.locator('#classPick')).to_have_value('Warrior')
+        plan = json.loads(base64.urlsafe_b64decode(urlsplit(link).fragment[5:] + '==='))
+        for field in ('config', 'gear', 'location'):
+            incomplete = {**plan, 'class': 'Warrior', 'config': plan['config'].copy()}
+            del (incomplete['config'] if field == 'location' else incomplete)[field]
+            with guest.expect_event('dialog') as rejection:
+                guest.locator('#planFile').set_input_files(
+                    {
+                        'name': 'incomplete.json',
+                        'mimeType': 'application/json',
+                        'buffer': json.dumps(incomplete).encode(),
+                    }
+                )
+            assert rejection.value.type == 'alert'
+            expect(guest.locator('#classPick')).to_have_value('Hunter')
         guest.close()
         lab = browser.new_page(viewport={'width': 390, 'height': 844})
         lab.on('pageerror', lambda err: errors.append(str(err)))

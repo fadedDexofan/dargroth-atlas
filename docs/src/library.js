@@ -1,3 +1,4 @@
+import { normalizeName as norm } from './item-search.js';
 import { translate } from './language.js';
 import { $, standalone, atlasState } from './ui.js';
 import { poi, notePoints, honors, creatures, archiveRows, groups } from './catalog.js';
@@ -11,7 +12,6 @@ function initLibrary() {
     filter = $('which'),
     list = $('libRows');
   const flat = poi.flatMap((a, n) => a.map((row) => [n, ...row]));
-  const norm = (s) => s.toLowerCase().replaceAll('ё', 'е');
   let initialHint = '',
     journal = false,
     last = '',

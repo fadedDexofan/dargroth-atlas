@@ -1,7 +1,8 @@
 import { $, atlasState, key } from './ui.js';
 import { translate as tr, compass } from './language.js';
 import { outlinesPath, planDetails, paintContours } from './contours.js';
-import { contours, surveys, groups, routes, pointInfo } from './catalog.js';
+import { chamber } from './containers.js';
+import { containers, contours, surveys, groups, routes, pointInfo } from './catalog.js';
 import { visible, jumpTo } from './markers.js';
 import { go } from './route.js';
 import { finished } from './storage.js';
@@ -125,6 +126,7 @@ export async function explore(tier, model, start, heights, back) {
     returnMode = null,
     autoFace = true,
     targets = [],
+    findView = false,
     ready = false;
   const nav = navigation(model),
     mini = minimap(model, tier);
@@ -165,7 +167,25 @@ export async function explore(tier, model, start, heights, back) {
       : null;
   }
 
-  const origin = start ? { x: start.u, y: start.h, z: start.v } : goal;
+  const models = atlasState.veil ? [] : containers[tier];
+  const frames = new Map(models.map((row) => [row[0], chamber(row)]));
+  const byId = new Map();
+  for (const point of points) {
+    if (point.group !== 7) continue;
+    point.frame = frames.get(point.id);
+    byId.set(point.id, point);
+  }
+
+  const origin = start
+    ? { x: start.u, y: start.h, z: start.v, frame: start.group === 7 ? frames.get(start.id) : null }
+    : goal;
+
+  function aim(p) {
+    if (!p.frame || $('exOriginal').checked) return p;
+    const { x, y, z } = p.frame;
+
+    return { x, y: y - 0.7, z };
+  }
 
   function showStatus(phase) {
     if (ctrl.signal.aborted) return;
@@ -262,9 +282,10 @@ export async function explore(tier, model, start, heights, back) {
         unlock();
         const center = !focusPoint && eye && world?.pick(0, 0);
         const target = focusPoint || position(center || foot);
-        foot = [target.x, target.y, target.z];
-        pitch = -0.82;
-        zoom = 11;
+        const at = aim(target);
+        foot = [at.x, at.y, at.z];
+        pitch = target.frame ? -0.57 : -0.82;
+        zoom = target.frame?.range ?? 11;
       } else if (mode === 'Orbit' && eye) {
         foot = [eye[0], eye[1] - 1.53, eye[2]];
       }
@@ -285,10 +306,12 @@ export async function explore(tier, model, start, heights, back) {
     returnMode = null;
     fitting = false;
     focusPoint = p;
-    zoom = 11;
-    pitch = mode === 'Walk' ? -0.12 : -0.88;
-    foot = mode === 'Walk' ? nav.snap(p.x, p.z, p.y) : [p.x, p.y, p.z];
-    yaw = mode === 'Walk' ? nav.heading(foot) : 0.32;
+    findView = !!p.frame && mode !== 'Walk' && !$('exOriginal').checked;
+    const at = aim(p);
+    zoom = p.frame?.range ?? 11;
+    pitch = mode === 'Walk' ? -0.12 : p.frame ? -0.57 : -0.88;
+    foot = mode === 'Walk' ? nav.snap(p.x, p.z, p.y) : [at.x, at.y, at.z];
+    yaw = mode === 'Walk' ? nav.heading(foot) : (p.frame?.yaw ?? 0.32);
     if (mode === 'Fly') {
       const offset = flyDelta(yaw, pitch, 0, -1, 0, zoom);
       foot = foot.map((v, i) => v + offset[i]);
@@ -426,7 +449,7 @@ export async function explore(tier, model, start, heights, back) {
     clock = now;
     if (move(dt)) schedule(true);
     const orbit = mode === 'Orbit';
-    zoom = clamp(zoom, 3, 1800);
+    zoom = clamp(zoom, focusPoint?.frame ? 1.4 : 3, 1800);
     pitch = orbit ? clamp(pitch, -1.54, -0.16) : clamp(pitch, -1.51, 1.51);
     if (mode !== 'Walk') {
       const margin = mode === 'Fly' ? Math.max(32, foot[1]) : 32;
@@ -476,6 +499,35 @@ export async function explore(tier, model, start, heights, back) {
       wide,
       aerial,
     );
+    // Resolve the initial view once, after the room has streamed in. An
+    // alcove can put the nominal camera behind the opposite wall.
+    if (findView && d.dataset.state === 'ready') {
+      findView = false;
+      const target = focusPoint?.frame;
+      if (target && mode !== 'Walk' && !world.seesContainer(eye, target)) {
+        for (const [turn, scale, tilt] of [
+          [0, 0.7, pitch],
+          [-0.6, 0.8, pitch],
+          [0.6, 0.8, pitch],
+          [0, 0.8, -1.1],
+          [-1.35, 0.8, pitch],
+          [1.35, 0.8, pitch],
+          [Math.PI, 0.8, pitch],
+        ]) {
+          const offset = flyDelta(yaw + turn, tilt, 0, -1, 0, zoom * scale);
+          const next = [target.x + offset[0], target.y + offset[1], target.z + offset[2]];
+          if (!world.seesContainer(next, target)) continue;
+          yaw += turn;
+          zoom *= scale;
+          pitch = tilt;
+          if (!orbit) foot = [next[0], next[1] - 1.53, next[2]];
+          schedule();
+
+          return;
+        }
+      }
+    }
+
     const live = hero(),
       p = position(foot);
     $('exHero').hidden = !live;
@@ -515,12 +567,27 @@ export async function explore(tier, model, start, heights, back) {
       )
       .sort((a, b) => Number(b === goal) - Number(a === goal) || distance(a, p) - distance(b, p));
     for (const a of use) {
-      const q = world.project(a.x, a.y + (a.step != null ? 1.1 : 0.48), a.z);
+      const frame = !$('exOriginal').checked && a.frame;
+      const q = frame
+        ? world.project(frame.x, frame.y, frame.z)
+        : world.project(a.x, a.y + (a.step != null ? 1.1 : 0.48), a.z);
       if (!q) continue;
-      const [u, v] = q;
+      const [u, center] = q;
+      const v = frame
+        ? Math.max(16, (world.project(frame.x, frame.top, frame.z)?.[1] ?? center) - 21)
+        : center;
       if (targets.some((t) => Math.hypot(t.u - u, t.v - v) < 31)) continue;
-      if (a.group != null && !orbit && !world.clear(eye, a)) continue;
+      if (a.group != null && !orbit && !world.clear(eye, frame || a)) continue;
       targets.push({ u, v, a });
+      if (frame) {
+        g.beginPath();
+        g.strokeStyle = a.color;
+        g.lineWidth = 1.4;
+        g.moveTo(u, v + 12);
+        g.lineTo(u, v + 21);
+        g.stroke();
+      }
+
       g.lineWidth = 2;
       g.fillStyle = '#0b181df5';
       g.strokeStyle = a.color;
@@ -577,8 +644,11 @@ export async function explore(tier, model, start, heights, back) {
       return;
     }
 
-    const p = world.pick((2 * x) / canvas.clientWidth - 1, 1 - (2 * y) / canvas.clientHeight);
-    if (p) teleport(position(p));
+    const hit = world.inspect((2 * x) / canvas.clientWidth - 1, 1 - (2 * y) / canvas.clientHeight);
+    if (!hit) return;
+    const container = byId.get(hit.id);
+    if (container) select(container);
+    else teleport(position(hit.point));
   }
 
   function reset() {
@@ -832,7 +902,7 @@ export async function explore(tier, model, start, heights, back) {
   try {
     const { dungeon } = await import('./dungeon.js');
     if (ctrl.signal.aborted) return;
-    world = dungeon(canvas, tier + 1, model, () => schedule(), showStatus, nav.ground);
+    world = dungeon(canvas, tier + 1, model, () => schedule(), showStatus, nav.ground, models);
     await world.start();
     if (ctrl.signal.aborted) return;
     $('exOriginalRow').hidden = !world.precise;

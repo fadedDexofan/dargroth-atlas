@@ -14,24 +14,35 @@ function loadTiers(layer) {
   return Promise.all([1, 2, 3, 4].map((tier) => load(layer + '-' + tier)));
 }
 
-const [places, heroes, collections, equipment, itemNames, interiors, geometry, surveys, contours] =
-  await Promise.all([
-    load('places'),
-    load('heroes'),
-    load('collections'),
-    load('items'),
-    load('item-names'),
-    load('interiors'),
-    loadTiers('geometry'),
-    loadTiers('survey'),
-    loadTiers('contours'),
-  ]).catch((error) => {
-    document.getElementById('status').textContent = translate(
-      'Could not load the map. Check your connection and reload.',
-    );
-    throw error;
-  });
-// Preserve the published v1 order even when the JSON rows are rearranged.
+const [
+  places,
+  heroes,
+  collections,
+  equipment,
+  itemNames,
+  interiors,
+  geometry,
+  surveys,
+  contours,
+  containers,
+] = await Promise.all([
+  load('places'),
+  load('heroes'),
+  load('collections'),
+  load('items'),
+  load('item-names'),
+  load('interiors'),
+  loadTiers('geometry'),
+  loadTiers('survey'),
+  loadTiers('contours'),
+  loadTiers('containers'),
+]).catch((error) => {
+  document.getElementById('status').textContent = translate(
+    'Could not load the map. Check your connection and reload.',
+  );
+  throw error;
+});
+// Use the explicit route order even when the JSON rows are rearranged.
 places.routes = places.routes.map((rows, n) => {
   const index = new Map(rows.map((row) => [row[6], row]));
   const order = places.routeOrder[n];
@@ -52,7 +63,7 @@ export const { presets, guideData } = heroes;
 
 export const { archiveRows, honors, creatures } = collections;
 
-export { surveys, contours };
+export { surveys, contours, containers };
 
 export const data = geometry.map((t) => t.data);
 

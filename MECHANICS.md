@@ -1,45 +1,45 @@
-# Что считает Atlas 0.14.0
+# Atlas calculations for Spark in the Dark 0.4
 
-Модель для Spark in the Dark 0.4. Входные данные взяты из пресетов, шаблонов и локализации этой версии. [Формулы](https://github.com/fadedDexofan/dargroth-atlas/blob/main/docs/src/mechanics.js) восстановлены по методам игры. [Тесты](https://github.com/fadedDexofan/dargroth-atlas/blob/main/tests/mechanics.test.mjs) проверяют модель. Сверка с запущенной игрой ещё нужна.
+The [model](docs/src/mechanics.js) uses class presets, item templates and rules recovered from the 0.4 build. The [tests](tests/mechanics.test.mjs) cover the formulas. Results still need comparison with a running game.
 
-## Как читать результат
+## Character
 
-Расчёт начинается со стартовых характеристик выбранного класса. Применяются ручные поправки, запланированные черты и выбранные исходы книг. В Live текущие показатели героя видны отдельно. Для стоимости обучения в Live берётся фактический прогресс навыка, если он доступен.
+The calculator starts with the selected class. It then applies manual adjustments, planned traits and chosen book outcomes. Live shows the actual character separately and uses current skill progress for training costs when available.
 
-Например, для кузнеца без поправок при базе 100 получаются 208 здоровья, 31,62 выносливости и предел веса 28. Изменив базу, можно проверить, какая величина согласуется со своим сохранением.
+For a Blacksmith with no adjustments and a health base of 100, expect 208 health, 31.62 stamina and a weight limit of 28. Compare different bases with your save. The options come from `GetBaseHealthValue`. The default of 100 is an assumption.
 
-- Здоровье = (база + 12 × телосложение) × 1,08 с чертой «Живучий». В остальных случаях коэффициент равен 1. Варианты базы следуют из GetBaseHealthValue. Значение 100 по умолчанию — допущение.
-- Выносливость = 10 + 2,3 × (0,6 × телосложение + 0,4 × сила). Исход чтения Граллиона может уменьшить её на 20% или 40%. Предел усталости равен 40 выносливостям.
-- Предел веса = 10 + 2 × телосложение. К указанному грузу добавляется масса доспеха. При перегрузе важны границы отношения предела к массе груза 0,85 и 0,70.
-- Каждый переход от уровня L навыка к следующему требует 70 + 30 × L очков. Из суммы до цели вычитается накопленное. Предел планировщика равен 10.
+- Health starts at `base + 12 × Constitution`. Hardy multiplies this by 1.08.
+- Stamina is `10 + 2.3 × (0.6 × Constitution + 0.4 × Strength)`. Reading Grallion can reduce it by 20% or 40%. Maximum fatigue equals 40 times stamina.
+- The weight limit is `10 + 2 × Constitution`. Armor adds to the cargo weight you entered. The overload thresholds use the ratio of the limit to total load, at 0.85 and 0.70.
+- Advancing from skill level L costs `70 + 30 × L` points. Add the cost of each level up to the target and subtract points already earned. The planner stops at level 10.
 
-## Освещение и тьма
+## Light and darkness
 
-Базовый обзор = 3 + 0,35 × восприятие. Учитываются метка тьмы, исход книги и невидимость. Lamp.GetTargetRange даёт 6 на переходе, в остальных случаях максимум из обзора и радиуса лампы 8 или 7 при повреждении.
+Base vision is `3 + 0.35 × Perception`. The model applies the darkness mark, book effects and invisibility. `Lamp.GetTargetRange` returns 6 during a transition. Otherwise it takes the greater of vision and lamp radius. An intact lamp has radius 8 and a damaged one has radius 7.
 
-Предел тьмы равен 4 × воля, с меткой применяется множитель 0,9. В расчёте DarknessOverlay.Update скорость равна (0,65 − 0,045 × воля) × коэффициент условий. В него входят сложность 0,8 / 1 / 1,2, оставшаяся доля после сопротивления, проклятое место ×10, эффект книги ×1,5 или ×2, I ярус ×0,75 либо IV ярус со Светочем ×2/3. Время до 80% считается от нуля при непрерывном накоплении. При неположительной скорости порог в модели недостижим.
+Darkness capacity is `4 × Will`, multiplied by 0.9 with the mark. In `DarknessOverlay.Update` the base rate is `0.65 − 0.045 × Will`. Multiply by difficulty (0.8, 1 or 1.2), the fraction left after resistance, 10 in a cursed area and 1.5 or 2 for the relevant book effect. Tier I adds a factor of 0.75. Tier IV with the Beacon adds a factor of 2/3. The time estimate assumes uninterrupted accumulation from zero to 80% of capacity. A nonpositive rate never reaches that threshold.
 
-## Книги и отдых
+## Books and rest
 
-GrimoireCatalog.GetReadingResult использует 26 равновероятных целых от 0 до 25. Бросок успешен, если он строго меньше воли + round(26 × бонус в процентах / 100). Половины округляются к ближайшему чётному. При воле 4 это 4/26 без бонуса и 9/26 с бонусом 20%. Прогноз относится к следующей книге после выбранных эффектов.
+`GrimoireCatalog.GetReadingResult` draws an integer uniformly from 0 through 25. Success requires a roll strictly below `Will + round(26 × bonus percent / 100)`. Ties round to the nearest even integer. Will 4 gives 4/26 without a bonus and 9/26 with a 20% bonus. The forecast applies to the next book after the selected effects.
 
-Шанс избежать вторжения действует только тогда, когда игра уже назначила вторжение. Лечение относится к выпитому эликсиру. Сочетание черт «Дурная кровь» и «Живой корень» даёт 47,5% обычного эффекта.
+The chance of avoiding an invasion applies only once the game schedules one. The healing multiplier applies to drinking an elixir. Combining Bad Blood and Living Root yields 47.5% of normal healing.
 
-## Проверки диалогов
+## Story checks
 
-В story.js для шагов хранятся ID текстов. Статус 1 означает наличие, 2 означает просмотр. Условия сверены с логикой сборки 0.4 и списками текстов.
+[Story rules](docs/src/story.js) use text IDs from 0.4. Status 1 means acquired and 2 means read.
 
-- Inventory.IsKnownNote проверяет просмотр записки 1017. AygredController.IsDeadBrotherDiaryFound использует HasDiaryId(11), где достаточно наличия любой записи этой группы.
-- AvallorController.ReadAboutAvallor сначала проверяет действующее благословение, затем Inventory.HasTotalPoemSerie(3). Группы воспоминаний 2009, 2012 и 2015 соответствуют трём исходам награды. Это StandardReward, DoubleReward и SpecialReward с кольцом в последнем случае. Противоречивые группы дают неизвестный исход. У Айгреда 2030 и 2033 различают мирное завершение и проклятие. Текущий эффект проверяется отдельно.
-- TeralixorController.HeroFoundArchitectRecords ищет Note.Id 3007. HeroKnowsTeralixor проверяет полное чтение серии 21. Для ключа учитывается и прежнее владение. Трекер пока не выводит состояние этого ключа.
-- ThreeHeadedStatueController.KnowsForbiddenBooks учитывает уже начатую беседу либо прочтение 401 или 408. KnowsThreeVoices проверяет 419. Возврат Граллиона после задержки устанавливает GrallionReturned и снимает Aygred_curse. Для награды по-прежнему нужны все пять книг. CanReceiveReward требует запечатывания и неиспользованной награды. Подсказки не имитируют весь диалог.
+- `Inventory.IsKnownNote` requires reading note 1017. `AygredController.IsDeadBrotherDiaryFound` calls `HasDiaryId(11)`, so any entry in that group suffices.
+- `AvallorController.ReadAboutAvallor` checks for an active blessing first, then `Inventory.HasTotalPoemSerie(3)`. Memory groups 2009, 2012 and 2015 correspond to `StandardReward`, `DoubleReward` and `SpecialReward` respectively. The last includes a ring. Conflicting groups leave the outcome unknown. For Aygred, 2030 and 2033 distinguish peace from a curse. The active effect is checked separately.
+- `TeralixorController.HeroFoundArchitectRecords` checks note 3007. `HeroKnowsTeralixor` requires reading all of series 21. Previous possession counts for the key. Atlas does not display that key state.
+- `ThreeHeadedStatueController.KnowsForbiddenBooks` accepts a conversation already started or book 401 or 408 read. `KnowsThreeVoices` checks 419. Returning Grallion eventually sets `GrallionReturned` and removes `Aygred_curse`. The reward still requires all five books. `CanReceiveReward` checks that the books are sealed and the reward is unclaimed. Hints cover these conditions only.
 
-## Доспехи
+## Armor
 
-В items.json сохранены 110 именованных вариантов. Совпадающие названия допустимы. Идентификаторы привязаны к объектам сборки 0.4. Использованы Armor.GenerateSpecs, Generator.ApplyRandomFactor, HandItem.GetQualityFactor и InitDurability.
+[Item data](docs/data/v0.4/items.json) contains 110 named armor variants. Names may repeat. IDs refer to objects in build 0.4. The model follows `Armor.GenerateSpecs`, `Generator.ApplyRandomFactor`, `HandItem.GetQualityFactor` and `InitDurability`.
 
-- При T = ярус − 1 защита до разброса равна (10 + 2T) × коэффициент типа 1 / 1,7 / 2,4. Прочность равна 400 / 600 / 800 × (1 + 0,05T). Для отмеченных редких шаблонов применяется ×1,1.
-- Для параметра B границы случайной поправки составляют от −round(B)/10 до (round(B)−1)/10. Далее учитываются масса и качество. Защита и прочность показываются отдельными диапазонами.
-- Фактический экземпляр, его износ, модификации, промежуточное округление Unity и временные бонусы могут изменить цифры. В справочнике показан I ярус. Для другого яруса открой расчёт.
+- Let T equal the generation tier minus one. Before random variation, protection is `(10 + 2T)` times 1, 1.7 or 2.4 according to type. Durability starts at 400, 600 or 800 times `(1 + 0.05T)`. Marked rare templates receive a 1.1 multiplier.
+- For a parameter B, the random adjustment ranges from `−round(B)/10` to `(round(B)−1)/10`. Weight and quality then apply. Protection and durability have separate ranges.
+- Wear, modifications, intermediate rounding in Unity and temporary bonuses can change the observed values. The item list shows tier I. Select another generation tier in the calculator.
 
-Три схемы улучшения извлечены из данных кузнеца. Для алхимии пока есть описания эликсиров. Состав рецептов остаётся открытым вопросом.
+The Blacksmith data includes three upgrade plans. Alchemy entries describe elixir effects. Recipe ingredients remain unverified.

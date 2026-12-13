@@ -1,3 +1,4 @@
+import { containerBatches, remainingFurniture } from './containers.js';
 import { rooms } from './rooms.js';
 import { foundations, nestSurface } from './foundations.js';
 import { sectionCaps } from './sections.js';
@@ -65,6 +66,13 @@ void main(){
    base=vec3(.31,.34,.37)+silk;
    tone*=.66+.5*noise(q)+.21*noise(q*5.);
  }
+ if(m==9){
+   base=vec3(.51,.245,.095);
+   tone*=.72+.42*noise(uv*vec2(3.,74.))+.23*noise(uv*vec2(1.,25.));
+ }
+ if(m==10) base=vec3(.18,.22,.24);
+ if(m==11) base=vec3(.91,.57,.17);
+ if(m==12) base=vec3(.055,.039,.027);
  if(m==5){base=vec3(.30,.32,.305);}
  if(m==6){base=vec3(.575,.49,.36);}
  if(m==7){base=vec3(.72,.65,.51);block=vec2(.86,.7);tone=.9+rough*.52;}
@@ -91,13 +99,14 @@ void main(){
  if(light>0.&&r<15.)warmth*=shadow(pos,n);
  float vein=noise(uv*1.6)+noise(uv*3.7)*.38;
  tone*=.69+.43*vein;
- if(m!=4&&m!=5){
+ if(m<9&&m!=4&&m!=5){
   float moss=smoothstep(.68,1.12,vein)*(.5+.5*sin(pos.y*1.4));
   base=mix(base,base*vec3(.53,.71,.54),moss);
  }
  vec3 fire=vec3(1.,.47,.155)*warmth;
  vec3 col=(cold+fire)*base*tone;
  if(m==7)col=(vec3(.67,.69,.71)+fire*.25)*base*tone;
+ if(m==10||m==11)col+=base*(.21+pow(max(0.,dot(normalize(eye+normalize(L)),n)),14.)*.88);
  if(m==5)col+=vec3(.72,.46,.23)*pow(max(0.,dot(normalize(eye+normalize(L)),n)),18.);
  col+=vec3(.065,.1,.115)*pow(1.-abs(dot(n,eye)),3.);
  col=pow(1.-exp(-col*1.43),vec3(.83));
@@ -127,7 +136,7 @@ void main(){
 
 const asset = (name) => new URL('../data/v0.4/' + name, import.meta.url);
 
-export function dungeon(canvas, tier, terrain, invalidate, status, ground) {
+export function dungeon(canvas, tier, terrain, invalidate, status, ground, containers) {
   const context = canvas.getContext('webgl2', { alpha: false, antialias: false });
   if (!context || !window.DecompressionStream) throw Error('WebGL 2');
   const renderer = new T.WebGLRenderer({ canvas, context, alpha: false, antialias: false });
@@ -325,7 +334,15 @@ export function dungeon(canvas, tier, terrain, invalidate, status, ground) {
       base.derived = base.infill = true;
     }
 
-    for (const { xyz, indices, material } of furnitureBatches(furniture))
+    for (const { xyz, indices, material, owners } of containerBatches(containers)) {
+      const mesh = add(new Float32Array(xyz), new Uint32Array(indices), material);
+      mesh.derived = true;
+      mesh.containerIds = new Uint32Array(owners);
+    }
+
+    for (const { xyz, indices, material } of furnitureBatches(
+      remainingFurniture(furniture, containers),
+    ))
       add(new Float32Array(xyz), new Uint32Array(indices), material).derived = true;
     tiles = files.map(([name, x, z, , size = 64]) => ({ size, name, x, z }));
     lastKey = '';
@@ -551,7 +568,7 @@ export function dungeon(canvas, tier, terrain, invalidate, status, ground) {
     renderer.render(post, flat);
   }
 
-  function pick(x, y) {
+  function hitAt(x, y) {
     ray.setFromCamera({ x, y }, camera);
     const hit = ray
       .intersectObjects(
@@ -560,7 +577,18 @@ export function dungeon(canvas, tier, terrain, invalidate, status, ground) {
       )
       .find((t) => t.point.y <= u.cut.value + 0.0001);
 
-    return hit?.point.toArray();
+    return hit;
+  }
+
+  function pick(x, y) {
+    return hitAt(x, y)?.point.toArray();
+  }
+
+  function inspect(x, y) {
+    const hit = hitAt(x, y);
+    if (!hit) return null;
+
+    return { point: hit.point.toArray(), id: hit.object.containerIds?.[hit.faceIndex] };
   }
 
   function project(x, y, z) {
@@ -610,6 +638,22 @@ export function dungeon(canvas, tier, terrain, invalidate, status, ground) {
     return yaw + (scores.indexOf(Math.max(...scores)) * Math.PI) / 10;
   }
 
+  function seesContainer(eye, target) {
+    const origin = new T.Vector3(...eye);
+    const dir = new T.Vector3(target.x, target.y, target.z).sub(origin);
+    const length = dir.length();
+    ray.set(origin, dir.normalize());
+    ray.far = length + 0.1;
+    const hits = ray.intersectObjects(
+      scene.children.filter((m) => m.visible),
+      false,
+    );
+    ray.far = Infinity;
+    const hit = hits.find((h) => h.point.y <= u.cut.value);
+
+    return hit?.object.containerIds?.[hit.faceIndex] === target.id;
+  }
+
   function clear(eye, p) {
     const origin = new T.Vector3(...eye),
       dir = new T.Vector3(p.x, p.y + 0.48, p.z).sub(origin);
@@ -640,6 +684,8 @@ export function dungeon(canvas, tier, terrain, invalidate, status, ground) {
     start,
     draw,
     pick,
+    inspect,
+    seesContainer,
     project,
     dispose,
     face,

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 const read = (name) => readFileSync(resolve('docs', name), 'utf8');
@@ -11,27 +11,63 @@ test('English route text covers every objective, category and hint', () => {
     for (const label of row.slice(2, 5)) {
       assert.ok(dictionary[label]?.trim(), label);
       assert.ok(label.trim());
-      assert.doesNotMatch(label, /[а-яё]/i, label);
+      assert.doesNotMatch(label, /\p{Script=Cyrillic}/u, label);
     }
 });
 test('the walkthrough retains route landmarks and the Beacon prerequisite in English', () => {
   for (const [title, patterns] of [
-    ['Лагерь Багровых Мечей', [/key/i, /armory/i]],
-    ['Коллайдер · запад', [/any order/i]],
-    ['Коллайдер · пещера', [/east/i, /switch/i]],
-    ['Коллайдер · тюрьма', [/kitchen/i, /barracks/i, /grindstone/i]],
-    ['О голосах в камне', [/north/i, /passages/i]],
-    ['Запечатать книги', [/beacon/i, /five/i]],
+    ['Crimson Swords camp', [/key/i, /armory/i]],
+    ['Collider · west', [/any order/i]],
+    ['Collider · cave', [/east/i, /switch/i]],
+    ['Collider · prison', [/kitchen/i, /barracks/i, /grindstone/i]],
+    ['On Voices in Stone', [/north/i, /passages/i]],
+    ['Seal the books', [/beacon/i, /five/i]],
   ]) {
-    const row = routes.find((r) => dictionary[r[2]] === title);
+    const row = routes.find((r) => r[2] === title);
     for (const pattern of patterns) assert.match(row[4], pattern);
   }
 });
 
 test('the source document and content catalogs are in English', () => {
   assert.match(read('index.html'), /<html lang="en">/);
-  assert.doesNotMatch(read('index.html'), /[а-яё]/i);
+  assert.doesNotMatch(read('index.html'), /\p{Script=Cyrillic}/u);
   for (const name of ['places', 'collections', 'heroes', 'items', 'interiors']) {
-    assert.doesNotMatch(read('data/v0.4/' + name + '.json'), /[а-яё]/i, name);
+    assert.doesNotMatch(read('data/v0.4/' + name + '.json'), /\p{Script=Cyrillic}/u, name);
   }
+});
+
+test('Cyrillic text is confined to translations and the Russian README', () => {
+  const exceptions = new Set([
+    'README.ru.md',
+    'docs/data/v0.4/ru.json',
+    'docs/data/v0.4/item-names.json',
+  ]);
+
+  function sources(dir = '.') {
+    return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+      const path = dir === '.' ? entry.name : dir + '/' + entry.name;
+      if (entry.isDirectory()) {
+        return ['.git', 'node_modules', '.venv', '__pycache__', '.ruff_cache', 'bin', 'obj'].includes(
+          entry.name,
+        )
+          ? []
+          : sources(path);
+      }
+
+      return entry.isFile() &&
+        /\.(?:md|txt|html|svg|css|js|mjs|json|cs|csproj|py|toml|ya?ml|sh|xml)$/i.test(path)
+        ? [path]
+        : [];
+    });
+  }
+
+  const files = sources();
+  assert.ok(files.includes('docs/index.html'));
+  const violations = [];
+  for (const path of files) {
+    if (exceptions.has(path)) continue;
+    if (/\p{Script=Cyrillic}/u.test(readFileSync(path, 'utf8'))) violations.push(path);
+  }
+
+  assert.deepEqual(violations, []);
 });

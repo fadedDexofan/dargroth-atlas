@@ -25,12 +25,12 @@ PROBE = r"""state => {
  const issues = [], clips = [], strings = new Set();
  if(document.documentElement.scrollWidth>innerWidth+1) issues.push('page width');
  if(root.scrollWidth>root.clientWidth+1) issues.push(root.id+' width');
- const collect = s=>{if (s && /[а-яё]/i.test(s)) strings.add(s.trim().slice(0,120))};
+ const collect = s=>{if (s && /\p{Script=Cyrillic}/u.test(s)) strings.add(s.trim().slice(0,120))};
  let walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);
  if(document.documentElement.lang==='en'){
    while(walker.nextNode()){
      const n=walker.currentNode;
-     if(!/[а-яё]/i.test(n.nodeValue)||!n.parentElement.getClientRects().length) continue;
+     if(!/\p{Script=Cyrillic}/u.test(n.nodeValue)||!n.parentElement.getClientRects().length) continue;
      collect(n.nodeValue);
    }
    for(const el of root.querySelectorAll('[title],[placeholder],[aria-label]')){

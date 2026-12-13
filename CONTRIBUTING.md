@@ -14,12 +14,12 @@ Check [Russian](http://127.0.0.1:8080/?lang=ru) and [English](http://127.0.0.1:8
 
 - Start at `docs/src/main.js`. Map rendering uses `map.js`, `markers.js`, `interiors.js`, `relief.js` and `surface.js`.
 - `catalog.js` loads `docs/data/v0.4/`. Write UI and catalog content in English and update `ru.json` for Russian. [Rebuild scene layers](tools/README.md) only when the underlying data changes.
-- `profiles.js` separates shareable plans from private backups. Preserve route IDs, `routeOrder` and storage keys. Test old plans before changing either format.
+- `profiles.js` separates shareable plans from private backups. Test the current plan and backup formats. Only the latest release is supported. Do not add compatibility shims or migrations.
 - List new web assets in `docs/sw.js`. Check their content types in `companion/WebAssets.cs` and rebuild Live after UI changes.
 
 ## Language and data
 
-English is the source language. The English page works without a translation file. A missing message or an unsupported locale falls back to English. Keep labels out of the Live protocol. For example, `journal.supplies.coins` always carries a number. The tracker chooses the label. Preserve the slot order in `supplies.js` for pinned counters from older profiles.
+Write source code, comments, test fixtures and documentation in English. Keep Russian text in localization data and `README.ru.md` only. The English page works without a translation file. A missing message or an unsupported locale falls back to English. Keep labels out of the Live protocol. For example, `journal.supplies.coins` always carries a number. The tracker chooses the label. Preserve the slot order in `supplies.js` so missing readings cannot shift pinned counters.
 
 For an additional UI language, register its code in `locales.js`, add its dictionary next to `ru.json`, register it in the offline cache and extend the browser tests. Use the English message as a dictionary key. Object IDs, saved profiles and links must work across locales. The item search index is independent of interface translations.
 

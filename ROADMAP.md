@@ -1,18 +1,18 @@
-# Что проверить в Spark in the Dark 0.4
+# Checks still needed in Spark in the Dark 0.4
 
-## Карта
+## Map
 
-- Сравнить одни и те же комнаты в нескольких забегах. У 751 предмета в сценах нет явного признака случайного размещения. Постоянство точек пока не подтверждено.
-- Проверить секции шкафов и сундуки. Из 672 отобранных контейнеров 302 получили отдельную модель по коллайдеру. Остальные обозначены значками.
-- Сверить многоуровневые лестницы и связи дверей с рычагами и ключами. Маршрут учитывает порядок этапов и отметки. Состояние проходов ему неизвестно.
+- Compare the same rooms across runs. The scenes contain 751 item positions without an obvious random placement flag. Their persistence is unverified.
+- Check cabinet compartments, shelves and chests in the game. Of 672 active container points without a random flag, 658 have reconstructed bodies or panels and 14 use existing housings. Several points can share a cabinet. Verify heights, clearances and camera angles.
+- Check overlapping stairways and door dependencies on levers and keys. The planner knows the order of objectives and their completion state. It cannot determine whether a passage is open.
 
 ## Live
 
-Проверить на macOS и Windows с MelonLoader 0.7.3, отдельно и вместе с Cartography.
+Test the latest build on macOS and Windows with MelonLoader 0.7.3, both with and without Cartography.
 
-- Сравнить позицию у ориентира, сменить ярус, вернуться в меню и загрузить другого героя. Проверить разделение следов и целей.
-- Сверить очередь черт до и после сна, затем перезагрузить сохранение.
-- Проверить чтение записок, возврат книг и награду. С событиями героя связаны 15 из 47 этапов.
-- Сравнить расчёты с реальными доспехами и временными эффектами.
+- Compare positions at a landmark, switch tiers, return to the menu and load a different character. Check that trails and goals stay separate.
+- Compare the trait queue before and after rest, then reload the save.
+- Check notes, book returns and reward collection. Character events currently cover 15 of 47 route steps.
+- Compare the calculator with equipped armor and temporary effects.
 
-В [Issues](https://github.com/fadedDexofan/dargroth-atlas/issues) укажи версию игры, ярус, ориентир и шаги для воспроизведения. Для ошибки интерфейса добавь браузер и скриншот без личных данных.
+When [reporting a problem](https://github.com/fadedDexofan/dargroth-atlas/issues), include the game and Atlas versions, tier, landmark and steps to reproduce it. For interface issues, add the browser and a screenshot with private information removed.

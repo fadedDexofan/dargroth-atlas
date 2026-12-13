@@ -27,7 +27,7 @@ const metrics = {
 };
 
 function values(plan) {
-  const cfg = plan.config || emptyConfig();
+  const cfg = plan.config;
 
   return compute(
     presets[plan.class].specs,
@@ -52,7 +52,7 @@ export function buildPage(root, { refresh, openPage }) {
     return;
   }
 
-  const cfg = (plan.config = { ...emptyConfig(), ...plan.config }),
+  const cfg = plan.config,
     list = shelf();
   const top = element(root, 'div', '', 'labRow');
   element(top, 'h3', className(plan.class));

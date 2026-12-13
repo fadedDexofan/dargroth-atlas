@@ -27,10 +27,10 @@ export function validConfig(o) {
     typeof o === 'object' &&
     !Array.isArray(o) &&
     Object.keys(o).every((key) => Object.hasOwn(emptyConfig(), key)) &&
-    [1, 2, 3, 4].includes(o.location ?? 2) &&
-    [0, 1, 2].includes(o.mode ?? 1) &&
-    between(o.resist ?? 0, 0, 100) &&
-    ['beacon', 'transition', 'damaged'].every((k) => o[k] === undefined || typeof o[k] === 'boolean') &&
+    [1, 2, 3, 4].includes(o.location) &&
+    [0, 1, 2].includes(o.mode) &&
+    between(o.resist, 0, 100) &&
+    ['beacon', 'transition', 'damaged'].every((k) => typeof o[k] === 'boolean') &&
     [100, 200, 400, 800].includes(o.base) &&
     between(o.cargo, 0, 999) &&
     [1, 2, 3, 4].includes(o.floor) &&

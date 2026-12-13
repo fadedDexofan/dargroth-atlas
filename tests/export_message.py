@@ -24,4 +24,6 @@ with tempfile.TemporaryDirectory() as temp:
         text=True,
     )
     print(p.stderr)
-    assert p.returncode != 0 and 'не создана' in p.stderr and 'Пришли готовые ZIP' not in p.stderr
+    assert (
+        p.returncode != 0 and 'Some exports failed' in p.stderr and 'do not attach archives' in p.stderr
+    )

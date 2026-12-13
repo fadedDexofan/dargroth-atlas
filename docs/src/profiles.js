@@ -37,14 +37,14 @@ export function validPlan(a) {
     Object.entries(a.targets).every(
       ([k, v]) => /^[a-zA-Z]\w{0,90}$/.test(k) && Number.isInteger(v) && v > 0 && v <= 10,
     ) &&
-    (a.gear === undefined || validGear(a.gear)) &&
+    validGear(a.gear) &&
     validOrder(a.order) &&
     validGoals(a.goals) &&
     validWishes(a.wishes) &&
     Array.isArray(a.pins) &&
     a.pins.length <= 512 &&
     a.pins.every((k) => typeof k === 'string' && /^[tbsclra]\/\w{1,100}$/.test(k)) &&
-    (a.config === undefined || validConfig(a.config))
+    validConfig(a.config)
   );
 }
 
@@ -76,13 +76,13 @@ export function usePlan(a) {
 
 export function writePlan(a) {
   for (const [k, v] of Object.entries({
-    gear: a.gear ?? [],
+    gear: a.gear,
     order: a.order,
     targets: a.targets,
     goals: a.goals,
     wishes: a.wishes,
     pins: a.pins,
-    config: a.config ?? emptyConfig(),
+    config: a.config,
   }))
     save(k, v);
   applyPlan();

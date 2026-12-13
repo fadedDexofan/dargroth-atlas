@@ -4,7 +4,7 @@ import os
 import threading
 
 from playwright.sync_api import expect, sync_playwright
-from smoke import PREFIX, ProjectHandler, ProjectServer
+from smoke import PREFIX, RU, ProjectHandler, ProjectServer
 
 
 def open_scene(page):
@@ -139,12 +139,23 @@ def main():
         page.check('#exPins')
         page.click('#exHide')
         # Projected marker for a known container must reopen its original card.
-        page.wait_for_function("""() => {
+        badge = page.wait_for_function("""() => {
           const c=document.querySelector('#exLabels'),g=c.getContext('2d');
-          const x=Math.round(c.width/2),y=Math.round(c.height/2);
-          return g.getImageData(x-30,y-30,60,60).data.some((v,i)=>i%4===3&&v>0);
-        }""")
+          const x=Math.round(c.width/2), y=Math.round(c.height/2);
+          const line=g.getImageData(x,0,1,y).data;
+          for(let j=y-1;j>0;j--) if(line[4*j+3]>0)
+            return j*c.clientHeight/c.height-18;
+        }""").json_value()
         box = page.locator('#exScene').bounding_box()
+        assert 0 < badge < box['height'] / 2
+        page.mouse.click(box['x'] + box['width'] / 2, box['y'] + badge)
+        expect(page.locator('#exCard b')).to_have_text('Chest')
+        page.click('#exDismiss')
+        page.click('#exOptions')
+        page.uncheck('#exPins')
+        page.click('#exHide')
+        expect(page.locator('#exCard')).to_be_hidden()
+        # Selecting the mesh itself must work independently of overlay labels.
         page.mouse.click(box['x'] + box['width'] / 2, box['y'] + box['height'] / 2)
         expect(page.locator('#exCard')).to_be_visible()
         print('card', page.inner_text('#exCard'), flush=True)
@@ -173,7 +184,7 @@ def main():
         mobile.goto(url + '?lang=ru')
         open_scene(mobile)
         expect(mobile.locator('#exPad')).to_be_visible()
-        expect(mobile.locator('#exWalk')).to_have_text('Пешком')
+        expect(mobile.locator('#exWalk')).to_have_text(RU['Walk'])
         for width, height in [
             (320, 568),
             (375, 667),

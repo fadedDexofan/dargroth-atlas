@@ -94,9 +94,7 @@ if '--lite' not in sys.argv and '--help' not in sys.argv:
         from UnityPy.helpers.MeshHelper import MeshHandler
     except ImportError:
         if __name__ == '__main__':
-            sys.exit(
-                'Для 3D запусти через uv run --python 3.12 или добавь --lite для режима без зависимостей.'
-            )
+            sys.exit('For 3D, use uv run --python 3.12. Use --lite to run without dependencies.')
 
 
 def exact(root: Path, idx: int, out: Path) -> None:
@@ -189,9 +187,9 @@ def exact(root: Path, idx: int, out: Path) -> None:
             links='LE int64 component pathID, uint32 byte length, serialized MonoBehaviour; repeat to EOF',
         )
         z.writestr('report.json', json.dumps(report, indent=2))
-    print(f'Ярус {idx - 1}: объектов {len(transforms)}, полигонов {counts["polygons"]}', flush=True)
+    print(f'Tier {idx - 1}: {len(transforms)} objects, {counts["polygons"]} polygons', flush=True)
     if not counts['polygons']:
-        print('Внимание: нет NavMesh, проверь версию игры.')
+        print('Warning: no NavMesh found. Check the game version.')
 
 
 ARCH = re.compile(
@@ -209,13 +207,13 @@ def load(path: Path) -> Any:
     env = UnityPy.Environment()
     f = env.load_file(str(path.resolve()))
     if not hasattr(f, 'objects'):
-        raise ValueError(f'Не удалось открыть {path}')
+        raise ValueError(f'Could not open {path}')
     return f
 
 
 def export(root: Path, level: int, folder: Path, visual: bool, all_renderers: bool = False) -> None:
     name = f'level{level}'
-    print(f'Читаю {name}…', flush=True)
+    print(f'Reading {name}…', flush=True)
     scene = load(root / name)
     refs = [name] + [Path(e.path).name for e in scene.externals]
     grouped: dict[tuple[str, int], list[list[Any]]] = collections.defaultdict(list)
@@ -300,7 +298,7 @@ def export(root: Path, level: int, folder: Path, visual: bool, all_renderers: bo
                 shapes.append([go, typ, *vec(v.m_Center), *size])
         except Exception as e:
             issue(f'{typ} {o.path_id}', e)
-    print(f'Примитивов {len(shapes)}, уникальных ссылок на меши {len(grouped)}', flush=True)
+    print(f'{len(shapes)} primitives, {len(grouped)} unique mesh references', flush=True)
     output = folder / f'tier-{level - 1}-geometry.zip.partial'
     with zipfile.ZipFile(output, 'w', zipfile.ZIP_DEFLATED, compresslevel=4, allowZip64=True) as z:
 
@@ -413,7 +411,7 @@ def export(root: Path, level: int, folder: Path, visual: bool, all_renderers: bo
         )
     print(dict(stats), flush=True)
     if errors:
-        print('Часть данных недоступна. Первое предупреждение:', errors[0], flush=True)
+        print('Some data is unavailable. First warning:', errors[0], flush=True)
     print(f'{output.stem}  ({output.stat().st_size / 1048576:.1f} MiB)', flush=True)
 
 
@@ -421,42 +419,42 @@ def verify(file: Path) -> None:
     with zipfile.ZipFile(file) as z:
         bad = z.testzip()
         if bad:
-            raise ValueError('Ошибка CRC: ' + bad)
+            raise ValueError('CRC failure: ' + bad)
     file.rename(file.with_suffix(''))
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description='Spark in the Dark 0.4 · экспорт четырёх ярусов')
+    parser = argparse.ArgumentParser(description='Spark in the Dark 0.4 · Export four tiers')
     parser.add_argument('--tier', type=int, choices=range(1, 5))
     parser.add_argument('--data', type=Path, default=Path.cwd())
     parser.add_argument('--out', type=Path, default=Path.home() / 'Desktop')
-    parser.add_argument('--lite', action='store_true', help='Только высоты, объекты и связи')
-    parser.add_argument('--colliders-only', action='store_true', help='Без визуальных мешей')
+    parser.add_argument('--lite', action='store_true', help='Heights, objects and links only')
+    parser.add_argument('--colliders-only', action='store_true', help='Skip render meshes')
     parser.add_argument(
         '--all-renderers',
         action='store_true',
-        help='Все включённые MeshRenderer с MeshFilter, без отбора по имени',
+        help='Include every enabled MeshRenderer with a MeshFilter regardless of name',
     )
-    parser.add_argument('--resume', type=Path, help='Папка предыдущей выгрузки этой же сборки')
+    parser.add_argument('--resume', type=Path, help='Previous export directory for the same build')
     parser.add_argument('--worker', type=int, help=argparse.SUPPRESS)
     args = parser.parse_args()
     if args.all_renderers and (args.lite or args.colliders_only):
-        parser.error('--all-renderers требует визуальной выгрузки')
+        parser.error('--all-renderers requires render meshes')
     root = args.data.expanduser().resolve()
     for sub in ('Contents/Resources/Data', 'Resources/Data', 'sid.app/Contents/Resources/Data'):
         if (root / sub).is_dir():
             root = root / sub
             break
     if not (root / 'globalgamemanagers.assets').is_file():
-        parser.error('Открой папку sid.app/Contents/Resources/Data или укажи --data "/путь/sid.app"')
+        parser.error('Open sid.app/Contents/Resources/Data or use --data "/path/to/sid.app"')
     if args.worker:
         export(root, args.worker + 1, args.out, not args.colliders_only, args.all_renderers)
         return
     args.out.mkdir(parents=True, exist_ok=True)
     folder = args.resume or Path(tempfile.mkdtemp(prefix='sid-atlas-', dir=args.out))
     if not folder.is_dir():
-        parser.error('Папка --resume не найдена')
-    print('Результаты:', folder, flush=True)
+        parser.error('The --resume directory does not exist')
+    print('Output:', folder, flush=True)
     tiers = [args.tier] if args.tier else list(range(1, 5))
     failures = []
     for step in ['index'] + ([] if args.lite else ['geometry']):
@@ -470,11 +468,11 @@ def main() -> None:
                             bool(report.get('all_renderers')) != args.all_renderers
                             or bool(report.get('visual')) == args.colliders_only
                         ):
-                            raise ValueError('Другой режим выгрузки. Запусти без --resume.')
+                            raise ValueError('Export mode mismatch. Run without --resume.')
                     if z.testzip() is None:
-                        print('Уже есть:', output.name)
+                        print('Already exported:', output.name)
                         continue
-                raise ValueError('Архив повреждён, запусти в новой папке')
+                raise ValueError('Invalid archive. Retry in a new directory.')
             part = output.with_suffix('.zip.partial')
             try:
                 if step == 'index':
@@ -496,14 +494,14 @@ def main() -> None:
                         cmd.append('--all-renderers')
                     subprocess.run(cmd, check=True)
                 verify(part)
-                print('Готово:', output.name, flush=True)
+                print('Ready:', output.name, flush=True)
             except Exception as exc:
                 failures.append([output.name, str(exc)])
-                print('Ошибка:', output.name, exc, flush=True)
-    print('Папка:', folder)
+                print('Error:', output.name, exc, flush=True)
+    print('Directory:', folder)
     if failures:
         sys.exit(
-            'Часть файлов не создана. Проверь сообщения выше. Для отчёта об ошибке убери личные пути из текста и не прикладывай архивы.'
+            'Some exports failed. Check the messages above. Remove personal paths from bug reports and do not attach archives.'
         )
 
 
