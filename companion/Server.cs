@@ -12,6 +12,7 @@ namespace Dargroth
         internal const string Url = "http://127.0.0.1:19747/";
         readonly HttpListener http = new HttpListener();
         readonly WebAssets assets;
+        readonly string world;
         internal const string Idle = "{\"live\":false}";
         internal volatile string State = Idle;
         internal volatile LootSnapshot Loot;
@@ -22,8 +23,9 @@ namespace Dargroth
 
         internal bool WantsCreatures => Stopwatch.GetTimestamp() < Interlocked.Read(ref creaturesUntil);
 
-        public Server(WebAssets page)
+        public Server(WebAssets page, string worldDirectory)
         {
+            world = worldDirectory;
             assets = page;
             http.Prefixes.Add(Url);
             http.Start();
@@ -46,6 +48,36 @@ namespace Dargroth
                         return;
                     Thread.Sleep(100);
                 }
+            }
+        }
+
+        // Only immutable, content-addressed map files and the fixed manifest.
+        // Keep large geometry out of the embedded assembly and the Unity thread.
+        void SendWorld(HttpListenerRequest req, HttpListenerResponse response)
+        {
+            string name = req.Url.AbsolutePath.Substring("/world/".Length);
+            bool index = name == "index.json";
+            if (req.Headers["X-Atlas-World"] != "1" ||
+                (!index && !System.Text.RegularExpressions.Regex.IsMatch(name, @"\A[0-9a-f]{64}\.bin\z")))
+            {
+                response.StatusCode = 403;
+                return;
+            }
+            string file = Path.Combine(world, name);
+            if (!File.Exists(file))
+            {
+                response.StatusCode = index ? 204 : 404;
+                return;
+            }
+            response.ContentType = index ? "application/json" : "application/octet-stream";
+            response.Headers["Cross-Origin-Resource-Policy"] = "same-origin";
+            if (!index)
+                response.Headers["Cache-Control"] = "private, max-age=31536000, immutable";
+            using (var stream = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.Read,
+                                               32768, FileOptions.SequentialScan))
+            {
+                response.ContentLength64 = stream.Length;
+                stream.CopyTo(response.OutputStream, 32768);
             }
         }
 
@@ -80,6 +112,11 @@ namespace Dargroth
                             Interlocked.Exchange(ref creaturesUntil,
                                                  Stopwatch.GetTimestamp() + 3 * Stopwatch.Frequency);
                         payload = Encoding.UTF8.GetBytes(State);
+                    }
+                    else if (req.Url.AbsolutePath.StartsWith("/world/", StringComparison.Ordinal))
+                    {
+                        SendWorld(req, r);
+                        return;
                     }
                     else if (req.Url.AbsolutePath.StartsWith("/local/", StringComparison.Ordinal))
                     {

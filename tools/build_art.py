@@ -53,6 +53,12 @@ class Export:
                         raise ValueError(name)
                     for n in z.namelist():
                         key = re.sub(r'\.part\d{4}$', '', n)
+                        # Independent export stages can share a content-addressed texture.
+                        # Check each repeated copy before discarding it.
+                        if n == key and self.entries[key] and not key.endswith('.gz'):
+                            if hashlib.sha256(z.read(n)).hexdigest() != Path(key).stem:
+                                raise ValueError('Corrupt duplicate ' + n)
+                            continue
                         self.entries[key].append((n, path))
         self.meshes = self.json('meshes/index') | self.json('meshes/box-index')
         self.textures = self.json('textures/index') | self.json('textures/box-index')

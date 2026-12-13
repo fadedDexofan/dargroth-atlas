@@ -187,3 +187,19 @@ python3 "$release/start.py"
 ```
 
 The output supplements the existing rooms with original containers, shared cabinet parts, albedo maps and selected normal and gloss maps. It uses only the selected submeshes from static batches. The layered Living 021ATL surfaces use the matching baked 021ATL atlas. Materials without an exported base texture use map shading. The unchanged room geometry, dynamic actors and runtime effects are outside this build step. The optional art manifest only maps unambiguous item, buff and creature keys to sprites. The default manifest holds no art and preserves private loopback imports. Use separate release directories for different packs. When replacing an existing deployment, change the service worker cache version so different model packs cannot share an old cache.
+
+### Build a private Live environment pack
+
+Use the same verified export for both builders. Use a fresh staging directory outside the checkout and a matching 0.4 Managed directory. The output is for the local companion. Keep the archive and staging tree private.
+
+```sh
+release="$(mktemp -d)"
+pack="$HOME/Desktop/Atlas-Map"
+cp -R docs companion tools GUIDE.md MECHANICS.md "$release/"
+uv run --python 3.12 tools/build_art.py "$pack" "$release/docs/data/v0.4"
+uv run --python 3.12 tools/build_world.py "$pack" "$release"
+node tests/verify-world.mjs "$release"
+python3 "$release/tools/package_live.py" --managed "$MANAGED" --world "$release/World"
+```
+
+The geometry builder selects active static renderers, omitting skinned meshes, duplicate cabinet parts, helpers and effects. It bakes positions and UVs into 16 m tiles and generates lower detail indices for distant surfaces. Full indices remain available for picking and section cuts. The texture pack uses base maps up to 1024 px and normal/gloss maps up to 512 px. Unsupported custom tile materials use map shading. The packager verifies each referenced blob and excludes stale files. To verify an unpacked archive run `shasum -a 256 -c SHA256.txt` at its root.

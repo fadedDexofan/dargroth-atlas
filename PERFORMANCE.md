@@ -91,3 +91,16 @@ Run `node bench/candidates.mjs` to check ordered results against the old selecto
 This measures the selection stage alone. Projection, lighting and drawing are outside this loop. At 1920 × 1080 in [headless Chromium](https://github.com/fadedDexofan/dargroth-atlas/actions/runs/49097207641), the final 2D frame interval with default browser flags had a median of 16.7 ms on every tier. The p95 range was 16.8–17.0 ms with standard layers and 17.3–20.2 ms with extra layers. Tier III with extra layers reached 33.4 ms at p99. The strict frame budget remains unmet.
 
 The [baseline](https://github.com/fadedDexofan/dargroth-atlas/actions/runs/49095698372) and [indexed](https://github.com/fadedDexofan/dargroth-atlas/actions/runs/49096607807) software WebGL runs used SwiftShader on separate hosted runners. Some tail intervals increased. For example, tier I with standard layers rose from 530 to 798 ms at p95. Tier IV dropped from 2,157 to 1,721 ms. Movement depends on elapsed time and the runners vary. These runs cannot establish a change in hardware frame rate. Repeat on the same physical GPU before drawing that conclusion.
+
+### Private Live environment pack, 0.19.0
+
+Run `node tests/verify-world.mjs "$release"` on the staging tree described in [tools](tools/README.md). This checks all referenced SHA-256 digests, decodes every tile with the browser parser and compares the full triangle totals and material sets to the converter's per-tier records. In the four 0.4 exports, 714 tiles hold 66,604,016 full triangles. A view selects one index range per batch and streams only its neighbourhood.
+
+For the local comparison, a .NET harness loaded each companion's embedded site and loopback server with no character active. Chromium 156 on Linux used SwiftShader at 740 × 480. In a fresh browser, search for 205877 and measure from selecting 3D until the explorer reports ready. This measures geometry availability. Texture requests can continue afterwards. After settling, call the dungeon draw function at eye `[171.45, 1.55, 204.5]`, pitch −0.38, cut 2.95, torch on, active, no orbit or wide mode. Use yaw −0.48, 0, 0.48 twice and then −0.48. End each timed sample with one synchronous WebGL pixel readback.
+
+| Build | Open (s) | Seven turns including readback (ms) | Median (ms) |
+| --- | ---: | --- | ---: |
+| 0.18.2 with containers | 7.27 | 826, 860, 1001, 729, 868, 953, 754 | 860 |
+| 0.19.0 with environment | 12.88 | 869, 606, 698, 589, 595, 863, 612 | 612 |
+
+The first open regressed in this single run. The new scene submitted more triangles and used the exported base maps for many surfaces. The turn sample covers one location and includes rendering stalls. It cannot predict interactive frame rates on a hardware GPU or the cost of the Unity sampler.

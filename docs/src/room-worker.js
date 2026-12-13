@@ -1,4 +1,4 @@
-import { rooms } from './rooms.js';
+import { rooms, worldRoom } from './rooms.js';
 import { buildIndex } from './scene-index.js';
 import { sectionCaps } from './sections.js';
 
@@ -6,8 +6,10 @@ async function prepare(payload, tier) {
   const stream = new Response(payload).body.pipeThrough(new DecompressionStream('gzip'));
   const buffer = await new Response(stream).arrayBuffer();
   const parts = [];
-  rooms(buffer, tier, (xyz, indices, kind) => {
-    parts.push({ xyz, indices, kind, spatial: buildIndex(xyz, indices) });
+  const decode = new DataView(buffer).getUint32(0) === 0x41545731 ? worldRoom : rooms;
+  decode(buffer, tier, (xyz, indices, kind, extra) => {
+    const full = extra ? indices.subarray(0, extra.count) : indices;
+    parts.push({ xyz, indices, kind, ...extra, spatial: buildIndex(xyz, full) });
   });
 
   return parts;
@@ -36,6 +38,7 @@ if (typeof self !== 'undefined' && typeof document === 'undefined') {
       // ATX2 batches share their backing buffer. Transfer it just once.
       const transfers = new Set();
       for (const part of parts) {
+        if (part.st) transfers.add(part.st.buffer);
         for (const attr of [part.xyz, part.indices, ...Object.values(part.spatial)])
           transfers.add(attr.buffer);
       }

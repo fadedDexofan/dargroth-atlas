@@ -743,6 +743,8 @@
   "Scene items": "До генерации",
   "Containers · reconstructed": "Контейнеры · реконструкция",
   "Container models could not be loaded.": "Не удалось загрузить модели контейнеров.",
+  "Environment pack unavailable": "Окружение не загрузилось",
+  "Game environment": "Окружение из игры",
   "Game containers": "Контейнеры из игры",
   "Containers with scene items": "Контейнеры с заданной добычей",
   "Unidentified item": "Неизвестный предмет",

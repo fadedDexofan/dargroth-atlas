@@ -23,3 +23,59 @@ export function rooms(buffer, tier, add) {
     add(xyz, indices, kind);
   }
 }
+
+// World tiles carry a shared vertex buffer, original triangles and an optional
+// distant draw range. Ray queries always use the full-resolution triangles.
+export function worldRoom(buffer, tier, add) {
+  const data = new DataView(buffer);
+  if (data.getUint32(0) !== 0x41545731 || data.getUint32(4, true) !== tier)
+    throw Error('Invalid world tile');
+  let pos = 8;
+  while (pos < buffer.byteLength) {
+    const surface = data.getUint16(pos, true),
+      kind = data.getUint8(pos + 2),
+      small = data.getUint8(pos + 3);
+    const n = data.getUint32(pos + 4, true),
+      count = data.getUint32(pos + 8, true),
+      lod = data.getUint32(pos + 12, true);
+    const x = data.getFloat32(pos + 16, true),
+      y = data.getFloat32(pos + 20, true),
+      z = data.getFloat32(pos + 24, true);
+    const u = data.getFloat32(pos + 28, true),
+      v = data.getFloat32(pos + 32, true),
+      step = data.getFloat32(pos + 36, true),
+      unit = data.getFloat32(pos + 40, true);
+    pos += 44;
+    if (
+      !n ||
+      n > 65535 ||
+      !count ||
+      count % 3 ||
+      lod % 3 ||
+      lod > count ||
+      kind > 12 ||
+      small > 1 ||
+      pos + 10 * n + 2 * (count + lod) > buffer.byteLength ||
+      ![x, y, z, u, v, step, unit].every(Number.isFinite) ||
+      step <= 0 ||
+      unit <= 0
+    )
+      throw Error('Invalid world batch');
+    const values = new Int16Array(buffer, pos, n * 5);
+    const xyz = new Float32Array(n * 3),
+      st = new Float32Array(n * 2);
+    for (let i = 0; i < n; i++) {
+      xyz[i * 3] = x + step * values[i * 5];
+      xyz[i * 3 + 1] = y + step * values[i * 5 + 1];
+      xyz[i * 3 + 2] = z + step * values[i * 5 + 2];
+      st[i * 2] = u + unit * values[i * 5 + 3];
+      st[i * 2 + 1] = v + unit * values[i * 5 + 4];
+    }
+
+    pos += 10 * n;
+    const indices = new Uint16Array(buffer, pos, count + lod);
+    for (let i = 0; i < indices.length; i++) if (indices[i] >= n) throw Error('Invalid world index');
+    pos += indices.byteLength;
+    add(xyz, indices, kind, { st, surface, small, count, lod });
+  }
+}

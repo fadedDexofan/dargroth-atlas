@@ -80,7 +80,7 @@ class Handler(SimpleHTTPRequestHandler):
             return super().do_GET()
         # Expose closures only in this loopback test server.
         source = path.read_text()
-        marker = '  return {\n    get precise()'
+        marker = '  return {\n    get modelCount()'
         assert source.count(marker) == 1
         source = source.replace(
             '    lastCut = cut;',

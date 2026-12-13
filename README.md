@@ -4,7 +4,9 @@
 
 An unofficial map of all four tiers in **Spark in the Dark 0.4**. Pick a class, plan a build and keep a separate checklist for each run. No mod or account required.
 
-**Local 0.18.2 candidate** is unpublished. Run `python3 start.py` in this checkout. Search tier I for `181506` and choose **Compare in relief** to see both ends of a link, straight-line distance and elevation change. **Relief** opens directly without WebGL.
+**Live with 3D scenery** uses a separate private pack for the four tiers. Follow the [installation instructions](companion/INSTALL.md) to copy both the DLL and `UserData/DargrothAtlas/World`. Open [Live](http://127.0.0.1:19747/?lang=en) after loading your character. The game supplies player, creature and loot updates. Nearby scenery comes from the static scene export.
+
+**Local 0.19.0 candidate** is unpublished. Run `python3 start.py` in this checkout. Search tier I for `181506` and choose **Compare in relief** to see both ends of a link, straight-line distance and elevation change. **Relief** opens directly without WebGL.
 
 Use **Layers → Creature locations** and **Creature call zones** offline. With the matching companion and **Fewer spoilers** off, enable **Live · Living creatures** and **Live · Container loot**. Positions can change between samples. Disposition toward the hero is unknown.
 

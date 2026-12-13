@@ -1,3 +1,4 @@
+import { readWorld, worldFile, worldMaterials } from './world.js';
 import { localModels } from './local-models.js';
 import { containerBatches, remainingFurniture, floorPositions } from './containers.js';
 import { createRoomLoader } from './room-worker.js';
@@ -13,12 +14,19 @@ varying vec3 pos;
 attribute float kind;
 #ifdef LOCAL_MODEL
 varying vec2 atlasUV;
+#ifdef WORLD
+uniform vec4 uvTransform;
+#endif
 #endif
 varying float mat;
 void main(){
  pos=position;
  #ifdef LOCAL_MODEL
+ #ifdef WORLD
+ atlasUV=uv*uvTransform.xy+uvTransform.zw;
+ #else
  atlasUV=uv;
+ #endif
  #endif
  mat=kind;
  gl_Position=projectionMatrix*viewMatrix*vec4(pos,1.);
@@ -33,6 +41,9 @@ uniform vec3 lamp;
 uniform sampler2D occluders;
 #ifdef LOCAL_MODEL
 uniform sampler2D surfaceMap;
+#ifdef WORLD
+uniform float alphaCut;
+#endif
 #ifdef SURFACE_DETAIL
 uniform sampler2D detailMap;
 #endif
@@ -94,6 +105,12 @@ void main(){
  }
  if(m==10) base=vec3(.18,.22,.24);
  if(m==11) base=vec3(.91,.57,.17);
+ // Aged bronze trim from custom tile shaders with no exported base map.
+ if(m==13){
+   float patina=smoothstep(.56,.83,.56*noise(uv*3.)+.44*noise(uv*19.));
+   base=mix(vec3(.37,.215,.104),vec3(.115,.175,.15),patina);
+   tone*=.64+.42*grain;
+ }
  if(m==12) base=vec3(.055,.039,.027);
  if(m==5){base=vec3(.30,.32,.305);}
  if(m==6){base=vec3(.575,.49,.36);}
@@ -146,7 +163,11 @@ void main(){
  }
  vec3 fire=vec3(1.,.47,.155)*warmth;
  #ifdef LOCAL_MODEL
- base=texture2D(surfaceMap,atlasUV).rgb;
+ vec4 albedo=texture2D(surfaceMap,atlasUV);
+ #ifdef ALPHA_CUT
+ if(albedo.a<alphaCut)discard;
+ #endif
+ base=albedo.rgb;
  tone=1.;
  #endif
  vec3 col=(cold+fire)*base*tone;
@@ -156,7 +177,7 @@ void main(){
  #endif
  if(m==7)col=(vec3(.67,.69,.71)+fire*.25)*base*tone;
  // Reflected lamp light follows the same visibility and falloff as diffuse light.
- if(m==5||m==10||m==11){
+ if(m==5||m==10||m==11||m==13){
   vec3 tint=m==5?vec3(.69,.53,.35):base;
   float shine=max(0.,dot(normalize(eye+incident),normal));
   float specular=pow(shine,m==11?32.:18.)*(.55+grain*.65);
@@ -319,70 +340,86 @@ export function dungeon(canvas, tier, terrain, invalidate, status, ground, conta
 
   let precise = false,
     sourceOnly = false;
-  const floor = floorPositions(terrain, containers),
-    indices = [];
-  for (let i = 0; i < terrain.faces.length && terrain.faces[i] * 3 < floor.length; i += 4) {
-    const a = terrain.faces[i],
-      b = terrain.faces[i + 1],
-      c = terrain.faces[i + 2];
-    const center = (offset) =>
-      (floor[3 * a + offset] + floor[3 * b + offset] + floor[3 * c + offset]) / 3;
-    if (tier !== 1 || !nestSurface(tier, center(0), center(1), center(2))) indices.push(a, b, c);
-  }
+  const solids = [];
 
-  // Tier-wide floor and seam buffers otherwise survive both frustum tests,
-  // even when the torch only reaches a small portion of the floor.
-  function addFloor(xyz, faces, infill) {
-    const cells = new Map();
-    for (let i = 0; i < faces.length; i += 3) {
-      const a = 3 * faces[i],
-        b = 3 * faces[i + 1],
-        c = 3 * faces[i + 2];
-      const x = Math.floor((xyz[a] + xyz[b] + xyz[c]) / 72);
-      const z = Math.floor((xyz[a + 2] + xyz[b + 2] + xyz[c + 2]) / 72);
-      const key = x * 4096 + z;
-      if (!cells.has(key)) cells.set(key, []);
-      const cell = cells.get(key);
-      for (let j = i; j < i + 3; j++) {
-        const k = 3 * faces[j];
-        cell.push(xyz[k], xyz[k + 1], xyz[k + 2]);
+  function buildFoundations(backing) {
+    const floor = floorPositions(terrain, containers),
+      indices = [];
+    for (let i = 0; i < terrain.faces.length && terrain.faces[i] * 3 < floor.length; i += 4) {
+      const a = terrain.faces[i],
+        b = terrain.faces[i + 1],
+        c = terrain.faces[i + 2];
+      const center = (offset) =>
+        (floor[3 * a + offset] + floor[3 * b + offset] + floor[3 * c + offset]) / 3;
+      if (tier !== 1 || !nestSurface(tier, center(0), center(1), center(2))) indices.push(a, b, c);
+    }
+
+    // Tier-wide floor and seam buffers otherwise survive both frustum tests,
+    // even when the torch only reaches a small portion of the floor.
+    function addFloor(xyz, faces, infill) {
+      const cells = new Map();
+      for (let i = 0; i < faces.length; i += 3) {
+        const a = 3 * faces[i],
+          b = 3 * faces[i + 1],
+          c = 3 * faces[i + 2];
+        const x = Math.floor((xyz[a] + xyz[b] + xyz[c]) / 72);
+        const z = Math.floor((xyz[a + 2] + xyz[b + 2] + xyz[c + 2]) / 72);
+        const key = x * 4096 + z;
+        if (!cells.has(key)) cells.set(key, []);
+        const cell = cells.get(key);
+        for (let j = i; j < i + 3; j++) {
+          const k = 3 * faces[j];
+          cell.push(xyz[k], xyz[k + 1], xyz[k + 2]);
+        }
+      }
+
+      for (const verts of cells.values()) {
+        const positions = new Float32Array(verts),
+          indices = new Uint32Array(positions.length / 3);
+        for (let i = 0; i < indices.length; i++) indices[i] = i;
+        const m = add(positions, indices, 2);
+        m.derived = true;
+        m.infill = infill;
       }
     }
 
-    for (const verts of cells.values()) {
-      const positions = new Float32Array(verts),
-        indices = new Uint32Array(positions.length / 3);
-      for (let i = 0; i < indices.length; i++) indices[i] = i;
-      const m = add(positions, indices, 2);
-      m.derived = true;
-      m.infill = infill;
+    if (backing.length) {
+      const slab = new Float32Array(backing.length * 1.5);
+      for (let i = 0; i < backing.length; i += 2)
+        slab.set([backing[i] / 100, -0.065, backing[i + 1] / 100], (3 * i) / 2);
+      addFloor(
+        slab,
+        Uint32Array.from({ length: slab.length / 3 }, (_, i) => i),
+        true,
+      );
+    }
+
+    addFloor(floor, indices, false);
+    const { stone, mound, core } = foundations(tier, terrain, ground);
+    addFloor(
+      stone,
+      Uint32Array.from({ length: stone.length / 3 }, (_, i) => i),
+      true,
+    );
+
+    for (const [v, k] of [
+      [mound, 8],
+      [core, 1],
+    ]) {
+      if (!v.length) continue;
+      const mesh = add(
+        new Float32Array(v),
+        Uint32Array.from({ length: v.length / 3 }, (_, i) => i),
+        k,
+        null,
+        null,
+      );
+      mesh.derived = mesh.infill = true;
+      solids.push([mesh.geometry.attributes.position, v]);
     }
   }
 
-  addFloor(floor, indices, false);
-  const { stone, mound, core } = foundations(tier, terrain, ground);
-  addFloor(
-    stone,
-    Uint32Array.from({ length: stone.length / 3 }, (_, i) => i),
-    true,
-  );
-  const solids = [];
   let lastTop;
-  for (const [v, k] of [
-    [mound, 8],
-    [core, 1],
-  ]) {
-    if (!v.length) continue;
-    const mesh = add(
-      new Float32Array(v),
-      Uint32Array.from({ length: v.length / 3 }, (_, i) => i),
-      k,
-      null,
-      null,
-    );
-    mesh.derived = mesh.infill = true;
-    solids.push([mesh.geometry.attributes.position, v]);
-  }
 
   function trimSolids(cut) {
     if (!solids.length) return;
@@ -405,12 +442,34 @@ export function dungeon(canvas, tier, terrain, invalidate, status, ground, conta
   let generation = 0;
   let previousX, previousZ;
   const pendingUploads = [];
+  // Batch nearby disk/worker completions. Input and Live still draw immediately.
+  let refreshTimer, lastView;
+
+  // Hero and loot refreshes only move HTML pins and the minimap. Keep the
+  // previous WebGL frame until the view, geometry or surface data changes.
+  function repaint() {
+    lastView = undefined;
+    invalidate();
+  }
+
+  canvas.addEventListener('webglcontextrestored', repaint, { signal: stop.signal });
+
+  function refreshWorld() {
+    if (refreshTimer || stop.signal.aborted) return;
+    refreshTimer = setTimeout(
+      () => {
+        refreshTimer = undefined;
+        if (!stop.signal.aborted) repaint();
+      },
+      busy && generation ? 180 : 48,
+    );
+  }
 
   // Spend a limited number of uploads on newly streamed room meshes per
   // animation frame. Off-screen tiles can wait for the next batch.
   function publish(active) {
     // Avoid redrawing the whole scene for each small group on initial load.
-    const limit = active ? 16 : 128;
+    const limit = active ? 16 : world ? 480 : 128;
     let count = 0;
     while (pendingUploads.length && count < limit) {
       const entry = pendingUploads[0];
@@ -425,8 +484,15 @@ export function dungeon(canvas, tier, terrain, invalidate, status, ground, conta
 
       tile.meshes ??= [];
       while (entry.index < batches.length && count < limit) {
-        const { xyz, indices, kind, spatial } = batches[entry.index++];
-        const mesh = add(xyz, indices, kind, tile.meshes, spatial);
+        const batch = batches[entry.index++];
+        const { xyz, indices, kind, spatial } = batch;
+        const mesh = add(xyz, indices, batch.st && kind === 11 ? 13 : kind, tile.meshes, spatial);
+        if (batch.st) {
+          mesh.geometry.setAttribute('uv', new T.BufferAttribute(batch.st, 2));
+          mesh.geometry.setDrawRange(0, batch.count);
+          mesh.scenery = batch;
+        }
+
         mesh.sectionKind = kind;
         count++;
       }
@@ -454,18 +520,42 @@ export function dungeon(canvas, tier, terrain, invalidate, status, ground, conta
   const surfaces = new Map();
   let modelCount = null;
 
+  let world,
+    skins,
+    worldError = false;
+
+  function texture(bitmap) {
+    const map = new T.Texture(bitmap);
+    map.wrapS = map.wrapT = T.RepeatWrapping;
+    map.flipY = false;
+    map.needsUpdate = true;
+
+    return map;
+  }
+
+  function scenery(map, detail, uv, clip) {
+    return new T.ShaderMaterial({
+      side: T.DoubleSide,
+      uniforms: {
+        ...u,
+        surfaceMap: { value: map },
+        uvTransform: { value: uv },
+        alphaCut: { value: clip },
+        ...(detail ? { detailMap: { value: detail } } : {}),
+      },
+      vertexShader,
+      fragmentShader,
+      defines: {
+        LOCAL_MODEL: 1,
+        WORLD: 1,
+        ...(clip ? { ALPHA_CUT: 1 } : {}),
+        ...(detail ? { SURFACE_DETAIL: 1 } : {}),
+      },
+    });
+  }
+
   function loadModels(local) {
     modelCount = local.found.size;
-
-    function texture(bitmap) {
-      const map = new T.Texture(bitmap);
-      map.wrapS = map.wrapT = T.RepeatWrapping;
-      map.flipY = false;
-      map.needsUpdate = true;
-
-      return map;
-    }
-
     for (const [id, bitmap] of local.images) {
       if (id < 0) continue;
       const map = texture(bitmap);
@@ -493,23 +583,24 @@ export function dungeon(canvas, tier, terrain, invalidate, status, ground, conta
   }
 
   const start = async () => {
-    const [files, furniture, backing] = await Promise.all(
-      ['rooms', 'furniture', 'backing'].map(async (name) =>
-        (await get(name + '-' + tier + '.json')).json(),
-      ),
-    );
-    if (stop.signal.aborted) return;
-    precise = files[0]?.[4] === 32;
-    if (backing.length) {
-      const slab = new Float32Array(backing.length * 1.5);
-      for (let i = 0; i < backing.length; i += 2)
-        slab.set([backing[i] / 100, -0.065, backing[i + 1] / 100], (3 * i) / 2);
-      addFloor(
-        slab,
-        Uint32Array.from({ length: slab.length / 3 }, (_, i) => i),
-        true,
-      );
+    try {
+      world = await readWorld(tier, stop.signal);
+    } catch {
+      worldError = true;
     }
+
+    if (stop.signal.aborted) return;
+    if (world) skins = worldMaterials(world.surfaces, stop.signal, refreshWorld, texture, scenery);
+    const [files, furniture, backing] = world
+      ? [world.tiles, { instances: [] }, []]
+      : await Promise.all(
+          ['rooms', 'furniture', 'backing'].map(async (name) =>
+            (await get(name + '-' + tier + '.json')).json(),
+          ),
+        );
+    if (stop.signal.aborted) return;
+    precise = !!world || files[0]?.[4] === 32;
+    if (!world) buildFoundations(backing);
 
     let local;
     try {
@@ -537,13 +628,14 @@ export function dungeon(canvas, tier, terrain, invalidate, status, ground, conta
       }
     }
 
-    for (const { xyz, indices, material } of furnitureBatches(
-      remainingFurniture(furniture, containers),
-    ))
-      add(new Float32Array(xyz), new Uint32Array(indices), material).derived = true;
-    tiles = files.map(([name, x, z, , size = 64]) => ({ size, name, x, z }));
+    if (!world)
+      for (const { xyz, indices, material } of furnitureBatches(
+        remainingFurniture(furniture, containers),
+      ))
+        add(new Float32Array(xyz), new Uint32Array(indices), material).derived = true;
+    tiles = files.map(([name, x, z, , size = 64, margin = 0]) => ({ size, name, x, z, margin }));
     lastKey = '';
-    invalidate();
+    repaint();
   };
 
   function unload(mesh) {
@@ -580,7 +672,7 @@ export function dungeon(canvas, tier, terrain, invalidate, status, ground, conta
     busy++;
     tile.loading = true;
     try {
-      const r = await get(tile.name);
+      const r = world ? await worldFile(tile.name, stop.signal) : await get(tile.name);
       const payload = await r.arrayBuffer();
       if (stop.signal.aborted || !wanted.includes(tile)) return;
       const batches = await loader.decode(payload);
@@ -590,14 +682,16 @@ export function dungeon(canvas, tier, terrain, invalidate, status, ground, conta
     } catch {
       if (!stop.signal.aborted) {
         tile.error = true;
-        fromPlan(tile);
+        if (world) tile.meshes = [];
+        else fromPlan(tile);
       }
     } finally {
       busy--;
       tile.loading = false;
       if (!stop.signal.aborted) {
         pump();
-        invalidate();
+        if (world) refreshWorld();
+        else invalidate();
       }
     }
   }
@@ -612,7 +706,13 @@ export function dungeon(canvas, tier, terrain, invalidate, status, ground, conta
     }
 
     failed = wanted.some((t) => t.error);
-    status(failed ? 'missing' : wanted.some((t) => !t.meshes || t.staged) ? 'loading' : 'ready');
+    status(
+      failed || skins?.missing
+        ? 'missing'
+        : wanted.some((t) => !t.meshes || t.staged)
+          ? 'loading'
+          : 'ready',
+    );
   }
 
   function stream(x, z, reach) {
@@ -624,6 +724,7 @@ export function dungeon(canvas, tier, terrain, invalidate, status, ground, conta
         Math.max(0, Math.abs(t.x + t.size / 2 - x) - t.size / 2),
         Math.max(0, Math.abs(t.z + t.size / 2 - z) - t.size / 2),
       );
+      t.dist = Math.max(0, t.dist - t.margin);
       if (!t.staged && t.meshes && t.dist > reach + (precise ? 10 : 27)) {
         t.meshes.forEach(unload);
         delete t.meshes;
@@ -643,7 +744,9 @@ export function dungeon(canvas, tier, terrain, invalidate, status, ground, conta
         ? 0
         : t.dist +
           Math.hypot(t.x + t.size / 2 - x - dx * scale, t.z + t.size / 2 - z - dz * scale) * 0.35;
-    wanted = tiles.filter((t) => t.dist < reach + 9).sort((a, b) => priority(a) - priority(b));
+    wanted = tiles
+      .filter((t) => t.dist < reach + (world ? 4 : 9))
+      .sort((a, b) => priority(a) - priority(b));
     pump();
   }
 
@@ -700,13 +803,13 @@ export function dungeon(canvas, tier, terrain, invalidate, status, ground, conta
     const parts = layers.map((m) => ({
       id: m.id,
       xyz: m.geometry.attributes.position.array,
-      faces: m.geometry.index.array,
+      faces: m.scenery ? m.geometry.index.array.subarray(0, m.scenery.count) : m.geometry.index.array,
       kind: m.sectionKind,
     }));
     // Always render the requested plane. A cap belongs to one height and
     // neighbourhood only. Coalesce edits while the worker is busy and let
     // the next frame request the newest plane if it changed in flight.
-    if (lastCut === undefined) {
+    if (!world && lastCut === undefined) {
       replaceLid(sectionCaps(parts, cut), cut, key);
 
       return true;
@@ -725,7 +828,7 @@ export function dungeon(canvas, tier, terrain, invalidate, status, ground, conta
       })
       .finally(() => {
         slicing = false;
-        if (!stop.signal.aborted) invalidate();
+        if (!stop.signal.aborted) repaint();
       });
 
     return false;
@@ -758,13 +861,30 @@ export function dungeon(canvas, tier, terrain, invalidate, status, ground, conta
       pixel.set(1 / W, 1 / H);
     }
 
+    if (world) {
+      const view = [...eye, yaw, pitch, cut, torch, orbit, wide, aerial, sourceOnly, w, h, W, H].join();
+      if (view === lastView && !pendingUploads.length) return;
+      lastView = view;
+      if (skins?.missing) status('missing');
+    }
+
     camera.near = wide ? 0.65 : 0.045;
     camera.far = wide ? 2600 : 120;
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
     camera.position.set(...eye);
     camera.rotation.set(pitch, -yaw, 0, 'YXZ');
-    const reach = precise ? (orbit || aerial ? 44 : 26) : orbit || aerial ? 68 : 35;
+    const reach = world
+      ? orbit || aerial
+        ? 37
+        : 23
+      : precise
+        ? orbit || aerial
+          ? 44
+          : 26
+        : orbit || aerial
+          ? 68
+          : 35;
     u.cut.value = cut;
     u.reach.value = reach;
     requestedSection = undefined;
@@ -796,11 +916,33 @@ export function dungeon(canvas, tier, terrain, invalidate, status, ground, conta
       const s = m.geometry.boundingSphere;
       m.visible =
         m !== lid &&
-        (!sourceOnly || !m.derived) &&
+        (!(sourceOnly || world) || !m.derived) &&
         m.material !== overview &&
         s.center.distanceTo(camera.position) < s.radius + reach &&
         s.center.y - s.radius < cut;
       if (m.visible) {
+        if (m.scenery) {
+          const { small, lod, count } = m.scenery;
+          const distance = s.center.distanceTo(camera.position);
+          const bounds = m.spatial.bounds;
+          const d = Math.hypot(
+            Math.max(0, bounds[0] - eye[0], eye[0] - bounds[3]),
+            Math.max(0, bounds[1] - eye[1], eye[1] - bounds[4]),
+            Math.max(0, bounds[2] - eye[2], eye[2] - bounds[5]),
+          );
+          if ((small && d > (aerial ? 22 : 15)) || d > reach) {
+            m.visible = false;
+            continue;
+          }
+
+          m.range = d;
+          if (lod) {
+            if (d > 5 && distance > Math.max(11, s.radius * 0.65 + 6))
+              m.geometry.setDrawRange(count, lod);
+            else m.geometry.setDrawRange(0, count);
+          }
+        }
+
         m.material = m.localSurface ?? (m.spatial && m.spatial.bounds[4] <= cut ? unclipped : material);
         nearMeshes.push(m);
       }
@@ -828,6 +970,17 @@ export function dungeon(canvas, tier, terrain, invalidate, status, ground, conta
     camera.updateMatrixWorld();
     viewProjection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
     cull(viewProjection, cut + 0.0001);
+    if (skins) {
+      skins.begin();
+      for (const m of nearMeshes) {
+        if (m.visible && m.scenery) {
+          m.material = skins.material(m.scenery.surface, m.range) ?? m.material;
+        }
+      }
+
+      skins.end();
+    }
+
     if (lid) lid.visible = showLid;
     renderer.setRenderTarget(frame);
     renderer.render(scene, camera);
@@ -864,6 +1017,7 @@ export function dungeon(canvas, tier, terrain, invalidate, status, ground, conta
 
   function dispose() {
     stop.abort();
+    clearTimeout(refreshTimer);
     scene.children.slice().forEach(unload);
     for (const shader of surfaces.values()) {
       for (const map of [shader.uniforms.surfaceMap.value, shader.uniforms.detailMap?.value]) {
@@ -876,6 +1030,7 @@ export function dungeon(canvas, tier, terrain, invalidate, status, ground, conta
     }
 
     surfaces.clear();
+    skins?.dispose();
     overview.dispose();
     material.dispose();
     quad.geometry.dispose();
@@ -947,6 +1102,9 @@ export function dungeon(canvas, tier, terrain, invalidate, status, ground, conta
     },
     get precise() {
       return precise;
+    },
+    get worldStatus() {
+      return world ? 1 : worldError ? -1 : 0;
     },
     setSourceOnly(value) {
       sourceOnly = precise && value;

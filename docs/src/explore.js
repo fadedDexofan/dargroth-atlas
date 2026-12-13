@@ -1082,7 +1082,13 @@ export async function explore(tier, model, start, heights, back) {
         : world.modelCount < 0
           ? tr('Container models could not be loaded.')
           : tr('Game containers') + ' · ' + world.modelCount + ' / ' + modelIds.size;
-    $('exOriginalRow').hidden = !world.precise;
+    if (world.worldStatus) {
+      status.hidden = false;
+      status.textContent +=
+        ' · ' + (world.worldStatus > 0 ? tr('Game environment') : tr('Environment pack unavailable'));
+    }
+
+    $('exOriginalRow').hidden = !world.precise || !!world.worldStatus;
     ready = true;
   } catch (e) {
     showStatus(e.message === 'WebGL 2' ? 'unsupported' : 'error');
