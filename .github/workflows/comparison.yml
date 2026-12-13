@@ -1,0 +1,81 @@
+name: Atlas reproducible comparison
+on:
+  push:
+    branches: [atlas-0.17.0-measurements]
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 100
+    strategy:
+      fail-fast: false
+      matrix:
+        tier: [1, 2, 3, 4]
+        mode: [2d, 3d]
+        layers: [standard, extra]
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install playwright==1.62.0 && python -m playwright install --with-deps chromium
+      - name: Run fixed probe against each tree
+        env:
+          TIER: ${{ matrix.tier }}
+          MODE: ${{ matrix.mode }}
+          LAYERS: ${{ matrix.layers }}
+        run: |
+          set -eu
+          flags=()
+          if [ "$LAYERS" = extra ]; then flags+=(--extra-layers); fi
+          rev=32655c6ae93a76b9a6f43a97ed16883179eb5dd4
+          python bench/run.py "$MODE" --software --tiers "$TIER" --runs 5 --frames 120 "${flags[@]}" --output "reports/$rev"
+          python - <<'REPORT'
+          import json,glob
+          data=json.load(open(glob.glob('reports/*/*.json')[0]))
+          print('Stats',json.dumps({k:data[k] for k in ['cold','warm','initialHeap','heap','submitted','skipped','renderer','browser'] if k in data}))
+          REPORT
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ${{ matrix.mode }}-${{ matrix.tier }}-${{ matrix.layers }}
+          path: reports
+          retention-days: 14
+
+  review:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [chromium, firefox, webkit]
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install playwright==1.62.0 && python -m playwright install --with-deps ${{ matrix.engine }}
+      - name: Compare both locales and all viewports
+        env:
+          BROWSER: ${{ matrix.engine }}
+        run: |
+          set -eu
+          for rev in 45646cf1bd3eb48ce8cf0e4d84d30432bd46eab5 32655c6ae93a76b9a6f43a97ed16883179eb5dd4; do
+            mkdir -p "$rev"
+            git archive "$rev" docs tests | tar -x -C "$rev"
+            (cd "$rev"; python -u tests/ui_review.py) > "$rev.jsonl"
+            python -c "import sys,json; rows=[json.loads(x) for x in open(sys.argv[1])];print(sys.argv[1],len(rows),[v for v in rows if v.get('error') or v.get('issues') or v.get('clips') or len(v.get('ru',[]))>1][:6])" "$rev.jsonl"
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: review-${{ matrix.engine }}
+          path: '*.jsonl'
+          retention-days: 14
