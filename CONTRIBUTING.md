@@ -12,7 +12,8 @@ python3 start.py
 
 Check [Russian](http://127.0.0.1:8080/?lang=ru) and [English](http://127.0.0.1:8080/). GitHub Pages serves `main/docs` under `/dargroth-atlas/`. Keep URLs relative.
 
-- Start at `docs/src/main.js`. Map rendering uses `map.js`, `markers.js`, `interiors.js`, `relief.js` and `surface.js`.
+- Start at `docs/src/main.js`. Map rendering uses `map.js`, `markers.js`, `interiors.js`, `relief.js`, `relief-gpu.js` and `surface.js`.
+- The relief mesh comes from `crates/atlas-layout/src/mesh.rs`. Rebuild with `npm run wasm`. Run `python tests/relief_gpu.py` to compare both renderers and exercise context loss under SwiftShader.
 - `catalog.js` loads `docs/data/v0.4/`. Write UI and catalog content in English and update `ru.json` for Russian. [Rebuild scene layers](tools/README.md) only when the underlying data changes.
 - `profiles.js` separates shareable plans from private backups. Test the current plan and backup formats. Only the latest release is supported. Do not add compatibility shims or migrations.
 - List new web assets in `docs/sw.js`. Check their content types in `companion/WebAssets.cs` and rebuild Live after UI changes.

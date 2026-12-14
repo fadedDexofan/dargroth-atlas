@@ -34,7 +34,20 @@ RELIEF = """async () => {
   // Let the dialog finish sizing before exercising the very first zoom frame.
   await new Promise(requestAnimationFrame);
   await new Promise(requestAnimationFrame);
-  const shot=()=>({width:el.width,height:el.height,p:ctx.getImageData(0,0,el.width,el.height).data});
+  const shot=()=>{
+    const ground=document.getElementById('reliefGround');
+    const {width,height}=el;
+    const p=ctx.getImageData(0,0,width,height).data;
+    if(!ground)return {width,height,p};
+    const surface=document.createElement('canvas');
+    surface.width=width;surface.height=height;
+    const copy=surface.getContext('2d');
+    copy.drawImage(ground,0,0,width,height);
+    const terrain=copy.getImageData(0,0,width,height).data;
+    const layers=new Uint8Array(p.length+terrain.length);
+    layers.set(p);layers.set(terrain,p.length);
+    return {width,height,p:layers};
+  };
   el.dispatchEvent(new WheelEvent('wheel',{deltaY:-170,clientX:700,clientY:450,cancelable:true}));
   await new Promise(requestAnimationFrame);
   const a=shot();

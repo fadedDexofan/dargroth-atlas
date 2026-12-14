@@ -22,6 +22,7 @@ import { jumpTo, visible } from './markers.js';
 import { draw, world, fit, focus as centerPlan } from './map.js';
 import { fitTier } from './spectator.js';
 import { finished } from './storage.js';
+import { createReliefGPU } from './relief-gpu.js';
 import { createSchematicCache, raster } from './surface.js';
 import { layoutScene, paintPoints, reliefHit } from './interiors.js';
 
@@ -31,6 +32,23 @@ function initRelief() {
     ctx = canvas.getContext('2d');
   const surface = document.createElement('canvas'),
     solid = surface.getContext('2d');
+  // Undefined until first use. A failed or lost context switches this page
+  // to the independent WebAssembly path, including its depth picker.
+  let gpu;
+
+  function fallback() {
+    gpu?.canvas.remove();
+    gpu = null;
+    viewKey = '';
+    pick = null;
+    canvas.dataset.renderer = 'wasm';
+  }
+
+  function lost() {
+    fallback();
+    schedule();
+  }
+
   const containerId = (row) => (row[0] === 7 ? row[9] : row[10]?.containerId);
   let renderedRows;
   const pointers = new Map();
@@ -102,6 +120,7 @@ function initRelief() {
     const sw = Math.round(w * density),
       sh = Math.round(h * density);
     const decor = $('decor3').checked && !atlasState.veil && scale >= 3;
+    const length = [0.5, 1, 2, 5, 10, 20, 50, 100, 200].find((n) => n * scale >= 45) || 200;
     const id = [
       sw,
       sh,
@@ -120,31 +139,54 @@ function initRelief() {
       decor,
     ].join('/');
     if (id !== viewKey) {
-      if (surface.width !== sw || surface.height !== sh) {
-        surface.width = sw;
-        surface.height = sh;
+      const view = {
+        X: sw / 2,
+        Y: sh / 2,
+        cos,
+        sin,
+        tilt,
+        rise,
+        stretch,
+        scale: scale * density,
+        detailScale: scale * ratio,
+        grid: length,
+        density,
+        ox,
+        oy,
+      };
+      const walls = $('walls3').checked;
+      try {
+        if (gpu === undefined) gpu = createReliefGPU(lost);
+        if (gpu) {
+          pick = gpu.draw(model, view, cut, walls, decor);
+          // Composite the terrain below markers. Live updates can refresh the
+          // overlay without copying any WebGL pixels into a 2D canvas.
+          const ground = gpu.canvas;
+          if (!ground.isConnected) {
+            ground.id = 'reliefGround';
+            ground.setAttribute('aria-hidden', 'true');
+            canvas.before(ground);
+          }
+
+          ground.style.width = sw / density + 'px';
+          ground.style.height = sh / density + 'px';
+        }
+      } catch (error) {
+        console.warn('Relief switched to WebAssembly', error);
+        fallback();
       }
 
-      pick = raster(
-        solid,
-        model,
-        {
-          X: sw / 2,
-          Y: sh / 2,
-          cos,
-          sin,
-          tilt,
-          rise,
-          stretch,
-          scale: scale * density,
-          detailScale: scale * ratio,
-          ox,
-          oy,
-        },
-        cut,
-        $('walls3').checked,
-        decor,
-      );
+      if (!gpu) {
+        if (surface.width !== sw || surface.height !== sh) {
+          surface.width = sw;
+          surface.height = sh;
+        }
+
+        pick = raster(solid, model, view, cut, walls, decor);
+      }
+
+      const renderer = gpu ? 'webgl2' : 'wasm';
+      if (canvas.dataset.renderer !== renderer) canvas.dataset.renderer = renderer;
       pickScale = density;
       viewKey = id;
     }
@@ -160,25 +202,27 @@ function initRelief() {
       w / 2 + scale * ((u - ox) * cos - (v - oy) * sin),
       h / 2 + scale * (((u - ox) * sin + (v - oy) * cos) * tilt - y * stretch * rise),
     ];
-    const length = [0.5, 1, 2, 5, 10, 20, 50, 100, 200].find((n) => n * scale >= 45) || 200;
-    const extent = Math.hypot(w, h) / (scale * tilt);
-    ctx.lineWidth = 1;
-    ctx.strokeStyle = '#9cc3b216';
-    ctx.beginPath();
     const line = (a, b) => {
       ctx.moveTo(...a);
       ctx.lineTo(...b);
     };
 
-    for (let i = -Math.ceil(extent / length); i <= Math.ceil(extent / length); i++) {
-      const x = (Math.round(ox / length) + i) * length,
-        y = (Math.round(oy / length) + i) * length;
-      line(project(x, oy - extent), project(x, oy + extent));
-      line(project(ox - extent, y), project(ox + extent, y));
+    if (!gpu) {
+      const extent = Math.hypot(w, h) / (scale * tilt);
+      ctx.lineWidth = 1;
+      ctx.strokeStyle = '#9cc3b216';
+      ctx.beginPath();
+      for (let i = -Math.ceil(extent / length); i <= Math.ceil(extent / length); i++) {
+        const x = (Math.round(ox / length) + i) * length,
+          y = (Math.round(oy / length) + i) * length;
+        line(project(x, oy - extent), project(x, oy + extent));
+        line(project(ox - extent, y), project(ox + extent, y));
+      }
+
+      ctx.stroke();
+      ctx.drawImage(surface, 0, 0, sw / pickScale, sh / pickScale);
     }
 
-    ctx.stroke();
-    ctx.drawImage(surface, 0, 0, sw / pickScale, sh / pickScale);
     // Replacing text invalidates layout immediately before the hit regions are measured.
     const ruler = $('scale3'),
       angle = $('pitch3');
@@ -692,6 +736,14 @@ function initRelief() {
       pairs.replaceChildren();
       viewKey = '';
       surface.width = canvas.width = 1;
+      if (gpu) {
+        try {
+          gpu.release();
+        } catch {
+          fallback();
+        }
+      }
+
       draw();
     }
   };

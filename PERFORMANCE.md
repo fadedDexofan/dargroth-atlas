@@ -323,3 +323,44 @@ The four hashes from `node bench/raster.mjs` matched across 64 camera poses, inc
 sampled depth and container picks.
 For the additional terrain check, `node bench/relief-parity.mjs ../baseline`
 compared 400 images and 40,000 depth picks. All matched.
+
+## Atlas 0.22.0 · WebGL 2 relief
+
+Run the same route goals and input events from the 0.22.0 checkout. Use
+`04e8b9f` (0.21.1) at `../baseline`. Alternate these runs five times with
+separate output directories. For the normal browser selection omit `--backend`.
+Check the reported backend before interpreting the results.
+
+```sh
+python bench/relief.py --backend webgl2 --output bench-results/gl1
+python bench/relief.py --docs ../baseline/docs --output bench-results/old1
+python bench/relief.py --backend wasm --output bench-results/fallback
+python tests/relief_gpu.py
+```
+
+The WebGL test deliberately permits software GL. The release uses the Rust
+rasterizer if WebGL 2 is unavailable, the browser reports a major performance
+caveat, the renderer is recognized as software, or the context fails. The
+benchmarks below used headless Chromium on Linux with SwiftShader and no
+physical GPU. Each five-run series covers 960 motion frames across four tiers
+at 1280 × 800. Percentiles use the same method as 0.21.0.
+
+| Time in ms | 0.21.1 software | 0.22.0 forced WebGL 2 on SwiftShader |
+| --- | ---: | ---: |
+| Synchronous render callback, median / p95 | 10.2 / 16.1 | 1.0 / 2.6 |
+| Frame interval, median / p95 | 25.8 / 37.5 | 42.1 / 62.9 |
+| Interval p95 by tier, I through IV | 39.6 / 34.2 / 37.5 / 39.6 | 73.6 / 54.0 / 65.4 / 47.5 |
+
+The callback includes submission and overlay drawing. GPU work can continue after
+the callback returns. SwiftShader ran the GPU work on the CPU and delivered frames
+more slowly. These numbers cannot establish 60 FPS on a hardware driver. The 0.22.0
+software fallback had a median interval of 25.4 ms and p95 of 33.8 ms in one
+additional 192-frame run. Its four settled screenshots matched 0.21.1 byte for byte.
+
+Target counts matched at every input across the five pairs. In a separate 16-view
+comparison, the two paths disagreed on coverage for at most 0.16% of terrain pixels
+per view. Mean absolute RGB error was below 0.5 per channel on a 0–255 scale in each
+view. All 308 sampled interior picks agreed within 2 mm per axis. Shared edges can
+differ because GPU triangle coverage uses a half-open edge rule. The test also
+checks taps outside a container icon, a position update with no geometry draw, and
+a forced context loss with the same chest still selected.

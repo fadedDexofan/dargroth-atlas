@@ -1,4 +1,4 @@
-# Dargroth Live 0.21.1
+# Dargroth Live 0.22.0
 
 Live runs a local copy of [Dargroth Atlas](https://fadeddexofan.github.io/dargroth-atlas/) on the computer running **Spark in the Dark 0.4** (Unity Mono). It adds the hero’s position, trail, stats and observations from the current tier. Live is experimental. Tests use simulated data. In-game validation on Windows and macOS is pending.
 

@@ -34,7 +34,11 @@ In Live, **Containers with scene items** still searches the level files. Use **L
 
 ## Read the relief diagram
 
-Relief draws the plan in volume. **Furniture** shows simplified chests, cabinet
+The 2.5D view adds height to the floor plan. It uses WebGL 2 when the browser
+offers hardware acceleration. If acceleration is unavailable or the graphics
+context is lost, the map switches to software rendering. The controls stay the same.
+
+**Furniture** shows simplified chests, cabinet
 sections and other furnishings. Decorative stacks of crates are omitted. With
 markers enabled, tap a container icon, its visible line or the exposed part of
 the corresponding model. With a group selected, use the counter to cycle

@@ -264,13 +264,24 @@ def test_site(page: Page, url: str, server: ProjectServer) -> str:
         page.uncheck('#walls3')
         page.click('#closeSettings3')
         page.wait_for_function("""() => {
+          // Sample the displayed terrain with markers disabled. The accelerated
+          // path presents the floor in a separate canvas behind the overlay.
+          window.readFloor = c => {
+            const layer=document.getElementById('reliefGround');
+            if(!layer)return c.getContext('2d').getImageData(0,0,c.width,c.height).data;
+            const surface=document.createElement('canvas');
+            surface.width=c.width; surface.height=c.height;
+            const ctx=surface.getContext('2d');
+            ctx.drawImage(layer,0,0,c.width,c.height);
+            return ctx.getImageData(0,0,c.width,c.height).data;
+          };
           const c=document.querySelector('#terrain');
-          return c.width>300 && c.getContext('2d').getImageData(0,0,c.width,c.height).data.some(v=>v);
+          return c.width>300 && window.readFloor(c).some(v=>v);
         }""")
         xy = page.locator('#terrain').evaluate("""async c => {
           await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
           const {width:w,height:h}=c, box=c.getBoundingClientRect();
-          const pixels=c.getContext('2d').getImageData(0,0,w,h).data;
+          const pixels=window.readFloor(c);
           for(let y=Math.ceil(90*h/c.clientHeight);y<h-60;y+=3)for(let x=60;x<w-95;x+=3){
             const i=4*(y*w+x)+3;
             if(pixels[i-3]>150 && pixels[i]===255 && pixels[i+12] && pixels[i-12] && pixels[i-12*w] && pixels[i+12*w])

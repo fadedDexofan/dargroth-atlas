@@ -12,6 +12,10 @@ from playwright.sync_api import sync_playwright
 
 
 class Handler(SimpleHTTPRequestHandler):
+    def __init__(self, *args, backend, **kwargs):
+        self.backend = backend
+        super().__init__(*args, **kwargs)
+
     def log_message(self, *args):
         pass
 
@@ -28,6 +32,9 @@ class Handler(SimpleHTTPRequestHandler):
         }
         function paintView() {""",
         )
+        if self.backend != 'auto':
+            setup = 'createReliefGPU(lost, true)' if self.backend == 'webgl2' else 'null'
+            source = source.replace('createReliefGPU(lost)', setup)
         body = source.encode()
         self.send_response(200)
         self.send_header('Content-Type', 'text/javascript')
@@ -119,6 +126,12 @@ def main():
     parser.add_argument('--docs', type=Path, default=Path('docs'))
     parser.add_argument('--output', type=Path, default=Path('bench-results/relief'))
     parser.add_argument('--frames', type=int, default=16)
+    parser.add_argument(
+        '--backend',
+        choices=('auto', 'wasm', 'webgl2'),
+        default='auto',
+        help='Force a renderer, allowing software GL only for explicit WebGL runs',
+    )
     parser.add_argument('--tiers', default='1234')
     parser.add_argument(
         '--notes', type=int, default=0, help='Place test notes at catalog points per tier'
@@ -134,22 +147,33 @@ def main():
     args.output.mkdir(parents=True, exist_ok=True)
     with (
         ThreadingHTTPServer(
-            ('127.0.0.1', 0), functools.partial(Handler, directory=str(args.docs))
+            ('127.0.0.1', 0), functools.partial(Handler, directory=str(args.docs), backend=args.backend)
         ) as server,
         sync_playwright() as pw,
     ):
         threading.Thread(target=server.serve_forever, daemon=True).start()
-        browser = pw.chromium.launch(executable_path=os.getenv('CHROMIUM'))
+        browser = pw.chromium.launch(
+            executable_path=os.getenv('CHROMIUM'),
+            args=['--enable-unsafe-swiftshader'] if args.backend == 'webgl2' else [],
+        )
         page = browser.new_page(viewport={'width': 1280, 'height': 800}, service_workers='block')
         errors = []
         page.on('pageerror', lambda e: errors.append(str(e)))
         page.goto(f'http://127.0.0.1:{server.server_port}/?lang=ru')
         page.wait_for_selector('#steps button', state='attached')
+
+        def check_backend():
+            selected = page.locator('#terrain').get_attribute('data-renderer') or 'wasm'
+            print('Backend', selected, flush=True)
+            if args.backend != 'auto':
+                assert selected == args.backend, selected
+
         for n in args.tiers:
             page.select_option('#tier', index=int(n) - 1)
             if args.matrix:
                 for count in (0, 100, 500):
                     run_matrix(page, int(n) - 1, count, args.output)
+                    check_backend()
                 continue
             if args.notes:
                 set_notes(page, int(n) - 1, args.notes)
@@ -157,6 +181,7 @@ def main():
             page.click('#goal3')
             page.wait_for_timeout(550)
             results = page.evaluate(SCRIPT, args.frames)
+            check_backend()
             page.wait_for_timeout(450)
             page.locator('#terrain').screenshot(path=args.output / f'{n}.png')
             page.click('#reliefClose')

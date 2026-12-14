@@ -3,6 +3,7 @@
 //! The lowest index wins, preserving layer priority across cell boundaries.
 
 use std::cell::RefCell;
+mod mesh;
 mod surface;
 
 const NONE: usize = usize::MAX;

@@ -251,6 +251,11 @@
   isolation: isolate;
   background: radial-gradient(ellipse, #253a3c, #0d181d 84%);
 }
+#reliefGround {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
 #terrain {
   position: absolute;
   inset: 0;

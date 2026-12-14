@@ -244,7 +244,7 @@ const ramp = Array.from({ length: 4001 }, (_, i) => {
   return tint(232, 216, 179, 1 + h * 0.052);
 });
 
-const materials = [
+export const materials = [
   0,
   tint(215, 153, 88),
   tint(50, 76, 82),

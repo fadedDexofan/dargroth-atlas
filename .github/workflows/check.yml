@@ -78,3 +78,4 @@ jobs:
           python tests/scene_contents.py
           python tests/release_view.py
           python tests/guide_terms.py
+          python tests/relief_gpu.py
