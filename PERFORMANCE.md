@@ -180,3 +180,38 @@ These are counts of appearances. They cannot establish reachability in every
 possible camera position. The pair test in `tests/compare.test.mjs` checks all
 918 catalog links across four canvas sizes and four projections. The browser test
 in `tests/compare_view.py` checks the actual toolbar and marker selections.
+
+### Shared layers in 0.19.3
+
+Run `python tests/layers_view.py` in Chromium with the same setup as the
+other browser checks. The test compares group and object IDs in the full
+relief view with the catalog on each tier. It also clicks a cluster in 3D,
+advances its card and checks that switching cameras preserves layer choices.
+
+At 1120 × 750 with the static layers enabled, the four 3D overviews now
+include 982, 1,300, 1,240 and 1,725 catalog objects. The previous overview
+only showed route markers and the Live hero. At the four local starting
+positions, 230 objects were selectable across the four views, up from 43.
+Counts exclude notes, route steps and Live observations. One projected
+spider on tier III fell below the frame at −29.5 m in the first pass.
+Including projected marker heights in the relief fit restored all 5,247
+catalog objects across the four tiers at this viewport size.
+
+Chromium 156 on a shared Linux CPU ran the 192-input relief workload at
+1280 × 800 against `eeead8d` and `2742e21`. The default settings now follow
+the plan's layer choices, so those views differ in density. The second
+comparison enabled all static layers and used the matrix gestures with
+zero notes, one warm-up and two measured runs per tier. Both comparisons
+report median / nearest-rank p95 in ms.
+
+| Layers | Paint 0.19.2 | Paint 0.19.3 | Interval 0.19.2 | Interval 0.19.3 |
+| --- | ---: | ---: | ---: | ---: |
+| Defaults | 10.3 / 17.9 | 11.1 / 28.3 | 24.7 / 46.2 | 25.6 / 70.8 |
+| All static | 10.9 / 16.1 | 10.7 / 14.4 | 24.6 / 33.4 | 23.8 / 30.5 |
+
+With all static layers, 156 inputs retained the same target count. The
+remaining 36 gained two or four targets. Default p95 stalls still need
+investigation. A separate tier I SwiftShader check with five runs of five
+frames at 480 × 320 showed a 3D callback p95 of 19.9 then 45.8 ms. The
+short sample, different amounts of submitted geometry and software
+renderer limit conclusions about GPU performance.
