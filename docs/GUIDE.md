@@ -127,7 +127,9 @@ The engine label shows which code handles calculations. All three views can use 
 
 ## Plan a build
 
-In **Character**, choose up to three regular traits. Nerves of Steel and Marked by Darkness conflict. Enter counters manually without Live. Choose one desired outcome per grimoire. These traits have separate slots. Select a star to pin a stat to the map.
+In **Character**, choose up to three regular traits. Nerves of Steel and Marked by Darkness conflict. Enter counters manually without Live. In **Grimoires**, pick one outcome per book to plan your build. Pick it again to clear it. These traits have separate slots. If the book has a known location, select **Show on map** below the two outcomes.
+
+**Attributes** shows the five starting values for your class. With Live, the large number is the current value. Base and maximum appear below it. A dash means the game did not supply a value. Select a star to pin a stat to the map. Select the pinned stat to return to its card.
 
 In the [calculator](MECHANICS.md) under **Guide**, choose armor, its generation tier and the rest of your load. Set the tier for darkness separately. Save the build, adjust the inputs and choose the saved build under **Compare with**. Higher overload and faster darkness accumulation are penalties.
 
@@ -136,6 +138,8 @@ Search **Items** with the in-game name in any of 14 languages. Use English for t
 ## Collections and story
 
 Click a collection entry’s status to cycle through **Missing**, **Found** and **Read**. The walkthrough uses those marks too. Some texts appear randomly. Notes with a known location link to the map unless **Fewer spoilers** is enabled.
+
+With the keyboard, press **Space** on a status to change it. Focus stays on that entry. Press **Enter** on **Show on map** to move to the note’s card. Press **Esc** to return focus to the **Collections** button.
 
 Record conversation outcomes separately from step completion. For additional requirements, open the step from the route panel.
 
@@ -162,7 +166,7 @@ Open **Layers**. The three light filters distinguish sources that start lit, lig
 
 ## Follow a character in Live
 
-Run the game and browser on the same computer. With Live 0.26.8 installed, choose **Layers → Connect to Live** on the website or a local copy of Atlas. Check **Map address** and select **Connect and open the map**. Keep the mod page open while you play in the new tab. Choose **Disconnect** on the mod page to stop sharing.
+Run the game and browser on the same computer. With Live 0.26.9 installed, choose **Layers → Connect to Live** on the website or a local copy of Atlas. Check **Map address** and select **Connect and open the map**. Keep the mod page open while you play in the new tab. Choose **Disconnect** on the mod page to stop sharing.
 
 Before closing the connected tab, save a private backup to keep your notes and trail. A shared plan opens the planner and cannot establish a Live connection. If you installed the offline package, the [offline map](http://127.0.0.1:19747/) connects directly and keeps progress in your browser between sessions.
 
