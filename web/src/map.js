@@ -2,7 +2,7 @@ import { frameControls, recordFrame } from './frame-stats.js';
 import { createFloorCache } from './floor-cache.js';
 import { translate } from './language.js';
 import { atlasState, $, g, enabled, c } from './ui.js';
-import { bounds, contours, data, outlines, plans, surveys, interiors } from './catalog.js';
+import { bounds, contours, planData as data, outlines, plans, surveys, interiors } from './catalog.js';
 import { createFloor, renderFloor } from './floor.js';
 import { sync, dots, spotlight } from './markers.js';
 import { behind, avatar } from './live.js';

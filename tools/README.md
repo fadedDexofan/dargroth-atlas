@@ -205,3 +205,15 @@ python3 "$release/tools/package_live.py" --managed "$MANAGED" --world "$release/
 ```
 
 The geometry builder selects active static renderers, omitting skinned meshes, duplicate cabinet parts, helpers and effects. It bakes positions and UVs into 16 m tiles and generates lower detail indices for distant surfaces. Full indices remain available for picking and section cuts. The texture pack uses base maps up to 1024 px and normal/gloss maps up to 512 px. Unsupported custom tile materials use map shading. The packager verifies each referenced blob and excludes stale files. To verify an unpacked archive run `shasum -a 256 -c SHA256.txt` at its root.
+
+## Hidden navigation platforms
+
+Run this after rebuilding the survey from the same four indices as the geometry. Start with the original geometry and survey files in a separate directory. The filter checks the build before reading scene transforms.
+
+```sh
+uv run --python 3.12 tools/filter_platforms.py "$export_dir" --source "$original" --output "$filtered"
+```
+
+Review the four `geometry-N.json` files before copying them into `web/data/v0.4/`. Run `node --test tests/platforms.test.mjs tests/foundations.test.mjs` against the result. Repeating the filter with the same indices is safe. A changed classification requires the original geometry.
+
+Only active downward navigation cubes and creature call helpers entirely below −1.6 m qualify. The entire footprint must fit within 1 cm of the transformed supports and each vertex within 20 cm of their top planes. The filter preserves row IDs for slopes and clipped faces. It removes matches from the player mask, records the IDs in `serviceFaces` for the raw plan, and trims the lower plan and outlines while protecting overlapping rooms. Height alone never selects a polygon.

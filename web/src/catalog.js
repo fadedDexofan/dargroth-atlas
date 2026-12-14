@@ -106,6 +106,14 @@ export { surveys, contours, containers };
 
 export const data = geometry.map((t) => t.data);
 
+// Keep raw indices stable for the relief's slopes and clips. Only the 2D
+// polygon view and fit bounds need a compact list of player-facing rows.
+export const planData = geometry.map(({ data, serviceFaces }) => {
+  const hidden = new Set(serviceFaces);
+
+  return data.filter((_, i) => !hidden.has(i));
+});
+
 export const plans = geometry.map((t) => t.plans);
 
 export const outlines = geometry.map((t) => t.outlines);

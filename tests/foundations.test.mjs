@@ -42,7 +42,13 @@ test('camp sight lines at X109.4 Z243.6: west wall, ground cutouts and east nest
     assert.ok(covers(stone, x, z), [x, z].join());
   }
 
-  assert.ok(nav.ground(111.15, 244.45, 0) < -10);
+  // The original lower triangle belongs to the creature pad under the
+  // camp. Keep its source height while excluding it from player navigation.
+  const source = navigation(terrain(g.data, [137], data('survey-1')));
+  assert.ok(Math.abs(source.ground(111.15, 244.45, 0) + 11.95) < 0.001);
+  assert.ok(g.serviceFaces.includes(137));
+  assert.ok(!g.terrainMask.includes(137));
+  assert.equal(nav.ground(111.15, 244.45, 0), null);
   assert.ok(covers(core, 115.6, 242.5));
   for (const [x, z] of [
     [70.2, 208.5],
