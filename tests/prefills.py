@@ -1,5 +1,6 @@
 """Check that a partial list can never turn into apparently confirmed contents."""
 
+import hashlib
 import json
 import struct
 import sys
@@ -135,11 +136,69 @@ def item_fields():
         assert item_key(game_object, {'bandage'}) is None
 
 
+def protect_catalog(folder):
+    import import_prefills as importer
+
+    public = folder / 'public'
+    public.mkdir()
+    prior = [{'42': ['bandage', 'rope_usual']}, {}, {}, {}]
+    output = public / 'prefills.json'
+    original = json.dumps(prior).encode()
+    output.write_bytes(original)
+    (public / 'places.json').write_text(json.dumps({'poi': [[]] * 4}))
+    (public / 'interactions.json').write_text(json.dumps([{}] * 4))
+    (public / 'item-names.json').write_text(
+        json.dumps({'en': {'bandage': 'Bandage', 'rope_usual': 'Rope'}})
+    )
+    cases = [
+        {'42': [[1, 3, 'bandage'], [1, 5, None]]},
+        {'42': [[1, 3, 'bandage'], [1, 5, 'bandage']]},
+        {'42': [[1, 3, 'bandage']]},
+        {'43': [[1, 3, 'bandage']]},
+        {'42': [[1, 3, 'bandage'], [1, 5, 'rope_usual']]},
+    ]
+    for case in cases:
+        supplied = [case, {}, {}, {}]
+        boxes = {tid: [tuple(row[:2]) for row in slots] for tid, slots in case.items()}
+        with (
+            patch.object(importer, 'DATA', public),
+            patch.object(importer, 'index_build', return_value=HOTFIX_0402),
+            patch.object(importer, 'read_supply', return_value=(supplied, True)),
+            patch.object(importer, 'read_tier', side_effect=[boxes, {}, {}, {}]),
+            patch.object(sys, 'argv', ['import_prefills.py', str(folder)]),
+            patch('builtins.print'),
+        ):
+            if case == cases[-1]:
+                importer.main()
+                assert json.loads(output.read_text()) == prior
+            else:
+                try:
+                    importer.main()
+                except ValueError as error:
+                    assert 'Tier 1 box 42 slot' in str(error)
+                assert output.read_bytes() == original, (
+                    'A partial or conflicting import replaced known slots'
+                )
+
+    importer.preserve_known([{'42': ['bandage', None]}, {}, {}, {}], prior)
+
+
 def missing_slots(folder):
     from build_prefills import MISSING, external_file, missing_items
     from import_prefills import apply_missing, read_missing
 
     catalog = json.loads((DATA / 'prefills.json').read_text())
+    # Reconstruct the original 0.4.0.2 input to the targeted export. This
+    # digest pins every pre-existing name and gap before the report arrived.
+    for tier, targets in zip(catalog, MISSING, strict=True):
+        for tid, indices in targets.items():
+            for i in indices:
+                tier[str(tid)][i] = None
+    canonical = json.dumps(catalog, sort_keys=True, separators=(',', ':')) + '\n'
+    assert (
+        hashlib.sha256(canonical.encode()).hexdigest()
+        == 'e392c8a3ed6170a3d688e8105313163fa0b20d23b5c0f57bf31215226b5edfe9'
+    )
     assert MISSING == [
         {
             int(tid): tuple(i for i, key in enumerate(keys) if key is None)
@@ -188,6 +247,10 @@ def missing_slots(folder):
     known = {'bandage', 'rope_usual'}
     assert apply_missing(boxes, prior, targets, rows, known) == {'12': ['bandage', None, 'bandage']}
     assert prior == {'12': [None, None, None]}
+    unknown = [[*row[:5], None, None] for row in rows]
+    assert apply_missing(boxes, prior, targets, unknown, known) == prior
+    with reject(ValueError):
+        apply_missing(boxes, {'12': ['rope_usual', None, None]}, targets, rows, known)
     for bad in [rows[:-1], rows + [rows[0]]]:
         with reject(ValueError):
             apply_missing(boxes, prior, targets, bad, known)
@@ -203,8 +266,11 @@ if __name__ == '__main__':
     item_fields()
     with TemporaryDirectory() as directory:
         folder = Path(directory)
+        protect_catalog(folder)
         indexed_prefabs(folder)
-        missing_slots(folder)
+        with patch('builtins.print') as notice:
+            missing_slots(folder)
+        assert any('Unlisted item' in str(entry) for entry in notice.call_args_list)
         for builds in [[ASSEMBLY] * 4, [HOTFIX_0402] * 4, [ASSEMBLY, HOTFIX_0402] * 2, ['unknown'] * 4]:
             for tier, build in enumerate(builds, 1):
                 with ZipFile(folder / f'tier-{tier}-index.zip', 'w') as archive:
@@ -266,16 +332,29 @@ if __name__ == '__main__':
             raise AssertionError('Invalid scene list accepted')
 
     catalog = json.loads((DATA / 'prefills.json').read_text())
-    names = json.loads((DATA / 'item-names.json').read_text())['en']
+    locales = json.loads((DATA / 'item-names.json').read_text())
+    names = locales['en']
     places = json.loads((DATA / 'places.json').read_text())['poi']
     assert [len(tier) for tier in catalog] == [30, 28, 18, 0]
     for scene, tier in zip(places, catalog, strict=True):
         assert tier.keys() <= {str(row[9]) for row in scene if row[0] == 7}
         assert all(keys and all(k is None or k in names for k in keys) for keys in tier.values())
     slots = [k for tier in catalog for keys in tier.values() for k in keys]
-    assert len(slots) == 147 and slots.count(None) <= 59
+    assert len(slots) == 147 and None not in slots
+    assert all(locales[locale].get(key) for locale in ('en', 'ru') for key in slots)
+    assert slots.count('item_coin') == 44
     assert catalog[0]['205877'] == ['grindstone_usual'] + ['bolt_usual'] * 5
-    assert catalog[0]['185207'].count('bottle_usual') == 2
-    assert catalog[1]['245198'][-1] == 'flask_skin'
+    assert catalog[0]['185207'] == ['lamp_white'] + ['bottle_usual'] * 3 + ['item_coin'] * 3
+    assert catalog[0]['300523'] == ['amulet_darkness_resistance']
+    assert catalog[1]['241723'] == catalog[2]['253121'] == ['ghost_lantern']
+    assert catalog[1]['324458'] == [
+        f'legendary_{kind}{suffix}'
+        for kind in ('axe', 'dagger', 'hammer', 'sword')
+        for suffix in ('', '_2')
+    ] + ['legendary_crossbow']
+    assert catalog[1]['245198'] == ['item_coin'] * 5 + ['flask_skin']
+    assert catalog[1]['397217'] == ['item_coin', 'item_coin', 'flask_skin']
     assert catalog[2]['328587'] == ['ring_teralixor']
-    print('Scene list and index checks passed')
+    print(
+        f'{sum(map(len, catalog))} complete scene lists, {len(slots)} named slots and index checks passed'
+    )

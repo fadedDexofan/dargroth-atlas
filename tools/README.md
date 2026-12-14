@@ -5,7 +5,7 @@ You can [use the map](../README.md) or [install Live](../companion/INSTALL.md) w
 | Task | Inputs |
 | --- | --- |
 | [Package Live](#package-live) | The game's `Managed` directory and the checked-in map |
-| [Inspect 59 unidentified slots](#inspect-unidentified-slots) | Spark 0.4.0.2 and uv |
+| [Verify 59 external item references](#verify-external-item-references) | Spark 0.4.0.2 and uv |
 | [Rebuild container contents](#scene-items) | Four scene indices and `prefills.json` |
 | [Rebuild survey, rooms and interactions](#rebuild-layers) | Four pairs of scene indices and geometry archives, plus the existing `geometry-*.json` and `places.json` |
 | [Preview local container models](#local-container-models) | An audited installation and a private copy of the map |
@@ -142,7 +142,9 @@ The floor plan and flight mini-map share two rock sections at 1.1 and 2.25 metre
 
 The second command reads `sharedassets0.assets`, `sharedassets1.assets` and `globalgamemanagers.assets` from the same directory. Keep the files together and use a single game build. It checks the English names against the equipment catalog and adds short names for pickup prefabs and supplies used in Live search.
 
-The 0.4 index has 271 English keys across 14 language packs. Eight Hungarian entries are missing. Missing translations stay absent in the index. Live falls back to the English label or a readable form of an unknown item key. This index cannot establish whether a specific item spawned in a run. Do not commit scene archives or game assets.
+The published index covers 14 languages. English and Russian have 283 entries each. Twelve are descriptive Atlas labels for keys found in the [targeted export](#verify-external-item-references). The other packs have 271 entries each, except Hungarian with 263. When rebuilding, compare these labels with the game translations. The builder includes every published scene key and stops if it cannot find a corresponding English or Russian name.
+
+Missing translations stay absent in the index. Live falls back to the English label or a readable form of an unknown item key. This index cannot establish whether a specific item spawned in a run. Do not commit scene archives or game assets.
 
 ## Interaction graph
 
@@ -194,7 +196,9 @@ export. Confirm trigger conditions in the installed game before reporting
 a specific run. A scene transform can hold two actions. Preserve both its
 group and ID when navigating from the directory.
 
-## Inspect unidentified slots
+## Verify external item references
+
+This check repeats the lookup for a fixed set of 59 slots in 20 boxes. To check all 147 slots or update the map for another build, use the [full export](#scene-items).
 
 On macOS with Spark 0.4.0.2 installed in the default Steam library, run this from any directory with [uv](https://docs.astral.sh/uv/). The command downloads the extractor and its Python dependencies. You do not need a checkout, previous exports, a running game or a save.
 
@@ -208,6 +212,7 @@ To check a report against the four 0.4.0.2 index ZIPs and the original `prefills
 
 ```sh
 python3 tools/import_prefills.py "$export_dir" --missing "$HOME/Desktop/Atlas-missing.json" --out "$export_dir/preview.json"
+python3 tests/data_coverage.py --exports "$export_dir" --missing "$HOME/Desktop/Atlas-missing.json"
 ```
 
 Check the preview and any unlisted keys before changing the catalog. The importer checks the assembly digest, all 59 slot positions and scene references, and consistency for repeated references. The indices lack external filenames, so the importer cannot independently verify a filename or the reported item name. This mode requires a separate preview path.
@@ -230,7 +235,7 @@ python3 tests/data_coverage.py --exports "$export_dir"
 
 The full extractor requires `--out`. Keep its private `prefills.json` beside the ZIPs. It records the assembly digest and the file index, path ID and item key for every slot, even if the key is unknown. The importer checks the digest, level, archive integrity, component ownership, creature components, item keys, slot counts and reference order. It warns when reading the original names-only export, which lacks a digest and slot references.
 
-The public catalog uses scene transform IDs as keys. Only identical references in the same scene can share a name. Unidentified entries retain their positions as `null`. See [coverage](../docs/LOOT.md#scene-lists). Refresh the offline cache after publishing catalog changes.
+The public catalog uses scene transform IDs as keys. Only identical references in the same scene can share a name. Unidentified entries retain their positions as `null` in a preview. The importer refuses to overwrite an identified slot with a missing or different key. Review such changes in a separate preview first. See [coverage](../docs/LOOT.md#scene-lists). Refresh the offline cache after publishing catalog changes.
 
 ## Stage a private copy
 

@@ -4,7 +4,7 @@ import os
 import threading
 
 from playwright.sync_api import expect, sync_playwright
-from smoke import NAMES, PREFIX, ProjectHandler, ProjectServer
+from smoke import NAMES, PREFIX, RU, ProjectHandler, ProjectServer
 
 
 def main():
@@ -14,7 +14,7 @@ def main():
         p = b.new_page(service_workers='block')
         p.route(
             '**/prefills.json',
-            lambda r: r.fulfill(json=[{'181008': ['bandage', 'bandage']}, {}, {}, {}]),
+            lambda r: r.fulfill(json=[{'181008': ['bandage', 'bandage', *([None] * 5)]}, {}, {}, {}]),
         )
         p.goto(f'http://127.0.0.1:{server.server_port}{PREFIX}?lang=en')
         p.click('#directory')
@@ -23,6 +23,7 @@ def main():
         result = p.locator('#libRows article[data-group="7"]')
         expect(result).to_have_count(1)
         expect(result).to_contain_text('Scene items · Bandage ×2')
+        expect(result).to_contain_text('Unidentified item ×5')
         result.locator('button').click()
         expect(p.locator('#info')).to_contain_text('Scene items · Bandage ×2')
         p.click('#openRelief')
@@ -72,11 +73,24 @@ def main():
         expect(result).to_have_count(1)
         expect(result).to_contain_text('#328587')
         expect(p.locator('#libInfo')).to_contain_text('76')
+        p.fill('#term', 'item_coin')
+        expect(result).to_have_count(16)
         p.fill('#term', '185207')
-        expect(result).to_contain_text('×2')
-        expect(result).to_contain_text('×5')
+        coin = NAMES['ru']['item_coin']
+        expect(result.locator('.inventoryItem')).to_have_text(
+            [
+                NAMES['ru']['lamp_white'],
+                NAMES['ru']['bottle_usual'] + ' ×3',
+                coin + ' ×3',
+            ]
+        )
         p.fill('#term', '181731')
-        expect(result).to_contain_text('×3')
+        expect(result.locator('.inventoryItem')).to_have_text([coin + ' ×3'])
+        p.fill('#term', 'legendary_crossbow')
+        expect(result).to_have_count(1)
+        expect(result).to_contain_text('#324458')
+        expect(result).to_contain_text(RU['Possible loot'])
+        expect(result.locator('.inventoryItem')).to_have_count(9)
         p.fill('#term', '205877')
         expect(result).to_contain_text('×5')
         result.locator('button').click()

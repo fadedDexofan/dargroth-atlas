@@ -273,6 +273,11 @@ function indexItem(key) {
 
 if (!standalone) for (const key of Object.keys(itemNames.en)) indexItem(key);
 
+/** @param {number | undefined} choices */
+function sceneLabel(choices) {
+  return choices ? translate('Possible loot') + ' (' + choices + ')' : translate('Scene items');
+}
+
 // A null slot is a real prefab reference whose name could not be resolved.
 // Keep its multiplicity without treating the whole list as known or empty.
 lootCatalog.set(null, { name: translate('Unidentified item'), search: '' });
@@ -287,9 +292,12 @@ for (const [tier, scene] of staticRows.entries()) {
     )
       continue;
     for (const key of keys) if (key !== null) indexItem(key);
+    // This chest has a character-dependent selection event (docs/LOOT.md).
+    const choices = tier === 1 && row[9] === 324458 ? keys.length : undefined;
     row[10] = {
       keys,
-      hint: translate('Scene items') + ' · ' + inventory(keys, lootCatalog, translate),
+      choices,
+      hint: sceneLabel(choices) + ' · ' + inventory(keys, lootCatalog, translate),
       search: [...new Set(keys)].map((key) => lootCatalog.get(key).search).join(' '),
     };
   }
@@ -381,10 +389,14 @@ export function contents(meta, live) {
   const keys = meta.keys;
 
   return {
-    source: translate(live ? 'Live · Contents' : 'Scene items'),
+    source: live ? translate('Live · Contents') : sceneLabel(meta.choices),
     rows: inventoryRows(keys ?? [], lootCatalog),
     state: keys?.length ? '' : inventory(keys ?? null, lootCatalog, translate),
-    note: live ? '' : translate('Contents can change during a run.'),
+    note: live
+      ? ''
+      : meta.choices
+        ? translate('Depending on your character, the game may remove some items from this list.')
+        : translate('Contents can change during a run.'),
   };
 }
 

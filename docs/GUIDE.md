@@ -34,7 +34,9 @@ On tier IV, search for `548531` to find the rope near the lift in the Great Libr
 
 Open **Map search → Containers with scene items**. Search across **All tiers** or stay on one tier. Item names in the game's translations and internal item keys work. Search for `ring_teralixor` to find tier III box 328587. At tier I point 205877 the scene lists one grindstone and five bolts. Switch to **2.5D** or **3D** to see the same list. **Fewer spoilers** hides the filter and contents.
 
-**Scene items** lists the starting loot in the level files. A count such as ×5 means five of the same item. **Unidentified item** means there is an item reference in the level file, but Atlas could not match it to a name. The contents can change during play.
+**Scene items** lists the starting loot in the level files. A count such as ×5 means five of the same item. For example, search for `item_coin` across all tiers to find 16 containers. The contents can change during play. A container without a list may still have loot.
+
+**Possible loot** appears on tier II chest `324458`. The level lists nine items. The game can narrow the selection based on your character.
 
 In Live, **Containers with scene items** still searches the level files. Use **Live · Container loot** to search the latest game data. When the mod can match the container, its reading takes priority in the card. **Empty** means the mod found no items. **Contents unknown** means it could not read the list.
 

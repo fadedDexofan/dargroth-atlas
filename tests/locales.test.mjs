@@ -65,9 +65,15 @@ test('all available game language names resolve to the item ID without changing 
 test('all indexed item names are usable for search, including loot outside the equipment guide', () => {
   const packs = data('item-names');
   const keys = Object.keys(packs.en);
-  assert.equal(keys.length, 271);
+  assert.equal(keys.length, 283);
+  const scene = new Set(data('prefills').flatMap((tier) => Object.values(tier).flat()));
+  for (const key of scene) {
+    assert.ok(packs.en[key] && packs.ru[key], key);
+  }
+
   for (const [language, pack] of Object.entries(packs)) {
-    assert.equal(Object.keys(pack).length, language === 'hu' ? 263 : keys.length);
+    const expected = { en: 283, ru: 283, hu: 263 };
+    assert.equal(Object.keys(pack).length, expected[language] ?? 271);
     for (const [key, label] of Object.entries(pack)) {
       assert.ok(Object.hasOwn(packs.en, key), key);
       assert.ok(label.trim() && label === label.trim(), key);

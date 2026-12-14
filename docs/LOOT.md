@@ -9,6 +9,7 @@ For instructions, see [Find containers by contents](GUIDE.md#find-containers-by-
 | Label or state | What it tells you |
 | --- | --- |
 | Scene items | The level file lists these items before the game generates loot. |
+| Possible loot | Chest 324458 has a character-dependent selection. The list shows all candidates. |
 | Live contents | The mod saw these entries during its last scan. A count measures item instances, regardless of quality or remaining uses. |
 | Empty | The mod read the list and found zero entries. |
 | Contents unknown | No reliable list was available. The game may still be loading or a reference may be missing. |
@@ -116,21 +117,23 @@ PY
 
 The [optional extractor](../tools/README.md#scene-items) reads the original scene files and item references. The four 0.4.0.2 indices cover all 3,263 `Container` records, including every mapped box. The [importer](../tools/import_prefills.py) checks component ownership and list length against the typed export. For this assembly the count starts at byte 36, followed at byte 40 by pairs of a 32-bit file index and a 64-bit path ID. Matches are scoped to one scene.
 
-| Tier | Mapped boxes | Nonempty lists | Fully named | Named entries | Unidentified entries |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| I | 139 | 30 | 24 | 41 | 17 |
-| II | 217 | 28 | 20 | 34 | 31 |
-| III | 178 | 18 | 12 | 13 | 11 |
-| IV | 211 | 0 | 0 | 0 | 0 |
-| Total | 745 | 76 | 56 | 88 | 59 |
+| Tier | Mapped boxes | Nonempty lists | Named slots | Slots checked in the targeted export |
+| --- | ---: | ---: | ---: | ---: |
+| I | 139 | 30 | 58 | 17 |
+| II | 217 | 28 | 65 | 31 |
+| III | 178 | 18 | 24 | 11 |
+| IV | 211 | 0 | 0 | 0 |
+| Total | 745 | 76 | 147 | 59 |
 
-The original export names 85 entries in 56 complete lists. Identical references within the same tier add two bottles at 185207 and one flask at 245198. Of the 20 remaining lists, two have some known items and 18 have none identified. The 59 unidentified slots contain 18 distinct references to external assets when counted separately by tier (4, 12, 2 and 0). They appear as `null` in the catalog and **Unidentified item** on the map.
+All 76 nonempty lists now have a name for each slot. The other 669 boxes may receive items during play. Counts include repeated items and the nine candidates in chest 324458. They describe the level files before the game selects or generates loot.
 
-The 0.4.0.2 indices confirm the slot references. They do not contain the external prefab objects. The original names-only export lacks a build digest, so the names still need verification in 0.4.0.2. A fresh export now preserves each reference alongside its item key, even when a neighbouring item has no known name. An equal file index and path ID on another tier cannot by itself establish a match.
+The [targeted export](../tools/README.md#verify-external-item-references) for 0.4.0.2 identifies 59 slots in 20 boxes, including 44 coins in 16 boxes. Those slots point to 15 distinct external objects. The exporter resolves each file index in its own scene and reads the item key from the referenced component. A file index and path ID alone cannot establish a match across tiers.
 
-The [targeted export](../tools/README.md#inspect-unidentified-slots) checks the 59 slots without old ZIPs. For each file index it reads the matching entry in that scene's external file table. It accepts exactly one `HandItems.HandItem` or subclass on the referenced object. The private report keeps the serialized `ItemName` even if it lacks a translation in Atlas. The preview fills a slot only for a key in the item dictionary. No matching component, an empty name or more than one matching component leaves the slot unidentified.
+The report identifies items by key. For 12 keys missing from the previous translation table, Atlas uses descriptive English and Russian labels. Roman numerals distinguish two variants of the same type and imply no difference in quality. You can also search by item key.
 
-Counts describe references before generation. In particular, tier II point 324458 has nine references before its selection event. Generation and subsequent events can still add or remove entries. A Live inventory takes precedence in a matched card. Atlas rounds positions to centimetres. Exactly one scene box must be within 2 cm on each axis, and only one observed inventory may match it. Ambiguous observations keep their own markers.
+The earlier export names 85 slots directly. Matching identical references within a tier adds two bottles at 185207 and one flask at 245198. The 0.4.0.2 indices confirm all 88 references. The earlier export lacks a build digest, so verifying those names against 0.4.0.2 requires a fresh full export.
+
+A Live inventory takes precedence in a matched card. Atlas rounds positions to centimetres. Exactly one scene box must be within 2 cm on each axis, and only one observed inventory may match it. Ambiguous observations keep their own markers.
 
 ## How Live reads a scene
 

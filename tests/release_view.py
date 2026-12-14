@@ -29,8 +29,38 @@ def check_contents(page, lang):
         ])
     ]))""")
     assert actual == expected
+    possible = RU['Possible loot'] if lang == 'ru' else 'Possible loot'
+    scene = RU['Scene items'] if lang == 'ru' else 'Scene items'
+    expect(rows.filter(has_text='#324458').locator('.inventorySource')).to_contain_text(
+        f'{possible} (9)'
+    )
+    expect(rows.locator('.inventorySource').filter(has_text=scene)).to_have_count(75)
     page.select_option('#which', value='0')
     page.select_option('#kind', value='')
+
+
+def check_choices(page, lang):
+    page.click('#directory')
+    page.select_option('#kind', 'scene')
+    page.select_option('#which', '')
+    page.fill('#term', 'legendary_crossbow')
+    page.locator('#libRows article button').click()
+    note = 'Depending on your character, the game may remove some items from this list.'
+    for selector, button in [
+        ('#info', '#openRelief'),
+        ('#read3', '#explore3'),
+        ('#exCard', '#exPlan'),
+    ]:
+        card = page.locator(selector)
+        items = card.locator('.inventoryItem')
+        expect(items).to_have_count(9)
+        assert items.evaluate_all('rows=>rows.every(el=>el.scrollWidth<=el.clientWidth+1)')
+        explanation = card.locator('.inventoryNote')
+        expect(explanation).to_have_text(RU[note] if lang == 'ru' else note)
+        explanation.scroll_into_view_if_needed()
+        expect(explanation).to_be_in_viewport()
+        page.click(button)
+    page.click('#close')
 
 
 def check_camera(page):
@@ -122,6 +152,7 @@ def main():
                     check_camera(p)
                 p.click(button)
             p.click('#close')
+            check_choices(p, lang)
             check_walkthrough(p, lang, places)
             p.click('#guide')
             p.click('#walkthrough')

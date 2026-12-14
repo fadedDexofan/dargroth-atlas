@@ -93,11 +93,16 @@ def main() -> None:
     args = parser.parse_args()
     items = json.loads((DATA / 'items.json').read_text())
     expected = {row.get('key', row['id']): row['name'] for group in items.values() for row in group}
+    prefills = json.loads((DATA / 'prefills.json').read_text())
+    scene_keys = {key for tier in prefills for keys in tier.values() for key in keys if key}
     names = item_names(
         args.sharedassets0.read_bytes(),
         expected,
-        prefab_keys(args.sharedassets0.parent) | set(SUPPLIES),
+        prefab_keys(args.sharedassets0.parent) | SUPPLIES | scene_keys,
     )
+    for locale in ('en', 'ru'):
+        if missing := scene_keys.difference(names.get(locale, {})):
+            raise ValueError(f'Missing {locale} names for scene items: {sorted(missing)}')
     for code, labels in sorted(names.items()):
         print(code, len(labels), '/', len(names['en']))
     (DATA / 'item-names.json').write_text(

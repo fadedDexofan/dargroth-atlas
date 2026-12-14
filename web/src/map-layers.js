@@ -52,7 +52,7 @@ export const layerOrder = [
  * @typedef {ReadonlyMap<string|null, { name: string, search?: string }>} Catalog
  * @typedef {{
  *   flag?: string, hint: string, search?: string, keys?: (string|null)[] | null,
- *   containerId?: number | string
+ *   containerId?: number | string, choices?: number
  * }} Metadata
  * @typedef {[
  *   group: number, x: number, z: number, y: number, title: string, chance: number,

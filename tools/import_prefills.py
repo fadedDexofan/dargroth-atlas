@@ -152,6 +152,18 @@ def apply_missing(boxes, catalog, targets, rows, known):
     return result
 
 
+def preserve_known(previous, candidate):
+    # A partial export may fill a gap but cannot retract an identified slot.
+    for tier, (old, new) in enumerate(zip(previous, candidate, strict=True), 1):
+        for tid, keys in old.items():
+            current = new.get(tid, ())
+            for i, key in enumerate(keys):
+                if key is not None and (i >= len(current) or current[i] != key):
+                    raise ValueError(
+                        f'Tier {tier} box {tid} slot {i} changed. Use a separate --out for review.'
+                    )
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('folder', type=Path)
@@ -187,6 +199,9 @@ def main():
         catalog.append(result)
     if not any(key for tier in catalog for keys in tier.values() for key in keys):
         parser.error('No typed items supplied')
+    published = DATA / 'prefills.json'
+    if args.out.resolve() == published.resolve() and published.is_file():
+        preserve_known(json.loads(published.read_text()), catalog)
     tmp = args.out.with_suffix('.json.partial')
     tmp.write_text(json.dumps(catalog, separators=(',', ':'), sort_keys=True) + '\n')
     tmp.replace(args.out)

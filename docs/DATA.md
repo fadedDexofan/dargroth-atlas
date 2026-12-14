@@ -4,7 +4,7 @@ Use this page to check a marker against the level files. For item names and quan
 
 ## Game build
 
-The four Spark in the Dark 0.4.0.2 scene indices were compared with the previous export. The new Mono assembly has SHA-256 `892a12894170c4633feca30b5170cb377995e459990ac6c0f5ca525f89b19159`. All 38,306 navigation polygons matched. Container references matched, so the existing item lists were retained. Item names, detailed meshes and textures still need comparison with a fresh asset export.
+The four Spark in the Dark 0.4.0.2 scene indices were compared with the previous export. The new Mono assembly has SHA-256 `892a12894170c4633feca30b5170cb377995e459990ac6c0f5ca525f89b19159`. All 38,306 navigation polygons matched. Container references also matched. A [targeted export](LOOT.md#scene-lists) identified the last 59 item slots. The other 88 names come from an earlier export. Those names, detailed meshes and textures still need comparison with a fresh full export.
 
 ## Scene and route coverage
 
@@ -17,7 +17,7 @@ Run `python tests/data_coverage.py` with Node.js 22 to check these counts agains
 | Active boxes without a placement flag | 120 | 188 | 175 | 189 | 672 |
 | Mounted compartments in that group | 10 | 0 | 4 | 0 | 14 |
 | Nonempty scene lists | 30 | 28 | 18 | 0 | 76 |
-| Fully identified lists | 24 | 20 | 12 | 0 | 56 |
+| Fully identified lists | 30 | 28 | 18 | 0 | 76 |
 | Hidden doors | 10 | 8 | 7 | 14 | 39 |
 | Doors with a reciprocal link | 6 | 0 | 2 | 2 | 10 |
 | Spawn points | 10 | 12 | 12 | 14 | 48 |

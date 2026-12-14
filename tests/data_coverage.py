@@ -12,8 +12,8 @@ from pathlib import Path
 from zipfile import ZipFile
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'tools'))
-from build_prefills import ASSEMBLY, DATA, index_build
-from import_prefills import join_lists, read_supply, references
+from build_prefills import ASSEMBLY, DATA, MISSING, index_build
+from import_prefills import apply_missing, join_lists, read_missing, read_supply, references
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -96,7 +96,9 @@ def placement(nodes, tid, origin):
     return (a - origin[0], origin[1] - c, b), active, menu
 
 
-def verify_export(folder, tier, points, routes, lamps, edges, lists, known, assembly, mounted):
+def verify_export(
+    folder, tier, points, routes, lamps, edges, lists, known, assembly, mounted, targeted
+):
     nodes = {}
     components = defaultdict(dict)
     payloads = {}
@@ -179,17 +181,31 @@ def verify_export(folder, tier, points, routes, lamps, edges, lists, known, asse
         assert Counter(eligible) == Counter(row[9] for row in points if row[7] == tag), (tier, tag)
     mapped = {str(key): refs for key, refs in boxes.items() if not locate(key)[2]}
     typed, indexed = read_supply(folder / 'prefills.json', assembly)
-    assert join_lists(mapped, typed[tier - 1], known, indexed=indexed) == lists, tier
-    unresolved = [
-        ref
-        for tid, keys in lists.items()
-        for ref, key in zip(mapped[tid], keys, strict=True)
-        if key is None
-    ]
-    external = {ref for ref in unresolved if ref[0] != 0}
-    print(
-        f'Tier {tier} unidentified slots {len(unresolved)}, distinct external references {len(external)}'
+    rebuilt = join_lists(mapped, typed[tier - 1], known, indexed=indexed)
+    if targeted is not None:
+        rows = targeted[tier - 1]
+        targets = MISSING[tier - 1]
+        gaps = {
+            (int(tid), i) for tid, keys in rebuilt.items() for i, key in enumerate(keys) if key is None
+        }
+        rebuilt = apply_missing(mapped, rebuilt, targets, rows, known)
+        # Independently verify each report row, even for a recent full export
+        # that already had the key in the matching slot.
+        for tid, index, file_id, path, _, _, key in rows:
+            assert mapped[str(tid)][index] == (file_id, path), (tier, tid, index)
+            assert key in known and lists[str(tid)][index] == key, (tier, tid, index)
+        if not indexed:
+            assert gaps == {(row[0], row[1]) for row in rows}, tier
+        external = {(row[2], row[3]) for row in rows}
+        print(
+            f'Tier {tier} verified {len(rows)} targeted slots, {len(external)} external references, '
+            f'{len(gaps)} previously unidentified'
+        )
+    assert rebuilt == lists, (
+        f'Tier {tier} mismatch. Include --missing for the original names-only export.'
     )
+    for tid, keys in lists.items():
+        assert len(keys) == len(mapped[tid]), (tier, tid)
     assert components['Container'].keys() <= payloads.keys()
 
     # Eight public transform IDs cross the half-centimetre boundary in the 0.4 export.
@@ -233,9 +249,15 @@ def main():
     parser.add_argument(
         '--exports', type=Path, help='Folder with tier-N-index.zip and typed prefills.json'
     )
+    parser.add_argument(
+        '--missing', type=Path, help='0.4.0.2 targeted report to replay against the indices'
+    )
     args = parser.parse_args()
+    if args.missing and not args.exports:
+        parser.error('--missing needs --exports with the four scene indices')
     places = read('places')
     assembly = index_build(args.exports) if args.exports else None
+    targeted = read_missing(args.missing, assembly) if args.missing else None
     known = read('item-names')['en']
     signals = route_signals(places['routeOrder'])
     assert read('art')['models'] is True
@@ -258,7 +280,8 @@ def main():
         boxes = [row for row in poi if row[0] == 7]
         active, mounted = models(tier, boxes)
         assert lists.keys() <= {str(row[9]) for row in boxes}
-        assert all(keys and all(k is None or k in known for k in keys) for keys in lists.values())
+        assert all(keys and all(k in known for k in keys) for keys in lists.values())
+        assert sum(map(len, lists.values())) == [58, 65, 24, 0][tier - 1]
         ids = {row[9] for row in points} | {f'light-{row[3]}' for row in lamps}
         edges = scene['links']
         assert all(a in ids and b in ids for a, _, b in edges)
@@ -295,8 +318,17 @@ def main():
                 known,
                 assembly,
                 places['mountedRopes'][tier - 1],
+                targeted,
             )
     assert len(totals) == 4
+    if targeted is not None:
+        records = {}
+        for rows in targeted:
+            for _, _, _, path, name, kind, key in rows:
+                assert records.setdefault((name, path), (kind, key)) == (kind, key), (name, path)
+        print(
+            f'Checked {sum(map(len, targeted))} slots across {len(records)} distinct external objects'
+        )
     guide = (ROOT / 'docs/DATA.md').read_text().splitlines()
     for label in totals[0]:
         row = [tier[label] for tier in totals]

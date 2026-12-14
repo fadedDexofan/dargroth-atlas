@@ -18,7 +18,7 @@ HOTFIX_0402 = '892a12894170c4633feca30b5170cb377995e459990ac6c0f5ca525f89b19159'
 BUILDS = {ASSEMBLY, HOTFIX_0402}
 ASSET = re.compile(r'[a-zA-Z0-9_.-]+[.]assets|level[0-9]+')
 GAME = Path.home() / 'Library/Application Support/Steam/steamapps/common/Spark in the Dark/sid.app'
-# Zero-based null slots in the public catalog. This keeps --missing standalone.
+# Zero-based gaps in the original 0.4.0.2 import. Keep the selection stable for replay.
 MISSING = [
     {
         181731: (0, 1, 2),
@@ -224,7 +224,9 @@ def main():
     parser.add_argument('--data', default=GAME, type=Path, help='Game data folder or macOS .app')
     parser.add_argument('--out', type=Path, help='Private JSON output')
     parser.add_argument(
-        '--missing', action='store_true', help='Only inspect the 59 unidentified slots in 0.4.0.2'
+        '--missing',
+        action='store_true',
+        help='Replay the 59 slots missing from the original 0.4.0.2 import',
     )
     args = parser.parse_args()
     if args.out is None:

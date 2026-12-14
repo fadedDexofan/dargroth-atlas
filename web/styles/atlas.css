@@ -1179,8 +1179,8 @@ dialog p {
 }
 
 .atlasSprite {
-  width: 2em;
-  height: 2em;
+  width: var(--item-icon-size, 2em);
+  height: var(--item-icon-size, 2em);
   object-fit: contain;
   vertical-align: middle;
   margin: 0.08em 0.38em 0.08em 0;
@@ -1227,6 +1227,12 @@ dialog p {
   border-radius: 6px;
   min-width: 0;
 }
+/* Keep names aligned when only some rows have a matching game icon. */
+.inventoryRows:has(.atlasSprite) .inventoryItem:not(:has(.atlasSprite))::before {
+  content: '';
+  flex: none;
+  width: var(--item-icon-size, 2em);
+}
 .inventoryItem .atlasSprite {
   flex: none;
   margin: 0;
@@ -1253,13 +1259,10 @@ dialog p {
 #read3 .inventoryRows {
   display: flex;
   flex-wrap: wrap;
+  --item-icon-size: 22px;
 }
 #read3 .inventoryItem {
   padding: 2px 5px;
-}
-#read3 .atlasSprite {
-  width: 22px;
-  height: 22px;
 }
 @media (max-height: 480px) {
   #read3:has(.inventory) {
