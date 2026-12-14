@@ -101,6 +101,7 @@ jobs:
           python tests/runs_journey.py
           python tests/changelog.py
           python tests/help.py
+          python tests/camera_input.py
           python tests/relief_gpu.py
           python tests/room_worker.py
           python bench/models.py --runs 1 --verify

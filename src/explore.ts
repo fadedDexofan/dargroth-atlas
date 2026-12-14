@@ -154,7 +154,7 @@ export async function explore(
     touches: Map<number, { x: number; y: number; drag: boolean }> = new Map();
   let pending = 0,
     movingUntil = 0,
-    clock = 0,
+    motionTime: number | null = null,
     world: ReturnType<typeof dungeon>,
     selected: Pin | undefined | null,
     foot: number[],
@@ -534,11 +534,25 @@ export async function explore(
     if ($('exMeta').textContent !== text) $('exMeta').textContent = text;
   }
 
+  // Only integrate time with an active input. The previous draw can be
+  // seconds old. A frame timestamp may also precede its input event.
+  function startMotion() {
+    motionTime ??= performance.now();
+    schedule(true);
+  }
+
+  function advanceMotion(now: number) {
+    if (motionTime === null || !world) return false;
+    const dt = clamp((now - motionTime) / 1000, 0, 0.09);
+    motionTime = Math.max(motionTime, now);
+    return move(dt);
+  }
+
   function move(dt: number) {
     const k = (code: string) => Number(keys.has(code));
     const side = k('KeyD') - k('KeyA') + stickX,
       forward = k('KeyW') - k('KeyS') - stickZ;
-    const rise = Math.max(k('KeyE'), k('Space')) - k('KeyQ') + lift;
+    const rise = mode === 'Walk' ? 0 : Math.max(k('KeyE'), k('Space')) - k('KeyQ') + lift;
     const turn = k('ArrowRight') - k('ArrowLeft'),
       tilt = k('ArrowUp') - k('ArrowDown');
     if (!(side || forward || rise || turn || tilt)) return false;
@@ -579,14 +593,13 @@ export async function explore(
   function frame(now: number) {
     pending = 0;
     if (!world || !d.open) return;
-    const dt = clamp((now - clock) / 1000, 0, 0.09);
-    clock = now;
     if (autoFace && ready && d.dataset.state === 'ready' && mode === 'Walk') {
       yaw = world.face([foot[0], foot[1] + 1.53, foot[2]], yaw);
       autoFace = false;
     }
 
-    if (move(dt)) schedule(true);
+    if (advanceMotion(now)) schedule(true);
+    else motionTime = null;
 
     const orbit = mode === 'Orbit';
     zoom = clamp(zoom, focusPoint?.frame ? 1.4 : 3, 30);
@@ -875,12 +888,17 @@ export async function explore(
   }
 
   function reset() {
+    motionTime = null;
     keys.clear();
     touches.clear();
     stickX = stickZ = lift = 0;
     stickHandle.style.transform = '';
   }
 
+  // A second modal (e.g. Help) receives keyup instead of the camera.
+  on(document, 'focusin', (e) => {
+    if (e.target instanceof Node && !d.contains(e.target)) reset();
+  });
   on(window, 'blur', reset);
   on(document, 'visibilitychange', reset);
   on(d, 'keydown', (e) => {
@@ -894,11 +912,20 @@ export async function explore(
     if (e.code === 'Space' && e.target !== canvas) return;
     if (/^(Space|Key[WASDEQ]|Arrow(Up|Down|Left|Right)|Shift(Left|Right))$/.test(e.code)) {
       e.preventDefault();
+      if (keys.has(e.code) || e.repeat) return;
+      if (mode === 'Walk' && /^(Space|Key[EQ])$/.test(e.code)) return;
+      advanceMotion(performance.now());
       keys.add(e.code);
-      schedule(true);
+      startMotion();
     }
   });
-  on(d, 'keyup', (e) => keys.delete(e.code));
+  on(d, 'keyup', (e) => {
+    if (!keys.has(e.code)) return;
+    // Integrate short presses even when the release precedes the next frame.
+    advanceMotion(performance.now());
+    keys.delete(e.code);
+    startMotion();
+  });
   on(canvas, 'contextmenu', (e) => e.preventDefault());
   on(
     canvas,
@@ -987,7 +1014,7 @@ export async function explore(
     stickX = x / scale;
     stickZ = y / scale;
     stickHandle.style.transform = 'translate(' + stickX * 30 + 'px,' + stickZ * 30 + 'px)';
-    schedule(true);
+    startMotion();
   }
 
   on(pad, 'pointerdown', (e) => {
@@ -1008,7 +1035,7 @@ export async function explore(
     on($(id), 'pointerdown', (e) => {
       $(id).setPointerCapture(e.pointerId);
       lift = n;
-      schedule(true);
+      startMotion();
     });
     on($(id), 'lostpointercapture', () => {
       lift = 0;
