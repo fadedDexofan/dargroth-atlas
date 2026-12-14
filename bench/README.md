@@ -25,6 +25,22 @@ Choose a row for a quick check. The Node commands measure CPU work in isolation.
 
 Use one copy of the probes for both builds. Pass a checkout containing `web/` to `run.py --root` or the site directory itself to `relief.py --docs`. Choose a fresh output directory for each run. The browser probes block service workers to avoid stale code. The smoke suite checks offline reloads separately. Reserve `run.py --trace` for a separate diagnostic run.
 
+### Compare marker placement
+
+Build the candidate as above. To reproduce the comparison with the last JavaScript sources, extract the old modules into an empty directory. Each probe reads the same game data from the current checkout.
+
+```sh
+base=$(mktemp -d)
+git archive 04adfd8 package.json web/src | tar -x -C "$base"
+node bench/layout.mjs "$base"
+node bench/marker-motion.mjs "$base"
+node bench/projected-markers.mjs "$base/web"
+```
+
+- **2D** compares every group, point and connector on four tiers at four zoom levels. Without a path it uses the original linear layout as a reference. The older layout has no connector flag.
+- **2.5D** checks 288 layouts and measures 2,592 frames per size. Across three paired runs with Node 22.24.0 on a shared Linux runner, the median relative drop in p95 layout time was 10.9% at 1280 × 650 and 26.6% at 390 × 650. Results varied with CPU load.
+- **3D** checks projected pixels and draw order for 96 camera poses per tier. All 60,935 projected markers matched. The sum of the four per-tier median CPU times fell by 44.3% in the middle of three paired runs. This measures selection, projection and sorting. Visibility rays, GPU work and drawing are outside the timed section.
+
 ### What each probe measures
 
 `bench/run.py` defaults to 1920 × 1080, four tiers, one discarded warm-up and five runs of 120 animation ticks. The reports include individual observations and nearest-rank p50, p95 and p99 in milliseconds. Add `--extra-layers` to include interactions and potential encounters.

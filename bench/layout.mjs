@@ -4,11 +4,12 @@ import { pathToFileURL } from 'node:url';
 import assert from 'node:assert/strict';
 import { layoutPoints } from '../web/src/interiors.js';
 
+const label = process.argv[2] ? 'previous' : 'linear';
 const root = resolve('web');
 const reference = process.argv[2]
   ? pathToFileURL(resolve(process.argv[2], 'web/src/interiors.js')).href
   : '../tests/reference-layout.mjs';
-const { layoutPoints: linear } = await import(reference);
+const { layoutPoints: previous } = await import(reference);
 const { poi } = JSON.parse(readFileSync(resolve(root, 'data/v0.4/places.json')));
 const interiors = JSON.parse(readFileSync(resolve(root, 'data/v0.4/interiors.json')));
 for (const [i, layer] of interiors.entries()) poi[i].push(...layer.items);
@@ -27,11 +28,8 @@ function stats(values) {
 const samples = [];
 for (const [tier, points] of poi.entries()) {
   const rows = points.filter((row) => row[0] < 16).sort((a, b) => b[0] - a[0]);
-  const density = (p) =>
-    rows.reduce((n, r) => n + (Math.abs(r[1] - p[1]) < 30 && Math.abs(r[2] - p[2]) < 24), 0);
-  const [, cx, cz] = rows
-    .map((row) => [density(row), ...row.slice(1, 3)])
-    .sort((a, b) => b[0] - a[0])[0];
+  const density = (p) => rows.reduce((n, r) => n + (Math.abs(r[1] - p[1]) < 30 && Math.abs(r[2] - p[2]) < 24), 0);
+  const [, cx, cz] = rows.map((row) => [density(row), ...row.slice(1, 3)]).sort((a, b) => b[0] - a[0])[0];
   const reserved = [
     [960, 540],
     [720, 720],
@@ -41,18 +39,20 @@ for (const [tier, points] of poi.entries()) {
       y = 540 - zoom * cz;
     const project = (u, v) => [x + zoom * u, y + zoom * v];
     const blocked = (u, v) => u > 1800 && v > 840;
-    const run = () =>
-      layoutPoints(rows, project, 1920, 1080, reserved, zoom, [], {
-        left: 1800,
-        top: 840,
-        x,
-        y,
-        cos: 1,
-        sin: 0,
-      });
-    const baseline = () => linear(rows, project, 1920, 1080, reserved, zoom, blocked);
+    const view = {
+      left: 1800,
+      top: 840,
+      x,
+      y,
+      cos: 1,
+      sin: 0,
+    };
+    const run = () => layoutPoints(rows, project, 1920, 1080, reserved, zoom, [], view);
+    const baseline = process.argv[2]
+      ? () => previous(rows, project, 1920, 1080, reserved, zoom, [], view)
+      : () => previous(rows, project, 1920, 1080, reserved, zoom, blocked);
     const expected = baseline();
-    const actual = run().map((b) => ({ x: b.x, y: b.y, u: b.u, v: b.v, rows: b.rows }));
+    const actual = process.argv[2] ? run() : run().map((b) => ({ x: b.x, y: b.y, u: b.u, v: b.v, rows: b.rows }));
     assert.deepEqual(actual, expected, 'Placement mismatch tier ' + (tier + 1) + ' zoom ' + zoom);
     const times = [[], []];
     const workloads = [baseline, run];
@@ -73,10 +73,10 @@ for (const [tier, points] of poi.entries()) {
       tier: tier + 1,
       zoom,
       count: actual.length,
-      linear: stats(times[0]),
+      [label]: stats(times[0]),
       wasm: stats(times[1]),
     });
   }
 }
 
-console.log(JSON.stringify({ samples, linear: stats(all[0]), wasm: stats(all[1]) }, null, 2));
+console.log(JSON.stringify({ samples, [label]: stats(all[0]), wasm: stats(all[1]) }, null, 2));
