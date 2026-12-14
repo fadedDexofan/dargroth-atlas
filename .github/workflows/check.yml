@@ -98,6 +98,9 @@ jobs:
           python tests/search_journey.py
           python tests/dialog_tabs.py
           python tests/item_journey.py
+          python tests/item_layout.py
+          python tests/markers_views.py
+          python bench/relief_targets.py --output "$RUNNER_TEMP/relief-targets"
           python tests/calculator.py
           python tests/runs_journey.py
           python tests/changelog.py
