@@ -1,4 +1,5 @@
 import { isLiveGroup, refreshStack } from './map-layers.js';
+import { describe } from './art.js';
 import { explore } from './explore.js';
 import { markerSummary, describeLink, drawPair, pairView, placePair } from './comparison.js';
 import { outline } from './interactions.js';
@@ -83,8 +84,8 @@ function initRelief() {
     renderedHeight = h;
     const cut = +$('cut').value,
       stretch = +$('stretch').value;
-    $('cutOut').value = cut;
-    $('stretchOut').value = stretch;
+    if ($('cutOut').value !== String(cut)) $('cutOut').value = cut;
+    if ($('stretchOut').value !== String(stretch)) $('stretchOut').value = stretch;
     if (paired && fitPair) {
       ({ ox, oy, scale } = pairView(selection.row, paired.row, w, h, yaw, pitch, stretch));
     }
@@ -177,17 +178,30 @@ function initRelief() {
 
     ctx.stroke();
     ctx.drawImage(surface, 0, 0, sw / pickScale, sh / pickScale);
-    $('scale3').textContent = length + translate(' m');
-    $('scale3').style.width = length * scale + 'px';
-    $('sceneFrame').style.setProperty('--ruler', length * scale + 'px');
-    $('pitch3').textContent = Math.round((pitch * 180) / Math.PI) + '°';
+    // Replacing text invalidates layout immediately before the hit regions are measured.
+    const ruler = $('scale3'),
+      angle = $('pitch3');
+    const caption = length + translate(' m');
+    const degrees = Math.round((pitch * 180) / Math.PI) + '°';
+    if (ruler.textContent !== caption) ruler.textContent = caption;
+    if (angle.textContent !== degrees) angle.textContent = degrees;
+    const width = length * scale + 'px';
+    if (ruler.style.width !== width) {
+      ruler.style.width = width;
+      $('sceneFrame').style.setProperty('--ruler', width);
+    }
+
     $('north3').firstElementChild.style.transform = 'rotate(' + yaw + 'rad)';
-    $('top3').setAttribute('aria-pressed', String(pitch === Math.PI / 2));
-    $('iso3').setAttribute('aria-pressed', String(pitch !== Math.PI / 2));
+    const top = pitch === Math.PI / 2;
+    if ($('top3').getAttribute('aria-pressed') !== String(top)) {
+      $('top3').setAttribute('aria-pressed', String(top));
+      $('iso3').setAttribute('aria-pressed', String(!top));
+    }
+
     targets = [];
     renderedRows = null;
 
-    const controls = [...d.querySelectorAll('#scale3,#pitch3')].map((el) => [
+    const controls = [ruler, angle].map((el) => [
       el.offsetLeft - 14,
       el.offsetLeft + el.offsetWidth + 14,
       el.offsetTop - 14,
@@ -444,7 +458,7 @@ function initRelief() {
         text = 'X ' + x.toFixed(1) + ' · Z ' + z.toFixed(1) + ' · Y ' + y.toFixed(2) + translate(' m');
     }
 
-    if ($('read3').textContent !== text) $('read3').textContent = text;
+    describe($('read3'), text, details?.stock);
   }
 
   function compare() {
@@ -459,8 +473,10 @@ function initRelief() {
     fitPair = true;
     if (Math.max(selection.h, paired.h) > +$('cut').value) $('cut').value = 10;
     $('object3').textContent = 'A · ' + selection.title + '  /  B · ' + paired.title;
-    $('read3').textContent =
-      translate('Straight line') + ' · ' + describeLink(selection.row, paired.row, translate, compass);
+    describe(
+      $('read3'),
+      translate('Straight line') + ' · ' + describeLink(selection.row, paired.row, translate, compass),
+    );
     $('target3').hidden = false;
     schedule();
   }

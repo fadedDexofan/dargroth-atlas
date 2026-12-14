@@ -156,7 +156,29 @@ pub extern "C" fn triangle(
                 u += ux * first;
                 v += vx * first;
             }
-            for x in left + first as usize..=left + last as usize {
+            // A level face has one colour and one cutoff decision across its
+            // entire span. Keep the exact edge tolerance and depth tie order.
+            let start = left + first as usize;
+            let end = left + last as usize;
+            if level && !joints && slant == 1. {
+                if ha > f.cut || start > end {
+                    continue;
+                }
+                let span = y * w + start..=y * w + end;
+                for (depth, color) in f.depth[span.clone()].iter_mut().zip(&mut f.color[span]) {
+                    if u >= -1e-6 && v >= -1e-6 && u + v <= 1.000001 {
+                        let z = za + u * zb + v * zc;
+                        if z >= f64::from(*depth) {
+                            *depth = z as f32;
+                            *color = solid;
+                        }
+                    }
+                    u += ux;
+                    v += vx;
+                }
+                continue;
+            }
+            for x in start..=end {
                 if u >= -1e-6 && v >= -1e-6 && u + v <= 1.000001 {
                     let j = y * w + x;
                     let z = za + u * zb + v * zc;

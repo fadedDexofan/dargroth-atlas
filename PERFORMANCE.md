@@ -215,3 +215,39 @@ investigation. A separate tier I SwiftShader check with five runs of five
 frames at 480 × 320 showed a 3D callback p95 of 19.9 then 45.8 ms. The
 short sample, different amounts of submitted geometry and software
 renderer limit conclusions about GPU performance.
+
+## Atlas 0.20.0 release checks
+
+The baseline is `904b1a7` (0.19.5). Run the probes from the newer checkout, with the old
+checkout at `../baseline`. Use the same Chromium executable and device emulation for both.
+The desktop here is a shared Linux worker. Results describe these workloads only.
+
+```sh
+python bench/search.py --docs ../baseline/docs
+python bench/search.py --docs docs
+node bench/raster.mjs ../baseline
+node bench/raster.mjs .
+python bench/relief.py --docs ../baseline/docs --output bench-results/before
+python bench/relief.py --docs docs --output bench-results/after
+```
+
+- Search enters `205877` one character at a time on tier I at 390 × 844 in Russian.
+  The list must have 982, 712, 279, 24, 13, 10 and 1 results. The benchmark sums the six
+  input handlers and forced layouts after warming the catalog. It excludes initial opening
+  and asynchronous paint. Three alternating pairs had median run times of 32.0 and 26.8 ms
+  respectively. Absolute timings varied substantially, including a separate 82.7 and 32.3 ms pair.
+- The raster probe uses 16 views per tier at 640 × 360, then repeats each sweep four times.
+  The SHA-256 digests covering rendered pixels and sampled terrain and container picks matched
+  on all four tiers. Total measured user CPU time including pixel hashing fell from 5.02 to
+  4.24 seconds across 256 timed frames. This probe excludes browser layout and compositing.
+- In Chromium, three relief runs per build covered 576 frames each across all four tiers.
+  Median synchronous paint fell from 12.6 to 11.3 ms. The 95th percentile rose from 22.4
+  to 28.8 ms. Median frame interval fell from 29.2 to 28.2 ms, while p95 rose from 53.7
+  to 72.8 ms. The 60 Hz goal remains open. The long frames occurred on different tiers
+  between runs. The CPU benchmark alone cannot explain the browser stalls.
+
+For functional coverage, run `python tests/release_view.py` and `python tests/scene_contents.py`.
+They check both interface languages, the 76 authored lists, navigation from the walkthrough
+and a reordered route, spoiler controls, and camera actions on small screens. Run
+`BROWSER=chromium python tests/ui_review.py` for the seven-size layout sweep. Real game
+sessions and physical touch devices still require separate validation.

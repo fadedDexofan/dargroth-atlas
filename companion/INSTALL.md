@@ -1,6 +1,6 @@
 # Dargroth Live
 
-Experimental companion for Spark in the Dark 0.4 (Unity Mono). Tested with simulated data only. Only the latest matching site and companion are supported. [Build the 0.19.5 candidate from this checkout](../CONTRIBUTING.md).
+Experimental companion for Spark in the Dark 0.4 (Unity Mono). Tested with simulated data only. Only the latest matching site and companion are supported. [Build the 0.20.0 candidate from this checkout](../CONTRIBUTING.md).
 
 1. Close the game. Install [MelonLoader 0.7.3](https://github.com/LavaGang/MelonLoader/releases/tag/v0.7.3) if needed.
 2. Replace `Mods/Dargroth.Live.dll` with the included DLL. If the archive contains `UserData`, copy its `DargrothAtlas/World` folder into MelonLoader’s `UserData/DargrothAtlas/`. Create missing directories. Keep other mods and settings. On macOS, merge folders in Finder or copy their contents individually.

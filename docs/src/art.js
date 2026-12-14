@@ -50,3 +50,58 @@ export function decorate(node, keys) {
 
   node.prepend(fragment);
 }
+
+// Keep item rows in place during position updates. Only the leading
+// distance changes while the player moves with a container selected.
+const descriptions = new WeakMap();
+
+export function describe(node, text, stock, compact = false) {
+  const signature = JSON.stringify(stock);
+  const last = descriptions.get(node);
+  if (last && last.signature === signature && last.prefix.parentNode === node) {
+    if (last.prefix.data !== text) last.prefix.data = text;
+
+    return;
+  }
+
+  const prefix = document.createTextNode(text);
+  node.replaceChildren(prefix);
+  descriptions.set(node, { prefix, signature });
+  if (!stock) return;
+
+  function span(parent, cls, label = '') {
+    const el = document.createElement('span');
+    el.className = cls;
+    el.textContent = label;
+    parent.append(el);
+
+    return el;
+  }
+
+  const list = span(node, 'inventory');
+  const label = span(list, 'inventorySource', stock.source);
+  if (stock.state) {
+    label.append(' · ');
+    span(list, 'inventoryState', stock.state);
+
+    return;
+  }
+
+  span(label, 'inventoryDot', ' · ').ariaHidden = 'true';
+  const rows = span(list, 'inventoryRows');
+  rows.setAttribute('role', 'list');
+  rows.ariaLabel = stock.source;
+  for (const { key, name, count } of stock.rows) {
+    const row = span(rows, 'inventoryItem');
+    row.setAttribute('role', 'listitem');
+    if (!compact) decorate(row, [key]);
+    span(row, 'itemName', name);
+    if (count > 1) {
+      const qty = document.createElement('strong');
+      qty.textContent = ' ×' + count;
+      row.append(qty);
+    }
+  }
+
+  if (stock.note && !compact) span(list, 'inventoryNote', stock.note);
+}

@@ -1115,3 +1115,80 @@ dialog p {
   border-radius: 5px;
   background: #171512;
 }
+
+.inventory {
+  display: block;
+  font:
+    13px/1.4 system-ui,
+    sans-serif;
+  margin-top: 5px;
+  color: var(--warm);
+  overflow-wrap: anywhere;
+}
+.inventorySource {
+  color: var(--mint);
+  font-weight: 600;
+}
+.inventorySource:has(.inventoryDot) {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.inventoryDot {
+  order: -1;
+  font-size: 24px;
+  line-height: 14px;
+}
+.inventoryRows {
+  display: grid;
+  gap: 3px;
+  margin: 4px 0;
+}
+.inventoryItem {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: #23383e;
+  padding: 4px 7px;
+  border-radius: 6px;
+  min-width: 0;
+}
+.inventoryItem .atlasSprite {
+  flex: none;
+  margin: 0;
+}
+.inventoryItem .itemName {
+  min-width: 0;
+}
+.inventoryItem strong {
+  flex: none;
+  margin-left: auto;
+  color: var(--gold);
+  font:
+    600 13px system-ui,
+    sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+.inventoryNote {
+  font-size: 12px;
+  color: var(--sub);
+}
+#read3:has(.inventory) {
+  max-height: min(25dvh, 155px);
+}
+#read3 .inventoryRows {
+  display: flex;
+  flex-wrap: wrap;
+}
+#read3 .inventoryItem {
+  padding: 2px 5px;
+}
+#read3 .atlasSprite {
+  width: 22px;
+  height: 22px;
+}
+@media (max-height: 480px) {
+  #read3:has(.inventory) {
+    max-height: 64px;
+  }
+}

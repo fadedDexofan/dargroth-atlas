@@ -103,14 +103,19 @@ function itemLabel(key, catalog) {
   return catalog.get(key)?.name ?? key.replaceAll('_', ' ');
 }
 
-export function inventory(keys, catalog, tr) {
-  if (keys === null) return tr('Contents unknown');
-  if (!keys.length) return tr('Empty');
+export function inventoryRows(keys, catalog) {
   const counts = new Map();
   for (const key of keys) counts.set(key, (counts.get(key) ?? 0) + 1);
 
-  return [...counts]
-    .map(([key, count]) => itemLabel(key, catalog) + (count > 1 ? ' ×' + count : ''))
+  return [...counts].map(([key, count]) => ({ key, count, name: itemLabel(key, catalog) }));
+}
+
+export function inventory(keys, catalog, tr) {
+  if (keys === null) return tr('Contents unknown');
+  if (!keys.length) return tr('Empty');
+
+  return inventoryRows(keys, catalog)
+    .map(({ name, count }) => name + (count > 1 ? ' ×' + count : ''))
     .join(' · ');
 }
 

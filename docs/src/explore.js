@@ -1,5 +1,5 @@
 import { closestBadge, markerSummary, placeLabel } from './comparison.js';
-import { decorate, pointKeys } from './art.js';
+import { decorate, pointKeys, describe } from './art.js';
 import { $, atlasState, key } from './ui.js';
 import { translate as tr, compass } from './language.js';
 import { outlinesPath, planDetails, paintContours } from './contours.js';
@@ -293,7 +293,7 @@ export async function explore(tier, model, start, heights, back) {
           : phase === 'missing'
             ? tr('Some rooms are unavailable. Check your connection and reopen the scene.')
             : phase === 'unsupported'
-              ? tr('Free camera requires WebGL 2 and gzip. Relief is still available.')
+              ? tr('3D requires WebGL 2 and gzip support. You can still use 2.5D.')
               : tr('Could not load the scene. Check your connection and try again.');
   }
 
@@ -459,6 +459,7 @@ export async function explore(tier, model, start, heights, back) {
       select(target);
     });
     card.scrollTop = 0;
+    $('exBody').scrollTop = 0;
     card.hidden = false;
     schedule();
   }
@@ -469,8 +470,8 @@ export async function explore(tier, model, start, heights, back) {
   function updateCard(p) {
     const title = p.title || tr('Map point');
     const heading = card.querySelector('b');
-    const { hint, flag, keys: items } = p.row ? pointInfo(tier, p.row, atlasState.veil) : p;
-    const sprites = atlasState.veil ? [] : pointKeys(p.row, items);
+    const { hint, flag, stock } = p.row ? pointInfo(tier, p.row, atlasState.veil) : p;
+    const sprites = atlasState.veil ? [] : pointKeys(p.row);
     const signature = sprites.join('\0');
     if (heading.textContent !== title || artSignature !== signature) {
       heading.textContent = title;
@@ -479,11 +480,8 @@ export async function explore(tier, model, start, heights, back) {
     }
 
     const body = card.querySelector('p');
-    if (body.textContent !== (hint || '')) {
-      body.textContent = hint || '';
-    }
-
-    body.hidden = !hint;
+    describe(body, hint || '', stock);
+    body.hidden = !hint && !stock;
     const text = markerSummary(
       p,
       tier,

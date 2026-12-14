@@ -199,14 +199,17 @@ function go(j, zoomIn = true) {
   $('number').checked = true;
   if (innerWidth < 850) {
     rr.classList.remove('mobile');
+    $('guide').setAttribute('aria-expanded', 'false');
   }
 
   if (zoomIn) {
+    const [u, v] = routes[atlasState.tier][atlasState.step];
+    atlasState.beacon = $('mapPins').checked ? null : [atlasState.tier, u, v];
     $('heightFilter').selectedIndex = 0;
     build();
     atlasState.fitMode = 0;
     atlasState.zoom = Math.max(7, Math.min(17, Math.min(atlasState.width, atlasState.height) / 40));
-    focus(...routes[atlasState.tier][atlasState.step].slice(0, 2));
+    focus(u, v);
   }
 }
 

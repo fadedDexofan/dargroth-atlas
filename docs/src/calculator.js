@@ -185,7 +185,7 @@ export function buildPage(root, { refresh, openPage }) {
       result,
       'p',
       translate(
-        'Darkness starts at zero and rises uninterrupted. Healing applies to a consumed potion. Reading odds apply to the next book after all selected effects.',
+        'The estimate assumes Darkness rises steadily from zero. Healing is per potion. The chance of reading the next book includes all selected effects.',
       ),
       'faint',
     );
@@ -203,7 +203,9 @@ export function buildPage(root, { refresh, openPage }) {
     element(
       pair,
       'small',
-      translate('Generated range before wear and enhancements. Armor weight is included.'),
+      translate(
+        'These ranges show what you can roll before wear or upgrades. They include the weight of your armor.',
+      ),
     );
     const applied = guideData.traits.filter((t) => [...plan.goals, ...plan.wishes].includes(t.id));
     element(result, 'h4', translate('Planned effects'));
@@ -235,7 +237,7 @@ export function buildPage(root, { refresh, openPage }) {
       result,
       'p',
       translate(
-        'Projection uses the starting class and planned traits. Base health defaults to 100. Adjust temporary effects manually. Some traits affect other variables.',
+        'Estimates use your starting class and planned traits. Base health defaults to 100. Enter temporary effects yourself. Some traits only affect stats outside this list.',
       ),
       'faint',
     );

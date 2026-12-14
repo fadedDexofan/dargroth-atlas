@@ -1,3 +1,5 @@
+import { visit } from './controls.js';
+import { bookSteps, signals } from './story.js';
 import { supplies } from './supplies.js';
 import { translate } from './language.js';
 import { $, standalone, atlasState, originalRoutes } from './ui.js';
@@ -199,7 +201,7 @@ function initTracker() {
         (free
           ? translate('One trait granted per rest.')
           : translate('Counters paused. Queued traits occupy slots.')),
-      translate('Books have two possible outcomes and use no regular slots.'),
+      translate('Each book has two possible outcomes. Books leave all regular trait slots free.'),
       translate('Level progress and perks.'),
       translate('Current, base and maximum values.'),
       translate('Statistics for the current tier.'),
@@ -212,7 +214,7 @@ function initTracker() {
             atlasState.goals.length +
             ' / 3',
           translate(
-            'Choose the outcome you want for each book. A roll determines the result in the game.',
+            'Choose an outcome for each book to see how it affects your build. In the game, a roll decides the outcome.',
           ),
           translate('Select the star to pin a skill to the map.'),
           translate('Starting class attributes.'),
@@ -236,12 +238,26 @@ function initTracker() {
       );
     if (tab === 6 && d.open) {
       hint.textContent = translate(
-        'Use arrows to reorder. Highlights indicate earlier steps placed later.',
+        'Select a step to see it on the map. Use ↑ and ↓ to change the order. A highlighted step depends on an unfinished step farther down the list.',
       );
       atlasState.plan.forEach((row, n) => {
         el(grid, 'b', translate('Tier ') + (n + 1), 'accent');
         row.forEach((j, ix) => {
           const box = el(grid, 'article', null, 'row');
+          const hidden =
+            atlasState.veil &&
+            !finished(n + '_' + j) &&
+            (n !== atlasState.tier || ix !== atlasState.step);
+          const title =
+            ix +
+            1 +
+            ' · ' +
+            (hidden ? '•••' : originalRoutes[n][j][2]) +
+            (finished(n + '_' + j) ? ' ✓' : '');
+          const location = el(box, 'button', title, 'routeMap');
+          location.dataset.location = n + '_' + j;
+          location.onclick = () => visit(n, j, d);
+          el(location, 'small', translate('Show on map'));
           for (const delta of [-1, 1]) {
             let button = el(box, 'button', delta < 0 ? '↑' : '↓');
             button.disabled = ix + delta < 0 || ix + delta >= row.length;
@@ -268,20 +284,6 @@ function initTracker() {
               'red',
             );
           }
-
-          el(
-            box,
-            'div',
-            ix +
-              1 +
-              ' · ' +
-              (atlasState.veil &&
-              !finished(n + '_' + j) &&
-              (n !== atlasState.tier || ix !== atlasState.step)
-                ? '•••'
-                : originalRoutes[n][j][2]) +
-              (finished(n + '_' + j) ? '  ✓' : ''),
-          );
         });
       });
     }
@@ -384,6 +386,11 @@ function initTracker() {
           .filter(Boolean)
           .join(' · '),
       );
+      if (c && !atlasState.veil && Object.hasOwn(bookSteps, b.id)) {
+        el(c, 'button', translate('Show on map'), 'bookMap').onclick = () =>
+          visit(3, bookSteps[b.id], d);
+      }
+
       if (c)
         for (const t of outcomes) {
           el(
@@ -461,8 +468,15 @@ function initTracker() {
         typeof v === 'boolean' ? (v ? translate('Yes') : translate('No')) : v,
       );
     if (!standalone && d.open && tab === 5)
-      for (const event of atlasState.live.events ?? [])
-        el(grid, 'article', '✓  ' + (heroMilestones[event] || event));
+      for (const event of atlasState.live.events ?? []) {
+        const entry = el(grid, 'article', '✓  ' + (heroMilestones[event] || event));
+        if (!atlasState.veil && Object.hasOwn(signals, event)) {
+          const [tier, stage] = signals[event].split('_').map(Number);
+          el(entry, 'button', translate('Show on map'), 'bookMap').onclick = () =>
+            visit(tier, stage, d);
+        }
+      }
+
     if (d.open && !grid.childElementCount) el(grid, 'article', translate('No entries yet'));
     if (focus)
       Array.from(grid.querySelectorAll('button'))

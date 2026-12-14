@@ -270,3 +270,43 @@
 .branch:has(:checked) b {
   color: var(--mint);
 }
+
+#lab .stage {
+  position: relative;
+  padding: 8px 10px;
+}
+#lab .stageMap {
+  position: absolute;
+  right: 10px;
+  top: 8px;
+  margin: 0;
+  padding-inline: 8px;
+  font-size: 13px;
+  color: var(--mint);
+}
+#lab .stage summary {
+  margin-right: 114px;
+  min-height: var(--control-height);
+  padding: 8px 0;
+  line-height: 1.4;
+}
+#lab .stage .noteMap {
+  display: block;
+  color: var(--mint);
+  margin-top: 4px;
+}
+#lab .requirements {
+  margin: 10px 0;
+}
+#lab .requiredStep {
+  white-space: normal;
+  text-align: left;
+  margin: 0;
+  color: var(--mint);
+}
+.stageHelp summary {
+  cursor: pointer;
+  color: var(--mint);
+  padding: 12px 0;
+  font-size: 14px;
+}

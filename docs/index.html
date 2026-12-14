@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Dargroth Atlas 0.19.5</title>
+    <title>Dargroth Atlas 0.20.0</title>
     <link rel="stylesheet" href="./styles/atlas.css" />
     <link rel="stylesheet" href="./styles/tracker.css" />
     <link rel="stylesheet" href="./styles/library.css" />
@@ -24,7 +24,7 @@
         </svg>
         <div>
           DARGROTH
-          <small>ATLAS　/　0.19</small>
+          <small>ATLAS　/　0.20</small>
         </div>
       </div>
       <div id="destinations">
@@ -255,8 +255,8 @@
           <small id="lootStatus" hidden>Waiting for observations from the current tier.</small>
           <div id="groups"></div>
           <div class="help">
-            Copper lines mark openings. Walls are shown at a height of 1.1 m. Dashed outlines mark
-            possible locations. A number on a marker counts nearby objects.
+            Copper lines mark openings. Walls are cut off at 1.1 m. Dashed outlines show possible
+            locations. A numbered marker groups that many objects.
           </div>
           <small id="meta"></small>
         </aside>
@@ -479,7 +479,7 @@
     </dialog>
     <dialog class="library" id="lab">
       <div class="tools">
-        <b>Dargroth · 0.19.5</b>
+        <b>Dargroth · 0.20.0</b>
         <button id="labClose">Close</button>
       </div>
       <div id="labTabs"></div>
@@ -641,9 +641,11 @@
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M6 18 18 6" /></svg>
             </button>
           </div>
-          <small id="exMeta"></small>
-          <p></p>
-          <div class="pointLinks" id="exLinks"></div>
+          <div id="exBody">
+            <small id="exMeta"></small>
+            <p></p>
+            <div class="pointLinks" id="exLinks"></div>
+          </div>
           <div class="exLine">
             <button id="exVisit">Go to marker</button>
             <button id="exLocate">Show on map</button>

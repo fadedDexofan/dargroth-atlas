@@ -79,3 +79,21 @@ test('Cyrillic text is confined to translations and the Russian README', () => {
 
   assert.deepEqual(violations, []);
 });
+
+test('literal UI messages have Russian translations', () => {
+  const messages = new Set();
+  for (const file of readdirSync('docs/src').filter(
+    (name) => name.endsWith('.js') && name !== 'three.js',
+  )) {
+    const source = read('src/' + file);
+    for (const [, literal] of source.matchAll(
+      /\b(?:translate|tr)\(\s*'((?:\\.|[^'\\])*)'(?=\s*,?\s*\))/g,
+    )) {
+      const message = literal.replaceAll("\\'", "'").replaceAll('\\n', '\n');
+      if (/[a-z]/i.test(message)) messages.add(message);
+    }
+  }
+
+  assert.ok(messages.size > 350);
+  for (const message of messages) assert.ok(dictionary[message]?.trim(), message);
+});

@@ -76,3 +76,4 @@ jobs:
           python tests/compare_view.py
           python tests/view_switch.py
           python tests/scene_contents.py
+          python tests/release_view.py

@@ -55,7 +55,7 @@ export function profilePage(root, { refresh }) {
     root,
     'p',
     translate(
-      'Backups include plans, notes, counters, trails and checklists for every profile at this address. Game saves are separate. Use Share to send a build to a friend.',
+      'A backup includes plans, notes, counters, trails and checklists for all profiles at this address. Game saves stay separate. To send just a build to a friend, use Share.',
     ),
     'faint',
   );

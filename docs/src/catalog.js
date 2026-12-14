@@ -1,7 +1,15 @@
 import { installArt } from './art.js';
 import { indexInteractions, interactionHint } from './interactions.js';
 import { itemSearch } from './item-search.js';
-import { layerGroups, lightPoint, lootPoints, isLiveGroup, inventory } from './map-layers.js';
+import {
+  layerGroups,
+  lightPoint,
+  lootPoints,
+  isLiveGroup,
+  inventory,
+  inventoryRows,
+  containerLoot,
+} from './map-layers.js';
 import { markerSymbols, translate, locale } from './language.js';
 
 // All URLs resolve relative to this module, including on /owner/project/ deployments.
@@ -218,6 +226,19 @@ for (const [tier, scene] of staticRows.entries()) {
   }
 }
 
+// Only link item IDs from a verified list. Localized names can be ambiguous.
+export const itemContainers = new Map();
+for (const [tier, rows] of staticRows.entries()) {
+  for (const [group, u, v, , , , , , , id, meta] of rows) {
+    if (group !== 7 || !meta?.keys) continue;
+    for (const key of new Set(meta.keys)) {
+      if (!key) continue;
+      if (!itemContainers.has(key)) itemContainers.set(key, []);
+      itemContainers.get(key).push([tier, u, v, group, id]);
+    }
+  }
+}
+
 const observedBoxes = new Map();
 
 export let poiRevision = 0;
@@ -251,7 +272,7 @@ for (const [tier, survey] of surveys.entries()) {
     const key = survey.notes[row[9]];
     if (row[7] !== 'Note' || !titles.has(key)) continue;
     row[4] = translate('Note') + ' · ' + titles.get(key);
-    notePoints.set(key, [tier, row[1], row[2], row[0]]);
+    notePoints.set(key, [tier, row[1], row[2], row[0], row[9]]);
   }
 }
 
@@ -277,11 +298,26 @@ export function localizeProgress(p) {
 }
 
 // Use the scene ID only for the join. Titles are localized and not unique.
+// Search shows the source requested by the filter. The object card prefers
+// a unique Live match, even when the snapshot says empty or unreadable.
+export function contents(meta, live) {
+  const keys = meta.keys;
+
+  return {
+    source: translate(live ? 'Live · Contents' : 'Scene items'),
+    rows: inventoryRows(keys ?? [], lootCatalog),
+    state: keys?.length ? '' : inventory(keys, lootCatalog, translate),
+    note: live ? '' : translate('Contents can change during a run.'),
+  };
+}
+
 export function pointInfo(tier, row, hideStory) {
   const [group, , , , , chance, active, , name, id] = row;
+  if (group === containerLoot && !hideStory)
+    return { flag: row[10].flag, hint: '', stock: contents(row[10], true) };
   if ((group >= 16 && group <= 18) || isLiveGroup(group))
     return hideStory ? { flag: !isLiveGroup(group) ? row[10].flag : '', hint: '' } : row[10];
-  let keys;
+  let stock;
   let hint = '';
   if (!hideStory) {
     // The archive keeper is both a conversation and a later hand-in.
@@ -311,13 +347,8 @@ export function pointInfo(tier, row, hideStory) {
 
   if (group === 7 && !hideStory) {
     const seen = tier === liveTier && observedBoxes.get(id);
-    keys = seen ? seen.keys : row[10]?.keys;
-    const details = seen
-      ? translate('Live · Contents') + ' · ' + seen.hint
-      : row[10]?.hint
-        ? row[10].hint + '. ' + translate('Contents can change during a run.')
-        : translate('No verified scene contents.');
-    hint = [hint, details].filter(Boolean).join(' ');
+    if (seen || row[10]?.keys) stock = contents(seen || row[10], !!seen);
+    else hint = [hint, translate('The starting contents are unknown.')].filter(Boolean).join(' ');
   }
 
   const flag = !active
@@ -326,5 +357,5 @@ export function pointInfo(tier, row, hideStory) {
       ? translate('Possible location')
       : '';
 
-  return { hint, flag, keys };
+  return { hint, flag, stock };
 }

@@ -165,3 +165,11 @@ export function validOutcomes(value) {
     )
   );
 }
+
+export const bookSteps = {
+  artifact_grimoire_song: 9,
+  artifact_grimoire_voices: 10,
+  artifact_grimoire_doors: 11,
+  artifact_grimoire_dream: 12,
+  artifact_grimoire_roots: 13,
+};

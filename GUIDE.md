@@ -6,16 +6,18 @@
 
 Choose a class at the top of the map. To play the same class again, open **Runs**, enter a name and choose whether to copy the build without its progress. Select **Create**. The button now shows the name of your run.
 
-Select a step in **Route** to see the destination. On a phone, tap the current task under the map to expand the list. Check a step when you finish it. Use the arrows in **Character → Route** to reorder steps. Each check stays with its objective.
+Select a step in **Route** to see the destination. On a phone, tap the current task under the map to expand the list. Check a step when you finish it. In **Character → Route**, select the name to see the destination or use ↑ and ↓ to reorder steps. Each check stays with its objective.
 
-**Guide → Walkthrough → Next objective** finds the first unfinished step on this tier whose prerequisite steps are complete. Check notes and conversation outcomes separately. The atlas cannot tell which doors are open in your run.
+In **Guide → Walkthrough**, choose a tier. Select a step title for instructions or **Show on map** to go straight to the destination. Neither action checks off the step. Follow a prerequisite to find its location. Notes and items with known locations have their own links. With **Fewer spoilers** on, some steps and links stay hidden.
+
+**Next objective** finds the first unfinished step on this tier whose prerequisite steps are complete. Check notes and conversation outcomes separately. The atlas cannot tell which doors are open in your run.
 
 ## Find an item or a passage
 
 1. Select the magnifying glass or press `/`. Search by name, ID or Unity object name. Search starts on the current tier. Choose **All tiers** to widen it. Turn off **Layers → Fewer spoilers** to reveal hidden items.
 2. Choose **Show on map** and zoom in. Dotted outlines indicate possible locations. A number next to a dot groups nearby markers. Use the arrows on the card to move between them.
 3. Select **3D**. For a reconstructed container, the camera aims at the chest or compartment. Click its body or the pin above it to open the card. A drawer and the door next to it can have separate cards. The models show where to look. Contents and availability depend on the run.
-4. For a height map, open **Relief** directly from the map or use the arrow in the 3D viewer. Drag to rotate and scroll to zoom. Hold Shift or toggle the four-arrow button to pan. On a phone, use two fingers to pan and zoom.
+4. Select **2.5D** at the top of the map or 3D viewer to see the room in relief. Drag to rotate and scroll to zoom. Hold Shift or toggle the four-arrow button to pan. On a phone, use two fingers to pan and zoom.
 5. Lower the Y cutoff in the view controls until the lower passage appears. Heights are in metres before vertical exaggeration. Route heights are approximate. Select a point and return to the map to see its location in 2D.
 
 Use **Layers** to hide furnishings, disable automatic item markers, filter by height or export a PNG. To leave a note, select the pin tool and a location. Select your pin again to edit it.
@@ -24,7 +26,9 @@ Use **Layers** to hide furnishings, disable automatic item markers, filter by he
 
 Open **Map search → Containers with scene items**. Search across **All tiers** or stay on one tier. Item names in the game's translations and internal item keys work. Search for `ring_teralixor` to find tier III box 328587. At tier I point 205877 the scene lists one grindstone and five bolts. Follow the card into Relief or 3D to see the same list. **Fewer spoilers** hides the filter and contents.
 
-**Scene items** describes the starting references. **Unidentified item** preserves the count of unresolved references. The search filter always covers the scene, even in Live. Use **Live · Container loot** to search the current inventory. The selected card prioritizes the latest unambiguous observation, including an empty or unreadable list.
+**Scene items** lists the starting loot in the level files. A count such as ×5 means five of the same item. **Unidentified item** means we know how many items are in a slot but cannot name them. The contents can change during play.
+
+In Live, **Containers with scene items** still searches the level files. Use **Live · Container loot** to search the latest game data. When the mod can match the container, its reading takes priority in the card. **Empty** means the mod found no items. **Contents unknown** means it could not read the list.
 
 ## Read the relief diagram
 

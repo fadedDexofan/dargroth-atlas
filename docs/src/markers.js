@@ -1,4 +1,4 @@
-import { decorate, pointKeys } from './art.js';
+import { decorate, pointKeys, describe } from './art.js';
 import {
   isLiveGroup,
   layerOrder,
@@ -318,7 +318,7 @@ function pick(preferred, group) {
   if (!hits.length) return;
   panel.classList.add('hide');
   let index = 0,
-    lastHint;
+    lastStock;
 
   function card() {
     const row = hits[index];
@@ -345,11 +345,11 @@ function pick(preferred, group) {
 
     const heading = make(info, 'h3', title);
     heading.style.color = groups[j][1];
-    const { hint, flag, keys } = pointInfo(atlasState.tier, row, atlasState.veil);
-    lastHint = hint;
-    if (!atlasState.veil) decorate(heading, pointKeys(row, keys));
+    const { hint, flag, stock } = pointInfo(atlasState.tier, row, atlasState.veil);
+    lastStock = JSON.stringify(stock);
+    if (!atlasState.veil) decorate(heading, pointKeys(row));
     if (flag) make(info, 'div', flag, 'pointFlag');
-    if (hint) make(info, 'p', hint, 'pointHint');
+    if (hint || stock) describe(make(info, 'p', '', 'pointHint'), hint, stock);
     const links = linkedPoints(atlasState.tier, row, atlasState.veil);
     if (links.length)
       linkButtons(make(info, 'div', '', 'pointLinks'), row, links, translate, compass, (target) =>
@@ -427,7 +427,8 @@ function pick(preferred, group) {
       const after = hits[index];
       atlasState.inspected = after;
       if (
-        (after[0] !== 7 || lastHint === pointInfo(atlasState.tier, after, atlasState.veil).hint) &&
+        (after[0] !== 7 ||
+          lastStock === JSON.stringify(pointInfo(atlasState.tier, after, atlasState.veil).stock)) &&
         !changed &&
         (before === after || JSON.stringify(before) === JSON.stringify(after))
       )

@@ -19,7 +19,7 @@ const labels = {
 const hints = {
   OpenHiddenDoor:
     'Face the wall at close range. Stop running, aiming and blocking. Wait until danger passes. A lit lamp makes the seam easier to spot.',
-  RopeTransition: 'Check the rope first. If it is missing, bring a rope to the mounting point.',
+  RopeTransition: 'Check the anchor at the descent. If there’s no rope, bring one.',
   GrillTransition:
     'Unexplored grates can lead to different rooms each run. Check the odds before entering.',
   StonePressurePlate: 'Stepping on the plate can trigger traps. Look for a switch before crossing.',

@@ -1,13 +1,14 @@
+import { bookSteps } from './story.js';
 import { decorate } from './art.js';
 import { normalizeName } from './item-search.js';
 import { shoppingList } from './gear.js';
 import { translate } from './language.js';
 import { atlasState, standalone, planClass } from './ui.js';
-import { equipment } from './catalog.js';
+import { equipment, itemContainers } from './catalog.js';
 import { armorValues } from './mechanics.js';
 import { read, save } from './storage.js';
 import { emptyConfig } from './config.js';
-import { element, click, field, range, armorLabel, options, visit } from './controls.js';
+import { element, click, field, range, armorLabel, options, visit, visitPoint } from './controls.js';
 
 export function gearPage(root, { openPage }) {
   if (!planClass()) {
@@ -34,7 +35,7 @@ export function gearPage(root, { openPage }) {
       root,
       'p',
       translate(
-        'Live checks matching inventory items and target grimoires you have read. Mark other items manually.',
+        'Live ticks off items in your inventory and grimoires you’ve read. Check off the rest yourself.',
       ),
       'faint',
     );
@@ -93,8 +94,7 @@ export function gearPage(root, { openPage }) {
             ? translate('Grimoires')
             : translate('Guide');
       element(text, 'div', origin + ' · ' + reason, 'faint');
-      const stage = bookSteps[item.id];
-      if (stage !== undefined) click(row, translate('Show on map'), () => visit(3, stage));
+      locations(row, item.id);
       if (source === 'armor') click(row, translate('Calculator'), () => openPage(0));
       if (source === 'list')
         click(row, translate('Remove'), () => {
@@ -210,8 +210,7 @@ export function indexPage(root, { openPage }) {
         );
       } else {
         element(card, 'div', t.text || t.id);
-        const route = bookSteps[t.id];
-        if (route !== undefined) click(card, translate('Show on map'), () => visit(3, route));
+        locations(card, t.id);
       }
     }
 
@@ -225,13 +224,19 @@ export function indexPage(root, { openPage }) {
   return watchInventory(render);
 }
 
-const bookSteps = {
-  artifact_grimoire_song: 9,
-  artifact_grimoire_voices: 10,
-  artifact_grimoire_doors: 11,
-  artifact_grimoire_dream: 12,
-  artifact_grimoire_roots: 13,
-};
+function locations(parent, id) {
+  if (atlasState.veil) return;
+  const step = bookSteps[id];
+  if (step !== undefined) click(parent, translate('Show on map'), () => visit(3, step));
+  for (const point of itemContainers.get(id) ?? []) {
+    click(
+      parent,
+      translate('Show container') + ' · ' + translate('Tier ') + (point[0] + 1),
+      () => visitPoint(point),
+      'itemMap',
+    );
+  }
+}
 
 function watchInventory(render) {
   let prev = inventorySignature();

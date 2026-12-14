@@ -1,10 +1,10 @@
 import { translate } from './language.js';
 import { atlasState, standalone, originalRoutes } from './ui.js';
 import { branches, branchKey, checkTexts, questFacts } from './story.js';
-import { archiveRows } from './catalog.js';
+import { archiveRows, notePoints } from './catalog.js';
 import { read, save, finished } from './storage.js';
 import { beforeStep, storyHint, routeUI } from './route.js';
-import { element, click, field, options, visit } from './controls.js';
+import { element, click, field, options, visit, visitPoint } from './controls.js';
 
 const textNames = new Map(archiveRows.map(([key, name]) => [key, name]));
 const textStatus = [translate('Missing'), translate('Found'), translate('Read')];
@@ -31,6 +31,12 @@ function renderConditions(container, id, found) {
       const row = element(group, 'div', '', 'textEntry');
       const titleNode = element(row, 'span', textNames.get(key));
       titleNode.title = key;
+      const point = notePoints.get(key);
+      if (point && !atlasState.veil) {
+        const link = click(titleNode, translate('Show on map'), () => visitPoint(point), 'noteMap');
+        link.ariaLabel = translate('Show on map') + ' · ' + textNames.get(key);
+      }
+
       const state = element(row, standalone ? 'button' : 'span');
       state.dataset.entry = key;
       const show = () => {
@@ -88,6 +94,26 @@ export function storyPage(root, { selected }) {
     atlasState.tier,
   );
   const recommend = click(head, translate('Next objective'), () => {}, 'primary');
+  const help = element(root, 'details', '', 'stageHelp');
+  element(help, 'summary', translate('How to follow the route'));
+  element(
+    help,
+    'p',
+    translate(
+      'Next objective follows your route and the prerequisites you’ve checked off on this tier. Atlas can’t tell what’s in your journal or which doors are open.',
+    ),
+    'faint',
+  );
+  element(
+    help,
+    'p',
+    standalone
+      ? translate(
+          'Tap a journal entry’s status to update it here and in Collections. Check off the step separately.',
+        )
+      : translate('Game data updates automatically. A dash means data is unavailable.'),
+    'faint',
+  );
   const list = element(root, 'div');
   const cards = new Map();
   let signature = '';
@@ -103,52 +129,39 @@ export function storyPage(root, { selected }) {
     cards.clear();
     recommend.disabled = next === undefined;
     recommend.onclick = () => visit(n, next);
-    element(
-      list,
-      'p',
-      translate(
-        'Next objective uses the order and checked prerequisites on this tier. Atlas doesn’t check your journal or whether doors are open.',
-      ),
-      'faint',
-    );
-    element(
-      list,
-      'p',
-      standalone
-        ? translate(
-            'Tap a text status to update it here and in Collections. Mark the stage complete separately.',
-          )
-        : translate('Game data updates automatically. A dash means data is unavailable.'),
-      'faint',
-    );
     const found = standalone ? read('archive', {}) : atlasState.live?.journal?.found;
     for (const [ix, j] of order.entries()) {
       const id = n + '_' + j,
         step = originalRoutes[n][j],
         done = finished(id);
       if (atlasState.veil && !done && next !== j && selected !== id) continue;
-      const card = element(list, 'details', '', 'subCard');
-      card.dataset.stage = id;
+      const stage = element(list, 'section', '', 'subCard stage');
+      stage.dataset.stage = id;
+      const link = click(stage, translate('Show on map'), () => visit(n, j), 'stageMap');
+      link.ariaLabel = translate('Show on map') + ' · ' + step[2];
+      const card = element(stage, 'details');
       cards.set(id, card);
-      card.classList.toggle('priority', next === j);
+      stage.classList.toggle('priority', next === j);
       element(card, 'summary', (done ? '✓ ' : next === j ? '◆ ' : '') + (ix + 1) + ' · ' + step[2]);
       card.open = saved.get(id) ?? (selected ? selected === id : next === j);
       const needs = beforeStep[id] || [];
-      if (needs.length)
-        element(
-          card,
-          'p',
-          needs
-            .map(
-              (m) =>
-                (finished(n + '_' + m) ? '✓ ' : '○ ') +
-                (atlasState.veil && !finished(n + '_' + m) ? '•••' : originalRoutes[n][m][2]),
-            )
-            .join(' + ') +
-            ' → ' +
-            step[2],
-          'faint',
-        );
+      if (needs.length) {
+        const group = element(card, 'div', '', 'labRow requirements');
+        element(group, 'small', translate('First'));
+        for (const m of needs) {
+          const complete = finished(n + '_' + m);
+          const number = order.indexOf(m) + 1;
+          if (atlasState.veil && !complete) {
+            element(group, 'span', number + ' · •••');
+            continue;
+          }
+
+          const label = (complete ? '✓ ' : '') + number + ' · ' + originalRoutes[n][m][2];
+          const button = click(group, label, () => visit(n, m), 'requiredStep');
+          button.ariaLabel = translate('Show on map') + ' · ' + label;
+        }
+      }
+
       element(card, 'p', step[4]);
       const hint = storyHint(id);
       if (hint) element(card, 'p', hint, 'faint');
@@ -193,7 +206,6 @@ export function storyPage(root, { selected }) {
       }
 
       const actions = element(card, 'div', '', 'labRow');
-      click(actions, translate('Show on map'), () => visit(n, j));
       if (atlasState.automatic[id]) element(actions, 'small', translate('✓ Game'), 'positive');
       else if (standalone || atlasState.live)
         click(actions, done ? translate('Mark incomplete') : translate('Mark'), () => {
@@ -205,7 +217,7 @@ export function storyPage(root, { selected }) {
     }
 
     root.scrollTop = keep ? scroll : 0;
-    if (!keep && selected) cards.get(selected)?.scrollIntoView({ block: 'nearest' });
+    if (!keep && selected) cards.get(selected)?.parentElement.scrollIntoView({ block: 'start' });
   }
 
   floor.onchange = () => {

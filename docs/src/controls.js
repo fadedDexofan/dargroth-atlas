@@ -1,6 +1,7 @@
 import { locale, translate } from './language.js';
 import { $, atlasState } from './ui.js';
 import { armorValues } from './mechanics.js';
+import { jumpTo } from './markers.js';
 import { go } from './route.js';
 
 export const element = (parent, tag, text = '', className = '') => {
@@ -43,9 +44,17 @@ export function options(node, rows, current) {
   node.value = current;
 }
 
-export function visit(n, original) {
-  $('lab').close();
-  $('tier').selectedIndex = n;
-  $('tier').onchange();
+export function visit(n, original, dialog = $('lab')) {
+  dialog.close();
+  if (n !== atlasState.tier) {
+    $('tier').selectedIndex = n;
+    $('tier').onchange();
+  }
+
   go(atlasState.plan?.[n]?.indexOf(original) ?? original);
+}
+
+export function visitPoint(point) {
+  $('lab').close();
+  jumpTo(...point);
 }

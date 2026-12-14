@@ -1,9 +1,18 @@
 import { elevation } from './comparison.js';
-import { decorate } from './art.js';
+import { decorate, describe } from './art.js';
 import { normalizeName as norm } from './item-search.js';
 import { translate } from './language.js';
 import { $, standalone, atlasState, enabled } from './ui.js';
-import { poi, notePoints, honors, creatures, archiveRows, groups, groupAvailable } from './catalog.js';
+import {
+  contents,
+  poi,
+  notePoints,
+  honors,
+  creatures,
+  archiveRows,
+  groups,
+  groupAvailable,
+} from './catalog.js';
 import { save, read } from './storage.js';
 import { isLiveGroup, groundItems, containerLoot, liveCreatures, layerOrder } from './map-layers.js';
 import { jumpTo } from './markers.js';
@@ -14,6 +23,9 @@ function initLibrary() {
     type = $('kind'),
     filter = $('which'),
     list = $('libRows');
+  // Reuse only static results from the last query in this dialog. Live rows
+  // can change in place, and a later visit may use different spoiler settings.
+  let staticResults = new Map();
   const indexes = [new WeakMap(), new WeakMap()];
 
   function searchText(point) {
@@ -124,7 +136,9 @@ function initLibrary() {
       shown;
     $('libHint').textContent = achievement
       ? translate('Includes hidden achievements. Unlocks apply across the game profile.')
-      : translate('Template values. Actual health may vary. Night vision uses game units.');
+      : translate(
+          'These are base stats. Health can vary in your run. Night vision is measured in game units.',
+        );
     if (!shown) make(list, 'article', translate('No matches.'));
   }
 
@@ -215,11 +229,13 @@ function initLibrary() {
     } else {
       $('libHint').textContent =
         k === 'scene'
-          ? translate('Before generation. Contents can change during a run.')
+          ? translate('These items come from the level files. The loot in your run may differ.')
           : isLiveGroup(+k) && !enabled.has(+k)
             ? translate('Enable this Live layer in Map layers to search it.')
             : initialHint;
       const liveRows = document.createDocumentFragment();
+      const previous = staticResults;
+      if (!refreshLoot) staticResults = new Map();
       let total = 0,
         chunk;
       for (const [n, tier] of poi.entries())
@@ -238,10 +254,18 @@ function initLibrary() {
           // searchable text, keyboard targets or variable-height translations.
           if (!isLiveGroup(j) && (!chunk || chunk.childElementCount === 32))
             chunk = make(list, 'div', '', 'mapResults');
+          if (!isLiveGroup(j) && previous.has(point)) {
+            const match = previous.get(point);
+            staticResults.set(point, match);
+            chunk.append(match);
+            continue;
+          }
+
           const row = make(isLiveGroup(j) ? liveRows : chunk, 'article', ''),
             cell = make(row, 'div', '');
           const height = elevation(h, translate);
           row.dataset.group = j;
+          if (!isLiveGroup(j)) staticResults.set(point, row);
           make(cell, 'b', title).style.color = groups[j][1];
           make(
             cell,
@@ -261,7 +285,7 @@ function initLibrary() {
                   : ''),
           );
           if (!atlasState.veil && (j === 7 || j === containerLoot) && meta?.hint)
-            make(cell, 'small', meta.hint);
+            describe(make(cell, 'small', ''), '', contents(meta, j === containerLoot), true);
           make(row, 'button', translate('Show on map')).onclick = () => {
             box.close();
             jumpTo(n, u, v, j, id);
@@ -284,6 +308,7 @@ function initLibrary() {
   }
 
   function openLib(view) {
+    staticResults.clear();
     journal = view;
     search.value = '';
     manualFound = read('archive', {});
@@ -329,6 +354,7 @@ function initLibrary() {
 
   box.addEventListener('close', () => {
     if (box.open || journal) return;
+    staticResults.clear();
     list.replaceChildren();
     search.value = '';
   });
