@@ -1,3 +1,4 @@
+import { emphasize } from './terms.js';
 import { visit } from './controls.js';
 import { bookSteps, signals } from './story.js';
 import { supplies } from './supplies.js';
@@ -174,7 +175,7 @@ function initTracker() {
         resize();
       };
 
-      el(line, 'b', title);
+      el(line, 'b', title, page === 1 ? 'bookName' : '');
       el(line, 'b', val, 'count');
       if (row?.goal > 0 && row.value != null) {
         const track = el(c, 'div', null, 'meter');
@@ -182,7 +183,7 @@ function initTracker() {
       }
 
       if (badge) el(c, 'span', badge, negative ? 'red' : 'accent');
-      if (detail) el(c, 'div', detail, 'detail');
+      if (detail) emphasize(el(c, 'div', detail, 'detail'));
 
       return c;
     }
@@ -399,7 +400,7 @@ function initTracker() {
             (t.state === 'owned' ? '✓ ' : '') + t.name + ' · ' + label(t),
             t.negative ? 'red' : 'accent',
           );
-          el(c, 'div', t.description, 'detail');
+          emphasize(el(c, 'div', t.description, 'detail'));
           const chosen = atlasState.bookWishes.includes(t.id);
           el(
             c,
@@ -470,6 +471,7 @@ function initTracker() {
     if (!standalone && d.open && tab === 5)
       for (const event of atlasState.live.events ?? []) {
         const entry = el(grid, 'article', '✓  ' + (heroMilestones[event] || event));
+        emphasize(entry);
         if (!atlasState.veil && Object.hasOwn(signals, event)) {
           const [tier, stage] = signals[event].split('_').map(Number);
           el(entry, 'button', translate('Show on map'), 'bookMap').onclick = () =>

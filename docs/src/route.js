@@ -1,3 +1,4 @@
+import { emphasize } from './terms.js';
 import { translate } from './language.js';
 import { key, atlasState, $, rr, info, panel, g, dist } from './ui.js';
 import { finished, toggleStep } from './storage.js';
@@ -115,15 +116,13 @@ function routeUI() {
     steps.filter((v, j) => finished(key(j))).length +
     translate(' OF ') +
     steps.length;
-  $('detail').innerHTML =
-    '<small>' +
-    q[3].toUpperCase() +
-    ' · ' +
-    (atlasState.step + 1) +
-    '</small><h2>' +
-    q[2] +
-    '</h2>' +
-    q[4];
+  const category = document.createElement('small');
+  category.textContent = q[3].toUpperCase() + ' · ' + (atlasState.step + 1);
+  const heading = document.createElement('h2');
+  heading.textContent = q[2];
+  const instruction = document.createElement('span');
+  instruction.textContent = q[4];
+  $('detail').replaceChildren(category, heading, emphasize(instruction));
   requirements();
   const tip = storyHint(key(atlasState.step));
   if (tip) {
@@ -131,7 +130,9 @@ function routeUI() {
     box.className = 'needs';
     let summary = document.createElement('summary');
     summary.textContent = translate('Conditions and consequences');
-    box.append(summary, document.createTextNode(tip));
+    const conditions = document.createElement('span');
+    conditions.textContent = tip;
+    box.append(summary, emphasize(conditions));
     $('detail').append(box);
   }
 
@@ -159,7 +160,9 @@ function routeUI() {
   steps.forEach((r, j) => {
     let b = document.createElement('button');
     const hidden = atlasState.veil && j !== atlasState.step && !finished(key(j));
-    b.innerHTML = '<span>' + (j + 1) + '</span>' + (hidden ? '•••' : r[2]);
+    const number = document.createElement('span');
+    number.textContent = j + 1;
+    b.append(number, hidden ? '•••' : r[2]);
     let cb = document.createElement('input');
     cb.type = 'checkbox';
     cb.checked = finished(key(j));

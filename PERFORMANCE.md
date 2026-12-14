@@ -251,3 +251,31 @@ They check both interface languages, the 76 authored lists, navigation from the 
 and a reordered route, spoiler controls, and camera actions on small screens. Run
 `BROWSER=chromium python tests/ui_review.py` for the seven-size layout sweep. Real game
 sessions and physical touch devices still require separate validation.
+
+## Atlas 0.21.0 release checks
+
+Use the 0.20.0 commands above with `c98eb4c` as the baseline. Alternate the baseline
+and candidate five times, using a separate output directory for each relief run.
+Each build has 960 samples in headless Chromium on a shared Linux worker, at 1280 × 800
+with the Russian interface. The table pools 16 turns, 16 pans and 16 zoom inputs per
+tier per run. Percentiles use Python's `statistics.quantiles(data, n=100)[94]`.
+
+| Measurement (ms) | 0.20.0 | 0.21.0 |
+| --- | ---: | ---: |
+| Synchronous paint, median | 10.4 | 10.9 |
+| Synchronous paint, p95 | 18.1 | 18.7 |
+| Frame interval, median | 26.4 | 27.6 |
+| Frame interval, p95 | 39.4 | 40.9 |
+| Frame interval p95 by tier, I through IV | 42.8 / 35.7 / 44.5 / 30.1 | 41.3 / 42.9 / 42.0 / 34.0 |
+| Search, median of five runs | 24.4 | 24.5 |
+
+An earlier stylesheet made highlighted terms occupy full lines in the selection panel.
+That shortened the viewport by 66 pixels and changed the visible markers. We discarded
+those timings and repeated both builds after the fix. For each tier the 10 settled
+terrain PNGs matched byte for byte. The marker counts matched at every input.
+The search probe returned the same seven counts on every run.
+
+The 16.7 ms paint target and a 50% reduction in the p95 frame interval remain open.
+Tier III had the highest p95 paint time at 21.1 ms. A separate experiment to speed up
+shading on sloped surfaces gave no consistent benefit. The release retains the 0.20.0
+WebAssembly binary. These measurements do not establish a speedup on mobile hardware.

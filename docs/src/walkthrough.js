@@ -1,3 +1,4 @@
+import { emphasize } from './terms.js';
 import { translate } from './language.js';
 import { atlasState, standalone, originalRoutes } from './ui.js';
 import { branches, branchKey, checkTexts, questFacts } from './story.js';
@@ -21,20 +22,26 @@ function renderConditions(container, id, found) {
         translate(title) +
         ' · ' +
         (current.count === null ? '—' : Math.min(current.count, target) + ' / ' + target);
+      emphasize(heading);
       group.classList.toggle('satisfied', !!current.complete);
     }
 
     const heading = element(group, 'b');
 
     refresh();
+    const shared = ids.length > 1 && ids.every((key) => textNames.get(key) === textNames.get(ids[0]));
+    const entries = shared ? element(group, 'details', '', 'diaryPages') : group;
+    if (shared) element(entries, 'summary', textNames.get(ids[0]) + ' · ' + ids.length, 'bookName');
     for (const key of ids) {
-      const row = element(group, 'div', '', 'textEntry');
-      const titleNode = element(row, 'span', textNames.get(key));
+      const row = element(entries, 'div', '', 'textEntry');
+      const label = shared ? translate('Note') + ' #' + key.slice(1) : textNames.get(key);
+      const titleNode = element(row, 'span', label);
       titleNode.title = key;
+      titleNode.className = 'bookName';
       const point = notePoints.get(key);
       if (point && !atlasState.veil) {
         const link = click(titleNode, translate('Show on map'), () => visitPoint(point), 'noteMap');
-        link.ariaLabel = translate('Show on map') + ' · ' + textNames.get(key);
+        link.ariaLabel = translate('Show on map') + ' · ' + label;
       }
 
       const state = element(row, standalone ? 'button' : 'span');
@@ -43,8 +50,7 @@ function renderConditions(container, id, found) {
         const value = found?.[key] ?? 0;
         state.textContent = found ? textStatus[value] : '—';
         state.classList.toggle('positive', !!found && value >= threshold);
-        if (standalone)
-          state.setAttribute('aria-label', textNames.get(key) + ' · ' + state.textContent);
+        if (standalone) state.setAttribute('aria-label', label + ' · ' + state.textContent);
       };
 
       show();
@@ -125,6 +131,8 @@ export function storyPage(root, { selected }) {
     const next = order.find((j) => !finished(n + '_' + j) && !pending(j).length);
     const saved = keep ? new Map([...cards].map(([key, c]) => [key, c.open])) : new Map();
     const scroll = root.scrollTop;
+    const expanded =
+      keep && list.querySelector('.diaryPages[open]')?.closest('[data-stage]')?.dataset.stage;
     list.replaceChildren();
     cards.clear();
     recommend.disabled = next === undefined;
@@ -162,10 +170,11 @@ export function storyPage(root, { selected }) {
         }
       }
 
-      element(card, 'p', step[4]);
+      emphasize(element(card, 'p', step[4]));
       const hint = storyHint(id);
-      if (hint) element(card, 'p', hint, 'faint');
+      if (hint) emphasize(element(card, 'p', hint, 'faint'));
       renderConditions(card, id, found);
+      if (expanded === id) card.querySelector('.diaryPages').open = true;
       if (branches[id]) {
         const box = element(card, 'section', '', 'branches');
         const outcomes = read('outcomes', {});
@@ -193,7 +202,7 @@ export function storyPage(root, { selected }) {
               (actual === key ? '✓ ' : '') + translate(label),
               actual === key ? 'positive' : '',
             );
-          element(branch, 'div', translate(clue), 'faint');
+          emphasize(element(branch, 'div', translate(clue), 'faint'));
         }
 
         if (standalone)

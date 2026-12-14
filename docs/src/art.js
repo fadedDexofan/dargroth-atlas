@@ -1,3 +1,5 @@
+import { emphasize } from './terms.js';
+
 // The optional art edition supplies one local sprite table for all languages.
 // Never put live item keys in URLs, the worker cache or persisted profiles.
 let table;
@@ -59,14 +61,19 @@ export function describe(node, text, stock, compact = false) {
   const signature = JSON.stringify(stock);
   const last = descriptions.get(node);
   if (last && last.signature === signature && last.prefix.parentNode === node) {
-    if (last.prefix.data !== text) last.prefix.data = text;
+    if (last.text !== text) {
+      last.text = text;
+      last.prefix.textContent = text;
+      emphasize(last.prefix);
+    }
 
     return;
   }
 
-  const prefix = document.createTextNode(text);
-  node.replaceChildren(prefix);
-  descriptions.set(node, { prefix, signature });
+  const prefix = document.createElement('span');
+  prefix.textContent = text;
+  node.replaceChildren(emphasize(prefix));
+  descriptions.set(node, { prefix, signature, text });
   if (!stock) return;
 
   function span(parent, cls, label = '') {

@@ -284,7 +284,7 @@
   font-size: 13px;
   color: var(--mint);
 }
-#lab .stage summary {
+#lab .stage > details > summary {
   margin-right: 114px;
   min-height: var(--control-height);
   padding: 8px 0;
@@ -309,4 +309,22 @@
   color: var(--mint);
   padding: 12px 0;
   font-size: 14px;
+}
+
+#lab .diaryPages summary {
+  padding: 10px 0 2px;
+  line-height: 1.5;
+  font-size: 14px;
+}
+@media (max-width: 620px) and (min-height: 550px) {
+  #labTabs,
+  #tabsLive:has(button[hidden]) {
+    flex-wrap: wrap;
+    overflow: visible;
+    flex: none;
+  }
+  #labTabs button,
+  #tabsLive:has(button[hidden]) button {
+    flex: 1 0 auto;
+  }
 }

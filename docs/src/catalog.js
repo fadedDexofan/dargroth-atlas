@@ -1,3 +1,4 @@
+import { installTerms } from './terms.js';
 import { installArt } from './art.js';
 import { indexInteractions, interactionHint } from './interactions.js';
 import { itemSearch } from './item-search.js';
@@ -10,7 +11,7 @@ import {
   inventoryRows,
   containerLoot,
 } from './map-layers.js';
-import { markerSymbols, translate, locale } from './language.js';
+import { gameTerms, markerSymbols, translate, locale } from './language.js';
 
 // All URLs resolve relative to this module, including on /owner/project/ deployments.
 async function load(name) {
@@ -178,6 +179,13 @@ function localizeCatalog() {
 }
 
 localizeCatalog();
+installTerms(
+  gameTerms,
+  creatures.map((row) => row[1]),
+  guideData.traits.map((t) => t.name),
+  archiveRows.map((row) => row[1]),
+  Object.values(itemNames[locale]),
+);
 for (const [tier, rows] of lights.entries())
   poi[tier].push(...rows.map((row) => lightPoint(row, translate)));
 

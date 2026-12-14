@@ -392,7 +392,7 @@
   min-height: 72px;
   padding-bottom: max(10px, env(safe-area-inset-bottom));
 }
-.readout strong {
+#object3 {
   color: var(--gold);
   font: normal 18px Georgia;
   display: block;
@@ -424,7 +424,7 @@
   .sceneTop button > span {
     display: none;
   }
-  .readout strong {
+  #object3 {
     font-size: 15px;
   }
   #read3 {

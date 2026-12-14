@@ -75,7 +75,7 @@ The .NET 8 test project uses simulated Unity objects. The game mod still targets
 Use the .NET SDK and the Managed directory from your own Unity Mono installation of Spark in the Dark 0.4.
 
 ```sh
-python3 tools/package_live.py --managed "/path/to/sid.app/Contents/Resources/Data/Managed"
+python3 tools/package_live.py --managed "/path/to/sid.app/Contents/Resources/Data/Managed" --world docs/data/v0.4/world
 ```
 
-Build from the checkout you intend to release. The optional `--dll` flag packages a prebuilt binary under the checkout’s version without verifying its contents. Use it only for a verified build of that same revision. The ZIP in `dist/` includes the DLL, instructions and its SHA-256 checksum. Follow the [installation guide](companion/INSTALL.md) to test in game. Keep game binaries, scene exports, logs and saves out of Git.
+Build from the checkout you intend to release. The optional `--dll` flag packages a prebuilt binary under the checkout’s version without verifying its contents. Use it only for a verified build of that same revision. Omit `--world docs/data/v0.4/world` for the basic reconstruction. The ZIP in `dist/` includes the DLL, instructions and checksums. Follow the [installation guide](companion/INSTALL.md) to test in game. Keep game binaries, scene exports, logs and saves out of Git.

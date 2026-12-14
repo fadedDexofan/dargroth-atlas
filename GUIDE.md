@@ -12,6 +12,8 @@ In **Guide → Walkthrough**, choose a tier. Select a step title for instruction
 
 **Next objective** finds the first unfinished step on this tier whose prerequisite steps are complete. Check notes and conversation outcomes separately. The atlas cannot tell which doors are open in your run.
 
+In instructions, italic text highlights books and notes. Other highlighted words identify characters, places, items, mechanisms and stats. Use **Show on map** next to a step or note to go there.
+
 ## Find an item or a passage
 
 1. Select the magnifying glass or press `/`. Search by name, ID or Unity object name. Search starts on the current tier. Choose **All tiers** to widen it. Turn off **Layers → Fewer spoilers** to reveal hidden items.
@@ -105,8 +107,10 @@ Record conversation outcomes separately from step completion. For additional req
 <details>
 <summary>Dialogue requirements and the tier IV reward</summary>
 
-- Aygred accepts a diary page from group 11. Avallor checks for an active blessing or all six parts of series 3.
-- Teralixor checks the Chief Architect’s records separately from books 305–307. The Three-Headed Statue checks book 401 or 408 and book 419.
+- For Aygred, any one page from the **Diary of the Adept of the Four Towers** counts. Expand the diary to see the nine page IDs. Mark the page you found.
+- For Avallor, check whether the pedestal blessing is active and whether you have all six parts of **Avallor’s Covenant**.
+- For Teralixor, find the **Chief Architect’s Notes** and read all three volumes of **The Great Engineer**.
+- Before speaking to the Three-Headed One, read **Forbidden Archive** or **The Last Copy** for an extra reply. **Three Voices** opens a separate topic.
 - If Aygred cursed your character, return Grallion before claiming the five-book reward. This removes the curse and keeps the reward choice open.
 
 </details>

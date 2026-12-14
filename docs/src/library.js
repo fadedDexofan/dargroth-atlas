@@ -1,3 +1,4 @@
+import { emphasize } from './terms.js';
 import { elevation } from './comparison.js';
 import { decorate, describe } from './art.js';
 import { normalizeName as norm } from './item-search.js';
@@ -104,7 +105,7 @@ function initLibrary() {
         cell = make(row, 'div', '');
       const heading = make(cell, 'b', name + (achievement && extra[1] ? translate('  · Hidden') : ''));
       if (!achievement) decorate(heading, [id]);
-      make(cell, 'small', description);
+      emphasize(make(cell, 'small', description));
       let status = done ? translate('✓ Complete') : translate('Mark');
       if (!standalone) {
         if (!entry) status = state && !achievement ? translate('No record') : '—';
@@ -176,7 +177,7 @@ function initLibrary() {
           continue;
         const row = make(list, 'article', ''),
           cell = make(row, 'div', '');
-        make(cell, 'b', name);
+        make(cell, 'b', name, 'bookName');
         make(
           cell,
           'small',
@@ -238,15 +239,13 @@ function initLibrary() {
       if (!refreshLoot) staticResults = new Map();
       let total = 0,
         chunk;
-      for (const [n, tier] of poi.entries())
+      for (const [n, tier] of poi.entries()) {
+        if (f !== '' && n !== +f) continue;
         for (const point of tier) {
-          const [j, u, v, h, title, chance, active, , , id, meta] = point;
-          if (!groupAvailable(j, atlasState.veil)) continue;
-          if (
-            (k === 'scene' ? j !== 7 || !meta?.hint || atlasState.veil : k !== '' && j !== +k) ||
-            (f !== '' && n !== +f)
-          )
+          const j = point[0];
+          if (k === 'scene' ? j !== 7 || !point[10]?.hint || atlasState.veil : k !== '' && j !== +k)
             continue;
+          if (!groupAvailable(j, atlasState.veil)) continue;
           total++;
           if (refreshLoot && !isLiveGroup(j)) continue;
           if (query && !searchText(point).includes(query)) continue;
@@ -261,6 +260,7 @@ function initLibrary() {
             continue;
           }
 
+          const [, u, v, h, title, chance, active, , , id, meta] = point;
           const row = make(isLiveGroup(j) ? liveRows : chunk, 'article', ''),
             cell = make(row, 'div', '');
           const height = elevation(h, translate);
@@ -291,10 +291,11 @@ function initLibrary() {
             jumpTo(n, u, v, j, id);
           };
         }
+      }
 
+      const shown = staticResults.size + liveRows.childElementCount;
       list.prepend(liveRows);
-      summary.textContent =
-        translate('Showing ') + list.querySelectorAll('article').length + translate(' of ') + total;
+      summary.textContent = translate('Showing ') + shown + translate(' of ') + total;
     }
 
     if (!list.childElementCount)

@@ -1,3 +1,4 @@
+import { emphasize } from './terms.js';
 import { translate } from './language.js';
 import { atlasState, standalone, className } from './ui.js';
 import { equipment, presets, guideData } from './catalog.js';
@@ -214,7 +215,7 @@ export function buildPage(root, { refresh, openPage }) {
     for (const t of applied) {
       const box = element(result, 'div', '', 'subCard');
       element(box, 'b', t.name);
-      element(box, 'div', t.description);
+      emphasize(element(box, 'div', t.description));
     }
 
     const skills = standalone ? presets[plan.class].skills : atlasState.live?.progress?.skills || [];

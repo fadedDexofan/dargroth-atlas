@@ -1,3 +1,4 @@
+import { emphasize } from './terms.js';
 import { bookSteps } from './story.js';
 import { decorate } from './art.js';
 import { normalizeName } from './item-search.js';
@@ -209,7 +210,7 @@ export function indexPage(root, { openPage }) {
             .join(' / '),
         );
       } else {
-        element(card, 'div', t.text || t.id);
+        emphasize(element(card, 'div', t.text || t.id));
         locations(card, t.id);
       }
     }

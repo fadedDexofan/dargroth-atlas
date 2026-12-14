@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 172" role="img" aria-labelledby="title">
+  <title id="title">Dargroth Atlas</title>
+  <defs>
+    <linearGradient id="ground" x2="1" y2=".28">
+      <stop stop-color="#172e32"/><stop offset=".54" stop-color="#101e22"/><stop offset="1" stop-color="#12282c"/>
+    </linearGradient>
+    <linearGradient id="brass" x2="0" y2="1">
+      <stop stop-color="#fff1ca"/><stop offset=".55" stop-color="#f4d093"/><stop offset="1" stop-color="#d8ab70"/>
+    </linearGradient>
+    <path id="floor" d="M-21 2V-26H18V3H50V25H72V70H46V89H24V65H5V35H-21V2H-53M-21 41H-51V73H-34V104M-72 22V-7H-48V-34H-15M83-15H43V5H73V23H101V57M78 78H108V103H65V128M-7 73V115H28V99H42V111"/>
+  </defs>
+  <rect width="800" height="172" rx="14" fill="url(#ground)"/>
+  <g fill="none" stroke="#59807b" stroke-width="2" opacity=".17">
+    <use href="#floor" transform="translate(20 67) scale(1.15)"/>
+    <use href="#floor" transform="translate(784 66) scale(-1.15 1.15)"/>
+    <use href="#floor" transform="translate(720 6) rotate(145)"/>
+  </g>
+  <path d="M26 12H774L788 26V146L774 160H26L12 146V26Z" fill="none" stroke="#937d55" opacity=".65"/>
+  <g transform="translate(113 86)">
+    <circle r="52" fill="#101e22" stroke="#c2a46b"/>
+    <circle r="46" fill="none" stroke="#ab935f" stroke-dasharray="1 5.02" stroke-width="4"/>
+    <g fill="none" stroke="#d9b276" stroke-width="1.6">
+      <path d="M0-66 51 0 0 66-51 0ZM-45-26 45 26M45-26-45 26M-62 0H62"/>
+    </g>
+    <path d="M0-54 15-9 36 0 15 9 0 54-15 9-36 0-15-9Z" fill="#162d32" stroke="#e7be7b" stroke-width="2"/>
+    <path d="M0-54 15-9 0 0-15 9 0 54Z" fill="#84dfc8"/>
+    <path d="M0 54 15 9 0 0-15-9 0-54Z" fill="url(#brass)"/>
+    <path d="M0-9 9 0 0 9-9 0Z" fill="#102025" stroke="#e8c68e" stroke-width="2"/>
+  </g>
+  <g fill="url(#brass)" fill-rule="evenodd" transform="translate(206 37)">
+    <path d="M0 0H22C65 0 65 56 22 56H0V54L6 52V4L0 2ZM14 3V53H21C52 53 52 3 21 3Z"/>
+    <path transform="translate(63)" d="M0 56V54L6 52 28-1H30L52 52 58 54V56H35V54L42 52 36 37H16L10 52 17 54V56ZM17 34H35L26 12Z"/>
+    <path id="r" transform="translate(135)" d="M0 0H24C49 0 50 24 31 29L47 51 53 54V56H39L22 31H14V52L21 54V56H0V54L6 52V4L0 2ZM14 3V28H21C40 28 40 3 22 3Z"/>
+    <path transform="translate(199)" d="M51 3V17H49C42-4 10-2 10 28Q10 60 43 52V35L34 33V31H56V33L51 35V53C18 65 1 49 1 29 1 7 20-7 51 3Z"/>
+    <use href="#r" x="135"/>
+    <path transform="translate(334)" d="M29-1C67-1 67 57 29 57S-9-1 29-1ZM29 2C3 2 3 54 29 54S55 2 29 2Z"/>
+    <path transform="translate(404)" d="M0 0H52V13H50L46 4H30V52L38 54V56H14V54L22 52V4H6L2 13H0Z"/>
+    <path transform="translate(471)" d="M0 0H20V2L14 4V25H42V4L36 2V0H56V2L50 4V52L56 54V56H36V54L42 52V29H14V52L20 54V56H0V54L6 52V4L0 2Z"/>
+  </g>
+  <path d="M209 124H326M613 124H730" stroke="#8b7953"/>
+  <path d="M328 124l6-4 6 4-6 4ZM599 124l6-4 6 4-6 4Z" fill="#cdab73"/>
+  <g transform="translate(365 113)" fill="none" stroke="#9de0cd" stroke-width="3">
+    <path d="M0 23 10 0 20 23M4 15H16M45 1H65M55 1V23M92 0V22H108M136 23 146 0 156 23M140 15H152M199 4C193-3 180 0 182 7S201 11 199 18Q193 27 181 20"/>
+  </g>
+</svg>

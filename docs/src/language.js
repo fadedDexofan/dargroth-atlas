@@ -20,6 +20,8 @@ export const locale = pack ? requested : 'en';
 
 export const translate = translator(pack ?? {});
 
+export const gameTerms = pack?.gameTerms;
+
 export const markerSymbols = pack?.markerSymbols ?? [];
 
 export const compass = pack?.compass ?? ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];

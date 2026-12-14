@@ -1192,3 +1192,35 @@ dialog p {
     max-height: 64px;
   }
 }
+
+/* Authored prose uses inline emphasis. Links and buttons retain their own affordances. */
+strong.gameTerm {
+  font-weight: 600;
+  color: #f6d295;
+}
+strong.gameTerm[data-term='character'] {
+  color: #ffb694;
+}
+strong.gameTerm[data-term='place'] {
+  color: #91e2d1;
+}
+strong.gameTerm[data-term='stat'] {
+  color: #a6dcf7;
+}
+strong.gameTerm[data-term='mechanism'] {
+  color: #f3d5ad;
+}
+strong.gameTerm[data-term='book'],
+#cards .bookName,
+#libRows .bookName,
+.textEntry .bookName {
+  color: #d7c2ff;
+  font-style: italic;
+}
+.bookName button {
+  font-style: normal;
+}
+.inventoryItem .itemName {
+  color: #ffe1ae;
+  font-weight: 500;
+}
