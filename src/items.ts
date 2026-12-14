@@ -10,7 +10,43 @@ import { equipment, itemContainers } from './catalog.js';
 import { armorValues } from './mechanics.js';
 import { read, save } from './storage.js';
 import { emptyConfig } from './config.js';
-import { element, click, field, range, armorLabel, options, visit, visitPoint } from './controls.js';
+import { element, click, field, range, armorDetails, armorLabel, options, visit, visitPoint } from './controls.js';
+
+// Live updates replace the cards too. Prefer the same action, then the next
+// enabled one in the list when a removal or "Missing only" hides the row.
+function keepPosition(root: HTMLElement, list: HTMLElement, fallback: HTMLElement) {
+  const top = root.scrollTop;
+  const active = document.activeElement;
+  if (!active || !list.contains(active))
+    return () => {
+      root.scrollTop = top;
+    };
+  const selector = active.matches('[data-gear]')
+    ? '[data-gear]'
+    : active.matches('[data-remove]')
+      ? '[data-remove]'
+      : 'button';
+  const actions = () => Array.from(list.querySelectorAll<HTMLElement>(selector));
+  const previous = actions();
+  const index = previous.findIndex((node) => node === active);
+  const identity = (node: Element) => node.closest('[data-item]')?.getAttribute('data-item');
+  const id = identity(active);
+  return () => {
+    root.scrollTop = top;
+    const next = actions();
+    const same = next[index] && identity(next[index]) === id ? next[index] : next.find((node) => identity(node) === id);
+    const ordered = [...next.slice(index), ...next.slice(0, index).reverse()];
+    const target =
+      same && !same.matches(':disabled') ? same : (ordered.find((node) => !node.matches(':disabled')) ?? fallback);
+    target.focus({ preventScroll: true });
+    if (target !== same) target.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  };
+}
+
+function identify(button: HTMLButtonElement, name: string) {
+  button.setAttribute('aria-label', button.textContent + ' · ' + name);
+  return button;
+}
 
 export function gearPage(root: HTMLElement, { openPage }: Actions) {
   if (!planClass()) {
@@ -19,8 +55,9 @@ export function gearPage(root: HTMLElement, { openPage }: Actions) {
     return;
   }
 
-  const head = element(root, 'div', '', 'labRow');
-  const count = element(head, 'h3');
+  const head = element(root, 'div', '', 'labRow itemFilters');
+  const count = element(head, 'h3', '', 'itemCount');
+  count.setAttribute('aria-live', 'polite');
   const missing = field(head, translate('Missing only'));
   missing.type = 'checkbox';
   click(head, translate('Browse items'), () => openPage(2), 'primary');
@@ -42,6 +79,7 @@ export function gearPage(root: HTMLElement, { openPage }: Actions) {
   const list = element(root, 'div', '', 'gearList');
 
   function render() {
+    const restore = keepPosition(root, list, missing);
     list.replaceChildren();
 
     const wanted: string[] = read('gear', []);
@@ -61,6 +99,8 @@ export function gearPage(root: HTMLElement, { openPage }: Actions) {
     for (const { item, found, held, read: studied, source } of rows) {
       if (missing.checked && found) continue;
       const row = element(list, 'div', '', 'subCard labRow');
+      row.dataset.item = item.id;
+      const name = 'kind' in item ? armorLabel(item) : item.name;
       const title = element(row, 'label', '', 'grow');
       const box = element(title, 'input');
       box.type = 'checkbox';
@@ -70,13 +110,12 @@ export function gearPage(root: HTMLElement, { openPage }: Actions) {
       box.onchange = () => {
         save('collected', box.checked ? [...collected, item.id] : collected.filter((x) => x !== item.id));
         render();
-        const target =
-          list.querySelector('input[data-gear="' + item.id + '"]') ?? list.querySelector('input[data-gear]:enabled');
-        (target instanceof HTMLInputElement ? target : missing).focus({ preventScroll: true });
       };
 
       const text = element(title, 'div');
-      decorate(element(text, 'b', item.name, found ? 'positive' : ''), [item.key ?? item.id]);
+      const heading = element(text, 'b', item.name, 'kind' in item ? 'armorTitle' : '');
+      if (found) heading.className += ' positive';
+      decorate(heading, [item.key ?? item.id]);
       const reason = studied
         ? translate('Already read')
         : held
@@ -87,17 +126,25 @@ export function gearPage(root: HTMLElement, { openPage }: Actions) {
       const origin =
         source === 'armor' ? translate('Calculator') : source === 'book' ? translate('Grimoires') : translate('Guide');
       element(text, 'div', origin + ' · ' + reason, 'faint');
-      locations(row, item.id);
-      if (source === 'armor') click(row, translate('Calculator'), () => openPage(0));
-      if (source === 'list')
-        click(row, translate('Remove'), () => {
+      box.setAttribute('aria-label', name + ' · ' + origin + ' · ' + reason);
+      locations(row, item.id, name);
+      if (source === 'armor')
+        identify(
+          click(row, translate('Calculator'), () => openPage(0)),
+          name,
+        );
+      if (source === 'list') {
+        const remove = click(row, translate('Remove'), () => {
           save(
             'gear',
             wanted.filter((x) => x !== item.id),
           );
           render();
         });
+        identify(remove, name).dataset.remove = item.id;
+      }
     }
+    restore();
   }
 
   missing.onchange = render;
@@ -111,10 +158,10 @@ function inventorySignature() {
 }
 
 export function indexPage(root: HTMLElement, { openPage }: Actions) {
-  const head = element(root, 'div', '', 'labRow');
+  const head = element(root, 'div', '', 'labRow itemFilters');
   const search = field(head, translate('Search '));
   search.type = 'search';
-  search.placeholder = translate('Name in any game language');
+  search.placeholder = translate('Any game language');
   const category = field(head, translate('Category '), 'select');
   options(
     category,
@@ -129,11 +176,12 @@ export function indexPage(root: HTMLElement, { openPage }: Actions) {
     ],
     'armor',
   );
-  click(head, translate('Item list'), () => openPage(4));
-  const count = element(head, 'span');
+  const count = element(head, 'span', '', 'itemCount');
+  count.setAttribute('role', 'status');
   const list = element(root, 'div', '', 'itemGrid');
 
   function render() {
+    const restore = keepPosition(root, list, search);
     list.replaceChildren();
     const k = category.value;
     const data =
@@ -143,40 +191,25 @@ export function indexPage(root: HTMLElement, { openPage }: Actions) {
           ? equipment.recipes
           : equipment.items.filter((t) => t.category === k);
     const query = normalizeName(search.value.trim());
+    const planning = planClass();
+    const wanted = new Set(planning ? read('gear', []) : []);
     for (const t of data) {
       if (!t.search?.includes(query)) continue;
-      const card = element(list, 'div', '', 'subCard');
-      decorate(element(card, 'b', t.name), [t.key ?? t.id]);
-      if (k !== 'recipes' && planClass()) {
-        const action = click(card, '', () => {
-          const ids: string[] = read('gear', []);
-          save('gear', ids.includes(t.id) ? ids.filter((id) => id !== t.id) : [...ids, t.id]);
-          update();
-        });
-        action.dataset.want = t.id;
-
-        function update() {
-          const added = read('gear', []).includes(t.id);
-          action.textContent = added ? translate('✓ On list') : translate('Add to list');
-          action.setAttribute('aria-pressed', String(added));
-        }
-
-        update();
-      }
-
-      if (atlasState.live?.quest?.items?.includes(t.id)) element(card, 'small', translate('✓ In inventory'));
+      const card = element(list, 'div', '', 'kind' in t ? 'subCard armorCard' : 'subCard');
+      card.dataset.item = t.id;
+      decorate(element(card, 'b', t.name, 'kind' in t ? 'armorTitle' : ''), [t.key ?? t.id]);
+      const stats = element(card, 'div', '', 'itemStats');
+      if (atlasState.live?.quest?.items?.includes(t.id)) element(stats, 'small', translate('✓ In inventory'));
+      let name = t.name;
       if ('kind' in t) {
         const spec = armorValues(t, 1);
-        element(card, 'div', armorLabel(t).split(' · ').slice(1).join(' · '));
-        element(card, 'small', translate('Defense on Tier I · ') + range(spec.defense));
-        if (planClass())
-          click(card, translate('Calculate'), () => {
-            save('config', { ...read('config', emptyConfig()), armor: t.id });
-            openPage(0);
-          });
+        const details = armorDetails(t, spec.weight);
+        name += ' · ' + details;
+        element(stats, 'div', details);
+        element(stats, 'small', translate('Defense on Tier I · ') + range(spec.defense));
       } else if ('cost' in t) {
         element(
-          card,
+          stats,
           'div',
           t.cost
             .map(
@@ -194,17 +227,46 @@ export function indexPage(root: HTMLElement, { openPage }: Actions) {
             .join(' + '),
         );
         element(
-          card,
+          stats,
           'small',
           t.armor.map((x) => [translate('Light'), translate('Medium'), translate('Heavy')][x - 10]).join(' / '),
         );
       } else {
-        emphasize(element(card, 'div', t.text || t.id));
-        locations(card, t.id);
+        emphasize(element(stats, 'div', t.text || t.id));
       }
+      if ('cost' in t) continue;
+      const actions = element(card, 'div', '', 'itemActions');
+      if (planning) {
+        const action = click(actions, '', () => {
+          const ids: string[] = read('gear', []);
+          save('gear', ids.includes(t.id) ? ids.filter((id) => id !== t.id) : [...ids, t.id]);
+          update(read('gear', []).includes(t.id));
+        });
+        action.dataset.want = t.id;
+
+        function update(added: boolean) {
+          action.textContent = added ? translate('✓ On list') : translate('Add to list');
+          action.setAttribute('aria-pressed', String(added));
+          identify(action, name);
+        }
+
+        update(wanted.has(t.id));
+      }
+
+      if ('kind' in t && planning)
+        identify(
+          click(actions, translate('Calculate'), () => {
+            save('config', { ...read('config', emptyConfig()), armor: t.id });
+            openPage(0);
+          }),
+          name,
+        );
+      if (!('kind' in t)) locations(actions, t.id, name);
     }
 
     count.textContent = list.children.length + ' / ' + data.length;
+    if (!list.children.length) element(list, 'p', translate('No matches. Try a different filter.'), 'itemEmpty');
+    restore();
   }
 
   category.onchange = render;
@@ -214,16 +276,23 @@ export function indexPage(root: HTMLElement, { openPage }: Actions) {
   return watchInventory(render);
 }
 
-function locations(parent: HTMLElement, id: string) {
+function locations(parent: HTMLElement, id: string, name: string) {
   if (atlasState.veil) return;
   const step = bookSteps[id];
-  if (step !== undefined) click(parent, translate('Show on map'), () => visit(3, step));
+  if (step !== undefined)
+    identify(
+      click(parent, translate('Show on map'), () => visit(3, step)),
+      name,
+    );
   for (const point of itemContainers.get(id) ?? []) {
-    click(
-      parent,
-      translate('Show container') + ' · ' + translate('Tier ') + (point[0] + 1),
-      () => visitPoint(point),
-      'itemMap',
+    identify(
+      click(
+        parent,
+        translate('Show container') + ' · ' + translate('Tier ') + (point[0] + 1),
+        () => visitPoint(point),
+        'itemMap',
+      ),
+      name,
     );
   }
 }

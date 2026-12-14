@@ -86,6 +86,18 @@
           <span>Runs</span>
         </button>
       </div>
+      <button
+        id="showHelp"
+        data-help="find"
+        type="button"
+        class="helpButton"
+        aria-label="Map help"
+        title="Map help"
+        aria-controls="helpDialog"
+        aria-haspopup="dialog"
+      >
+        ?
+      </button>
       <button id="language" aria-label="Switch language">RU</button>
     </header>
     <div id="readout">
@@ -278,14 +290,14 @@
       <span>● Main floor</span>
       <span class="high">● Above</span>
       <span id="tip">Y is elevation in metres</span>
-      <span id="offlineStatus" role="status"></span>
+      <span id="connectionWarning" role="status"></span>
     </footer>
     <dialog class="library" id="library" aria-labelledby="libTitle" closedby="any">
       <div class="dialogHead tools">
         <b id="libTitle"></b>
         <button id="libClose" class="dismiss" type="button" title="Close" aria-label="Close"></button>
       </div>
-      <div id="libSections" class="tools"></div>
+      <div id="libSections" role="tablist" aria-label="Collections"></div>
       <div class="tools">
         <input id="term" type="search" placeholder="Name or number" aria-label="Search" />
         <select id="kind" aria-label="Type"></select>
@@ -354,6 +366,18 @@
         <div id="scenePanel" hidden>
           <div class="line">
             <b>Terrain settings</b>
+            <button
+              id="reliefHelp"
+              data-help="relief"
+              type="button"
+              class="helpButton"
+              aria-label="Map help"
+              title="Map help"
+              aria-controls="helpDialog"
+              aria-haspopup="dialog"
+            >
+              ?
+            </button>
             <button id="closeSettings3" class="dismiss" type="button" title="Close" aria-label="Close"></button>
           </div>
           <label>
@@ -439,9 +463,9 @@
         <b id="trackerTitle"></b>
         <button id="closeTracker" class="dismiss" type="button" title="Close" aria-label="Close"></button>
       </div>
-      <div id="tabsLive"></div>
+      <div id="tabsLive" role="tablist" aria-label="Character"></div>
       <div id="explain"></div>
-      <div id="cards"></div>
+      <div id="cards" aria-describedby="explain"></div>
       <small>★ Pin to map · Save a build in Guide → My builds</small>
     </dialog>
 
@@ -451,7 +475,6 @@
         <button id="closeRuns" class="dismiss" type="button" title="Close" aria-label="Close"></button>
       </div>
       <div class="dialogBody">
-        <small id="runOffline"></small>
         <p id="runHelp">Each run keeps its own goals, notes and progress in this browser.</p>
         <div id="runList"></div>
         <form id="createRun">
@@ -486,6 +509,96 @@
           <button id="importPlan">Import plan</button>
         </div>
         <input type="file" hidden accept=".json" id="planFile" />
+      </div>
+    </dialog>
+    <dialog id="helpDialog" aria-labelledby="helpTitle" closedby="any">
+      <form class="dialogHead" method="dialog">
+        <h2 id="helpTitle">Map help</h2>
+        <button id="closeHelp" class="dismiss" autofocus title="Close" aria-label="Close"></button>
+      </form>
+      <div class="dialogBody">
+        <details data-topic="find">
+          <summary>Find a chest or a marker</summary>
+          <p>
+            On tier I, open Search or press /. Enter 205877 and press Enter to see the chest. For a name search, try All
+            tiers if you get no results.
+          </p>
+          <p>
+            A number with a dot groups nearby markers. Select the group and use the arrows on the card. To see hidden
+            loot, turn off Fewer spoilers in Layers.
+          </p>
+          <p>
+            Scene items come from the level files. The contents can change during a run. A chest without a list may
+            still have loot.
+          </p>
+        </details>
+        <details data-topic="relief">
+          <summary>Switch views and read the relief</summary>
+          <p>
+            Select a marker in 2D, then switch to 2.5D or 3D to see the same spot. In 2.5D, blue areas lie below the
+            main floor. Lower the Y cutoff in settings to see passages underneath.
+          </p>
+          <p>
+            In 2.5D, drag to rotate and scroll to zoom. Hold Shift while dragging to pan. On a touchscreen, use two
+            fingers to pan and zoom.
+          </p>
+        </details>
+        <details data-topic="camera">
+          <summary>Move the 3D camera</summary>
+          <p>
+            In Fly, move with WASD, rise with E and descend with Q. Press L to look around with the mouse and Esc to
+            release it. On a phone, use the joystick and drag with another finger to look around.
+          </p>
+          <p>
+            In Orbit, drag to rotate and scroll or pinch to zoom. Walk follows the floor. Moving the camera leaves your
+            character in place.
+          </p>
+        </details>
+        <details data-topic="guide">
+          <summary>Follow a walkthrough</summary>
+          <p>
+            In Guide → Walkthrough, expand a step for instructions. Show on map takes you to the destination. Select
+            Complete step when you finish it.
+          </p>
+          <p>
+            Locate entry shows where to find a required note. To track it yourself, press its status to cycle through
+            Missing, Found and Read. This leaves the step itself unchanged.
+          </p>
+        </details>
+        <details data-topic="items">
+          <summary>Plan a build and save items</summary>
+          <p>
+            Open Guide → Items and search in any game language. Use Add to list, then open the Item list tab to review
+            your choices.
+          </p>
+          <p>
+            On an armor card, select Calculate to try it in the calculator. Set the tier where you found it and compare
+            the stats. Use Save build to keep this setup in My builds.
+          </p>
+        </details>
+        <details data-topic="runs">
+          <summary>Keep progress or share a plan</summary>
+          <p>
+            Use Runs to keep separate playthroughs in this browser. Share sends a plan without your progress. To move
+            your notes and progress to another device, use Guide → My builds → Download backup.
+          </p>
+        </details>
+        <details data-topic="live">
+          <summary>Use the Live mod</summary>
+          <p>
+            Run the game with the Live mod on this computer. On the map, open Layers → Connect to Live. Check the map
+            address on the mod page and connect. Leave that page open while you play.
+          </p>
+        </details>
+        <details data-topic="offline">
+          <summary>Offline access and updates</summary>
+          <p>
+            The browser can save the map for offline use. 3D rooms load as you explore, so you may need a connection to
+            see them. Clearing site data also removes local progress. Back it up first.
+          </p>
+          <p>Select the map version in the header to see what changed.</p>
+          <span id="offlineStatus" role="status"></span>
+        </details>
       </div>
     </dialog>
     <dialog id="changelog" aria-labelledby="changesTitle" closedby="any">
@@ -585,9 +698,21 @@
     <dialog class="library" id="lab" aria-label="Calculator &amp; guides" closedby="any">
       <div class="dialogHead tools">
         <b>Dargroth</b>
+        <button
+          id="labHelp"
+          data-help="guide"
+          type="button"
+          class="helpButton"
+          aria-label="Map help"
+          title="Map help"
+          aria-controls="helpDialog"
+          aria-haspopup="dialog"
+        >
+          ?
+        </button>
         <button id="labClose" class="dismiss" type="button" title="Close" aria-label="Close"></button>
       </div>
-      <div id="labTabs"></div>
+      <div id="labTabs" role="tablist" aria-label="Calculator &amp; guides"></div>
       <div id="labBody"></div>
     </dialog>
     <dialog id="explorer" aria-label="Free camera in 3D">
@@ -647,6 +772,18 @@
         <div id="exTools" hidden>
           <div class="exLine">
             <b>View and controls</b>
+            <button
+              id="cameraHelp"
+              data-help="camera"
+              type="button"
+              class="helpButton"
+              aria-label="Map help"
+              title="Map help"
+              aria-controls="helpDialog"
+              aria-haspopup="dialog"
+            >
+              ?
+            </button>
             <button id="exHide" class="dismiss" type="button" title="Close" aria-label="Close"></button>
           </div>
           <label>

@@ -51,9 +51,10 @@ document.addEventListener('keydown', (e) => {
     else if (atlasState.pin) $('marker').click();
   }
 
-  if (e.key === '/' && e.target instanceof Element && !e.target.matches('input,select,textarea')) {
+  if ((e.key === '/' || e.key === '?') && e.target instanceof Element && !e.target.matches('input,select,textarea')) {
     e.preventDefault();
-    $('directory').click();
+    if (e.key === '?') $('showHelp').click();
+    else $('directory').click();
   }
 });
 import { prefix } from './storage.js';
@@ -74,6 +75,25 @@ $('veil').onchange = () => {
   build();
   atlasState.renderProgress(true);
 };
+
+const help = $('helpDialog');
+for (const button of document.querySelectorAll<HTMLButtonElement>('button[data-help]')) {
+  button.onclick = () => {
+    for (const section of help.querySelectorAll('details')) {
+      section.open = section.dataset.topic === button.dataset.help;
+    }
+    help.showModal();
+    help.querySelector('details[open]')?.scrollIntoView({ block: 'start' });
+  };
+}
+
+function updateConnection() {
+  $('connectionWarning').textContent = navigator.onLine ? '' : translate('Offline');
+  $('showHelp').classList.toggle('offline', !navigator.onLine);
+}
+window.addEventListener('online', updateConnection);
+window.addEventListener('offline', updateConnection);
+updateConnection();
 
 $('language').onclick = switchLanguage;
 initMap({ sync, behind, avatar, dots, spotlight, placeSteps, paintSteps });

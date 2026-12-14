@@ -1,3 +1,4 @@
+import { initTabs } from './tabs.js';
 import type { Profile } from './storage.js';
 import type { Row } from './catalog.js';
 import { emphasize } from './terms.js';
@@ -311,7 +312,8 @@ function initLibrary() {
     );
     if (!view) filter.value = String(atlasState.tier);
     initialHint = $('libHint').textContent ?? '';
-    controls.style.display = view ? 'flex' : 'none';
+    controls.hidden = !view;
+    if (!view) selectTab(null);
     changeType();
     box.showModal();
     search.focus();
@@ -344,11 +346,15 @@ function initLibrary() {
     ['ach', translate('Achievements')],
     ['beasts', translate('Bestiary')],
   ]) {
-    make(controls, 'button', label).onclick = () => {
+    const tab = make(controls, 'button', label);
+    tab.onclick = () => {
+      if (tab.getAttribute('aria-selected') === 'true') return;
       type.value = key;
       changeType();
     };
   }
+
+  const selectTab = initTabs(controls, list);
 
   function changeType() {
     if (journal) {
@@ -364,9 +370,7 @@ function initLibrary() {
           : [['', translate('All statuses')], ...labels.map((l, j) => [j, l] as const)],
       );
       $('libHint').textContent = initialHint;
-      Array.from(controls.children).forEach((b, j) =>
-        b.classList.toggle('on', j === (rec ? (type.value === 'ach' ? 1 : 2) : 0)),
-      );
+      selectTab(rec ? (type.value === 'ach' ? 1 : 2) : 0);
     }
 
     show();

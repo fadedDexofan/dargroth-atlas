@@ -35,7 +35,7 @@ export async function initChangelog(button: HTMLButtonElement, dialog: HTMLDialo
   if (copy instanceof HTMLButtonElement) {
     copy.removeAttribute('id');
     copy.onclick = open;
-    document.getElementById('labClose')?.before(copy);
+    document.getElementById('labHelp')?.before(copy);
   }
 
   if (!standalone || !version || location.hash || new URLSearchParams(location.search).has('live')) return;

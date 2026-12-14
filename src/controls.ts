@@ -37,14 +37,16 @@ export const fmt = (n: number) => Number(n.toFixed(2)).toLocaleString(locale);
 
 export const range = (v: number[]) => v.map(fmt).join(' – ');
 
-export const armorLabel = (t: Equipment['armor'][number]) =>
-  t.name +
-  ' · ' +
+export const armorDetails = (t: Equipment['armor'][number], weight: number) =>
   [translate('Light'), translate('Medium'), translate('Heavy')][t.kind] +
   ' · ' +
-  fmt(armorValues(t, 1).weight) +
+  translate('Weight') +
+  ' ' +
+  fmt(weight) +
   ' · #' +
   t.id.slice(5);
+
+export const armorLabel = (t: Equipment['armor'][number]) => t.name + ' · ' + armorDetails(t, armorValues(t, 1).weight);
 
 export function options(
   node: HTMLSelectElement,

@@ -132,7 +132,6 @@ export function initRuns(selectClass: () => void, snapshot: () => Plan | null, w
       return error();
     }
 
-    $('runOffline').textContent = $('offlineStatus').textContent;
     $('createRun').reset();
     $('runName').setCustomValidity('');
     $('copyBuild').checked = false;

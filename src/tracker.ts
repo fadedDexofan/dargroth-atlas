@@ -1,3 +1,4 @@
+import { initTabs } from './tabs.js';
 import type { Trait, Skill } from './catalog.js';
 import { emphasize } from './terms.js';
 import { element, visit } from './controls.js';
@@ -137,7 +138,9 @@ function initTracker() {
       hint = $('explain');
     bar.replaceChildren();
     const old = grid.scrollTop,
-      focus = document.activeElement?.getAttribute('data-pin');
+      focused = document.activeElement,
+      skill = focused instanceof HTMLSelectElement ? focused.dataset.skill : undefined,
+      focus = focused?.getAttribute('data-pin');
     grid.replaceChildren();
     grid.classList.toggle('order', tab === 6);
     if (!p) {
@@ -186,6 +189,7 @@ function initTracker() {
         pin = el(line, 'button', pins.includes(key) ? '★' : '☆');
       pin.dataset.pin = key;
       pin.title = translate('Pin to map · ') + title;
+      pin.ariaLabel = pin.title;
       pin.setAttribute('aria-pressed', String(pins.includes(key)));
       pin.onclick = () => {
         pins = pins.includes(key) ? pins.filter((k) => k !== key) : [...pins, key];
@@ -321,6 +325,8 @@ function initTracker() {
           selected ? translate('✓ Target ') + (atlasState.goals.indexOf(t.id) + 1) + ' / 3' : translate('Add to build'),
           'pick' + (selected ? ' chosen' : ''),
         );
+        button.setAttribute('aria-pressed', String(selected));
+        button.ariaLabel = button.textContent + ' · ' + t.name;
         button.onclick = () => {
           if (!validGoals(next))
             return alert(
@@ -342,6 +348,7 @@ function initTracker() {
           const l = el(tile, 'label', translate('Counter  '), 'accent'),
             input = el(l, 'input');
           input.type = 'number';
+          input.ariaLabel = translate('Counter  ').trim() + ' · ' + t.name;
           const goal = t.goal ?? 0;
           input.min = '0';
           input.max = String(goal);
@@ -421,7 +428,8 @@ function initTracker() {
       if (tile && !t.perk) {
         const field = el(tile, 'label', translate('Goal  '), 'accent'),
           sel = el(field, 'select');
-        sel.setAttribute('aria-label', t.name);
+        sel.dataset.skill = t.id;
+        sel.setAttribute('aria-label', translate('Goal  ').trim() + ' · ' + t.name);
         el(sel, 'option', translate('No target')).value = '';
         for (let l = 1; l <= 10; l++) el(sel, 'option', translate('Lv. ') + l).value = String(l);
         sel.value = String(goal || '');
@@ -461,6 +469,10 @@ function initTracker() {
         ?.focus({
           preventScroll: true,
         });
+    if (skill)
+      Array.from(grid.querySelectorAll('select'))
+        .find((x) => x.dataset.skill === skill)
+        ?.focus({ preventScroll: true });
     grid.scrollTop = old;
     if (bar.offsetHeight !== previousHeight) {
       previousHeight = bar.offsetHeight;
@@ -471,17 +483,19 @@ function initTracker() {
   function openPage(n: number) {
     tab = n;
     if (!d.open) d.showModal();
-    Array.from($('tabsLive').children).forEach((b, i) => b.classList.toggle('on', i === n));
-    $('tabsLive').children[n].scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    selectTab(n);
     grid.scrollTop = 0;
     paint(true);
   }
 
   tabNames.forEach((name, i) => {
     let b = el($('tabsLive'), 'button', name);
-    b.onclick = () => openPage(i);
+    b.onclick = () => {
+      if (tab !== i) openPage(i);
+    };
     b.hidden = standalone && [4, 5, 7, 8].includes(i);
   });
+  const selectTab = initTabs($('tabsLive'), grid);
   $('showTracker').onclick = () => openPage(tab);
   $('closeTracker').onclick = () => d.close();
   atlasState.renderProgress = (force = false) => {

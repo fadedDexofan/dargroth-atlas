@@ -47,7 +47,7 @@ function stat(node: HTMLElement, label: string, value: string, delta = '') {
   if (delta) element(c, 'span', delta);
 }
 
-export function buildPage(root: HTMLElement, { refresh, openPage }: LabActions) {
+export function buildPage(root: HTMLElement, { refresh }: LabActions) {
   const current = snapshot();
   if (!current) {
     element(root, 'p', translate('Load a hero first.'));
@@ -58,9 +58,8 @@ export function buildPage(root: HTMLElement, { refresh, openPage }: LabActions) 
   const plan = current,
     cfg = plan.config,
     list = shelf();
-  const top = element(root, 'div', '', 'labRow');
+  const top = element(root, 'div', '', 'labRow buildTools');
   element(top, 'h3', className(plan.class));
-  click(top, translate('Item list'), () => openPage(4));
   const second = field(top, translate('Compare with '), 'select');
   options(
     second,

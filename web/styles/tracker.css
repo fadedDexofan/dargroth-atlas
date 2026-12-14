@@ -10,14 +10,10 @@
   flex-direction: column;
   gap: 13px;
 }
-#tracker .row,
-#tabsLive {
+#tracker .row {
   display: flex;
   gap: var(--control-gap);
   align-items: center;
-}
-#tabsLive {
-  flex-wrap: wrap;
 }
 #closeTracker,
 #tracker .count {
@@ -35,22 +31,13 @@
   align-content: start;
   scrollbar-color: #476361 transparent;
 }
-#cards article {
-  background: #1b2c31;
-  border: 1px solid #33464b;
-  padding: 13px;
-  border-radius: 9px;
-  overflow-wrap: anywhere;
-}
-#cards button {
-  border: none;
+#cards [data-pin] {
   padding: 0;
-  background: none;
   font-size: 22px;
   color: #97abaa;
   line-height: 1;
 }
-#cards button[aria-pressed='true'],
+#cards [data-pin][aria-pressed='true'],
 #showTracker {
   color: #ffcf77;
 }
@@ -97,10 +84,6 @@
     padding: 9px;
     gap: 8px;
   }
-  #tabsLive button {
-    font-size: 12px;
-    padding: 6px;
-  }
   #trackerTitle {
     font-size: 18px;
   }
@@ -112,18 +95,17 @@
   display: none;
 }
 #cards .pick {
-  display: block;
-  font-size: 13px;
-  line-height: 1.2;
-  color: var(--warm);
-  background: var(--control-fill);
-  padding: 6px 10px;
-  border: 1px solid var(--control-edge);
-  margin-top: 8px;
+  margin-top: var(--control-gap);
 }
-#cards .chosen {
-  color: #142128;
-  background: #90deca;
+#cards label.accent {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--control-gap);
+  color: var(--sub);
+}
+#cards label.accent select {
+  max-width: 65%;
 }
 #cards input[type='number'] {
   width: 72px;
@@ -143,6 +125,7 @@
 #cards.order button {
   padding: 3px 10px;
   color: #9de6d6;
+  font-size: 18px;
 }
 #cards.order button:disabled {
   opacity: 0.28;
@@ -167,14 +150,6 @@
     gap: 4px;
     padding: 8px;
   }
-  #tabsLive {
-    flex-wrap: nowrap;
-    overflow: auto;
-    flex: none;
-  }
-  #tabsLive button {
-    white-space: nowrap;
-  }
   #tracker > small {
     display: none;
   }
@@ -195,6 +170,8 @@
 #cards.order .routeMap {
   display: block;
   width: 100%;
+  background: transparent;
+  border-color: transparent;
   text-align: left;
   font-size: 15px;
   color: var(--warm);

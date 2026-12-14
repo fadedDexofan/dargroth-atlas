@@ -25,7 +25,10 @@ class Cell {
     this.children = [];
   }
   add() {}
-  setAttribute() {}
+  attributes = new Map<string, string>();
+  setAttribute(key: string, value: string) {
+    this.attributes.set(key, value);
+  }
 }
 
 test('armor cards and shopping lists use game sprites but retain the exact planner IDs', async (t) => {
@@ -40,7 +43,7 @@ test('armor cards and shopping lists use game sprites but retain the exact plann
     for (const entry of equipment.armor) entry.search = entry.name;
     export const guideData = {books: []}, itemContainers = new Map(), bookSteps = {};
     export const atlasState = {bookWishes: []}, planClass = () => true, standalone = true;
-    export const read = (key, fallback) => key === 'gear' ? equipment.armor.map(item=>item.id) : fallback;
+    export const read = (key, fallback) => key === 'gear' ? globalThis.readGear() : fallback;
     export const emptyConfig = () => ({}), locale = 'en', translate = key => key;
     export let $, save, jumpTo, go;
   `;
@@ -57,6 +60,8 @@ test('armor cards and shopping lists use game sprites but retain the exact plann
     installArt(null);
   });
   installArt(art);
+  const readGear = vi.fn(() => guide.armor.map((item) => item.id));
+  vi.stubGlobal('readGear', readGear);
   const cells: Cell[] = [];
   vi.stubGlobal('Option', class {});
   vi.stubGlobal('document', {
@@ -73,12 +78,21 @@ test('armor cards and shopping lists use game sprites but retain the exact plann
   assert.equal(expected.filter(Boolean).length, 86);
   for (const render of [indexPage, gearPage]) {
     cells.length = 0;
+    readGear.mockClear();
     render(document.createElement('section'), { openPage() {}, refresh() {}, selected: null });
+    assert.equal(readGear.mock.calls.length, 1, 'Read the saved list once per render');
     const ids = cells.map((c) => c.dataset.want ?? c.dataset.gear).filter(Boolean);
     assert.deepEqual(
       ids,
       guide.armor.map((item) => item.id),
     );
+    const buttons = cells.filter((c) => c.tag === 'button' && (c.dataset.want || c.textContent === 'Remove'));
+    assert.equal(buttons.length, guide.armor.length);
+    for (const [i, button] of buttons.entries()) {
+      const label = button.attributes.get('aria-label');
+      assert.ok(label?.includes(guide.armor[i].name), 'Button label must identify the item');
+      assert.ok(label?.includes('#' + guide.armor[i].id.slice(5)), 'Armor with duplicate names must remain distinct');
+    }
     const headings = cells.filter((c) => c.tag === 'b');
     assert.equal(headings.length, guide.armor.length);
     for (const [i, node] of headings.entries()) {

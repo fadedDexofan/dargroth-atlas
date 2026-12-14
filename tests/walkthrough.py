@@ -4,7 +4,7 @@ import json
 import os
 import threading
 
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import expect, sync_playwright
 from smoke import PREFIX, ROOT, RU, ProjectHandler, ProjectServer
 
 
@@ -29,14 +29,25 @@ def check(page, url, mobile, lang, places):
         activate(page.locator('#walkthrough'))
 
     walkthrough()
+    note_stage = page.locator('[data-stage="0_1"]')
+    activate(note_stage.locator('summary').first)
+    entry = note_stage.locator('.textEntry').first
+    assert entry.evaluate("""row => {
+        const a=row.querySelector('.noteMap').getBoundingClientRect();
+        const b=row.querySelector('[data-entry]').getBoundingClientRect();
+        return Math.abs(a.top-b.top)<1 && b.left-a.right>=4 && b.left-a.right<=12 &&
+               a.height>=40 && b.height>=40 && row.scrollWidth<=row.clientWidth+1;
+    }"""), 'Note location and status must form a single action group'
+    activate(note_stage.locator('summary').first)
     # Marking a later entry must leave the keyboard on the same action,
     # even though the recommendation and prerequisite buttons can change.
     late = page.locator('[data-stage="0_11"]')
     activate(late.locator(':scope > details > summary'))
-    mark = late.locator(':scope > details > .labRow:last-child button')
-    for text in ('Mark incomplete', 'Mark'):
+    mark = late.locator('.stageMark')
+    for text in ('Mark incomplete', 'Complete step'):
         mark.press('Enter')
         assert mark.inner_text() == label(text)
+        expect(mark).to_have_attribute('aria-pressed', str(text == 'Mark incomplete').lower())
         assert mark.evaluate('el => el === document.activeElement'), (lang, text, 'lost focus')
     page.locator('#labClose').click()
     if mobile:
@@ -52,8 +63,15 @@ def check(page, url, mobile, lang, places):
                 page.select_option('#labBody select', index=tier)
             current = page.locator(f'[data-stage="{tier}_{step}"]')
             summary = current.locator(':scope > details > summary')
-            if not current.locator(':scope > details').evaluate('details=>details.open'):
+            if current.locator(':scope > details').evaluate('details=>details.open'):
                 activate(summary)
+            assert current.evaluate("""stage=>{
+                const box=stage.querySelector('.stageMap').getBoundingClientRect();
+                const summary=stage.querySelector('summary').getBoundingClientRect();
+                return stage.scrollWidth<=stage.clientWidth+1 && box.left>=summary.right &&
+                    box.height>=40 && box.right<=innerWidth;
+            }"""), (lang, tier, key, 'collapsed actions')
+            activate(summary)
             title = f'{step + 1} · {label(name)}'
             assert summary.inner_text().endswith(title), (lang, tier, key)
             assert current.locator(':scope > details > p').first.text_content() == label(instruction)
@@ -63,8 +81,10 @@ def check(page, url, mobile, lang, places):
             assert current.evaluate("""stage=>{
                 const link=stage.querySelector('.stageMap'), box=link.getBoundingClientRect();
                 const summary=stage.querySelector('summary').getBoundingClientRect();
-                return stage.scrollWidth<=stage.clientWidth+1 && box.left>=summary.right &&
-                  box.height>=36 && box.right<=innerWidth &&
+                const mark=stage.querySelector('.stageMark').getBoundingClientRect();
+                return stage.scrollWidth<=stage.clientWidth+1 && box.top>=summary.bottom &&
+                  mark.top===box.top && mark.left-box.right>=4 && mark.left-box.right<=12 &&
+                  mark.right<=innerWidth && mark.height>=40 && box.height>=40 && box.right<=innerWidth &&
                   document.elementFromPoint(box.x+box.width/2,box.y+box.height/2)===link;
             }"""), (lang, tier, key, 'overlap or clipped')
             activate(link)

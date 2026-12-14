@@ -71,12 +71,17 @@ export function profilePage(root: HTMLElement, { refresh }: LabActions) {
     click(row, translate('Apply'), () => {
       if (usePlan(e.plan)) refresh();
     });
-    click(row, translate('Delete'), () => {
-      if (confirm(translate('Delete this build?'))) {
-        list.splice(i, 1);
-        if (!updateShelf(list)) return alert(translate('Browser storage unavailable.'));
-        refresh();
-      }
-    });
+    click(
+      row,
+      translate('Delete'),
+      () => {
+        if (confirm(translate('Delete this build?'))) {
+          list.splice(i, 1);
+          if (!updateShelf(list)) return alert(translate('Browser storage unavailable.'));
+          refresh();
+        }
+      },
+      'danger',
+    );
   }
 }

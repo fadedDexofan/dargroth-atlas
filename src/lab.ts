@@ -1,3 +1,4 @@
+import { initTabs } from './tabs.js';
 import { translate } from './language.js';
 import { $, atlasState } from './ui.js';
 import { click } from './controls.js';
@@ -15,25 +16,30 @@ export type LabActions = {
 let refreshLab: (() => void) | null | void = null;
 const pages = [buildPage, profilePage, indexPage, storyPage, gearPage];
 
-function openPage(n: number, selected: string | null = null) {
-  refreshLab = null;
-  if (!$('lab').open) $('lab').showModal();
-  Array.from($('labTabs').children).forEach((x, i) => x.classList.toggle('on', n === i));
-  $('labTabs').children[n].scrollIntoView({ block: 'nearest', inline: 'nearest' });
-  const root = $('labBody');
-  root.replaceChildren();
-  root.scrollTop = 0;
-  refreshLab = pages[n](root, { openPage, refresh: () => openPage(n), selected });
-}
-
 export function initLab() {
+  function openPage(n: number, selected: string | null = null) {
+    refreshLab = null;
+    if (!$('lab').open) $('lab').showModal();
+    selectTab(n);
+    $('labHelp').dataset.help = pages[n] === storyPage ? 'guide' : pages[n] === profilePage ? 'runs' : 'items';
+    const root = $('labBody');
+    root.replaceChildren();
+    root.scrollTop = 0;
+    refreshLab = pages[n](root, { openPage, refresh: () => openPage(n), selected });
+  }
+
   [
     translate('Calculator'),
     translate('My builds'),
     translate('Items'),
     translate('Walkthrough'),
     translate('Item list'),
-  ].forEach((t, i) => click($('labTabs'), t, () => openPage(i)));
+  ].forEach((t, i) => {
+    const button = click($('labTabs'), t, () => {
+      if (button.getAttribute('aria-selected') !== 'true') openPage(i);
+    });
+  });
+  const selectTab = initTabs($('labTabs'), $('labBody'));
   window.addEventListener('story-open', (e) => {
     if (e instanceof CustomEvent && typeof e.detail === 'string') openPage(3, e.detail);
   });

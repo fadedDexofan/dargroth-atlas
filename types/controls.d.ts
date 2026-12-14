@@ -5,6 +5,7 @@ interface Tags {
   autoTier: 'input';
   bar: 'div';
   brief: 'button';
+  cameraHelp: 'button';
   cards: 'div';
   center: 'button';
   changelog: 'dialog';
@@ -12,6 +13,7 @@ interface Tags {
   classPick: 'select';
   clear: 'button';
   closeChanges: 'button';
+  closeHelp: 'button';
   closeLayers: 'button';
   closeRoute: 'button';
   closeRuns: 'button';
@@ -20,6 +22,7 @@ interface Tags {
   closeTracker: 'button';
   complete: 'button';
   connectLive: 'a';
+  connectionWarning: 'span';
   controls: 'div';
   copyBuild: 'input';
   copyLink: 'button';
@@ -89,6 +92,8 @@ interface Tags {
   groups: 'div';
   guide: 'button';
   heightFilter: 'select';
+  helpDialog: 'dialog';
+  helpTitle: 'h2';
   hint: 'div';
   home3: 'button';
   importPlan: 'button';
@@ -106,6 +111,7 @@ interface Tags {
   labBody: 'div';
   labButton: 'button';
   labClose: 'button';
+  labHelp: 'button';
   labTabs: 'div';
   language: 'button';
   libClose: 'button';
@@ -155,6 +161,7 @@ interface Tags {
   relief: 'dialog';
   reliefBtn: 'button';
   reliefClose: 'button';
+  reliefHelp: 'button';
   reliefTitle: 'small';
   resetTrack: 'button';
   rotate: 'button';
@@ -163,7 +170,6 @@ interface Tags {
   runHelp: 'p';
   runList: 'div';
   runName: 'input';
-  runOffline: 'small';
   runs: 'dialog';
   runsTitle: 'h2';
   scale: 'div';
@@ -179,6 +185,7 @@ interface Tags {
   shareUrl: 'input';
   show: 'button';
   showChanges: 'button';
+  showHelp: 'button';
   showTracker: 'button';
   status: 'b';
   steps: 'div';

@@ -20,8 +20,7 @@
 #labBody h4 {
   font-size: 18px;
 }
-.labRow,
-#labTabs {
+.labRow {
   display: flex;
   gap: var(--control-gap);
   align-items: center;
@@ -80,12 +79,7 @@
 }
 .stat,
 .subCard {
-  background: #1c2c32;
-  border: 1px solid #33494e;
-  padding: 12px;
-  border-radius: 8px;
   line-height: 1.55;
-  overflow-wrap: anywhere;
 }
 .subCard {
   margin: 8px 0;
@@ -127,13 +121,6 @@
   }
   #lab {
     padding: 10px;
-  }
-  #labTabs {
-    gap: 4px;
-  }
-  #labTabs button {
-    font-size: 12px;
-    padding: 6px;
   }
   .labRow label {
     max-width: 100%;
@@ -201,20 +188,6 @@
     flex: 1 0 100%;
     width: 100%;
   }
-  #labTabs,
-  #tabsLive,
-  #libSections {
-    flex-wrap: nowrap;
-    overflow: auto;
-    min-height: 46px;
-    gap: 5px;
-  }
-  #labTabs button,
-  #tabsLive button,
-  #libSections button {
-    flex: none;
-    white-space: nowrap;
-  }
   #tracker[open] {
     gap: 7px;
   }
@@ -242,13 +215,6 @@
 .gearList label div {
   overflow-wrap: anywhere;
 }
-#lab button[data-want] {
-  margin: 6px;
-}
-#lab button[data-want][aria-pressed='true'] {
-  color: var(--mint);
-  border-color: #4c907b;
-}
 @media (max-width: 480px) {
   #runList .line {
     flex-wrap: wrap;
@@ -271,29 +237,97 @@
   color: var(--mint);
 }
 
+/* The map shortcut stays available on a collapsed step. Keep the two
+   independent actions together after the instructions on expanded steps. */
 #lab .stage {
-  position: relative;
-  padding: 8px 10px;
+  padding: 10px 12px;
 }
-#lab .stageMap {
-  position: absolute;
-  right: 10px;
-  top: 8px;
-  margin: 0;
-  padding-inline: 8px;
-  font-size: 13px;
-  color: var(--mint);
+#lab .stage:not(:has(> details[open])) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
 }
 #lab .stage > details > summary {
-  margin-right: 114px;
   min-height: var(--control-height);
-  padding: 8px 0;
+  padding: 9px 0;
   line-height: 1.4;
+  font-weight: 600;
 }
-#lab .stage .noteMap {
-  display: block;
+#lab .stage > details > p {
+  margin: 6px 0 12px;
+  max-width: 80ch;
+}
+#lab .stage > details:not([open]) + .stageActions > :not(.stageMap) {
+  display: none;
+}
+.stageActions,
+.entryActions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--control-gap);
+}
+.stage > details[open] + .stageActions {
+  border-top: 1px solid var(--hair);
+  margin-top: 12px;
+  padding-top: 10px;
+}
+#lab :is(.stageActions, .entryActions) button {
+  margin: 0;
+  padding-inline: 10px;
+}
+#lab :is(.stageMap, .noteMap) {
   color: var(--mint);
-  margin-top: 4px;
+}
+#lab .stageMark {
+  background: var(--gold);
+  color: var(--ink);
+  font-weight: 600;
+  border-color: transparent;
+}
+#lab .stageMark:focus-visible {
+  outline-color: var(--ink);
+  outline-offset: -4px;
+}
+#lab .stageMark[aria-pressed='true'] {
+  background: var(--selected-fill);
+  border-color: var(--selected-edge);
+  color: var(--mint);
+}
+#lab .stageMark[aria-pressed='true']:focus-visible {
+  outline-color: var(--gold);
+}
+.entryActions button[data-entry] {
+  min-width: 108px;
+}
+.entryActions button[data-entry]::after {
+  content: '';
+  margin-left: 6px;
+  width: 14px;
+  height: 14px;
+  background: currentColor;
+  mask: center/contain no-repeat
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 10a8 8 0 0 1 14-3l2 3m0-6v6h-6M20 14a8 8 0 0 1-14 3l-2-3m0 6v-6h6'/%3E%3C/svg%3E");
+}
+@media (max-width: 600px) {
+  #lab .stage {
+    padding: 8px;
+  }
+  #lab .textCheck {
+    padding: 8px;
+  }
+  #lab .textEntry:has(.entryActions) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  #lab :is(.stageActions, .entryActions) button {
+    padding-inline: 5px;
+    min-width: 0;
+    flex: 1 1 0;
+  }
+  #lab .stage > details:not([open]) + .stageActions .stageMap {
+    white-space: nowrap;
+  }
 }
 #lab .requirements {
   margin: 10px 0;
@@ -316,15 +350,146 @@
   line-height: 1.5;
   font-size: 14px;
 }
-@media (max-width: 620px) and (min-height: 550px) {
-  #labTabs,
-  #tabsLive:has(button[hidden]) {
-    flex-wrap: wrap;
-    overflow: visible;
-    flex: none;
+
+#labBody > .labRow:first-child {
+  margin-bottom: 12px;
+}
+#labBody > .labRow:first-child h3 {
+  margin: 0;
+}
+#lab .itemFilters {
+  gap: 8px 12px;
+}
+#lab .itemFilters label:has(input[type='search']) {
+  flex: 1 1 280px;
+}
+#lab .itemFilters input[type='search'] {
+  flex: 1;
+}
+.itemCount {
+  font-variant-numeric: tabular-nums;
+  color: var(--sub);
+  white-space: nowrap;
+}
+.itemEmpty {
+  grid-column: 1/-1;
+  text-align: center;
+  color: var(--sub);
+  margin-block: 32px;
+}
+.itemGrid .subCard {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.itemGrid .subCard > b {
+  color: var(--warm);
+  margin-bottom: 4px;
+}
+/* Group each grid row by title, stats and actions. Long names stay intact. */
+@supports (grid-template-rows: subgrid) {
+  .itemGrid .armorCard {
+    display: grid;
+    grid-row: span 3;
+    grid-template-rows: subgrid;
+    row-gap: 8px;
   }
-  #labTabs button,
-  #tabsLive:has(button[hidden]) button {
-    flex: 1 0 auto;
+  .itemGrid .armorCard > b {
+    margin-bottom: 0;
+  }
+  .armorCard .itemActions {
+    padding-top: 0;
+  }
+}
+.armorTitle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  line-height: 1.35;
+  text-wrap: balance;
+}
+.armorTitle .atlasSprite,
+.armorTitle:not(:has(img))::before {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  margin: 0;
+}
+/* A category outline marks a missing sprite. Never imply another item is an exact match. */
+.armorTitle:not(:has(img))::before {
+  content: '';
+  box-sizing: border-box;
+  border: 1px solid var(--control-edge);
+  border-radius: 5px;
+  background: var(--ink) center/21px no-repeat
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' stroke='%23aec0bd' fill='none' stroke-width='1.6' stroke-linejoin='round'%3E%3Cpath d='M8 3 4 5l-2 6 4 1v8l6 2 6-2v-8l4-1-2-6-4-2q-4 7-8 0Z M6 12l6 3 6-3 M12 15v7'/%3E%3C/svg%3E");
+}
+.itemStats {
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.itemGrid .subCard small {
+  color: var(--sub);
+}
+.itemActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: auto;
+  padding-top: 8px;
+}
+.armorCard .itemActions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.itemActions button {
+  flex: 1 1 auto;
+  margin: 0;
+  padding-inline: 6px;
+}
+.gearList .labRow button {
+  margin: 0;
+}
+#lab .settings label:has(input[type='checkbox']) {
+  min-height: 36px;
+}
+@media (max-width: 650px) {
+  #lab .labRow select {
+    min-width: 0;
+  }
+  #lab .itemFilters label:has(select) {
+    flex: 1 1 auto;
+  }
+  #lab .itemFilters select {
+    flex: 1;
+  }
+  #lab .itemFilters label:has(input[type='search']) {
+    flex-basis: 100%;
+  }
+  #lab .itemFilters .itemCount {
+    font-size: 13px;
+  }
+  #lab .buildTools {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  #lab .buildTools label {
+    grid-column: 1/-1;
+  }
+  #lab .buildTools select {
+    flex: 1;
+  }
+  #lab .buildTools .primary {
+    grid-column: 2;
+    grid-row: 1;
+  }
+  .gearList .grow {
+    flex-basis: 100%;
+  }
+}
+@media (max-height: 400px) {
+  #lab[open] {
+    gap: 6px;
+    padding-block: 6px;
   }
 }

@@ -50,6 +50,7 @@ const assets = [
     'items',
     'item-search',
     'controls',
+    'tabs',
     'walkthrough',
     'builds',
     'mechanics',

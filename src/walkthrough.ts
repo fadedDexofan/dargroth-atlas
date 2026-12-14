@@ -41,19 +41,23 @@ function renderConditions(container: HTMLElement, id: string, found: Profile['ar
       const titleNode = element(row, 'span', label);
       titleNode.title = key;
       titleNode.className = 'bookName';
+      const actions = element(row, 'div', '', 'entryActions');
       const point = notePoints.get(key);
       if (point && !atlasState.veil) {
-        const link = click(titleNode, translate('Show on map'), () => visitPoint(point), 'noteMap');
-        link.ariaLabel = translate('Show on map') + ' · ' + label;
+        const link = click(actions, translate('Locate entry'), () => visitPoint(point), 'noteMap');
+        link.ariaLabel = translate('Locate entry') + ' · ' + label;
       }
 
-      const state = element(row, standalone ? 'button' : 'span');
+      const state = element(actions, standalone ? 'button' : 'span');
       state.dataset.entry = key;
       const show = () => {
         const value = Number(found?.[key] ?? 0);
         state.textContent = found ? textStatus[value] : '—';
         state.classList.toggle('positive', !!found && value >= threshold);
-        if (standalone) state.setAttribute('aria-label', label + ' · ' + state.textContent);
+        if (standalone) {
+          state.title = translate('Next status') + ' · ' + textStatus[(value + 1) % textStatus.length];
+          state.setAttribute('aria-label', label + ' · ' + state.textContent);
+        }
       };
 
       show();
@@ -143,8 +147,6 @@ export function storyPage(root: HTMLElement, { selected }: LabActions) {
       if (atlasState.veil && !done && next !== j && selected !== id) continue;
       const stage = element(list, 'section', '', 'subCard stage');
       stage.dataset.stage = id;
-      const link = click(stage, translate('Show on map'), () => visit(n, j), 'stageMap');
-      link.ariaLabel = translate('Show on map') + ' · ' + step[2];
       const card = element(stage, 'details');
       cards.set(id, card);
       stage.classList.toggle('priority', next === j);
@@ -211,16 +213,25 @@ export function storyPage(root: HTMLElement, { selected }: LabActions) {
           });
       }
 
-      const actions = element(card, 'div', '', 'labRow');
+      const actions = element(stage, 'div', '', 'stageActions');
+      const link = click(actions, translate('Show on map'), () => visit(n, j), 'stageMap');
+      link.ariaLabel = translate('Show on map') + ' · ' + step[2];
       if (atlasState.automatic[id]) element(actions, 'small', translate('✓ Game'), 'positive');
       else if (standalone || atlasState.live) {
-        const mark = click(actions, done ? translate('Mark incomplete') : translate('Mark'), () => {
-          const focused = document.activeElement === mark;
-          atlasState.done[id] = !atlasState.done[id];
-          save('done', atlasState.done);
-          routeUI();
-          render(true, focused ? id : undefined);
-        });
+        const mark = click(
+          actions,
+          done ? translate('Mark incomplete') : translate('Complete step'),
+          () => {
+            const focused = document.activeElement === mark;
+            atlasState.done[id] = !atlasState.done[id];
+            save('done', atlasState.done);
+            routeUI();
+            render(true, focused ? id : undefined);
+          },
+          'stageMark',
+        );
+        mark.ariaLabel = mark.textContent + ' · ' + step[2];
+        mark.setAttribute('aria-pressed', String(done));
         if (restoreMark === id) markTarget = mark;
       }
     }
