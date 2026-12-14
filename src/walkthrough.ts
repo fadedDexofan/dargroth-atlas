@@ -119,7 +119,8 @@ export function storyPage(root: HTMLElement, { selected }: LabActions) {
   const cards: Map<string, HTMLDetailsElement> = new Map();
   let signature = '';
 
-  function render(keep = false) {
+  function render(keep = false, restoreMark?: string) {
+    let markTarget: HTMLButtonElement | undefined;
     const n = +floor.value;
     const order = atlasState.plan?.[n] || originalRoutes[n].map((_, j) => j);
 
@@ -212,17 +213,26 @@ export function storyPage(root: HTMLElement, { selected }: LabActions) {
 
       const actions = element(card, 'div', '', 'labRow');
       if (atlasState.automatic[id]) element(actions, 'small', translate('✓ Game'), 'positive');
-      else if (standalone || atlasState.live)
-        click(actions, done ? translate('Mark incomplete') : translate('Mark'), () => {
+      else if (standalone || atlasState.live) {
+        const mark = click(actions, done ? translate('Mark incomplete') : translate('Mark'), () => {
+          const focused = document.activeElement === mark;
           atlasState.done[id] = !atlasState.done[id];
           save('done', atlasState.done);
           routeUI();
-          render(true);
+          render(true, focused ? id : undefined);
         });
+        if (restoreMark === id) markTarget = mark;
+      }
     }
 
     root.scrollTop = keep ? scroll : 0;
-    if (!keep && selected) cards.get(selected)?.parentElement?.scrollIntoView({ block: 'start' });
+    // Unmarking a step can hide it again when spoilers are off.
+    if (restoreMark) (markTarget ?? floor).focus();
+    if (!keep && selected) {
+      const current = cards.get(selected);
+      current?.parentElement?.scrollIntoView({ block: 'start' });
+      current?.querySelector('summary')?.focus({ preventScroll: true });
+    }
   }
 
   floor.onchange = () => {
