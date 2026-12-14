@@ -83,6 +83,15 @@ python3 bench/journey.py "$scratch/web" web --tiers 1234 --pairs 1 --frames 16
 
 This samples 16 intervals per view on each tier. Both p95 and p99 equal the slowest sample. On a shared software renderer the result is sensitive to other browser jobs. Use the full five-pair run on the target device before drawing conclusions about a change in speed.
 
+The 14 December check used Chromium with software rendering. Each cell gives the p95 interval for 0.26.0 → 0.26.1 in milliseconds. Other browser jobs shared the CPU and finished at different times. The comparison shows missed deadlines in every view. It cannot isolate the cost of a code change.
+
+| Tier | 2D | 2.5D (WASM) | 3D (SwiftShader) |
+| --- | ---: | ---: | ---: |
+| I | 176 → 395 | 354 → 126 | 3434 → 2226 |
+| II | 299 → 60 | 461 → 113 | 3760 → 1188 |
+| III | 558 → 102 | 1175 → 79 | 4026 → 2555 |
+| IV | 111 → 111 | 310 → 231 | 2726 → 2634 |
+
 In both runs of `python3 bench/live_view.py --check`, the 12 overlay updates caused zero additional 3D draws while the camera was stationary. Changing the lamp still triggered a redraw. This check covers when the scene renders. It cannot establish the frame rate during motion.
 
 ## 0.25.0 results

@@ -49,6 +49,8 @@ The journey list identifies separate checks. A successful screenshot comparison 
 
 ## Checking the camera and walkthrough
 
+The corrected Chromium check produced identical reports for 0.26.0 and 0.26.1. Each run covered 22 states, seven window sizes and two languages. All 308 rows had empty error and clipping lists. The README captures changed in the 2D version label and in the placement of an object near the lower left of the 3D view. Both relief captures matched byte for byte.
+
 In 0.26.0 at 320 × 568, the layout probe sometimes measured the plan just after pressing **3D**. The terrain was still loading. The review now waits for each dialog to open and its controls to appear. In the JSONL report, check that `reliefBtn` has `root: "explorer"` and that `relief` and `settings3` have `root: "relief"`. JavaScript errors or overflow in `issues` fail the run. Review `clips` for ellipses and `ru` for Cyrillic text in English. The native language name in the switcher is intentional.
 
 Run `python tests/release_view.py` to tap **Show on map** on every walkthrough card in English and Russian. The test matches each step in `routeOrder` to its coordinates in `places.json`. At 320 × 568 it checks the accessible name, selected tier and step, and that the destination lies within one CSS pixel of the map centre on each axis. Opening a step must leave its completion status unchanged.
