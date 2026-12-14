@@ -23,14 +23,18 @@ class Handler(SimpleHTTPRequestHandler):
         path = Path(self.translate_path(self.path))
         if path.name != 'relief.js':
             return super().do_GET()
-        source = path.read_text().replace(
-            '  function render() {',
-            """  function render() {
+        source = path.read_text()
+        hook = 'function render(model, frameTime) {'
+        if source.count(hook) != 1:
+            raise ValueError('Check the relief render probe')
+        source = source.replace(
+            hook,
+            """function render(model, frameTime) {
           const t=performance.now();
-          paintView();
+          paintView(model, frameTime);
           window.sample=[performance.now()-t,targets?.length];
         }
-        function paintView() {""",
+        function paintView(model, frameTime) {""",
         )
         if self.backend != 'auto':
             setup = 'createReliefGPU(lost, true)' if self.backend == 'webgl2' else 'null'
