@@ -5,7 +5,7 @@ import { emphasize } from './terms.js';
 /**
  * @typedef {{ models?: boolean, world?: boolean, sprites: string[], keys: Record<string, number> }} Art
  * @typedef {{
- *   source: string, state?: string, note?: string, rows: {key: string, name: string, count: number}[]
+ *   source: string, state?: string, note?: string, rows: {key: string | null, name: string, count: number}[]
  * }} Inventory
  */
 /** @type {Art | null | undefined} */
@@ -37,7 +37,7 @@ const creatureKeys = new Map([
 
 /**
  * @param {import('./map-layers.js').Row | null | undefined} row
- * @param {string[] | null} [keys]
+ * @param {(string | null)[] | null} [keys]
  */
 export function pointKeys(row, keys) {
   if (!row) return [];
@@ -49,7 +49,7 @@ export function pointKeys(row, keys) {
 
 /**
  * @param {Element} node
- * @param {Iterable<string | undefined>} keys
+ * @param {Iterable<string | null | undefined>} keys
  */
 export function decorate(node, keys) {
   if (!table?.sprites.length) return;

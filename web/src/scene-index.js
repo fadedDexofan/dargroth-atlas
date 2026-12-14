@@ -31,8 +31,11 @@ export function buildIndex(xyz, indices) {
  * @typedef {import('./three.js').Matrix4} Matrix
  * @typedef {{ origin: Vector3, direction: Vector3 }} Ray
  * @typedef {import('./three.js').Mesh & {
- *   geometry: {index: {array: ArrayLike<number>}},
- *   spatial?: ReturnType<typeof buildIndex>, scenery?: import('./rooms.js').Material,
+ *   geometry: {index: {array: Uint16Array | Uint32Array}, boundingSphere: NonNullable<import('./three.js').BufferGeometry['boundingSphere']>},
+ *   sectionKind?: number, localSurface?: import('./three.js').ShaderMaterial,
+ *   containerIds?: Uint32Array,
+ *   spatial?: ReturnType<typeof buildIndex> | null,
+ *   scenery?: import('./rooms.js').Material | {surface: number, small?: never, count?: never, lod?: never},
  *   derived?: boolean, infill?: boolean, range?: number
  * }} RoomMesh
  * @typedef {{ object: RoomMesh, faceIndex: number, distance: number, point: Vector3 }} Hit

@@ -5,12 +5,13 @@ import { initGestures } from './gestures.js';
 import { initTracker } from './tracker.js';
 import { initLibrary } from './library.js';
 import { initRelief } from './relief.js';
-import { $, standalone, info, atlasState } from './ui.js';
+import { $, standalone, info, panel, atlasState } from './ui.js';
 import { draw, build, resize } from './map.js';
 import { startLive } from './live.js';
 import { initSharing } from './sharing.js';
 
-$('labClose').before(document.querySelector('.brand .versions').cloneNode(true));
+const versions = document.querySelector('.brand .versions');
+if (versions) $('labClose').before(versions.cloneNode(true));
 $('closeLayers').onclick = () => $('show').click();
 $('closeRoute').onclick = () => $('guide').click();
 document.addEventListener('keydown', (e) => {
@@ -19,12 +20,12 @@ document.addEventListener('keydown', (e) => {
     if (!info.hidden) {
       info.hidden = true;
       draw();
-    } else if (!document.querySelector('aside').classList.contains('hide')) $('show').click();
+    } else if (!panel.classList.contains('hide')) $('show').click();
     else if ($('route').classList.contains('mobile')) $('guide').click();
     else if (atlasState.pin) $('marker').click();
   }
 
-  if (e.key === '/' && !e.target.matches('input,select,textarea')) {
+  if (e.key === '/' && e.target instanceof Element && !e.target.matches('input,select,textarea')) {
     e.preventDefault();
     $('directory').click();
   }
@@ -62,7 +63,8 @@ window.onresize = resize;
 startLive();
 initSharing();
 // The catalog loads asynchronously. Do not accept clicks before handlers exist.
-document.querySelector('body > header').inert = false;
+const header = document.querySelector('body > header');
+if (header instanceof HTMLElement) header.inert = false;
 $('wrap').inert = false;
 
 if (standalone && 'serviceWorker' in navigator) {

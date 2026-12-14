@@ -8,6 +8,11 @@ import { sync, dots, spotlight } from './markers.js';
 import { behind, avatar } from './live.js';
 import { placeSteps, paintSteps } from './route.js';
 
+/**
+ * @param {number} u
+ * @param {number} v
+ * @returns {import('./comparison.js').Pixel}
+ */
 function project(u, v) {
   return [
     atlasState.offsetX +
@@ -17,6 +22,11 @@ function project(u, v) {
   ];
 }
 
+/**
+ * @param {number} u
+ * @param {number} v
+ * @returns {import('./comparison.js').Pixel}
+ */
 function world(u, v) {
   return [
     ((u - atlasState.offsetX) * Math.cos(atlasState.angle) +
@@ -28,6 +38,10 @@ function world(u, v) {
   ];
 }
 
+/**
+ * @param {number} u
+ * @param {number} v
+ */
 function focus(u, v, X = atlasState.width / 2, Y = atlasState.height / 2) {
   let [p, q] = project(u, v);
   atlasState.offsetX += X - p;
@@ -35,6 +49,7 @@ function focus(u, v, X = atlasState.width / 2, Y = atlasState.height / 2) {
   draw();
 }
 
+/** @param {boolean | 0 | 1} full */
 function fit(full) {
   atlasState.fitMode = full ? 1 : 0;
   let [l, t, b, d] = bounds[atlasState.tier];
@@ -61,7 +76,12 @@ function fit(full) {
   focus(l + b / 2, t + d / 2);
 }
 
-let scene, revision, source;
+/** @type {ReturnType<typeof createFloor>} */
+let scene;
+/** @type {string} */
+let revision;
+/** @type {import('./floor.js').Source} */
+let source;
 const cache = createFloorCache(draw);
 
 function build() {
@@ -98,6 +118,7 @@ function build() {
   draw();
 }
 
+/** @type {[number, number, string][][]} */
 const captions = [
   [
     [45, 20, translate('Collider')],
@@ -229,6 +250,12 @@ function draw() {
   }
 }
 
+/**
+ * @param {CanvasRenderingContext2D} g
+ * @param {number} w
+ * @param {number} h
+ * @param {number} meters
+ */
 function background(g, w, h, meters) {
   const wash = g.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, Math.max(w, h) * 0.62);
   wash.addColorStop(0, '#213638');
@@ -246,6 +273,7 @@ function background(g, w, h, meters) {
     [0, h],
     [w, h],
   ].map(([x, y]) => world(x, y).map((n) => n / meters));
+  /** @param {number} i */
   const extent = (i) => [
     Math.floor(Math.min(...corners.map((c) => c[i]))),
     Math.ceil(Math.max(...corners.map((c) => c[i]))),
@@ -269,10 +297,13 @@ function background(g, w, h, meters) {
   g.restore();
 }
 
-function floorplan(g, frame) {
-  renderFloor(g, scene, frame);
-}
-
+/**
+ * @param {number} r
+ * @param {number} width
+ * @param {number} height
+ * @param {number} meters
+ * @param {boolean} exact
+ */
 function paintFloor(r, width, height, meters, exact) {
   const { offsetX: x, offsetY: y, angle, zoom, veil } = atlasState;
   const frame = {
@@ -288,7 +319,7 @@ function paintFloor(r, width, height, meters, exact) {
     secrets: enabled.has(4) && !veil,
   };
   background(g, width, height, meters);
-  if (exact || !cache.draw(g, source, frame)) floorplan(g, frame);
+  if (exact || !cache.draw(g, source, frame)) renderFloor(g, scene, frame);
 }
 
 function paint(exact = true) {
@@ -327,7 +358,8 @@ function paint(exact = true) {
   const label = meters + translate(' m');
   if ($('scale').textContent !== label) $('scale').textContent = label;
   $('scale').style.width = meters * atlasState.zoom + 'px';
-  $('center').firstElementChild.style.transform = 'rotate(' + atlasState.angle + 'rad)';
+  const compass = $('center').firstElementChild;
+  if (compass instanceof SVGElement) compass.style.transform = 'rotate(' + atlasState.angle + 'rad)';
   const hint = atlasState.pin
     ? translate('Tap the map to add a marker')
     : !atlasState.storageAvailable
@@ -351,6 +383,9 @@ function resize() {
   else fit(atlasState.fitMode);
 }
 
+/**
+ * @param {number} f
+ */
 function zoom(f, X = atlasState.width / 2, Y = atlasState.height / 2) {
   atlasState.fitMode = 0;
   let p = world(X, Y);

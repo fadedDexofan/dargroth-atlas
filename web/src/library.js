@@ -17,6 +17,9 @@ import {
 import { save, read } from './storage.js';
 import { isLiveGroup, groundItems, containerLoot, liveCreatures, layerOrder } from './map-layers.js';
 import { jumpTo } from './markers.js';
+import { element as make, options } from './controls.js';
+
+/** @typedef {import('./catalog.js').Row} Row */
 
 function initLibrary() {
   const box = $('library'),
@@ -26,61 +29,66 @@ function initLibrary() {
     list = $('libRows');
   // Reuse only static results from the last query in this dialog. Live rows
   // can change in place, and a later visit may use different spoiler settings.
+  /** @type {Map<Row, HTMLElement>} */
   let staticResults = new Map();
+  /** @type {WeakMap<Row, string>[]} */
   const indexes = [new WeakMap(), new WeakMap()];
 
+  /** @param {Row} point */
   function searchText(point) {
     const searchable = indexes[atlasState.veil ? 1 : 0];
-    if (!searchable.has(point)) {
-      const [j, , , , title, , , kind, object, id, meta] = point;
-      searchable.set(
-        point,
-        norm(
-          [
-            title,
-            kind,
-            object,
-            id,
-            groups[j][0],
-            atlasState.veil ? null : meta?.hint,
-            meta?.flag,
-            atlasState.veil ? null : meta?.search,
-          ].join(' '),
-        ),
-      );
-    }
+    const cached = searchable.get(point);
+    if (cached !== undefined) return cached;
+    const [j, , , , title, , , kind, object, id, meta] = point;
+    const text = norm(
+      [
+        title,
+        kind,
+        object,
+        id,
+        groups[j][0],
+        atlasState.veil ? null : meta?.hint,
+        meta?.flag,
+        atlasState.veil ? null : meta?.search,
+      ].join(' '),
+    );
+    searchable.set(point, text);
 
-    return searchable.get(point);
+    return text;
   }
 
   let initialHint = '',
     journal = false,
     last = '',
+    /** @type {import('./storage.js').Profile['archive']} */
     manualFound = {};
+  /** @type {Record<string, string>} */
+  const kinds = {
+    b: translate('Book'),
+    n: translate('Note'),
+    p: translate('Poems'),
+  };
   const labels = [translate('Missing'), translate('Found'), translate('Read')];
 
-  function make(parent, tag, str, cl) {
-    let node = document.createElement(tag);
-    node.textContent = str;
-    if (cl) node.className = cl;
-    parent.append(node);
-
-    return node;
-  }
-
+  /**
+   * @param {'ach'|'beasts'} view
+   * @param {string} q
+   * @param {string} f
+   */
   function records(view, q, f) {
     const achievement = view === 'ach',
       items = achievement ? honors : creatures;
-    const state = standalone ? manualFound : atlasState.live?.journal?.[view];
+    const observed = atlasState.live?.journal?.[view];
+    const state = standalone || !!observed;
     let complete = 0,
       shown = 0;
     for (const [id, name, ...extra] of items) {
-      const entry = state?.[standalone ? view + id : id],
-        done = standalone ? !!entry : !!entry?.[achievement ? 2 : 1];
+      const entry = observed?.[id],
+        done = standalone ? !!manualFound[view + id] : !!entry?.[achievement ? 2 : 1];
       if (done) complete++;
       if (atlasState.veil && achievement && extra[1] && !done) continue;
       const description = achievement
-        ? extra[0]
+        ? String(extra[0])
         : [
             translate('Base health ') + extra[0],
             translate('Night vision ') + extra[1],
@@ -104,12 +112,12 @@ function initLibrary() {
       const row = make(list, 'article', ''),
         cell = make(row, 'div', '');
       const heading = make(cell, 'b', name + (achievement && extra[1] ? translate('  · Hidden') : ''));
-      if (!achievement) decorate(heading, [id]);
+      if (!achievement) decorate(heading, [String(id)]);
       emphasize(make(cell, 'small', description));
       let status = done ? translate('✓ Complete') : translate('Mark');
       if (!standalone) {
         if (!entry) status = state && !achievement ? translate('No record') : '—';
-        else if (achievement)
+        else if (entry.length === 3)
           status = done
             ? translate('✓ Unlocked')
             : entry[1] > 1
@@ -157,7 +165,7 @@ function initLibrary() {
     } else list.replaceChildren();
     const state = standalone ? manualFound : atlasState.live?.journal?.found;
     const summary = $('libInfo');
-    if (journal && ['ach', 'beasts'].includes(k)) {
+    if (journal && (k === 'ach' || k === 'beasts')) {
       records(k, query, f);
       list.scrollTop = scroll;
 
@@ -169,7 +177,7 @@ function initLibrary() {
       const known = subset.filter(([key]) => state?.[key]).length,
         seen = subset.filter(([key]) => state?.[key] === 2).length;
       for (const [key, name, series, level] of subset) {
-        const status = state?.[key] || 0;
+        const status = Number(state?.[key] || 0);
         if (
           (f !== '' && (!state || status !== +f)) ||
           !norm([name, series, key].join(' ')).includes(query)
@@ -181,16 +189,7 @@ function initLibrary() {
         make(
           cell,
           'small',
-          [
-            {
-              b: translate('Book'),
-              n: translate('Note'),
-              p: translate('Poems'),
-            }[key[0]],
-            series,
-            level ? translate('Level ') + level : '',
-            '#' + key.slice(1),
-          ]
+          [kinds[key[0]], series, level ? translate('Level ') + level : '', '#' + key.slice(1)]
             .filter(Boolean)
             .join('  ·  '),
         );
@@ -251,20 +250,25 @@ function initLibrary() {
           if (query && !searchText(point).includes(query)) continue;
           // The browser can defer layout of distant groups without removing
           // searchable text, keyboard targets or variable-height translations.
-          if (!isLiveGroup(j) && (!chunk || chunk.childElementCount === 32))
-            chunk = make(list, 'div', '', 'mapResults');
-          if (!isLiveGroup(j) && previous.has(point)) {
+          /** @type {HTMLElement | DocumentFragment} */
+          let parent = liveRows;
+          if (!isLiveGroup(j)) {
+            if (!chunk || chunk.childElementCount === 32) chunk = make(list, 'div', '', 'mapResults');
             const match = previous.get(point);
-            staticResults.set(point, match);
-            chunk.append(match);
-            continue;
+            if (match) {
+              staticResults.set(point, match);
+              chunk.append(match);
+              continue;
+            }
+
+            parent = chunk;
           }
 
           const [, u, v, h, title, chance, active, , , id, meta] = point;
-          const row = make(isLiveGroup(j) ? liveRows : chunk, 'article', ''),
+          const row = make(parent, 'article', ''),
             cell = make(row, 'div', '');
           const height = elevation(h, translate);
-          row.dataset.group = j;
+          row.dataset.group = String(j);
           if (!isLiveGroup(j)) staticResults.set(point, row);
           make(cell, 'b', title).style.color = groups[j][1];
           make(
@@ -274,7 +278,7 @@ function initLibrary() {
               (n + 1) +
               '  ·  ' +
               (height ? height + '  ·  ' : '') +
-              (isLiveGroup(j) ? meta.flag : groups[j][0]) +
+              (isLiveGroup(j) ? meta?.flag : groups[j][0]) +
               '  ·  #' +
               id +
               (!isLiveGroup(j) && meta?.flag ? ' · ' + meta.flag : '') +
@@ -303,11 +307,7 @@ function initLibrary() {
     list.scrollTop = scroll;
   }
 
-  function options(select, rows) {
-    select.replaceChildren();
-    for (const [v, name] of rows) select.add(new Option(name, v));
-  }
-
+  /** @param {boolean} view */
   function openLib(view) {
     staticResults.clear();
     journal = view;
@@ -333,22 +333,27 @@ function initLibrary() {
           ]
         : [
             ['', translate('All types')],
-            ...(atlasState.veil ? [] : [['scene', translate('Containers with scene items')]]),
+            ...(atlasState.veil
+              ? []
+              : /** @type {const} */ ([['scene', translate('Containers with scene items')]])),
             ...layerOrder
               .filter((j) => groupAvailable(j, atlasState.veil))
-              .map((j) => [j, groups[j][0]]),
+              .map((j) => /** @type {const} */ ([j, groups[j][0]])),
           ],
     );
     options(
       filter,
       view
-        ? [['', translate('All statuses')], ...labels.map((l, j) => [j, l])]
-        : [['', translate('All tiers')], ...[0, 1, 2, 3].map((n) => [n, translate('Tier ') + (n + 1)])],
+        ? [['', translate('All statuses')], ...labels.map((l, j) => /** @type {const} */ ([j, l]))]
+        : [
+            ['', translate('All tiers')],
+            ...[0, 1, 2, 3].map((n) => /** @type {const} */ ([n, translate('Tier ') + (n + 1)])),
+          ],
     );
-    if (!view) filter.value = atlasState.tier;
-    initialHint = $('libHint').textContent;
+    if (!view) filter.value = String(atlasState.tier);
+    initialHint = $('libHint').textContent ?? '';
     controls.style.display = view ? 'flex' : 'none';
-    type.onchange();
+    changeType();
     box.showModal();
     search.focus();
   }
@@ -382,11 +387,11 @@ function initLibrary() {
   ]) {
     make(controls, 'button', label).onclick = () => {
       type.value = key;
-      type.onchange();
+      changeType();
     };
   }
 
-  type.onchange = () => {
+  function changeType() {
     if (journal) {
       const rec = ['ach', 'beasts'].includes(type.value);
       options(
@@ -397,7 +402,7 @@ function initLibrary() {
               ['1', translate('Done')],
               ['0', translate('Remaining')],
             ]
-          : [['', translate('All statuses')], ...labels.map((l, j) => [j, l])],
+          : [['', translate('All statuses')], ...labels.map((l, j) => /** @type {const} */ ([j, l]))],
       );
       $('libHint').textContent = initialHint;
       Array.from(controls.children).forEach((b, j) =>
@@ -406,8 +411,9 @@ function initLibrary() {
     }
 
     show();
-  };
+  }
 
+  type.onchange = changeType;
   search.oninput = filter.onchange = () => show();
 }
 

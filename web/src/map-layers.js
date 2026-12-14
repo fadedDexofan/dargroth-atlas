@@ -67,7 +67,7 @@ export const layerOrder = [
  * @typedef {import('./live-loot.js').Snapshot} Snapshot
  * @typedef {import('./live-loot.js').Entity} Entity
  */
-/** @param {number} group */
+/** @param {number | undefined} group */
 export function isLiveGroup(group) {
   return group === groundItems || group === containerLoot || group === liveCreatures;
 }
@@ -210,7 +210,7 @@ function findContainer(x, z, y, candidates) {
 }
 
 /**
- * @param {Pick<Snapshot, 'items' | 'containers'> & { creatures: Entity[] }} frame
+ * @param {Pick<Snapshot, 'items' | 'containers' | 'creatures'>} frame
  * @param {number[]} origin
  * @param {Row[]} scene
  * @param {Catalog} catalog
@@ -236,7 +236,7 @@ export function lootPoints(frame, origin, scene, catalog, tr, mask) {
     /** @type {Map<string, string>} */
     const names = new Map();
     for (const row of scene) if (row[0] === 22) names.set(row[7], row[4]);
-    for (const [id, x, y, z, controller] of frame.creatures) {
+    for (const [id, x, y, z, controller] of frame.creatures ?? []) {
       result.push([
         liveCreatures,
         ...position(x, y, z),
@@ -314,7 +314,7 @@ export function refreshStack(rows, index, current) {
   const updated = rows.map((row) => (isLiveGroup(row[0]) ? latest.get(row[9]) : row));
   const selected = updated[index];
   if (!selected) return null;
-  const kept = updated.filter(Boolean);
+  const kept = updated.filter((row) => row !== undefined);
 
   return { rows: kept, index: kept.indexOf(selected) };
 }

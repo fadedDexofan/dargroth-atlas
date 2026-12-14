@@ -24,6 +24,8 @@ import {
   interactionIndex,
 } from './catalog.js';
 
+/** @typedef {import('./map-layers.js').Row} Row */
+
 panel.classList.add('hide');
 $('show').onclick = () => {
   panel.classList.toggle('hide');
@@ -55,10 +57,10 @@ function sync() {
     const [name, color, symbol] = groups[j];
     if (!groupAvailable(j, atlasState.veil)) return;
     const el = document.createElement('div');
-    el.dataset.group = j;
+    el.dataset.group = String(j);
     const label = document.createElement('label');
     const box = document.createElement('input');
-    box.dataset.layer = j;
+    box.dataset.layer = String(j);
     box.type = 'checkbox';
     const icon = document.createElement('b');
     icon.style.color = color;
@@ -67,18 +69,23 @@ function sync() {
     label.append(box, icon, name);
     el.append(label);
     box.checked = enabled.has(j);
+    /** @param {Event} event */
     const change = (event) => {
-      toggleLayer(j, event.target.checked);
-      applyLayers(event.target.checked);
+      const field = event.currentTarget;
+      if (!(field instanceof HTMLInputElement)) return;
+      toggleLayer(j, field.checked);
+      applyLayers(field.checked);
     };
 
     box.onchange = change;
     for (const list of lists) {
       const copy = label.cloneNode(true);
+      if (!(copy instanceof HTMLLabelElement)) throw Error('Missing layer label');
       const field = copy.querySelector('input');
+      if (!field) throw Error('Missing layer checkbox');
       field.onchange = change;
       const total = document.createElement('span');
-      total.textContent = counts[j];
+      total.textContent = String(counts[j]);
       copy.append(total);
       list.append(copy);
     }
@@ -109,21 +116,28 @@ function sync() {
   reflectLayers();
 }
 
+/**
+ * @param {HTMLButtonElement} button
+ * @param {number} j
+ * @param {number} count
+ */
 function setCount(button, j, count) {
-  button.textContent = count;
+  button.textContent = String(count);
   button.ariaLabel = groups[j][0] + ' · ' + count + ' · ' + button.title;
   button.disabled = !count;
 }
 
-let refreshCard;
+/** @type {(() => void) | null} */
+let refreshCard = null;
 window.addEventListener('atlas-loot', () => {
   for (const group of [groundItems, containerLoot, liveCreatures]) {
     const button = document.querySelector('#groups [data-group="' + group + '"] button');
-    if (!button) continue;
+    if (!(button instanceof HTMLButtonElement)) continue;
     const count = poi[atlasState.tier].filter((o) => o[0] === group).length;
     setCount(button, group, count);
     for (const field of document.querySelectorAll('.sceneLayers [data-layer="' + group + '"]')) {
-      field.parentElement.lastElementChild.textContent = count;
+      const total = field.parentElement?.lastElementChild;
+      if (total) total.textContent = String(count);
     }
   }
 
@@ -132,8 +146,10 @@ window.addEventListener('atlas-loot', () => {
   draw();
 });
 
+/** @type {Map<number, {signature:string, rows:Row[]}>} */
 const selectionCache = new Map();
 // An explicit uncheck wins over automatic detail until zoom items are re-enabled.
+/** @type {Set<number>} */
 const excluded = new Set();
 
 export const detailZoom = 6;
@@ -173,12 +189,14 @@ function visible(
 
 // Every camera reads the same explicit layers. Only the zoom-dependent
 // automatic item overlay and the physical camera cut vary with the view.
-const masters = ['mapPins', 'points3', 'exPins'];
-const autoBoxes = ['autoLoot', 'isoAuto', 'exAuto'];
+const masters = /** @type {const} */ (['mapPins', 'points3', 'exPins']);
+const autoBoxes = /** @type {const} */ (['autoLoot', 'isoAuto', 'exAuto']);
+/** @type {Map<HTMLInputElement, string>} */
 const quick = new Map();
 for (const prefix of ['iso', 'ex']) {
   for (const name of Object.keys(layerSets)) {
     const box = $(prefix === 'iso' && name === 'Loot' ? 'loot3' : prefix + name);
+    if (!(box instanceof HTMLInputElement)) throw Error('Missing layer switch ' + name);
     quick.set(box, name);
     box.onchange = () => {
       const state = Object.keys(layerSets).map((k) => (k === name ? box.checked : undefined));
@@ -193,6 +211,7 @@ for (const prefix of ['iso', 'ex']) {
   }
 }
 
+/** @param {number} id @param {boolean} value */
 function toggleLayer(id, value) {
   if (layerSets.Loot.includes(id)) {
     if (value) excluded.delete(id);
@@ -219,10 +238,11 @@ function reflectLayers() {
   }
 
   for (const box of document.querySelectorAll('#groups input, .sceneLayers [data-layer]')) {
-    box.checked = enabled.has(Number(box.dataset.layer));
+    if (box instanceof HTMLInputElement) box.checked = enabled.has(Number(box.dataset.layer));
   }
 }
 
+/** @param {boolean} value */
 function showPins(value) {
   for (const id of masters) $(id).checked = value;
 }
@@ -249,6 +269,7 @@ for (const id of autoBoxes)
     applyLayers($(id).checked);
   };
 
+/** @param {number[][]} controls */
 function dots(controls) {
   if (!$('mapPins').checked) {
     atlasState.bins = [];
@@ -257,6 +278,7 @@ function dots(controls) {
   }
 
   const nav = $('plus').parentElement;
+  if (!nav) throw Error('Missing map toolbar');
   const left = nav.offsetLeft - 14,
     top = nav.offsetTop - 14;
   atlasState.bins = layoutPoints(
@@ -279,6 +301,7 @@ function dots(controls) {
   // A call zone is an area, not the location of a monster.
   if (enabled.has(23) && !atlasState.veil) {
     const bounds = interactionIndex[atlasState.tier].boxes;
+    /** @type {import('./interactions.js').Projection} */
     const flat = (x, y, z) => project(x, z);
     for (const bin of atlasState.bins)
       for (const row of bin.rows) {
@@ -305,20 +328,28 @@ function dots(controls) {
   paintPoints(g, atlasState.bins, groups);
 }
 
+/**
+ * @param {Row[9]} [preferred]
+ * @param {number} [group]
+ */
 function pick(preferred, group) {
-  if (!$('mapPins').checked && !preferred) return;
+  const { pressPoint } = atlasState;
+  if (!pressPoint || (!$('mapPins').checked && !preferred)) return;
   // One transform can host both a quest action and an ordinary door.
+  /** @param {Row} row */
   const requested = (row) => row[9] === preferred && row[0] === group;
-  const distance = (o) => dist(atlasState.pressPoint, project(o[1], o[2]));
-  const bin = !preferred && closestBadge(atlasState.bins, ...atlasState.pressPoint, 14);
+  /** @param {Row} o */
+  const distance = (o) => dist(pressPoint, project(o[1], o[2]));
+  const bin = !preferred && closestBadge(atlasState.bins, ...pressPoint, 14);
   let hits = bin ? bin.rows.slice() : visible().filter((o) => distance(o) < 14);
   hits.sort((a, b) => Number(requested(b)) - Number(requested(a)) || distance(a) - distance(b));
   refreshCard = null;
   info.hidden = !hits.length;
   if (!hits.length) return;
   panel.classList.add('hide');
-  let index = 0,
-    lastStock;
+  let index = 0;
+  /** @type {string | undefined} */
+  let lastStock;
 
   function card() {
     const row = hits[index];
@@ -326,6 +357,13 @@ function pick(preferred, group) {
     atlasState.inspected = row;
     info.replaceChildren();
 
+    /**
+     * @template {keyof HTMLElementTagNameMap} Tag
+     * @param {HTMLElement} parent
+     * @param {Tag} tag
+     * @param {string} text
+     * @param {string} [cls]
+     */
     function make(parent, tag, text, cls) {
       const el = document.createElement(tag);
       if (cls) el.className = cls;
@@ -436,14 +474,15 @@ function pick(preferred, group) {
       const expanded = info.querySelector('details')?.open;
       const scroll = info.scrollTop;
       card();
-      info.querySelector('details').open = expanded;
+      const details = info.querySelector('details');
+      if (details) details.open = !!expanded;
       info.scrollTop = scroll;
     };
 
   card();
-  const [x, y] = atlasState.pressPoint;
+  const [x, y] = pressPoint;
   if (x < info.offsetLeft + info.offsetWidth + 20 && y > info.offsetTop - 34) {
-    const [u, v] = hits[0].slice(1, 3);
+    const [, u, v] = hits[0];
     atlasState.fitMode = 0;
     if (info.offsetTop > 90) focus(u, v, atlasState.width / 2, info.offsetTop / 2);
     else focus(u, v, (atlasState.width + info.offsetWidth - 52) / 2, atlasState.height / 2);
@@ -453,12 +492,12 @@ function pick(preferred, group) {
 function spotlight() {
   const coords =
     !info.hidden && atlasState.inspected
-      ? atlasState.inspected.slice(1, 3)
+      ? atlasState.inspected
       : atlasState.beacon?.[0] === atlasState.tier
-        ? atlasState.beacon.slice(1, 3)
+        ? atlasState.beacon
         : null;
   if (!coords) return;
-  const [X, Y] = project(...coords);
+  const [X, Y] = project(coords[1], coords[2]);
   g.save();
   g.strokeStyle = '#fff5b4';
   g.lineWidth = 2;
@@ -468,6 +507,13 @@ function spotlight() {
   g.restore();
 }
 
+/**
+ * @param {number} n
+ * @param {number} u
+ * @param {number} v
+ * @param {number} [group]
+ * @param {Row[9]} [id]
+ */
 function jumpTo(n, u, v, group, id, preserveView = false) {
   if (group != null && !preserveView) showPins(true);
   info.hidden = true;

@@ -13,10 +13,10 @@ CHECK = """async () => {
   const marks = [];
   g.fillText = function(text, x, y, ...args) {
     original.call(this,text,x,y,...args);
-    if (typeof text === 'number' && this.font.includes('12px')) {
+    if ((typeof text === 'number' || /^[1-9][0-9]*$/.test(text)) && this.font.includes('12px')) {
       const point = this.getTransform().transformPoint(new DOMPoint(x,y));
       const read = () => this.getImageData(Math.floor(point.x)-7,Math.floor(point.y)-7,14,14).data;
-      marks.push({text,read,snapshot:read()});
+      marks.push({text:Number(text),read,snapshot:read()});
     }
   };
   try {paint(false)} finally {g.fillText=original}

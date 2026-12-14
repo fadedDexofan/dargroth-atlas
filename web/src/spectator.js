@@ -35,7 +35,8 @@ export function sceneScale(height, distance) {
 /**
  * @typedef {{
  *   width: number, height: number, yaw: number, pitch: number, stretch: number,
- *   rows: [unknown, number, number, number, ...unknown[]][], cut: number
+ *   rows: ReadonlyArray<[group: number, x: number, z: number, y: number] | import('./map-layers.js').Row>,
+ *   cut: number
  * }} TierView
  */
 /**
@@ -77,9 +78,13 @@ export function fitTier(model, { width, height, yaw, pitch, stretch, rows, cut }
 }
 
 // Assemble collision-derived proxies in spatial batches for frustum culling.
-/** @typedef {[x: number, y: number, z: number, w: number, h: number, d: number]} Box */
+/**
+ * @typedef {[x: number, y: number, z: number, w: number, h: number, d: number]} Box
+ * @typedef {{ xyz: number[], indices: number[], material: number }} FurnitureBatch
+ */
 /** @param {{ shapes: [string, Box[]][], instances: number[][] }} model */
 export function furnitureBatches({ shapes, instances }) {
+  /** @type {Map<string, FurnitureBatch>} */
   const batches = new Map();
   for (const [id, ...m] of instances) {
     const [kind, parts] = shapes[id];
@@ -91,8 +96,13 @@ export function furnitureBatches({ shapes, instances }) {
      */
     function solid(box, material, round = false) {
       const key = [...cell, material].join();
-      if (!batches.has(key)) batches.set(key, { xyz: [], indices: [], material });
-      const { xyz, indices } = batches.get(key);
+      let batch = batches.get(key);
+      if (!batch) {
+        batch = { xyz: [], indices: [], material };
+        batches.set(key, batch);
+      }
+
+      const { xyz, indices } = batch;
       const [x, y, z, w, h, d] = box,
         start = xyz.length / 3;
       const sides = round ? 10 : 4;

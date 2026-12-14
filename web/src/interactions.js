@@ -102,7 +102,8 @@ export function interactionHint(row, links, mountedRopes = []) {
 // Use the original transform for navigation. CheckPoint is a visibility
 // target on the object, and may be above the floor or recessed in a wall.
 /**
- * @param {{id:Id, anchor?: Position, boxes?: Vec[][]}} point
+ * @template {{id:Id, anchor?: Position, boxes?: Vec[][]}} T
+ * @param {T} point
  * @param {ReturnType<typeof indexInteractions>} index
  */
 export function attachGeometry(point, index) {
@@ -115,7 +116,7 @@ export function attachGeometry(point, index) {
 
 /**
  * @param {Element} parent
- * @param {Row} origin
+ * @param {Row | undefined} origin
  * @param {Link[]} links
  * @param {(label:string) => string} tr
  * @param {string[]} compass
@@ -123,6 +124,7 @@ export function attachGeometry(point, index) {
  */
 export function linkButtons(parent, origin, links, tr, compass, visit) {
   parent.replaceChildren();
+  if (!origin) return;
   for (const { row, label } of links) {
     const button = document.createElement('button');
     const distance = describeLink(origin, row, tr, compass);
@@ -252,20 +254,24 @@ export function outline(g, point, project, selected) {
 /**
  * @typedef {{x: number, y: number, z: number}} Position
  * @typedef {Position & {group?: number, id?: Id}} Marker
- * @typedef {{point: Marker, order: number, distance: number, priority: number}} Candidate
- * @typedef {(
- *   eye: Position, radius: number, cut: number, wide: boolean, goal?: Marker | null,
- *   destination?: {group: number, id: Id} | null, live?: Marker | null, waypoint?: Marker | null
- * ) => Marker[]} Query
  */
 /**
- * @param {Marker[]} points
- * @param {Marker[]} [overview]
- * @returns {Query}
+ * @template {Marker} T
+ * @typedef {{point: T, order: number, distance: number, priority: number}} Candidate
+ * @typedef {(
+ *   eye: Position, radius: number, cut: number, wide: boolean, goal?: Marker | null,
+ *   destination?: Pick<Marker, 'group' | 'id'> | null, live?: T | null, waypoint?: T | null
+ * ) => T[]} Query
+ */
+/**
+ * @template {Marker} T
+ * @param {T[]} points
+ * @param {T[]} [overview]
+ * @returns {Query<T>}
  */
 export function markerQuery(points, overview = points) {
   const size = 24;
-  /** @type {Map<number, Map<number, Candidate[]>>} */
+  /** @type {Map<number, Map<number, Candidate<T>[]>>} */
   const columns = new Map();
   const all = [];
   for (const [order, point] of points.entries()) {
@@ -294,10 +300,10 @@ export function markerQuery(points, overview = points) {
       : overview.map((point, order) => ({ point, order, priority: 0, distance: 0 }));
 
   return (p, radius, cut, wide, goal, destination, live, waypoint) => {
-    /** @type {Candidate[]} */
+    /** @type {Candidate<T>[]} */
     const candidates = [];
 
-    /** @param {Candidate} entry */
+    /** @param {Candidate<T>} entry */
     function add(entry) {
       const point = entry.point;
       if (point.y > cut) return;

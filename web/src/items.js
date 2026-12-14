@@ -11,13 +11,7 @@ import { read, save } from './storage.js';
 import { emptyConfig } from './config.js';
 import { element, click, field, range, armorLabel, options, visit, visitPoint } from './controls.js';
 
-/**
- * @typedef {{openPage: (page: number) => void}} Actions
- * @type {{live: import('./gear.js').LiveGear | null, bookWishes: string[], veil?: boolean}}
- */
-const state = atlasState;
-/** @type {Record<string, number>} */
-const steps = bookSteps;
+/** @typedef {import('./lab.js').LabActions} Actions */
 
 /**
  * @param {HTMLElement} root
@@ -62,10 +56,10 @@ export function gearPage(root, { openPage }) {
     const collected = read('collected', []);
     const rows = shoppingList(
       wanted,
-      read('config', {}).armor,
-      state.bookWishes,
+      read('config', emptyConfig()).armor,
+      atlasState.bookWishes,
       collected,
-      state.live,
+      atlasState.live,
     );
     const left = rows.filter((r) => !r.found).length;
     count.textContent = translate('Still needed') + ' · ' + left + ' / ' + rows.length;
@@ -86,11 +80,10 @@ export function gearPage(root, { openPage }) {
           box.checked ? [...collected, item.id] : collected.filter((x) => x !== item.id),
         );
         render();
-        (
-          list.querySelector('[data-gear="' + item.id + '"]') ??
-          list.querySelector('[data-gear]:enabled') ??
-          missing
-        ).focus({ preventScroll: true });
+        const target =
+          list.querySelector('input[data-gear="' + item.id + '"]') ??
+          list.querySelector('input[data-gear]:enabled');
+        (target instanceof HTMLInputElement ? target : missing).focus({ preventScroll: true });
       };
 
       const text = element(title, 'div');
@@ -129,7 +122,7 @@ export function gearPage(root, { openPage }) {
 }
 
 function inventorySignature() {
-  return JSON.stringify([state.live?.quest?.items, state.live?.progress?.books]);
+  return JSON.stringify([atlasState.live?.quest?.items, atlasState.live?.progress?.books]);
 }
 
 /**
@@ -191,7 +184,8 @@ export function indexPage(root, { openPage }) {
         update();
       }
 
-      if (state.live?.quest?.items?.includes(t.id)) element(card, 'small', translate('✓ In inventory'));
+      if (atlasState.live?.quest?.items?.includes(t.id))
+        element(card, 'small', translate('✓ In inventory'));
       if ('kind' in t) {
         const spec = armorValues(t, 1);
         element(card, 'div', armorLabel(t).split(' · ').slice(1).join(' · '));
@@ -248,8 +242,8 @@ export function indexPage(root, { openPage }) {
  * @param {string} id
  */
 function locations(parent, id) {
-  if (state.veil) return;
-  const step = steps[id];
+  if (atlasState.veil) return;
+  const step = bookSteps[id];
   if (step !== undefined) click(parent, translate('Show on map'), () => visit(3, step));
   for (const point of itemContainers.get(id) ?? []) {
     click(

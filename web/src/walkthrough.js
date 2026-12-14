@@ -10,6 +10,11 @@ import { element, click, field, options, visit, visitPoint } from './controls.js
 const textNames = new Map(archiveRows.map(([key, name]) => [key, name]));
 const textStatus = [translate('Missing'), translate('Found'), translate('Read')];
 
+/**
+ * @param {HTMLElement} container
+ * @param {string} id
+ * @param {import('./storage.js').Profile['archive'] | null | undefined} found
+ */
 function renderConditions(container, id, found) {
   const checks = checkTexts(id, found);
   for (const { title, ids, threshold, target } of checks) {
@@ -17,6 +22,7 @@ function renderConditions(container, id, found) {
 
     function refresh() {
       const current = checkTexts(id, found).find((c) => c.title === title);
+      if (!current) throw Error('Missing text check ' + id);
       heading.textContent =
         (current.complete ? '✓ ' : '') +
         translate(title) +
@@ -47,22 +53,22 @@ function renderConditions(container, id, found) {
       const state = element(row, standalone ? 'button' : 'span');
       state.dataset.entry = key;
       const show = () => {
-        const value = found?.[key] ?? 0;
+        const value = Number(found?.[key] ?? 0);
         state.textContent = found ? textStatus[value] : '—';
         state.classList.toggle('positive', !!found && value >= threshold);
         if (standalone) state.setAttribute('aria-label', label + ' · ' + state.textContent);
       };
 
       show();
-      if (standalone)
+      if (standalone && found)
         state.onclick = () => {
-          found[key] = ((found[key] || 0) + 1) % 3;
+          found[key] = (Number(found[key] || 0) + 1) % 3;
           save('archive', found);
           if (!atlasState.storageAvailable) alert(translate('Browser storage unavailable.'));
           // A note can be referenced by several stages. Keep them in sync without moving focus.
           for (const sibling of container
             .closest('#labBody')
-            .querySelectorAll('[data-entry="' + key + '"]')) {
+            ?.querySelectorAll('[data-entry="' + key + '"]') ?? []) {
             if (sibling !== state) sibling.dispatchEvent(new Event('archive-changed'));
           }
 
@@ -91,6 +97,10 @@ function renderConditions(container, id, found) {
   }
 }
 
+/**
+ * @param {HTMLElement} root
+ * @param {import('./lab.js').LabActions} actions
+ */
 export function storyPage(root, { selected }) {
   const head = element(root, 'div', '', 'labRow');
   const floor = field(head, translate('Tier '), 'select');
@@ -121,22 +131,25 @@ export function storyPage(root, { selected }) {
     'faint',
   );
   const list = element(root, 'div');
+  /** @type {Map<string, HTMLDetailsElement>} */
   const cards = new Map();
   let signature = '';
 
   function render(keep = false) {
     const n = +floor.value;
     const order = atlasState.plan?.[n] || originalRoutes[n].map((_, j) => j);
+    /** @param {number} j */
     const pending = (j) => (beforeStep[n + '_' + j] || []).filter((p) => !finished(n + '_' + p));
     const next = order.find((j) => !finished(n + '_' + j) && !pending(j).length);
     const saved = keep ? new Map([...cards].map(([key, c]) => [key, c.open])) : new Map();
     const scroll = root.scrollTop;
     const expanded =
-      keep && list.querySelector('.diaryPages[open]')?.closest('[data-stage]')?.dataset.stage;
+      keep &&
+      list.querySelector('.diaryPages[open]')?.closest('[data-stage]')?.getAttribute('data-stage');
     list.replaceChildren();
     cards.clear();
     recommend.disabled = next === undefined;
-    recommend.onclick = () => visit(n, next);
+    recommend.onclick = next === undefined ? null : () => visit(n, next);
     const found = standalone ? read('archive', {}) : atlasState.live?.journal?.found;
     for (const [ix, j] of order.entries()) {
       const id = n + '_' + j,
@@ -174,7 +187,11 @@ export function storyPage(root, { selected }) {
       const hint = storyHint(id);
       if (hint) emphasize(element(card, 'p', hint, 'faint'));
       renderConditions(card, id, found);
-      if (expanded === id) card.querySelector('.diaryPages').open = true;
+      if (expanded === id) {
+        const pages = card.querySelector('.diaryPages');
+        if (pages instanceof HTMLDetailsElement) pages.open = true;
+      }
+
       if (branches[id]) {
         const box = element(card, 'section', '', 'branches');
         const outcomes = read('outcomes', {});
@@ -226,7 +243,7 @@ export function storyPage(root, { selected }) {
     }
 
     root.scrollTop = keep ? scroll : 0;
-    if (!keep && selected) cards.get(selected)?.parentElement.scrollIntoView({ block: 'start' });
+    if (!keep && selected) cards.get(selected)?.parentElement?.scrollIntoView({ block: 'start' });
   }
 
   floor.onchange = () => {

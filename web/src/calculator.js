@@ -9,24 +9,25 @@ import { emptyConfig } from './config.js';
 import { element, click, field, fmt, range, armorLabel, options } from './controls.js';
 import { saveNamed } from './builds.js';
 
-const metrics = {
-  lamp: translate('Lamp range, m'),
-  time80: translate('Time to 80% darkness, s'),
-  potion: translate('Potion healing, %'),
-  hp: translate('Health'),
-  stamina: translate('Stamina'),
-  limit: translate('Carry limit'),
-  capacity: translate('Spare capacity'),
-  burden: translate('Overload'),
-  sight: translate('Sight, m'),
-  darkness: translate('Darkness limit'),
-  tiredness: translate('Fatigue limit'),
-  chance: translate('Reading success, %'),
-  evade: translate('Avoid invasion, %'),
-  rest: translate('Rest buff duration, %'),
-  darknessRate: translate('Darkness gain, ×'),
-};
+const metrics = /** @type {const} */ ([
+  ['lamp', translate('Lamp range, m')],
+  ['time80', translate('Time to 80% darkness, s')],
+  ['potion', translate('Potion healing, %')],
+  ['hp', translate('Health')],
+  ['stamina', translate('Stamina')],
+  ['limit', translate('Carry limit')],
+  ['capacity', translate('Spare capacity')],
+  ['burden', translate('Overload')],
+  ['sight', translate('Sight, m')],
+  ['darkness', translate('Darkness limit')],
+  ['tiredness', translate('Fatigue limit')],
+  ['chance', translate('Reading success, %')],
+  ['evade', translate('Avoid invasion, %')],
+  ['rest', translate('Rest buff duration, %')],
+  ['darknessRate', translate('Darkness gain, ×')],
+]);
 
+/** @param {import('./profiles.js').Plan} plan */
 function values(plan) {
   const cfg = plan.config;
 
@@ -38,6 +39,11 @@ function values(plan) {
   );
 }
 
+/**
+ * @param {HTMLElement} node
+ * @param {string} label
+ * @param {string} value
+ */
 function stat(node, label, value, delta = '') {
   const c = element(node, 'div', '', 'stat');
   element(c, 'small', label);
@@ -45,15 +51,20 @@ function stat(node, label, value, delta = '') {
   if (delta) element(c, 'span', delta);
 }
 
+/**
+ * @param {HTMLElement} root
+ * @param {import('./lab.js').LabActions} actions
+ */
 export function buildPage(root, { refresh, openPage }) {
-  const plan = snapshot();
-  if (!plan) {
+  const current = snapshot();
+  if (!current) {
     element(root, 'p', translate('Load a hero first.'));
 
     return;
   }
 
-  const cfg = plan.config,
+  const plan = current,
+    cfg = plan.config,
     list = shelf();
   const top = element(root, 'div', '', 'labRow');
   element(top, 'h3', className(plan.class));
@@ -63,7 +74,7 @@ export function buildPage(root, { refresh, openPage }) {
     second,
     [
       ['', translate('Starting build')],
-      ...list.map((e, i) => [i, e.name + ' · ' + className(e.plan.class)]),
+      ...list.map((e, i) => /** @type {const} */ ([i, e.name + ' · ' + className(e.plan.class)])),
     ],
     '',
   );
@@ -80,11 +91,16 @@ export function buildPage(root, { refresh, openPage }) {
       ...equipment.armor
         .slice()
         .sort((a, b) => a.name.localeCompare(b.name))
-        .map((t) => [t.id, armorLabel(t)]),
+        .map((t) => /** @type {const} */ ([t.id, armorLabel(t)])),
     ],
     cfg.armor,
   );
 
+  /**
+   * @param {'floor'|'base'|'location'} key
+   * @param {string} title
+   * @param {number[]} vals
+   */
   function select(key, title, vals) {
     const s = field(aside, title, 'select');
     options(
@@ -98,13 +114,22 @@ export function buildPage(root, { refresh, openPage }) {
     };
   }
 
+  /**
+   * @template {string} K
+   * @param {HTMLElement} parent
+   * @param {Record<K, number>} obj
+   * @param {K} key
+   * @param {string} title
+   * @param {number} min
+   * @param {number} max
+   */
   function number(parent, obj, key, title, min, max) {
     const el = field(parent, title);
     el.type = 'number';
-    el.min = min;
-    el.max = max;
+    el.min = String(min);
+    el.max = String(max);
     el.step = 'any';
-    el.value = obj[key] || 0;
+    el.value = String(obj[key] || 0);
     el.oninput = () => {
       if (el.value !== '' && el.validity.valid) {
         obj[key] = +el.value;
@@ -112,7 +137,7 @@ export function buildPage(root, { refresh, openPage }) {
       }
     };
 
-    el.onchange = () => (el.value = obj[key] || 0);
+    el.onchange = () => (el.value = String(obj[key] || 0));
   }
 
   select('floor', translate('Tier found'), [1, 2, 3, 4]);
@@ -137,13 +162,13 @@ export function buildPage(root, { refresh, openPage }) {
   };
 
   number(aside, cfg, 'resist', translate('Dark resistance, %'), 0, 100);
-  for (const [key, title] of [
+  for (const [key, title] of /** @type {const} */ ([
     ['beacon', translate('Beacon lit · IV')],
     ['transition', translate('Lamp in passage')],
     ['damaged', translate('Damaged lamp')],
     ['cursed', translate('Cursed location')],
     ['invisible', translate('Invisible')],
-  ]) {
+  ])) {
     const el = field(aside, title);
     el.type = 'checkbox';
     el.checked = cfg[key];
@@ -177,7 +202,7 @@ export function buildPage(root, { refresh, openPage }) {
           : list[+second.value].plan,
       base = values(other);
     const cards = element(result, 'div', '', 'metricsGrid');
-    for (const [k, label] of Object.entries(metrics)) {
+    for (const [k, label] of metrics) {
       const diff = v[k] - base[k];
       stat(cards, label, fmt(v[k]), Math.abs(diff) < 0.005 ? '' : (diff > 0 ? '+' : '') + fmt(diff));
     }
@@ -192,10 +217,10 @@ export function buildPage(root, { refresh, openPage }) {
     );
     const pair = element(result, 'div', '', 'subCard');
     element(pair, 'b', translate('Armor · defense / initial durability'));
-    for (const [name, line] of [
+    for (const [name, line] of /** @type {const} */ ([
       [className(plan.class), v],
       [second.selectedOptions[0].textContent, base],
-    ])
+    ]))
       element(
         pair,
         'div',

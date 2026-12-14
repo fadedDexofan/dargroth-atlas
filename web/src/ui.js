@@ -1,18 +1,25 @@
 import { webLive } from './bridge.js';
 import { routes, standalone } from './catalog.js';
 
+/**
+ * @typedef {import('../../types/atlas.js').Hero} Hero
+ * @typedef {import('../../types/atlas.js').Point} Point
+ * @typedef {import('../../types/atlas.js').AtlasState} AtlasState
+ */
+/** @type {AtlasState} */
 const atlasState = {
   tier: 0,
-  width: null,
-  height: null,
-  offsetX: null,
-  offsetY: null,
-  zoom: null,
+  width: 0,
+  height: 0,
+  offsetX: 0,
+  offsetY: 0,
+  zoom: 0,
   angle: 0,
   paths: [],
   pin: false,
   notes: [],
   dirty: false,
+  veil: false,
   fitMode: 1,
   storageAvailable: true,
   pressPoint: null,
@@ -37,22 +44,40 @@ const atlasState = {
   bins: [],
   beacon: null,
 };
-const $ = (id) => document.getElementById(id),
-  c = $('map'),
-  g = c.getContext('2d', { alpha: false });
-const fingers = new Map(),
-  dist = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1]);
+
+/**
+ * @template {string} K
+ * @typedef {import('../../types/controls.js').Control<K>} Control
+ */
+/**
+ * @template {string} K
+ * @param {K} id
+ * @returns {Control<K>}
+ */
+function $(id) {
+  return /** @type {Control<K>} */ (document.getElementById(id));
+}
+
+const c = $('map');
+const g = /** @type {CanvasRenderingContext2D} */ (c.getContext('2d', { alpha: false }));
+/** @type {Map<number,Point>} */
+const fingers = new Map();
+/** @param {readonly number[]} p @param {readonly number[]} q */
+const dist = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1]);
 const originalRoutes = routes.map((a) => a.slice()),
   defaults = originalRoutes.map((a) => a.map((_, j) => j));
 
+/** @param {string} key */
 export const className = (key) =>
   Array.from($('classPick').options).find((e) => e.value === key)?.textContent || key;
 const planClass = () => (standalone ? $('classPick').value : atlasState.live?.progress?.class);
-const rr = $('route'),
-  key = (j) => atlasState.tier + '_' + (atlasState.plan?.[atlasState.tier]?.[j] ?? j);
+const rr = $('route');
+/** @param {number} j */
+const key = (j) => atlasState.tier + '_' + (atlasState.plan?.[atlasState.tier]?.[j] ?? j);
+/** @type {Record<string,number>} */
 const cycle = {};
 const enabled = new Set([0, 2, 3, 10]),
-  panel = document.querySelector('aside'),
+  panel = /** @type {HTMLElement} */ (document.querySelector('aside')),
   info = $('info');
 
 export {

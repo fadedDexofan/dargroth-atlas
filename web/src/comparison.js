@@ -100,7 +100,7 @@ export function connection(ctx, a, b) {
  * @param {number} w
  * @param {number} h
  * @param {number[][]} rects
- * @param {Pixel[]} labels
+ * @param {ReadonlyArray<[x:number, y:number, step?:number]>} labels
  * @param {number} margin
  * @param {number} gap
  * @returns {Pixel}
@@ -178,7 +178,7 @@ export function placePair(ends, w, h, controls) {
  * @param {Pin} a
  * @param {Pin} b
  * @param {(x: number, z: number, height: number) => Pixel} project
- * @param {{ x: number, y: number, items: Pin[], radius: number }[]} targets
+ * @param {{ x: number, y: number, items: Pin[], radius?: number }[]} targets
  * @param {Pixel[]} labels
  */
 export function drawPair(ctx, a, b, project, targets, labels) {

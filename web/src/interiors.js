@@ -32,7 +32,7 @@ const directions = Float64Array.from({ length: 64 }, (_, i) =>
  * @param {Project<R>} project
  * @param {number} width
  * @param {number} height
- * @param {Pixel[]} [reserved]
+ * @param {ReadonlyArray<[x:number, y:number, step?:number]>} [reserved]
  * @param {number} [zoom]
  * @param {number[][]} [controls]
  * @param {View} [view]

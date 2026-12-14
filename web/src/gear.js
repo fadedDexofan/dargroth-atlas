@@ -16,8 +16,8 @@ export function validGear(ids) {
 
 /**
  * @typedef {{
- *   progress?: { books?: { id: string, read?: boolean, held?: boolean }[] },
- *   quest?: { items?: string[] }
+ *   progress?: { books?: { id: string, read?: boolean|null, held?: boolean|null }[] } | null,
+ *   quest?: { items?: string[] } | null
  * }} LiveGear
  * @param {readonly string[]} wanted
  * @param {string | undefined} armor

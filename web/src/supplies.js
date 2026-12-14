@@ -14,6 +14,6 @@ export function supplies(frame) {
   return Object.entries(counters).flatMap(([id, label], slot) => {
     const value = frame?.[id];
 
-    return Number.isFinite(value) ? [{ slot, label, value }] : [];
+    return typeof value === 'number' && Number.isFinite(value) ? [{ slot, label, value }] : [];
   });
 }

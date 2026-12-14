@@ -30,11 +30,11 @@ export const textChecks = {
 
 /**
  * @param {string} step
- * @param {Record<string, number> | null} [found]
+ * @param {Readonly<Record<string, number | boolean>> | null} [found]
  */
 export function checkTexts(step, found) {
   return (textChecks[step] || []).map(([title, ids, threshold, any]) => {
-    const count = found ? ids.filter((id) => found[id] >= threshold).length : null;
+    const count = found ? ids.filter((id) => Number(found[id]) >= threshold).length : null;
     const target = any ? 1 : ids.length;
 
     return {
@@ -77,15 +77,16 @@ export function automaticSteps(events) {
 // False is meaningful. Never interpret an unavailable section as a failed condition.
 /**
  * @typedef {{
+ *   aygredOutcome?: 'peace'|'curse', avallorOutcome?: 'standard'|'double'|'ring',
  *   diary11?: boolean, aygredSpoken?: boolean, aygredCurse?: boolean,
- *   avallorReward?: boolean, yargeeCurse?: boolean, grallionReturned?: boolean,
- *   items?: string[], active?: boolean, returned?: number, sealed?: boolean, rewardUsed?: boolean
+ *   avallorReward?: boolean, yargeeCurse?: boolean, grallionReturned?: boolean|null,
+ *   items?: string[], active?: boolean|null, returned?: number, sealed?: boolean|null, rewardUsed?: boolean|null
  * }} Quest
  * @typedef {{ traits?: { negative: boolean, state: string }[] }} Progress
  */
 /**
  * @param {string} step
- * @param {{ quest?: Quest, events?: string[], progress?: Progress } | null} [live]
+ * @param {{ quest?: Quest|null, events?: string[]|null, progress?: Progress|null } | null} [live]
  */
 export function questFacts(step, live) {
   const q = live?.quest ?? {},
@@ -194,6 +195,7 @@ export function validOutcomes(value) {
   );
 }
 
+/** @type {Readonly<Record<string, number>>} */
 export const bookSteps = {
   artifact_grimoire_song: 9,
   artifact_grimoire_voices: 10,

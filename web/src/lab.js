@@ -6,9 +6,14 @@ import { buildPage } from './calculator.js';
 import { gearPage, indexPage } from './items.js';
 import { storyPage } from './walkthrough.js';
 
+/**
+ * @typedef {{openPage:(n:number, selected?:string|null)=>void, refresh:()=>void, selected:string|null}} LabActions
+ * @type {(() => void) | null | void}
+ */
 let refreshLab = null;
 const pages = [buildPage, profilePage, indexPage, storyPage, gearPage];
 
+/** @param {number} n @param {string|null} [selected] */
 function openPage(n, selected = null) {
   refreshLab = null;
   if (!$('lab').open) $('lab').showModal();
@@ -28,7 +33,9 @@ export function initLab() {
     translate('Walkthrough'),
     translate('Item list'),
   ].forEach((t, i) => click($('labTabs'), t, () => openPage(i)));
-  window.addEventListener('story-open', (e) => openPage(3, e.detail));
+  window.addEventListener('story-open', (e) => {
+    if (e instanceof CustomEvent && typeof e.detail === 'string') openPage(3, e.detail);
+  });
   window.addEventListener('live-update', () => {
     if ($('lab').open) refreshLab?.();
   });

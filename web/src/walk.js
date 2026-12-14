@@ -2,19 +2,21 @@
 // Stacked passages must be queried at the current elevation, never max(Y).
 /**
  * @typedef {{ xyz: ArrayLike<number>, faces: ArrayLike<number>, floorCount: number }} Mesh
+ * @typedef {[x: number, y: number, z: number]} Position
  * @typedef {{
- *   a: number[], b: number[], c: number[],
+ *   a: Position, b: Position, c: Position,
  *   dx: number, dz: number, ux: number, uz: number, det: number
  * }} Triangle
  */
 /** @param {Mesh} mesh */
 export function navigation({ xyz, faces, floorCount }) {
+  /** @type {Map<number, Triangle[]>} */
   const grid = new Map(),
     /** @type {Triangle[]} */
     tris = [],
     /** @type {(x: number, z: number) => number} */
     cell = (x, z) => Math.floor(x / 2) * 4096 + Math.floor(z / 2);
-  /** @param {number} i */
+  /** @param {number} i @returns {Position} */
   const point = (i) => [xyz[i * 3], xyz[i * 3 + 2], xyz[i * 3 + 1]];
   for (let j = 0; j < faces.length && faces[j] * 3 < floorCount; j += 4) {
     const [a, b, c] = [faces[j], faces[j + 1], faces[j + 2]].map(point);
@@ -38,8 +40,9 @@ export function navigation({ xyz, faces, floorCount }) {
         k++
       ) {
         const key = i * 4096 + k;
-        if (!grid.has(key)) grid.set(key, []);
-        grid.get(key).push(t);
+        const bucket = grid.get(key);
+        if (bucket) bucket.push(t);
+        else grid.set(key, [t]);
       }
   }
 
@@ -47,6 +50,7 @@ export function navigation({ xyz, faces, floorCount }) {
    * @param {number} x
    * @param {number} z
    * @param {number} y
+   * @returns {number | null}
    */
   function ground(x, z, y, step = Infinity) {
     let h = null,
@@ -71,11 +75,13 @@ export function navigation({ xyz, faces, floorCount }) {
   /**
    * @param {number} x
    * @param {number} z
+   * @returns {Position | null}
    */
   function snap(x, z, y = 0) {
     const hit = ground(x, z, y);
-    let best = hit === null ? Infinity : (hit - y) ** 2,
-      result = hit === null ? null : [x, hit, z];
+    let best = hit === null ? Infinity : (hit - y) ** 2;
+    /** @type {Position | null} */
+    let result = hit === null ? null : [x, hit, z];
     if (best < 0.02) return result;
     for (const { a, b, c } of tris) {
       for (const [p, q] of [
@@ -179,6 +185,7 @@ export const beyondRooms = (x, z) => Math.abs(x - 140) >= 183 || Math.abs(z - 14
  * @param {number} z
  */
 export function reliefTile({ xyz, faces, floorCount }, x, z, edgeOnly = false) {
+  /** @type {Map<number, number[]>} */
   const batches = new Map();
   for (let j = 0; j < faces.length; j += 4) {
     const a = faces[j] * 3,
@@ -192,8 +199,12 @@ export function reliefTile({ xyz, faces, floorCount }, x, z, edgeOnly = false) {
     const k = faces[j + 3],
       wall = k === 2 || k === 3;
     const kind = wall ? 0 : k === 4 || k === 1 ? 2 : k === 15 ? 6 : k === 13 ? 5 : 4;
-    if (!batches.has(kind)) batches.set(kind, []);
-    const verts = batches.get(kind);
+    let verts = batches.get(kind);
+    if (!verts) {
+      verts = [];
+      batches.set(kind, verts);
+    }
+
     for (const i of [a, b, c]) {
       const h = xyz[i + 2];
       verts.push(xyz[i], wall ? (h > 0 ? 3.85 : -0.14) : h, xyz[i + 1]);

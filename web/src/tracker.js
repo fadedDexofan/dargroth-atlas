@@ -1,5 +1,5 @@
 import { emphasize } from './terms.js';
-import { visit } from './controls.js';
+import { element, visit } from './controls.js';
 import { bookSteps, signals } from './story.js';
 import { supplies } from './supplies.js';
 import { translate } from './language.js';
@@ -8,6 +8,9 @@ import { read, save, finished } from './storage.js';
 import { resize } from './map.js';
 import { swapPlan, validGoals } from './planner.js';
 import { beforeStep, heroMilestones } from './route.js';
+
+/** @typedef {import('./catalog.js').Trait} Trait */
+/** @typedef {Trait | import('./catalog.js').Skill} Counter */
 
 function initTracker() {
   const d = $('tracker'),
@@ -25,8 +28,20 @@ function initTracker() {
     ];
   let tab = 0,
     signature = '',
+    previousHeight = -1,
+    /** @type {string[]} */
     pins = [],
+    /** @type {string|null} */
     owner = null;
+  /** @type {Record<string,string>} */
+  const classes = {
+    BlackSmith: translate('Blacksmith'),
+    Warrior: translate('Warrior'),
+    Thief: translate('Thief'),
+    Hunter: translate('Hunter'),
+    Monk: translate('Monk'),
+  };
+  /** @type {Record<string,string>} */
   const rules = {
     hardy: translate('Crossing down to 20% health or less'),
     bad_blood: translate('Poisonings'),
@@ -41,6 +56,7 @@ function initTracker() {
     thief_habit: translate('Successful lockpicks below 50% chance'),
     shield_bearer: translate('Shield blocks'),
   };
+  /** @type {Record<string,string>} */
   const books = {
     artifact_grimoire_voices: translate('On Voices in Stone'),
     artifact_grimoire_dream: translate('Dream Without a Sleeper'),
@@ -49,6 +65,7 @@ function initTracker() {
     artifact_grimoire_doors: translate('Doors Beneath the Heart of Dargroth'),
     artifact_grallion_book: translate('Grallion'),
   };
+  /** @type {Record<string,string>} */
   const stats = {
     Points: translate('Points'),
     KilledCreatures: translate('Creatures killed'),
@@ -76,6 +93,7 @@ function initTracker() {
     OnlyMidArmorWearing: translate('Medium armor only'),
     OnlyHeavyArmorWearing: translate('Heavy armor only'),
   };
+  /** @type {Record<string,string>} */
   const state = {
     owned: translate('Owned'),
     queued: translate('Rest #'),
@@ -85,15 +103,17 @@ function initTracker() {
     unknown: translate('Unknown'),
     active: translate('Tracking'),
   };
+  /** @param {string|number} x */
   const clean = (x) => String(x ?? '—').replace(/<\/?(?:color|size|b|i|sprite|style|u)\b[^>]*>/gi, '');
 
+  /**
+   * @template {keyof HTMLElementTagNameMap} Tag
+   * @param {HTMLElement} parent
+   * @param {Tag} tag
+   * @param {string | number | null} [text]
+   */
   function el(parent, tag, text, cls = '') {
-    let e = document.createElement(tag);
-    e.className = cls;
-    if (text != null) e.textContent = clean(text);
-    parent.append(e);
-
-    return e;
+    return element(parent, tag, text == null ? '' : clean(text), cls);
   }
 
   function paint(force = false) {
@@ -120,7 +140,7 @@ function initTracker() {
       hint = $('explain');
     bar.replaceChildren();
     const old = grid.scrollTop,
-      focus = document.activeElement?.dataset?.pin;
+      focus = document.activeElement?.getAttribute('data-pin');
     grid.replaceChildren();
     grid.classList.toggle('order', tab === 6);
     if (!p) {
@@ -132,32 +152,33 @@ function initTracker() {
       return;
     }
 
-    const cls =
-      {
-        BlackSmith: translate('Blacksmith'),
-        Warrior: translate('Warrior'),
-        Thief: translate('Thief'),
-        Hunter: translate('Hunter'),
-        Monk: translate('Monk'),
-      }[p.class] || p.class;
+    const cls = classes[p.class] || p.class;
     top.textContent = standalone
       ? cls + translate('  / Planned build')
-      : cls + '  ·  №' + atlasState.profile + translate('   / Tier ') + atlasState.live.tier;
+      : cls + '  ·  №' + atlasState.profile + translate('   / Tier ') + atlasState.live?.tier;
     const byId = Object.fromEntries(p.traits.map((t) => [t.id, t]));
-    const ratio = (t) => String(t.value ?? '—') + (t.goal > 0 ? ' / ' + t.goal : '');
+    /** @param {Counter} t */
+    const ratio = (t) => String(t.value ?? '—') + ((t.goal ?? 0) > 0 ? ' / ' + t.goal : '');
+    /** @param {Trait} t */
     const label = (t) => (state[t.state] || t.state) + (t.queue ? ' ' + t.queue : '');
 
+    /**
+     * @param {number} page
+     * @param {string} key
+     * @param {string} title
+     * @param {string|number|null} val
+     * @param {string} [detail]
+     * @param {Counter|null} [row]
+     */
     function card(page, key, title, val, detail = '', row = null, badge = '', negative = false) {
       if (pins.includes(key)) {
         const b = el(bar, 'button', title + '  ' + val + (badge ? ' · ' + badge : ''));
         b.dataset.target = key;
         b.onclick = () => {
           openPage(page);
-          const target = Array.from(grid.querySelectorAll('[data-pin]')).find(
-            (e) => e.dataset.pin === key,
-          );
+          const target = Array.from(grid.querySelectorAll('button')).find((e) => e.dataset.pin === key);
           target?.focus({ preventScroll: true });
-          target?.closest('article').scrollIntoView({ block: 'center' });
+          target?.closest('article')?.scrollIntoView({ block: 'center' });
         };
       }
 
@@ -167,7 +188,7 @@ function initTracker() {
         pin = el(line, 'button', pins.includes(key) ? '★' : '☆');
       pin.dataset.pin = key;
       pin.title = translate('Pin to map · ') + title;
-      pin.setAttribute('aria-pressed', pins.includes(key));
+      pin.setAttribute('aria-pressed', String(pins.includes(key)));
       pin.onclick = () => {
         pins = pins.includes(key) ? pins.filter((k) => k !== key) : [...pins, key];
         save('pins', pins);
@@ -177,7 +198,7 @@ function initTracker() {
 
       el(line, 'b', title, page === 1 ? 'bookName' : '');
       el(line, 'b', val, 'count');
-      if (row?.goal > 0 && row.value != null) {
+      if (row?.goal && row.goal > 0 && row.value != null) {
         const track = el(c, 'div', null, 'meter');
         el(track, 'div').style.width = Math.min(100, Math.max(0, (100 * row.value) / row.goal)) + '%';
       }
@@ -241,7 +262,7 @@ function initTracker() {
       hint.textContent = translate(
         'Select a step to see it on the map. Use ↑ and ↓ to change the order. A highlighted step depends on an unfinished step farther down the list.',
       );
-      atlasState.plan.forEach((row, n) => {
+      atlasState.plan?.forEach((row, n) => {
         el(grid, 'b', translate('Tier ') + (n + 1), 'accent');
         row.forEach((j, ix) => {
           const box = el(grid, 'article', null, 'row');
@@ -267,7 +288,9 @@ function initTracker() {
               (delta < 0 ? translate('Move up') : translate('Move down')) + ' · ' + (ix + 1);
             button.onclick = () => {
               swapPlan(n, ix, delta);
-              const buttons = [...grid.querySelectorAll('[data-move="' + n + '-' + j + '"]')];
+              const buttons = [...grid.querySelectorAll('[data-move="' + n + '-' + j + '"]')].filter(
+                (b) => b instanceof HTMLButtonElement,
+              );
               const same = buttons[delta === -1 ? 0 : 1];
               (same.disabled ? buttons.find((b) => !b.disabled) : same)?.focus();
             };
@@ -338,29 +361,33 @@ function initTracker() {
           atlasState.goals = next;
           save('goals', atlasState.goals);
           paint(true);
-          grid
+          const pick = grid
             .querySelector('[data-pin="t/' + t.id + '"]')
-            .closest('article')
-            .querySelector('.pick')
-            .focus({ preventScroll: true });
+            ?.closest('article')
+            ?.querySelector('.pick');
+          if (pick instanceof HTMLButtonElement) pick.focus({ preventScroll: true });
         };
 
         if (standalone) {
           const l = el(tile, 'label', translate('Counter  '), 'accent'),
             input = el(l, 'input');
           input.type = 'number';
-          input.min = 0;
-          input.max = t.goal;
-          input.value = t.value;
+          const goal = t.goal ?? 0;
+          input.min = '0';
+          input.max = String(goal);
+          input.value = String(t.value ?? '');
           input.onchange = () => {
-            t.value = Math.min(t.goal, Math.max(0, Math.trunc(+input.value || 0)));
-            input.value = t.value;
-            save('count-' + t.id, t.value);
-            tile.querySelector('.count').textContent = ratio(t);
+            t.value = Math.min(goal, Math.max(0, Math.trunc(+input.value || 0)));
+            input.value = String(t.value);
+            save(`count-${t.id}`, t.value);
+            const count = tile.querySelector('.count');
+            if (count) count.textContent = ratio(t);
             const meter = tile.querySelector('.meter div');
-            if (meter) meter.style.width = (100 * t.value) / t.goal + '%';
+            if (meter instanceof HTMLElement && goal > 0)
+              meter.style.width = (100 * t.value) / goal + '%';
             const pinned = bar.querySelector('[data-target="t/' + t.id + '"]');
-            tile.querySelector('span.accent,span.red').textContent = badge();
+            const status = tile.querySelector('span.accent,span.red');
+            if (status) status.textContent = badge();
             if (pinned) pinned.textContent = t.name + '  ' + ratio(t) + ' · ' + badge();
           };
         }
@@ -430,7 +457,7 @@ function initTracker() {
         's/' + t.id,
         t.name,
         (t.perk ? translate('Perk') : translate('Lv. ') + t.level) +
-          (t.goal > 0 ? ' · ' + ratio(t) : '') +
+          ((t.goal ?? 0) > 0 ? ' · ' + ratio(t) : '') +
           (goal ? ' → ' + goal : ''),
         detail,
         t,
@@ -440,8 +467,8 @@ function initTracker() {
           sel = el(field, 'select');
         sel.setAttribute('aria-label', t.name);
         el(sel, 'option', translate('No target')).value = '';
-        for (let l = 1; l <= 10; l++) el(sel, 'option', translate('Lv. ') + l).value = l;
-        sel.value = goal || '';
+        for (let l = 1; l <= 10; l++) el(sel, 'option', translate('Lv. ') + l).value = String(l);
+        sel.value = String(goal || '');
         sel.onchange = () => {
           if (sel.value) atlasState.targets[t.id] = +sel.value;
           else delete atlasState.targets[t.id];
@@ -469,7 +496,7 @@ function initTracker() {
         typeof v === 'boolean' ? (v ? translate('Yes') : translate('No')) : v,
       );
     if (!standalone && d.open && tab === 5)
-      for (const event of atlasState.live.events ?? []) {
+      for (const event of atlasState.live?.events ?? []) {
         const entry = el(grid, 'article', '✓  ' + (heroMilestones[event] || event));
         emphasize(entry);
         if (!atlasState.veil && Object.hasOwn(signals, event)) {
@@ -487,12 +514,13 @@ function initTracker() {
           preventScroll: true,
         });
     grid.scrollTop = old;
-    if (bar.offsetHeight !== paint.h) {
-      paint.h = bar.offsetHeight;
+    if (bar.offsetHeight !== previousHeight) {
+      previousHeight = bar.offsetHeight;
       resize();
     }
   }
 
+  /** @param {number} n */
   function openPage(n) {
     tab = n;
     if (!d.open) d.showModal();

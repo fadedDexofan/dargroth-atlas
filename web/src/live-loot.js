@@ -27,12 +27,15 @@ function supports(data, mask) {
 }
 
 /**
- * @param {Record<string, unknown> | null} data
+ * @param {unknown} value
  * @param {Hero} state
  * @param {number} mask
- * @returns {data is Snapshot}
+ * @returns {value is Snapshot}
  */
-function matches(data, state, mask) {
+function matches(value, state, mask) {
+  if (!value || typeof value !== 'object') return false;
+  const data = /** @type {Record<string,unknown>} */ (value);
+
   return (
     data?.id === state.id &&
     data.tier === state.tier &&
@@ -54,7 +57,7 @@ function matches(data, state, mask) {
 }
 
 /**
- * @param {(signal: AbortSignal) => Promise<Record<string, unknown> | null>} request
+ * @param {(signal: AbortSignal) => Promise<unknown>} request
  * @param {(data: Snapshot | null, mask: number) => void} publish
  * @returns {(state: Hero | null, mask: number) => Promise<void>}
  */

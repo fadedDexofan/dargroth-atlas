@@ -212,26 +212,62 @@ void main(){
  gl_FragColor=vec4(color,1.);
 }`;
 
+/**
+ * @typedef {import('./scene-index.js').RoomMesh} RoomMesh
+ * @typedef {Omit<T.Scene, 'children' | 'background'> & {children: RoomMesh[], background: T.Color}} RoomScene
+ * @typedef {T.Raycaster & import('./scene-index.js').Caster & {
+ *   setFromCamera(coords: Pick<T.Vector2, 'x' | 'y'>, camera: T.PerspectiveCamera): void
+ * }} RoomCaster
+ * @typedef {import('./room-worker.js').Batch} Batch
+ * @typedef {import('./containers.js').Furniture} Furniture
+ * @typedef {import('./world.js').Shader & T.ShaderMaterial} Surface
+ * @typedef {import('./world.js').Texture & T.Texture} Skin
+ * @typedef {NonNullable<Awaited<ReturnType<typeof localModels>>>} LoadedModels
+ * @typedef {LoadedModels & Partial<Pick<Extract<LoadedModels, {textures: unknown}>, 'textures'>>} Models
+ * @typedef {NonNullable<Awaited<ReturnType<typeof readWorld>>>} World
+ * @typedef {{name: string, x: number, z: number, size: number, margin: number,
+ *   loading?: boolean, staged?: boolean, error?: boolean, meshes?: RoomMesh[], dist?: number}} Tile
+ * @typedef {{tile: Tile, batches: Batch[], index: number}} Upload
+ * @typedef {{x: number, y: number, z: number}} Point
+ * @typedef {{xyz: Batch['xyz'], indices: Batch['indices'], spatial?: Batch['spatial']}} Cap
+ * @typedef {[string, number, number, number, number?, number?]} FileEntry
+ */
+
+/** @param {string} name */
 const asset = (name) => new URL('../data/v0.4/' + name, import.meta.url);
 
+/**
+ * @param {HTMLCanvasElement} canvas
+ * @param {number} tier
+ * @param {import('./foundations.js').Terrain} terrain
+ * @param {() => void} invalidate
+ * @param {(phase: 'missing' | 'loading' | 'ready') => void} status
+ * @param {import('./foundations.js').Ground} ground
+ * @param {import('./containers.js').Container[]} containers
+ * @param {ReadonlySet<number> | null} modelIds
+ */
 export function dungeon(canvas, tier, terrain, invalidate, status, ground, containers, modelIds) {
   const context = canvas.getContext('webgl2', { alpha: false, antialias: false });
   if (!context || !window.DecompressionStream) throw Error('WebGL 2');
   const renderer = new T.WebGLRenderer({ canvas, context, alpha: false, antialias: false });
-  const scene = new T.Scene(),
+  // Only add() populates this scene. It assigns an index and computes bounds for every mesh.
+  const scene = /** @type {RoomScene} */ (new T.Scene()),
     camera = new T.PerspectiveCamera(fov, 1, 0.045, 120);
   scene.background = new T.Color(0.063, 0.11, 0.136);
   const spatialScene = createScene();
   const trace = createTracer(spatialScene);
   const viewProjection = new T.Matrix4();
   const lamp = new T.Vector3(),
-    ray = new T.Raycaster();
-  const u = {
-    lamp: { value: lamp },
-    light: { value: 4 },
-    cut: { value: 80 },
-    reach: { value: 31 },
-  };
+    // All objects passed to trace() are indexed triangle meshes with face indices.
+    ray = /** @type {RoomCaster} */ (new T.Raycaster());
+  const u =
+    /** @type {{lamp: {value: T.Vector3}, light: {value: number}, cut: {value: number},
+     * reach: {value: number}, occluders: {value: T.DepthTexture | null}, lightVP: {value: T.Matrix4}}} */ ({
+      lamp: { value: lamp },
+      light: { value: 4 },
+      cut: { value: 80 },
+      reach: { value: 31 },
+    });
   const shadowMap = new T.WebGLRenderTarget(768, 768, {
     depthTexture: new T.DepthTexture(768, 768),
   });
@@ -279,13 +315,20 @@ export function dungeon(canvas, tier, terrain, invalidate, status, ground, conta
   );
   post.add(quad);
 
+  /**
+   * @param {Batch['xyz']} xyz
+   * @param {Batch['indices']} index
+   * @param {number} kind
+   * @param {RoomMesh[] | null} [owner]
+   * @param {Batch['spatial'] | null} [spatial]
+   */
   function add(xyz, index, kind, owner, spatial = buildIndex(xyz, index)) {
     const g = new T.BufferGeometry();
     g.setAttribute('position', new T.BufferAttribute(xyz, 3));
     g.setAttribute('kind', new T.BufferAttribute(new Uint8Array(xyz.length / 3).fill(kind), 1));
     g.setIndex(new T.BufferAttribute(index, 1));
     g.computeBoundingSphere();
-    const mesh = new T.Mesh(g, material);
+    const mesh = /** @type {RoomMesh} */ (new T.Mesh(g, material));
     mesh.spatial = spatial;
     scene.add(mesh);
     spatialScene.invalidate();
@@ -296,8 +339,10 @@ export function dungeon(canvas, tier, terrain, invalidate, status, ground, conta
 
   let precise = false,
     sourceOnly = false;
+  /** @type {[T.BufferGeometry['attributes'][string], number[]][]} */
   const solids = [];
 
+  /** @param {number[]} backing */
   function buildFoundations(backing) {
     const floor = floorPositions(terrain, containers),
       indices = [];
@@ -305,6 +350,7 @@ export function dungeon(canvas, tier, terrain, invalidate, status, ground, conta
       const a = terrain.faces[i],
         b = terrain.faces[i + 1],
         c = terrain.faces[i + 2];
+      /** @param {number} offset */
       const center = (offset) =>
         (floor[3 * a + offset] + floor[3 * b + offset] + floor[3 * c + offset]) / 3;
       if (tier !== 1 || !nestSurface(tier, center(0), center(1), center(2))) indices.push(a, b, c);
@@ -312,7 +358,13 @@ export function dungeon(canvas, tier, terrain, invalidate, status, ground, conta
 
     // Tier-wide floor and seam buffers otherwise survive both frustum tests,
     // even when the torch only reaches a small portion of the floor.
+    /**
+     * @param {ArrayLike<number>} xyz
+     * @param {ArrayLike<number>} faces
+     * @param {boolean} infill
+     */
     function addFloor(xyz, faces, infill) {
+      /** @type {Map<number, number[]>} */
       const cells = new Map();
       for (let i = 0; i < faces.length; i += 3) {
         const a = 3 * faces[i],
@@ -322,7 +374,7 @@ export function dungeon(canvas, tier, terrain, invalidate, status, ground, conta
         const z = Math.floor((xyz[a + 2] + xyz[b + 2] + xyz[c + 2]) / 72);
         const key = x * 4096 + z;
         if (!cells.has(key)) cells.set(key, []);
-        const cell = cells.get(key);
+        const cell = /** @type {number[]} */ (cells.get(key));
         for (let j = i; j < i + 3; j++) {
           const k = 3 * faces[j];
           cell.push(xyz[k], xyz[k + 1], xyz[k + 2]);
@@ -358,10 +410,10 @@ export function dungeon(canvas, tier, terrain, invalidate, status, ground, conta
       true,
     );
 
-    for (const [v, k] of [
+    for (const [v, k] of /** @type {[number[], number][]} */ ([
       [mound, 8],
       [core, 1],
-    ]) {
+    ])) {
       if (!v.length) continue;
       const mesh = add(
         new Float32Array(v),
@@ -375,8 +427,10 @@ export function dungeon(canvas, tier, terrain, invalidate, status, ground, conta
     }
   }
 
+  /** @type {number | undefined} */
   let lastTop;
 
+  /** @param {number} cut */
   function trimSolids(cut) {
     if (!solids.length) return;
     const top = Math.min(5, cut);
@@ -390,16 +444,25 @@ export function dungeon(canvas, tier, terrain, invalidate, status, ground, conta
 
   const stop = new AbortController();
   const loader = createRoomLoader(tier, stop.signal);
+  /** @type {Tile[]} */
   let tiles = [],
     lastKey = '',
     busy = 0,
+    /** @type {Tile[]} */
     wanted = [],
     failed = false;
   let generation = 0;
-  let previousX, previousZ;
+  /** @type {number | undefined} */
+  let previousX,
+    /** @type {number | undefined} */
+    previousZ;
+  /** @type {Upload[]} */
   const pendingUploads = [];
   // Batch nearby disk/worker completions. Input and Live still draw immediately.
-  let refreshTimer, lastView;
+  /** @type {ReturnType<typeof setTimeout> | undefined} */
+  let refreshTimer,
+    /** @type {string | undefined} */
+    lastView;
 
   // Hero and loot refreshes only move HTML pins and the minimap. Keep the
   // previous WebGL frame until the view, geometry or surface data changes.
@@ -423,6 +486,7 @@ export function dungeon(canvas, tier, terrain, invalidate, status, ground, conta
 
   // Spend a limited number of uploads on newly streamed room meshes per
   // animation frame. Off-screen tiles can wait for the next batch.
+  /** @param {boolean} active */
   function publish(active) {
     // Avoid redrawing the whole scene for each small group on initial load.
     const limit = active ? 16 : world ? 480 : 128;
@@ -443,10 +507,11 @@ export function dungeon(canvas, tier, terrain, invalidate, status, ground, conta
         const batch = batches[entry.index++];
         const { xyz, indices, kind, spatial } = batch;
         const mesh = add(xyz, indices, batch.st && kind === 11 ? 13 : kind, tile.meshes, spatial);
+        // worldRoom always supplies a complete material together with UVs.
         if (batch.st) {
           mesh.geometry.setAttribute('uv', new T.BufferAttribute(batch.st, 2));
-          mesh.geometry.setDrawRange(0, batch.count);
-          mesh.scenery = batch;
+          mesh.geometry.setDrawRange(0, /** @type {number} */ (batch.count));
+          mesh.scenery = /** @type {import('./rooms.js').Material} */ (batch);
         }
 
         mesh.sectionKind = kind;
@@ -466,6 +531,7 @@ export function dungeon(canvas, tier, terrain, invalidate, status, ground, conta
     pump();
   }
 
+  /** @param {string} name */
   async function get(name) {
     const r = await fetch(asset(name), { signal: stop.signal });
     if (!r.ok) throw Error(name);
@@ -473,15 +539,20 @@ export function dungeon(canvas, tier, terrain, invalidate, status, ground, conta
     return r;
   }
 
+  /** @type {Map<number, Surface>} */
   const surfaces = new Map();
+  /** @type {number | null} */
   let modelCount = null;
 
+  /** @type {World | null | undefined} */
   let world,
+    /** @type {ReturnType<typeof worldMaterials> | undefined} */
     skins,
     worldError = false;
 
+  /** @param {ImageBitmap} bitmap */
   function texture(bitmap) {
-    const map = new T.Texture(bitmap);
+    const map = /** @type {Skin} */ (new T.Texture(bitmap));
     map.wrapS = map.wrapT = T.RepeatWrapping;
     map.flipY = false;
     map.needsUpdate = true;
@@ -489,45 +560,60 @@ export function dungeon(canvas, tier, terrain, invalidate, status, ground, conta
     return map;
   }
 
+  /**
+   * @param {import('./world.js').Texture} map
+   * @param {import('./world.js').Texture | null} detail
+   * @param {import('./world.js').UV} uv
+   * @param {number} clip
+   */
   function scenery(map, detail, uv, clip) {
-    return new T.ShaderMaterial({
-      side: T.DoubleSide,
-      uniforms: {
-        ...u,
-        surfaceMap: { value: map },
-        uvTransform: { value: uv },
-        alphaCut: { value: clip },
-        ...(detail ? { detailMap: { value: detail } } : {}),
-      },
-      vertexShader,
-      fragmentShader,
-      defines: {
-        LOCAL_MODEL: 1,
-        WORLD: 1,
-        ...(clip ? { ALPHA_CUT: 1 } : {}),
-        ...(detail ? { SURFACE_DETAIL: 1 } : {}),
-      },
-    });
-  }
-
-  function loadModels(local) {
-    modelCount = local.found.size;
-    if (local.textures) skins.containers(local.textures);
-    for (const [id, bitmap] of local.images) {
-      if (id < 0) continue;
-      const map = texture(bitmap);
-      const detail = local.images.get(-id - 1);
-      const shader = new T.ShaderMaterial({
+    return /** @type {Surface} */ (
+      new T.ShaderMaterial({
         side: T.DoubleSide,
         uniforms: {
           ...u,
           surfaceMap: { value: map },
-          ...(detail ? { detailMap: { value: texture(detail) } } : {}),
+          uvTransform: { value: uv },
+          alphaCut: { value: clip },
+          ...(detail ? { detailMap: { value: detail } } : {}),
         },
         vertexShader,
         fragmentShader,
-        defines: { LOCAL_MODEL: 1, ...(detail ? { SURFACE_DETAIL: 1 } : {}) },
-      });
+        defines: {
+          LOCAL_MODEL: 1,
+          WORLD: 1,
+          ...(clip ? { ALPHA_CUT: 1 } : {}),
+          ...(detail ? { SURFACE_DETAIL: 1 } : {}),
+        },
+      })
+    );
+  }
+
+  /** @param {Models} local */
+  function loadModels(local) {
+    modelCount = local.found.size;
+    // localModels supplies streaming textures only when the world loader is active.
+    if (local.textures)
+      /** @type {ReturnType<typeof worldMaterials>} */ (skins).containers(
+        /** @type {[string, (string | null)?][]} */ (local.textures),
+      );
+    for (const [id, bitmap] of local.images) {
+      if (id < 0) continue;
+      const map = texture(bitmap);
+      const detail = local.images.get(-id - 1);
+      const shader = /** @type {Surface} */ (
+        new T.ShaderMaterial({
+          side: T.DoubleSide,
+          uniforms: {
+            ...u,
+            surfaceMap: { value: map },
+            ...(detail ? { detailMap: { value: texture(detail) } } : {}),
+          },
+          vertexShader,
+          fragmentShader,
+          defines: { LOCAL_MODEL: 1, ...(detail ? { SURFACE_DETAIL: 1 } : {}) },
+        })
+      );
       surfaces.set(id, shader);
     }
 
@@ -549,13 +635,15 @@ export function dungeon(canvas, tier, terrain, invalidate, status, ground, conta
 
     if (stop.signal.aborted) return;
     if (world) skins = worldMaterials(world.surfaces, stop.signal, refreshWorld, texture, scenery);
-    const [files, furniture, backing] = world
-      ? [world.tiles, { instances: [] }, []]
-      : await Promise.all(
-          ['rooms', 'furniture', 'backing'].map(async (name) =>
-            (await get(name + '-' + tier + '.json')).json(),
-          ),
-        );
+    const [files, furniture, backing] = /** @type {[FileEntry[], Furniture, number[]]} */ (
+      world
+        ? [world.tiles, { instances: [] }, []]
+        : await Promise.all(
+            ['rooms', 'furniture', 'backing'].map(async (name) =>
+              (await get(name + '-' + tier + '.json')).json(),
+            ),
+          )
+    );
     if (stop.signal.aborted) return;
     precise = !!world || files[0]?.[4] === 32;
     if (!world) buildFoundations(backing);
@@ -596,12 +684,14 @@ export function dungeon(canvas, tier, terrain, invalidate, status, ground, conta
     repaint();
   };
 
+  /** @param {RoomMesh} mesh */
   function unload(mesh) {
     scene.remove(mesh);
     spatialScene.invalidate();
     mesh.geometry.dispose();
   }
 
+  /** @param {Tile} tile */
   function fromPlan(tile, edgeOnly = false) {
     if (!edgeOnly) tile.meshes = [];
     for (const [kind, v] of reliefTile(terrain, tile.x, tile.z, edgeOnly)) {
@@ -613,6 +703,10 @@ export function dungeon(canvas, tier, terrain, invalidate, status, ground, conta
     }
   }
 
+  /**
+   * @param {number} x
+   * @param {number} z
+   */
   function simplified(x, z) {
     return (
       (!precise && beyondRooms(x, z)) ||
@@ -627,6 +721,7 @@ export function dungeon(canvas, tier, terrain, invalidate, status, ground, conta
     );
   }
 
+  /** @param {Tile} tile */
   async function load(tile) {
     busy++;
     tile.loading = true;
@@ -674,6 +769,11 @@ export function dungeon(canvas, tier, terrain, invalidate, status, ground, conta
     );
   }
 
+  /**
+   * @param {number} x
+   * @param {number} z
+   * @param {number} reach
+   */
   function stream(x, z, reach) {
     const key = [Math.floor(x / 3), Math.floor(z / 3), reach].join();
     if (key === lastKey || !tiles.length) return;
@@ -698,23 +798,33 @@ export function dungeon(canvas, tier, terrain, invalidate, status, ground, conta
     previousZ = z;
     const length = Math.hypot(dx, dz);
     const scale = length > 0 && length < 15 ? 8 / length : 0;
+    /** @param {Tile & {dist: number}} t */
     const priority = (t) =>
       t.dist === 0
         ? 0
         : t.dist +
           Math.hypot(t.x + t.size / 2 - x - dx * scale, t.z + t.size / 2 - z - dz * scale) * 0.35;
-    wanted = tiles
+    // The pass above sets a distance for every tile before prioritization.
+    wanted = /** @type {(Tile & {dist: number})[]} */ (tiles)
       .filter((t) => t.dist < reach + (world ? 4 : 9))
       .sort((a, b) => priority(a) - priority(b));
     pump();
   }
 
+  /** @type {RoomMesh | null | undefined} */
   let lid,
+    /** @type {number | undefined} */
     lastCut,
     sectionKey = '',
     slicing = false,
+    /** @type {{key: string, cut: number} | undefined} */
     requestedSection;
 
+  /**
+   * @param {Cap} cap
+   * @param {number} cut
+   * @param {string} key
+   */
   function replaceLid({ xyz, indices, spatial }, cut, key) {
     if (lid) unload(lid);
     lid = indices.length ? add(xyz, indices, 7, null, spatial) : null;
@@ -723,6 +833,10 @@ export function dungeon(canvas, tier, terrain, invalidate, status, ground, conta
     sectionKey = key;
   }
 
+  /**
+   * @param {number} cut
+   * @param {number[]} eye
+   */
   function closeWalls(cut, eye) {
     const layers = [];
     // Keep one neighbourhood while panning, rather than rebuilding on every
@@ -731,7 +845,7 @@ export function dungeon(canvas, tier, terrain, invalidate, status, ground, conta
       cz = Math.round(eye[2] / 12) * 12;
     if (cut < 45 && eye[1] > cut) {
       for (const mesh of scene.children) {
-        if (![0, 3, 4].includes(mesh.sectionKind)) continue;
+        if (!(/** @type {(number | undefined)[]} */ ([0, 3, 4]).includes(mesh.sectionKind))) continue;
         const sphere = mesh.geometry.boundingSphere;
         if (
           Math.abs(sphere.center.y - cut) > sphere.radius ||
@@ -747,11 +861,12 @@ export function dungeon(canvas, tier, terrain, invalidate, status, ground, conta
     if (!layers.length) return false;
     if (lastCut === cut && key === sectionKey) return true;
     if (slicing || wanted.some((t) => t.staged || !t.meshes)) return false;
+    // Only wall and door layers with known section kinds passed the filter.
     const parts = layers.map((m) => ({
       id: m.id,
       xyz: m.geometry.attributes.position.array,
       faces: m.scenery ? m.geometry.index.array.subarray(0, m.scenery.count) : m.geometry.index.array,
-      kind: m.sectionKind,
+      kind: /** @type {number} */ (m.sectionKind),
     }));
     // Always render the requested plane. A cap belongs to one height and
     // neighbourhood only. Coalesce edits while the worker is busy and let
@@ -781,9 +896,19 @@ export function dungeon(canvas, tier, terrain, invalidate, status, ground, conta
     return false;
   }
 
+  /** @type {string | undefined} */
   let previousShadow;
   const pose = new T.Matrix4();
 
+  /**
+   * @param {number[]} eye
+   * @param {number} yaw
+   * @param {number} pitch
+   * @param {number} cut
+   * @param {boolean} torch
+   * @param {boolean} orbit
+   * @param {boolean} active
+   */
   function draw(eye, yaw, pitch, cut, torch, orbit, active, aerial = false, probe = false) {
     const w = canvas.clientWidth,
       h = canvas.clientHeight;
@@ -810,7 +935,7 @@ export function dungeon(canvas, tier, terrain, invalidate, status, ground, conta
     camera.far = 120;
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
-    camera.position.set(...eye);
+    camera.position.set(.../** @type {[number, number, number]} */ (eye));
     camera.rotation.set(pitch, -yaw, 0, 'YXZ');
     const reach = world
       ? orbit || aerial
@@ -873,7 +998,11 @@ export function dungeon(canvas, tier, terrain, invalidate, status, ground, conta
       skins.begin();
       for (const m of nearMeshes) {
         if (m.visible && m.scenery) {
-          m.material = skins.material(m.scenery.surface, m.range) ?? m.material;
+          // Scene selection assigned the distance for each visible surface.
+          m.material =
+            /** @type {Surface | null} */ (
+              skins.material(m.scenery.surface, /** @type {number} */ (m.range))
+            ) ?? m.material;
         }
       }
 
@@ -891,6 +1020,10 @@ export function dungeon(canvas, tier, terrain, invalidate, status, ground, conta
     return true;
   }
 
+  /**
+   * @param {number} x
+   * @param {number} y
+   */
   function hitAt(x, y) {
     ray.setFromCamera({ x, y }, camera);
     const hit = trace(scene.children, ray, u.cut.value + 0.0001);
@@ -898,10 +1031,18 @@ export function dungeon(canvas, tier, terrain, invalidate, status, ground, conta
     return hit;
   }
 
+  /**
+   * @param {number} x
+   * @param {number} y
+   */
   function pick(x, y) {
     return hitAt(x, y)?.point.toArray();
   }
 
+  /**
+   * @param {number} x
+   * @param {number} y
+   */
   function inspect(x, y) {
     const hit = hitAt(x, y);
     if (!hit) return null;
@@ -909,6 +1050,12 @@ export function dungeon(canvas, tier, terrain, invalidate, status, ground, conta
     return { point: hit.point.toArray(), id: hit.object.containerIds?.[hit.faceIndex] };
   }
 
+  /**
+   * @param {number} x
+   * @param {number} y
+   * @param {number} z
+   * @returns {import('./comparison.js').Pixel | null}
+   */
   function project(x, y, z) {
     const p = new T.Vector3(x, y, z).project(camera);
     if (p.z < 0 || p.z > 1 || Math.abs(p.x) > 1 || Math.abs(p.y) > 1) return null;
@@ -942,6 +1089,11 @@ export function dungeon(canvas, tier, terrain, invalidate, status, ground, conta
     renderer.dispose();
   }
 
+  /**
+   * @param {T.Vector3} origin
+   * @param {T.Vector3} dir
+   * @param {number} max
+   */
   function openDistance(origin, dir, max, blockedBelow = 0) {
     ray.set(origin, dir);
     ray.far = max;
@@ -951,6 +1103,10 @@ export function dungeon(canvas, tier, terrain, invalidate, status, ground, conta
     return hit?.distance ?? max;
   }
 
+  /**
+   * @param {number[]} eye
+   * @param {number} yaw
+   */
   function face(eye, yaw) {
     const origin = new T.Vector3(...eye);
     const spaces = Array.from({ length: 20 }, (_, i) => {
@@ -966,6 +1122,10 @@ export function dungeon(canvas, tier, terrain, invalidate, status, ground, conta
     return yaw + (scores.indexOf(Math.max(...scores)) * Math.PI) / 10;
   }
 
+  /**
+   * @param {number[]} eye
+   * @param {Point & {id: number}} target
+   */
   function seesContainer(eye, target) {
     const origin = new T.Vector3(...eye);
     const dir = new T.Vector3(target.x, target.y, target.z).sub(origin);
@@ -978,6 +1138,10 @@ export function dungeon(canvas, tier, terrain, invalidate, status, ground, conta
     return hit?.object.containerIds?.[hit.faceIndex] === target.id;
   }
 
+  /**
+   * @param {number[]} eye
+   * @param {Point} p
+   */
   function clear(eye, p) {
     const origin = new T.Vector3(...eye),
       dir = new T.Vector3(p.x, p.y + 0.48, p.z).sub(origin);
@@ -986,6 +1150,10 @@ export function dungeon(canvas, tier, terrain, invalidate, status, ground, conta
     return openDistance(origin, dir.normalize(), d, d - 0.68) >= d - 0.68;
   }
 
+  /**
+   * @param {number[]} from
+   * @param {number[]} to
+   */
   function step(from, to) {
     const origin = new T.Vector3(...from);
     origin.y += 0.92;
@@ -1009,6 +1177,7 @@ export function dungeon(canvas, tier, terrain, invalidate, status, ground, conta
     get worldStatus() {
       return world ? 1 : worldError ? -1 : 0;
     },
+    /** @param {boolean} value */
     setSourceOnly(value) {
       sourceOnly = precise && value;
       invalidate();

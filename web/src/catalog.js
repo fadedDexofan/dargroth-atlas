@@ -20,10 +20,18 @@ import { gameTerms, markerSymbols, translate, locale } from './language.js';
  * @typedef {[number, number, string, string, string, number | null, string]} Step
  * @typedef {{id:string, name:string, description?:string}} Entry
  * @typedef {{id:string, name:string, search?:string, text?:string, key?:string}} Item
- * @typedef {{skills: Entry[], specs: Entry[], traits: Entry[], books: Entry[]}} Progress
+ * @typedef {Entry & {level:number, perk:boolean, goal?:number, value?:number}} Skill
+ * @typedef {Entry & {value:number, base:number, max?:number}} Spec
+ * @typedef {Entry & {description:string, negative:boolean, book:boolean, state:string,
+ *   queue:number, value:number|null, goal:number|null}} Trait
+ * @typedef {{id:string, read:boolean|null, held:boolean|null, success:string, failure:string}} Book
+ * @typedef {{skills:Skill[], specs:Spec[]}} Preset
+ * @typedef {{traits:Trait[], books:Book[], limit:number, used:number, queued:number}} Guide
+ * @typedef {Guide & Preset & {class:string, stats?:Record<string,boolean|number>|null}} Progress
+ * @typedef {[tier:number,u:number,v:number,group:number,id:number|string]} Destination
  * @typedef {{routes: Step[][], routeOrder: string[][], groups:string[][], poi:Row[][],
  *   mountedRopes:number[][], origins:[number,number][], bounds:number[][]}} Places
- * @typedef {{presets:Record<string, {skills:Entry[],specs:Entry[]}>,guideData:{traits:(Entry & {description:string})[],books:{id:string,read:boolean,held:boolean,success:string,failure:string}[],limit:number,used:number,queued:number}}} Heroes
+ * @typedef {{presets: Record<string, Preset>, guideData: Guide}} Heroes
  * @typedef {{archiveRows:[string,string,string,string][],honors:[number,string,string,boolean][],creatures:[string,string,...number[]][]}} Collections
  * @typedef {{armor:(Item & import('./mechanics.js').Armor)[],items:(Item & {category:string})[],recipes:(Item & {cost:[number,number][],armor:number[]})[]}} Equipment
  */
@@ -39,24 +47,38 @@ async function load(name) {
 
 // Optional diagram support is local to the requested tier. An unavailable
 // backing must not prevent opening either camera or poison a later retry.
+/** @type {Map<number,Promise<number[]>>} */
 const backing = new Map();
 
 /** @param {number} tier */
 export function loadBacking(tier) {
-  if (!backing.has(tier))
-    backing.set(
-      tier,
-      load('backing-' + (tier + 1)).catch(() => {
-        backing.delete(tier);
+  const cached = backing.get(tier);
+  if (cached) return cached;
 
-        return [];
-      }),
-    );
+  const request = /** @type {Promise<number[]>} */ (load('backing-' + (tier + 1))).catch(() => {
+    backing.delete(tier);
 
-  return backing.get(tier);
+    return [];
+  });
+  backing.set(tier, request);
+
+  return request;
 }
 
-/** @param {string} layer */
+/**
+ * @typedef {import('./floor.js').Source} Floor
+ * @typedef {{
+ *   geometry: Pick<Floor,'data'|'plans'|'outlines'> & {terrainMask:number[], serviceFaces:number[]},
+ *   survey: import('./surface.js').Survey & {notes:Record<string,string>},
+ *   contours: Floor['contours'],
+ *   containers: import('./containers.js').Container[]
+ * }} Layers
+ */
+/**
+ * @template {keyof Layers} K
+ * @param {K} layer
+ * @returns {Promise<Layers[K][]>}
+ */
 function loadTiers(layer) {
   return Promise.all([1, 2, 3, 4].map((tier) => load(layer + '-' + tier)));
 }
@@ -82,7 +104,7 @@ const [
   /** @type {Promise<Collections>} */ (load('collections')),
   /** @type {Promise<Equipment>} */ (load('items')),
   /** @type {Promise<Record<string,Record<string,string>>>} */ (load('item-names')),
-  /** @type {Promise<{items:Row[]}[]>} */ (load('interiors')),
+  /** @type {Promise<{items:Row[], props:import('./surface.js').Prop[]}[]>} */ (load('interiors')),
   loadTiers('geometry'),
   loadTiers('survey'),
   loadTiers('contours'),
@@ -228,7 +250,7 @@ for (const [tier, rows] of lights.entries())
 
 export const interactionIndex = interactions.map((scene, tier) => indexInteractions(scene, poi[tier]));
 
-/** @param {number} tier @param {Row} row @param {boolean} hideStory */
+/** @param {number} tier @param {Row|undefined} row @param {boolean} hideStory */
 export function linkedPoints(tier, row, hideStory) {
   if (hideStory || !row) return [];
 
@@ -274,14 +296,16 @@ for (const [tier, scene] of staticRows.entries()) {
 }
 
 // Only link item IDs from a verified list. Localized names can be ambiguous.
+/** @type {Map<string, Destination[]>} */
 export const itemContainers = new Map();
 for (const [tier, rows] of staticRows.entries()) {
   for (const [group, u, v, , , , , , , id, meta] of rows) {
     if (group !== 7 || !meta?.keys) continue;
     for (const key of new Set(meta.keys)) {
       if (!key) continue;
-      if (!itemContainers.has(key)) itemContainers.set(key, []);
-      itemContainers.get(key).push([tier, u, v, group, id]);
+      const list = itemContainers.get(key);
+      if (list) list.push([tier, u, v, group, id]);
+      else itemContainers.set(key, [[tier, u, v, group, id]]);
     }
   }
 }
@@ -292,7 +316,7 @@ export let poiRevision = 0;
 /** @type {number|null} */
 let liveTier = null;
 
-/** @param {(import("./live-loot.js").Snapshot & {creatures:import("./live-loot.js").Entity[]}) | null} frame @param {number} mask */
+/** @param {import('./live-loot.js').Snapshot | null} frame @param {number} mask */
 export function replaceLoot(frame, mask) {
   observedBoxes.clear();
   if (liveTier != null) poi[liveTier] = staticRows[liveTier];
@@ -315,6 +339,7 @@ export function replaceLoot(frame, mask) {
 // can share one title), or assume an inactive spawn is present in a run.
 const titles = new Map(archiveRows.map(([id, name]) => [id, name]));
 
+/** @type {Map<string, Destination>} */
 export const notePoints = new Map();
 for (const [tier, survey] of surveys.entries()) {
   for (const row of poi[tier]) {
@@ -363,13 +388,18 @@ export function contents(meta, live) {
   };
 }
 
-/** @param {number} tier @param {Row} row @param {boolean} hideStory */
+/**
+ * @param {number} tier @param {Row} row @param {boolean} hideStory
+ * @returns {{flag?:string, hint:string, stock?:ReturnType<typeof contents>}}
+ */
 export function pointInfo(tier, row, hideStory) {
   const [group, , , , , chance, active, , name, id] = row;
   if (group === containerLoot && !hideStory)
     return { flag: row[10]?.flag, hint: '', stock: row[10] && contents(row[10], true) };
   if ((group >= 16 && group <= 18) || isLiveGroup(group))
-    return hideStory ? { flag: !isLiveGroup(group) ? row[10]?.flag : '', hint: '' } : row[10];
+    return hideStory
+      ? { flag: !isLiveGroup(group) ? row[10]?.flag : '', hint: '' }
+      : (row[10] ?? { hint: '' });
   let stock;
   let hint = '';
   if (!hideStory) {

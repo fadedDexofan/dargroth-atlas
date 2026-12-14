@@ -7,15 +7,15 @@
     "badges": "node tools/readme-badges.mjs",
     "test": "node --test tests/*.test.mjs",
     "lint": "eslint web tests bench tools/*.mjs eslint.config.js",
-    "format": "prettier --write web tests/*.mjs bench/*.js bench/*.mjs tools/*.mjs eslint.config.js package.json",
-    "format:check": "prettier --check web tests/*.mjs bench/*.js bench/*.mjs tools/*.mjs eslint.config.js package.json",
+    "format": "prettier --write web types tests/*.mjs bench/*.js bench/*.mjs tools/*.mjs eslint.config.js package.json",
+    "format:check": "prettier --check web types tests/*.mjs bench/*.js bench/*.mjs tools/*.mjs eslint.config.js package.json",
     "check": "npm run lint && npm run format:check && npm run typecheck",
     "wasm": "cargo build -p atlas-wasm --locked --target wasm32-unknown-unknown --release && node -e \"const fs = require('node:fs'), output = 'web/src/layout.wasm'; fs.copyFileSync('target/wasm32-unknown-unknown/release/atlas_wasm.wasm', output); fs.chmodSync(output, 0o644)\"",
     "bench": "npm run bench:2d && npm run bench:3d",
     "bench:2d": "python3 bench/run.py 2d",
     "bench:3d": "python3 bench/run.py 3d",
     "bench:layout": "node bench/layout.mjs",
-    "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.worker.json"
+    "typecheck": "node tools/control-types.mjs && tsc -p tsconfig.json && tsc -p tsconfig.worker.json"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
@@ -25,6 +25,7 @@
     "badge-maker": "6.0.0",
     "eslint": "^10.17.0",
     "globals": "^17.15.0",
+    "parse5": "8.1.1",
     "prettier": "^3.10.2",
     "simple-icons": "16.41.0",
     "typescript": "7.0.2"

@@ -62,7 +62,8 @@ function initGestures() {
   c.onpointermove = (e) => {
     let old = fingers.get(e.pointerId);
     if (!old) return;
-    let p = [e.offsetX, e.offsetY];
+    /** @type {import('./comparison.js').Pixel} */
+    const p = [e.offsetX, e.offsetY];
     fingers.set(e.pointerId, p);
     if (fingers.size === 1) {
       atlasState.fitMode = 0;
@@ -71,6 +72,7 @@ function initGestures() {
       draw();
     } else {
       let q = [...fingers.values()].find((t) => t !== p);
+      if (!q) return;
       zoom(dist(p, q) / Math.max(1, dist(old, q)), ...q);
     }
   };
@@ -82,11 +84,12 @@ function initGestures() {
 
   c.onpointerup = (e) => {
     fingers.delete(e.pointerId);
-    if (!atlasState.pressPoint || dist(atlasState.pressPoint, [e.offsetX, e.offsetY]) > 6) return;
+    const { pressPoint } = atlasState;
+    if (!pressPoint || dist(pressPoint, [e.offsetX, e.offsetY]) > 6) return;
     let idx = !$('mapPins').checked
       ? -1
       : atlasState.notes.findIndex(
-          ([j, u, v]) => atlasState.tier === j && dist(atlasState.pressPoint, project(u, v)) < 13,
+          ([j, u, v]) => atlasState.tier === j && dist(pressPoint, project(u, v)) < 13,
         );
     if (idx < 0 && !atlasState.pin) {
       if ($('mapPins').checked && routeHit()) return;
@@ -100,11 +103,12 @@ function initGestures() {
       idx < 0 ? '' : atlasState.notes[idx][3],
     );
     if (s === null) return;
-    let p = idx < 0 ? world(...atlasState.pressPoint) : atlasState.notes[idx].slice(1, 3);
+    const [u, v] =
+      idx < 0 ? world(...pressPoint) : [atlasState.notes[idx][1], atlasState.notes[idx][2]];
     if (idx >= 0) atlasState.notes.splice(idx, 1);
     if (s.trim()) {
       if (!$('mapPins').checked) $('mapPins').click();
-      atlasState.notes.push([atlasState.tier, ...p, s.trim()]);
+      atlasState.notes.push([atlasState.tier, u, v, s.trim()]);
     }
 
     try {

@@ -29,12 +29,17 @@ function updateLoot() {
   return pollLoot(atlasState.live, mask);
 }
 
+/**
+ * @param {number} t @param {number} X @param {number} Z
+ * @returns {[number, number]}
+ */
 function mapPoint(t, X, Z) {
   let [ox, oz] = origins[t - 1];
 
   return [X - ox, oz - Z];
 }
 
+/** @param {boolean} center */
 function here(center) {
   if (!atlasState.live) return;
   if (atlasState.tier !== atlasState.live.tier - 1) {
@@ -129,6 +134,11 @@ function avatar() {
   g.restore();
 }
 
+/**
+ * @typedef {import('./ui.js').Hero} Hero
+ * @typedef {{live: false} | Omit<Hero, 'point'>} State
+ * @param {State} s
+ */
 function update(s) {
   if (!s.live) {
     offline(translate('Waiting for hero'));
@@ -154,12 +164,12 @@ function update(s) {
     return;
   }
 
-  const first = !atlasState.live || atlasState.live.id !== s.id || atlasState.live.tier !== s.tier;
   const previous = atlasState.live;
+  const first = !previous || previous.id !== s.id || previous.tier !== s.tier;
   const newHero = atlasState.profile !== String(s.id);
   if (newHero && previous) save('trail', atlasState.track);
   if (newHero) {
-    for (const id of ['lab', 'tracker', 'library', 'share']) $(id).close();
+    for (const id of /** @type {const} */ (['lab', 'tracker', 'library', 'share'])) $(id).close();
     atlasState.beacon = null;
     $('info').hidden = true;
     atlasState.lastSave = 0;
@@ -167,8 +177,8 @@ function update(s) {
 
   s.events = Array.isArray(s.events) ? s.events : null;
   if (s.progress) s.progress = localizeProgress(s.progress);
-  atlasState.live = s;
-  s.point = mapPoint(s.tier, s.x, s.z);
+  const point = mapPoint(s.tier, s.x, s.z);
+  atlasState.live = Object.assign(s, { point });
   updateLoot();
   if (atlasState.profile !== String(s.id)) switchHero(String(s.id));
   if (s.progress?.class && (first || !previous?.progress?.class))
@@ -181,8 +191,8 @@ function update(s) {
   }
 
   let prev = atlasState.track[atlasState.track.length - 1];
-  if (!prev || prev[0] !== s.tier || dist(s.point, prev.slice(1)) > 0.55) {
-    atlasState.track.push([s.tier, ...s.point.map((v) => +v.toFixed(2))]);
+  if (!prev || prev[0] !== s.tier || dist(point, prev.slice(1)) > 0.55) {
+    atlasState.track.push([s.tier, +point[0].toFixed(2), +point[1].toFixed(2)]);
     if (atlasState.track.length > 6000) atlasState.track.shift();
     if (Date.now() - atlasState.lastSave > 2500) {
       save('trail', atlasState.track);
@@ -217,10 +227,11 @@ function update(s) {
   atlasState.renderProgress();
   if ($('lab').open) window.dispatchEvent(new Event('live-update'));
   $('status').title = 'X ' + s.x + '   Y ' + s.y + '   Z ' + s.z;
-  $('linkCount').textContent = s.links?.length ?? '—';
+  $('linkCount').textContent = String(s.links?.length ?? '—');
   draw();
 }
 
+/** @param {string} msg */
 function offline(msg) {
   if (atlasState.live) {
     save('trail', atlasState.track);
@@ -247,7 +258,7 @@ async function poll() {
       tm = setTimeout(() => c.abort(), 1800);
     try {
       const mask = liveMask(enabled, atlasState.veil);
-      update(await readLive('state', mask, c.signal));
+      update(/** @type {State} */ (await readLive('state', mask, c.signal)));
     } finally {
       clearTimeout(tm);
     }

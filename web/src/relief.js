@@ -27,14 +27,35 @@ import { createReliefGPU } from './relief-gpu.js';
 import { createSchematicCache, raster } from './surface.js';
 import { layoutScene, paintPoints, reliefHit } from './interiors.js';
 
+/**
+ * @typedef {import('./map-layers.js').Row} Row
+ * @typedef {import('./comparison.js').Pixel} Pixel
+ * @typedef {import('./relief-gpu.js').Diagram} Diagram
+ * @typedef {import('./comparison.js').Pin & {
+ *   row?: Row, group?: number, id?: number | string, title?: string, step?: number,
+ *   hero?: boolean, note?: boolean
+ * }} Point
+ * @typedef {Point & { text: string, color: string }} Badge
+ * @typedef {{ x: number, y: number, items: Point[], anchor?: Pixel, radius?: number }} Target
+ */
+
+/** @param {HTMLCanvasElement} canvas */
+function context(canvas) {
+  const ctx = canvas.getContext('2d');
+  if (!ctx) throw Error('Relief canvas unavailable');
+
+  return ctx;
+}
+
 function initRelief() {
   const d = $('relief'),
     canvas = $('terrain'),
-    ctx = canvas.getContext('2d');
+    ctx = context(canvas);
   const surface = document.createElement('canvas'),
-    solid = surface.getContext('2d');
+    solid = context(surface);
   // Undefined until first use. A failed or lost context switches this page
   // to the independent WebAssembly path, including its depth picker.
+  /** @type {ReturnType<typeof createReliefGPU> | undefined} */
   let gpu;
 
   function fallback() {
@@ -50,19 +71,47 @@ function initRelief() {
     schedule();
   }
 
+  /** @param {Row} row */
   const containerId = (row) => (row[0] === 7 ? row[9] : row[10]?.containerId);
+  /** @type {Row[] | null} */
   let renderedRows;
+  /** @type {Map<number, Pixel>} */
   const pointers = new Map();
   const schematic = createSchematicCache();
   const pairs = $('pair3');
-  let paired,
-    links = [],
-    fullTier = false,
+  /** @type {ReturnType<typeof fromRow> | null} */
+  let paired = null;
+  /** @type {ReturnType<typeof linkedPoints>} */
+  let links = [];
+  let fullTier = false,
     fitPair = false;
+  /** @type {WeakMap<object, number>} */
   let noteHeights = new WeakMap();
-  let layer, model, ox, oy, scale, yaw, pitch, ratio, pick, targets, selection, routeY, start;
+  /** @type {Diagram | null} */
+  let model = null;
+  /** @type {ReturnType<typeof raster> | null} */
+  let pick = null;
+  /** @type {Target[]} */
+  let targets = [];
+  /** @type {Point | null | undefined} */
+  let selection;
+  /** @type {number[]} */
+  let routeY;
+  /** @type {Pixel | null} */
+  let start = null;
+  /** @type {number} */
+  let layer;
+  /** @type {number} */
+  let ox;
+  /** @type {number} */
+  let oy;
+  /** @type {number} */
+  let scale;
+  /** @type {number} */
+  let yaw;
+  /** @type {number} */
+  let pitch;
   let raf = 0,
-    frameTime,
     renderedWidth = 0,
     renderedHeight = 0,
     viewKey = '',
@@ -79,7 +128,7 @@ function initRelief() {
     // pose. Avoid an extra low-density frame followed by a visible redraw.
     continuous = !!settling || pointers.size > 0;
     clearTimeout(settling);
-    settling = setTimeout(() => {
+    settling = window.setTimeout(() => {
       settling = 0;
       if (continuous) {
         continuous = false;
@@ -96,13 +145,16 @@ function initRelief() {
       raf = requestAnimationFrame((now) => {
         raf = 0;
         if (d.open && model && !$('explorer').open) {
-          frameTime = now;
-          render();
+          render(model, now);
         }
       });
   }
 
-  function render() {
+  /**
+   * @param {Diagram} model
+   * @param {number} frameTime
+   */
+  function render(model, frameTime) {
     const w = canvas.clientWidth,
       h = canvas.clientHeight;
     if (!w || !h) return;
@@ -110,9 +162,9 @@ function initRelief() {
     renderedHeight = h;
     const cut = +$('cut').value,
       stretch = +$('stretch').value;
-    if ($('cutOut').value !== String(cut)) $('cutOut').value = cut;
-    if ($('stretchOut').value !== String(stretch)) $('stretchOut').value = stretch;
-    if (paired && fitPair) {
+    if ($('cutOut').value !== String(cut)) $('cutOut').value = String(cut);
+    if ($('stretchOut').value !== String(stretch)) $('stretchOut').value = String(stretch);
+    if (paired && fitPair && selection?.row) {
       ({ ox, oy, scale } = pairView(selection.row, paired.row, w, h, yaw, pitch, stretch));
     }
 
@@ -120,7 +172,7 @@ function initRelief() {
       sin = Math.sin(yaw),
       tilt = Math.sin(pitch),
       rise = Math.cos(pitch);
-    ratio = Math.min(Math.max(1.5, devicePixelRatio), 2, Math.sqrt(2400000 / (w * h)));
+    const ratio = Math.min(Math.max(1.5, devicePixelRatio), 2, Math.sqrt(2400000 / (w * h)));
     const W = Math.round(w * ratio),
       H = Math.round(h * ratio);
     const density = continuous ? Math.min(ratio, 1, Math.sqrt(360000 / (w * h))) : ratio;
@@ -205,10 +257,19 @@ function initRelief() {
 
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
     ctx.clearRect(0, 0, w + 1, h + 1);
+    /**
+     * @param {number} u
+     * @param {number} v
+     * @returns {Pixel}
+     */
     const project = (u, v, y = 0) => [
       w / 2 + scale * ((u - ox) * cos - (v - oy) * sin),
       h / 2 + scale * (((u - ox) * sin + (v - oy) * cos) * tilt - y * stretch * rise),
     ];
+    /**
+     * @param {Pixel} a
+     * @param {Pixel} b
+     */
     const line = (a, b) => {
       ctx.moveTo(...a);
       ctx.lineTo(...b);
@@ -243,7 +304,8 @@ function initRelief() {
       $('sceneFrame').style.setProperty('--ruler', width);
     }
 
-    $('north3').firstElementChild.style.transform = 'rotate(' + yaw + 'rad)';
+    const arrow = $('north3').firstElementChild;
+    if (arrow instanceof SVGElement) arrow.style.transform = 'rotate(' + yaw + 'rad)';
     const top = pitch === Math.PI / 2;
     if ($('top3').getAttribute('aria-pressed') !== String(top)) {
       $('top3').setAttribute('aria-pressed', String(top));
@@ -270,7 +332,7 @@ function initRelief() {
     ]);
     controls.push(...frameControls(canvas));
     const pairLabels =
-      paired && !atlasState.veil
+      paired && selection && !atlasState.veil
         ? placePair(
             [selection, paired].map((p) => project(p.u, p.v, p.h)),
             w,
@@ -279,10 +341,19 @@ function initRelief() {
           )
         : null;
     const reserved = pairLabels ? pairLabels.slice() : [];
+    /**
+     * @param {number} x
+     * @param {number} y
+     */
     const blocked = (x, y) => controls.some(([l, r, t, b]) => x >= l && x <= r && y >= t && y <= b);
 
+    /** @type {Target | undefined} */
     let highlight;
 
+    /**
+     * @param {Badge} p
+     * @param {boolean} active
+     */
     function badge(p, active) {
       const [x, y] = project(p.u, p.v, p.h);
       if (p.h > cut || x < 0 || x > w || y < 0 || y > h) return;
@@ -345,15 +416,11 @@ function initRelief() {
 
     if (!atlasState.veil && selection?.row && selection.h <= cut) {
       for (const pt of [selection, paired]) {
-        if (!pt) continue;
-        const boxes = interactionIndex[layer].boxes[pt.id];
+        if (!pt?.row) continue;
+        const group = pt.row[0];
+        const boxes = interactionIndex[layer].boxes[pt.row[9]];
         if (boxes)
-          outline(
-            ctx,
-            { boxes, color: groups[pt.group][1], group: pt.group },
-            (x, y, z) => project(x, z, y),
-            true,
-          );
+          outline(ctx, { boxes, color: groups[group][1], group }, (x, y, z) => project(x, z, y), true);
       }
     }
 
@@ -380,9 +447,18 @@ function initRelief() {
         }
       }
 
-      const rows = visible(scale, layer).filter((row) => row[3] <= cut);
+      /** @type {Row[]} */
+      const current = visible(scale, layer);
+      const rows = current.filter((row) => row[3] <= cut);
+      /**
+       * @param {number} u
+       * @param {number} v
+       * @param {number} y
+       * @param {Row} row
+       */
       const anchor = (u, v, y, row) => {
-        const frame = decor && !fullTier && model.frames.get(containerId(row));
+        const id = containerId(row);
+        const frame = decor && !fullTier && typeof id === 'number' && model.frames.get(id);
 
         return frame && frame.y <= cut ? project(frame.x, frame.z, frame.y) : project(u, v, y);
       };
@@ -391,6 +467,7 @@ function initRelief() {
       paintPoints(ctx, bins, groups);
       for (const b of bins) {
         const items = b.rows.map(fromRow);
+        /** @type {Target} */
         const target = { x: b.u, y: b.v, items };
         if (b.connector && (b.x !== b.u || b.y !== b.v)) target.anchor = [b.x, b.y];
         if (selection?.row && b.rows.includes(selection.row)) highlight = target;
@@ -430,7 +507,7 @@ function initRelief() {
         },
         true,
       );
-    if (paired && !atlasState.veil) {
+    if (selection && paired && pairLabels) {
       drawPair(ctx, selection, paired, project, targets, pairLabels);
     } else if (selection && selection.h <= cut) {
       const [x, y] = highlight
@@ -447,13 +524,19 @@ function initRelief() {
     }
   }
 
+  /** @param {Row} row */
   function fromRow(row) {
     const [group, u, v, h, title, , , , , id] = row;
 
     return { group, u, v, h, title, id, row };
   }
 
+  /**
+   * @param {number} x
+   * @param {number} y
+   */
   function nearest(x, y) {
+    if (!model) return 0;
     let best = Infinity,
       value = 0;
     for (let k = 0; k < model.floorCount; k += 3) {
@@ -467,16 +550,18 @@ function initRelief() {
     return value;
   }
 
-  let stack = [],
-    index = 0;
+  /** @type {Point[]} */
+  let stack = [];
+  let index = 0;
 
+  /** @param {Point[]} [points] */
   function select(points = [], j = 0) {
     stack = points;
     index = j;
     selection = stack[j];
     paired = null;
     fitPair = false;
-    links = linkedPoints(layer, selection?.row, atlasState.veil);
+    links = selection?.row ? linkedPoints(layer, selection.row, atlasState.veil) : [];
     $('target3').hidden = true;
     $('pairBar').hidden = !links.length;
     pairs.replaceChildren();
@@ -503,14 +588,16 @@ function initRelief() {
       const { u: x, v: z, h: y, group, step } = selection;
       if (selection.row || selection.note || selection.hero || step != null) {
         const summary = markerSummary(
-          { x, y, z, step, title: selection.title, hero: selection.hero },
+          { x, y, z, step, title: selection.title ?? '', hero: selection.hero },
           layer,
           atlasState.live,
           selection.hero
             ? translate('Tier ') + (layer + 1)
             : selection.note
               ? translate('Custom marker')
-              : groups[group]?.[0],
+              : group != null
+                ? groups[group]?.[0]
+                : undefined,
           details?.flag,
           translate,
         );
@@ -520,7 +607,7 @@ function initRelief() {
         text = 'X ' + x.toFixed(1) + ' · Z ' + z.toFixed(1) + ' · Y ' + y.toFixed(2) + translate(' m');
     }
 
-    describe($('read3'), text, details?.stock);
+    describe($('read3'), text, details && 'stock' in details ? details.stock : undefined);
   }
 
   function compare() {
@@ -533,7 +620,7 @@ function initRelief() {
     paired = fromRow(links[+pairs.value].row);
     fullTier = false;
     fitPair = true;
-    if (Math.max(selection.h, paired.h) > +$('cut').value) $('cut').value = 10;
+    if (Math.max(selection.h, paired.h) > +$('cut').value) $('cut').value = '10';
     $('object3').textContent = 'A · ' + selection.title + '  /  B · ' + paired.title;
     describe(
       $('read3'),
@@ -551,12 +638,11 @@ function initRelief() {
   window.addEventListener('atlas-loot', () => {
     if (!d.open) return;
     if (selection?.group === 7 && !paired) readSelection();
-    if (stack.some((p) => isLiveGroup(p.group))) {
-      const next = refreshStack(
-        stack.map((p) => p.row),
-        index,
-        visible(10, layer),
-      );
+    if (stack.some((p) => p.group != null && isLiveGroup(p.group))) {
+      const rows = stack.map((p) => p.row);
+      const next = rows.every((row) => row !== undefined)
+        ? refreshStack(rows, index, visible(10, layer))
+        : null;
       if (next) select(next.rows.map(fromRow), next.index);
       else select();
     }
@@ -571,7 +657,7 @@ function initRelief() {
   function resetAngles() {
     yaw = -0.48;
     pitch = 0.87;
-    $('cut').value = 10;
+    $('cut').value = '10';
   }
 
   function home() {
@@ -598,40 +684,49 @@ function initRelief() {
     }));
   }
 
+  /**
+   * @param {Point} point
+   * @param {number} zoom
+   */
   function focus(point, zoom) {
     fullTier = false;
     scale = zoom;
     const offset = (point.h * +$('stretch').value) / Math.tan(pitch);
     ox = point.u - offset * Math.sin(yaw);
     oy = point.v - offset * Math.cos(yaw);
-    if (point.h > +$('cut').value) $('cut').value = 10;
+    if (point.h > +$('cut').value) $('cut').value = '10';
     // Recentring on a camera position is not a tap on the floor.
     select($('points3').checked && point.title ? [point] : []);
   }
 
+  /** @param {boolean} open */
   function settings(open) {
     $('scenePanel').hidden = !open;
     $('settings3').setAttribute('aria-expanded', String(open));
   }
 
   $('closeSettings3').onclick = () => settings(false);
-  $('settings3').onclick = () => settings($('scenePanel').hidden);
+  $('settings3').onclick = () => settings(!!$('scenePanel').hidden);
 
+  /** @param {boolean} camera */
   async function openRelief(camera, compareLinks = false) {
     const tier = atlasState.tier;
     const backing = await loadBacking(tier);
     if (tier !== atlasState.tier || d.open) return;
     layer = tier;
     $('reliefTitle').textContent = translate('Relief · Tier ') + (layer + 1);
-    $('sceneName').textContent = $('tier').selectedOptions[0].textContent.split(' · ').pop();
+    $('sceneName').textContent = $('tier').selectedOptions[0].textContent.split(' · ').pop() ?? '';
     noteHeights = new WeakMap();
-    model = schematic(
-      data[layer],
-      terrainMask[layer],
-      surveys[layer],
-      interiors[layer].props,
-      atlasState.veil ? null : containers[layer],
-      backing,
+    // The schematic cache always builds the level diagram alongside the navigation floor.
+    model = /** @type {Diagram} */ (
+      schematic(
+        data[layer],
+        terrainMask[layer],
+        surveys[layer],
+        interiors[layer].props,
+        atlasState.veil ? null : containers[layer],
+        backing,
+      )
     );
     routeY = routes[layer].map(([u, v]) => nearest(u, v));
     viewKey = '';
@@ -670,18 +765,26 @@ function initRelief() {
 
   $('explore3').onclick = () => openCamera('relief');
 
+  /** @param {'relief' | 'plan'} origin */
   function openCamera(origin) {
+    if (!model) return;
     settings(false);
     const start = selection || (!fullTier ? { u: ox, v: oy, h: nearest(ox, oy) } : null);
-    explore(layer, model, start, routeY, (point, view = origin) => {
-      if (isLiveGroup(point.group)) {
-        const current = visible(10, layer).find((row) => row[9] === point.id);
+
+    /** @param {Point} point @param {'relief' | 'plan'} [view] */
+    function back(point, view = origin) {
+      if (point.group != null && isLiveGroup(point.group)) {
+        /** @type {Row[]} */
+        const rows = visible(10, layer);
+        const current = rows.find((row) => row[9] === point.id);
         point = current ? fromRow(current) : { u: point.u, v: point.v, h: point.h };
       }
 
       if (view === 'plan') showPlan(point);
       else focus(point, Math.max(14, scale));
-    });
+    }
+
+    explore(layer, model, start, routeY, back);
   }
 
   $('home3').onclick = home;
@@ -714,6 +817,7 @@ function initRelief() {
 
   // All switches use the selected object first, then the current view centre.
   // Switching alone must not change the route step, filter or layer choices.
+  /** @param {Point | null | undefined} point */
   function showPlan(point) {
     d.close();
     if (point?.row) {
@@ -772,6 +876,10 @@ function initRelief() {
 
   $('locate3').onclick = go;
 
+  /**
+   * @param {number} dx
+   * @param {number} dy
+   */
   function pan(dx, dy) {
     fullTier = false;
     fitPair = false;
@@ -781,6 +889,7 @@ function initRelief() {
     oy -= b * Math.cos(yaw) - a * Math.sin(yaw);
   }
 
+  /** @param {number} f */
   function magnify(f, x = canvas.clientWidth / 2, y = canvas.clientHeight / 2) {
     const next = Math.min(160, Math.max(0.22, scale * f)),
       k = next / scale;
@@ -863,6 +972,7 @@ function initRelief() {
 
   canvas.ondblclick = go;
   canvas.onkeydown = (e) => {
+    /** @type {Record<string, Pixel>} */
     const keys = {
       ArrowUp: [0, 45],
       ArrowDown: [0, -45],

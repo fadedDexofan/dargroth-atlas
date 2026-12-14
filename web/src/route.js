@@ -6,6 +6,7 @@ import { textChecks } from './story.js';
 import { routes } from './catalog.js';
 import { draw, build, focus, resize, project } from './map.js';
 
+/** @type {Record<string, number[]>} */
 const beforeStep = {
   '0_4': [3],
   '0_9': [6, 7, 8],
@@ -17,6 +18,7 @@ const beforeStep = {
   '3_14': [7, 9, 10, 11, 12, 13],
   '3_15': [1, 2],
 };
+/** @type {Record<string, string>} */
 const heroMilestones = {
   Page: translate('Paladin’s page'),
   BellNote: translate('Bell ringer’s note'),
@@ -74,6 +76,7 @@ function requirements() {
   }
 }
 
+/** @type {Record<string, string>} */
 const booksByRoute = {
   '3_9': 'artifact_grimoire_song',
   '3_10': 'artifact_grimoire_voices',
@@ -155,13 +158,14 @@ function routeUI() {
   $('prev').disabled = !atlasState.step;
   $('next').disabled = atlasState.step === steps.length - 1;
   const focused = document.activeElement;
-  const activeIndex = [...$('steps').children].findIndex((node) => node.contains(focused));
-  $('steps').replaceChildren();
+  const list = $('steps');
+  const activeIndex = [...list.children].findIndex((node) => node.contains(focused));
+  list.replaceChildren();
   steps.forEach((r, j) => {
     let b = document.createElement('button');
     const hidden = atlasState.veil && j !== atlasState.step && !finished(key(j));
     const number = document.createElement('span');
-    number.textContent = j + 1;
+    number.textContent = String(j + 1);
     b.append(number, hidden ? '•••' : r[2]);
     let cb = document.createElement('input');
     cb.type = 'checkbox';
@@ -181,17 +185,24 @@ function routeUI() {
     if (cb.disabled) b.insertAdjacentHTML('beforeend', translate('<b class=via>game</b>'));
     row.className = j === atlasState.step ? 'step sel' : 'step';
     b.onclick = () => go(j);
-    $('steps').append(row);
+    list.append(row);
   });
-  let s = $('steps'),
-    b = s.children[atlasState.step];
-  if (activeIndex >= 0)
-    s.children[activeIndex]?.querySelector(focused.tagName)?.focus({ preventScroll: true });
-  if (b.offsetTop < s.scrollTop || b.offsetTop + b.offsetHeight > s.scrollTop + s.clientHeight)
-    s.scrollTop = b.offsetTop - 60;
+  const selected = list.children[atlasState.step];
+  if (activeIndex >= 0 && focused) {
+    const replacement = list.children[activeIndex]?.querySelector(focused.tagName);
+    if (replacement instanceof HTMLElement) replacement.focus({ preventScroll: true });
+  }
+
+  if (
+    selected instanceof HTMLElement &&
+    (selected.offsetTop < list.scrollTop ||
+      selected.offsetTop + selected.offsetHeight > list.scrollTop + list.clientHeight)
+  )
+    list.scrollTop = selected.offsetTop - 60;
   draw();
 }
 
+/** @param {number} j */
 function go(j, zoomIn = true) {
   $('follow').checked = false;
   atlasState.step = j;
@@ -237,20 +248,22 @@ $('guide').onclick = () => {
 $('brief').onclick = $('guide').onclick;
 $('number').onchange = draw;
 
+/** @param {number[][]} controls */
 function placeSteps(controls) {
   atlasState.spots = [];
   if (!$('mapPins').checked || !$('number').checked || $('heightFilter').selectedIndex) return;
   g.save();
   // The toolbar moves from a column to a row in short windows.
   const nav = $('plus').parentElement;
+  if (!nav) throw Error('Missing map toolbar');
   const left = nav.offsetLeft - 18,
     top = nav.offsetTop - 18;
   const steps = routes[atlasState.tier];
   for (let j of steps
     .map((v, j) => j)
-    .sort((a, b) => (b === atlasState.step) - (a === atlasState.step))) {
+    .sort((a, b) => Number(b === atlasState.step) - Number(a === atlasState.step))) {
     if (atlasState.veil && j !== atlasState.step && !finished(key(j))) continue;
-    let [u, v] = project(...steps[j].slice(0, 2)),
+    let [u, v] = project(steps[j][0], steps[j][1]),
       X = u,
       Y = v;
     if (X < 0 || X > atlasState.width || Y < 0 || Y > atlasState.height) continue;
@@ -314,14 +327,16 @@ function paintSteps() {
     g.lineWidth = 2;
     g.stroke();
     g.fillStyle = j === atlasState.step || finished(key(j)) ? '#11222a' : '#fff0d1';
-    g.fillText(j + 1, X, Y + 0.5);
+    g.fillText(String(j + 1), X, Y + 0.5);
   }
 
   g.restore();
 }
 
 function routeHit() {
-  let s = atlasState.spots.find(([X, Y]) => dist(atlasState.pressPoint, [X, Y]) < 14);
+  const { pressPoint } = atlasState;
+  if (!pressPoint) return false;
+  const s = atlasState.spots.find(([X, Y]) => dist(pressPoint, [X, Y]) < 14);
   if (!s) return false;
   atlasState.step = s[2];
   info.hidden = true;
@@ -337,8 +352,10 @@ function routeHit() {
   return true;
 }
 
+/** @param {string} id */
 export function storyHint(id) {
   const q = atlasState.live?.quest;
+  /** @type {Record<string, string>} */
   const checks = {
     '0_12': translate('Ringing the bell draws creatures from Tier II.'),
     '1_3': translate(

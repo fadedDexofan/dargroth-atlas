@@ -3,6 +3,9 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { stdout } from 'node:process';
 import { Linter } from 'eslint';
+import { execFileSync } from 'node:child_process';
+import { execPath } from 'node:process';
+import { resolve } from 'node:path';
 
 const root = 'web/src/';
 const files = readdirSync(root)
@@ -94,8 +97,13 @@ const candidates = files.flatMap((name) =>
 );
 const duplicateBodies = [...bodies.values()].filter((group) => group.length > 1);
 const unreachable = files.filter((name) => !app.has(name));
-const { include } = JSON.parse(readFileSync('tsconfig.json', 'utf8'));
-const outsideProject = files.filter((name) => !include.includes(root + name));
+const project = JSON.parse(
+  execFileSync(execPath, ['node_modules/typescript/bin/tsc', '--showConfig', '-p', 'tsconfig.json'], {
+    encoding: 'utf8',
+  }),
+);
+const checked = new Set(project.files.map((path) => resolve(path)));
+const outsideProject = files.filter((name) => !checked.has(resolve(root, name)));
 const types = { listed: files.length - outsideProject.length, outsideProject };
 stdout.write(
   JSON.stringify(
