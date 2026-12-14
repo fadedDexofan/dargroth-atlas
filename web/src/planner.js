@@ -14,14 +14,12 @@ function applyPlan() {
   );
   atlasState.goals = read('goals', []);
   atlasState.bookWishes = read('wishes', []);
-  if (!validOrder(atlasState.plan)) atlasState.plan = defaults.map((row) => row.slice());
-  if (!validGoals(atlasState.goals)) atlasState.goals = [];
-  if (!validWishes(atlasState.bookWishes)) atlasState.bookWishes = [];
   atlasState.plan.forEach((row, n) => (routes[n] = row.map((j) => originalRoutes[n][j])));
 }
 
 function selectClass() {
   const cls = planClass();
+  if (!cls) return;
   atlasState.profile = activeRun(cls);
   showRun();
   try {
@@ -34,7 +32,7 @@ function selectClass() {
     class: cls,
     traits: guideData.traits.map((t) => ({
       ...t,
-      value: read('count-' + t.id, t.value),
+      value: read(`count-${t.id}`, t.value),
     })),
   };
   switchHero(atlasState.profile);
@@ -58,6 +56,10 @@ function startPlanner() {
   } else $('classPick').hidden = true;
 }
 
+/**
+ * @param {unknown} o
+ * @returns {o is number[][]}
+ */
 function validOrder(o) {
   return (
     Array.isArray(o) &&
@@ -69,6 +71,7 @@ function validOrder(o) {
   );
 }
 
+/** @param {unknown} g */
 function validGoals(g) {
   return (
     Array.isArray(g) &&
@@ -79,6 +82,7 @@ function validGoals(g) {
   );
 }
 
+/** @param {unknown} g */
 function validWishes(g) {
   return (
     Array.isArray(g) &&
@@ -88,7 +92,13 @@ function validWishes(g) {
   );
 }
 
+/**
+ * @param {number} n
+ * @param {number} j
+ * @param {number} delta
+ */
 function swapPlan(n, j, delta) {
+  if (!atlasState.plan) return;
   const row = atlasState.plan[n],
     old = atlasState.plan[atlasState.tier][atlasState.step];
   [row[j], row[j + delta]] = [row[j + delta], row[j]];

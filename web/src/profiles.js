@@ -1,17 +1,25 @@
-import { namedRun, validName, activeRun } from './runs.js';
-import { validOutcomes } from './story.js';
+import { namedRun, validName, activeRun, runName } from './runs.js';
 import { validGear } from './gear.js';
 import { translate } from './language.js';
-import { read, save } from './storage.js';
-import { profileStorage, prefix, atlasState, standalone, planClass, className } from './ui.js';
+import { read, save, validProfileValue, validTargets } from './storage.js';
+import { $, profileStorage, prefix, atlasState, standalone, planClass, className } from './ui.js';
 import { applyPlan, validGoals, validOrder, validWishes, selectClass } from './planner.js';
-import { presets, guideData } from './catalog.js';
+import { presets } from './catalog.js';
 import { validConfig, emptyConfig } from './config.js';
 import { routeUI } from './route.js';
 
+/**
+ * Keep the shareable keys explicit. Never spread a profile into a plan.
+ * @typedef {Pick<import('./storage.js').Profile, 'order'|'goals'|'targets'|'wishes'|'pins'|'gear'|'config'>
+ *   & {format: 'atlas-04-plan-1', class: string}} Plan
+ * @typedef {{name: string, plan: Plan}} SavedPlan
+ * @typedef {[key: string, value: unknown]} BackupEntry
+ */
+
+/** @returns {Plan | null} */
 export function snapshot() {
   const cls = planClass();
-  if (!cls) return null;
+  if (!cls || !atlasState.plan) return null;
 
   return {
     format: 'atlas-04-plan-1',
@@ -26,17 +34,25 @@ export function snapshot() {
   };
 }
 
+/**
+ * @param {unknown} value
+ * @returns {value is Record<string, unknown>}
+ */
+function record(value) {
+  return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+
+/**
+ * @param {unknown} a
+ * @returns {a is Plan}
+ */
 export function validPlan(a) {
   return (
-    a &&
+    record(a) &&
     a.format === 'atlas-04-plan-1' &&
+    typeof a.class === 'string' &&
     Object.keys(presets).includes(a.class) &&
-    a.targets &&
-    typeof a.targets === 'object' &&
-    !Array.isArray(a.targets) &&
-    Object.entries(a.targets).every(
-      ([k, v]) => /^[a-zA-Z]\w{0,90}$/.test(k) && Number.isInteger(v) && v > 0 && v <= 10,
-    ) &&
+    validTargets(a.targets, 1) &&
     validGear(a.gear) &&
     validOrder(a.order) &&
     validGoals(a.goals) &&
@@ -48,43 +64,40 @@ export function validPlan(a) {
   );
 }
 
+/** @param {unknown} a */
 export function usePlan(a) {
   if (!validPlan(a)) throw Error('plan');
   if (!standalone && planClass() !== a.class)
     return alert(
       translate('Load a character of the class used in this plan (') + className(a.class) + ').',
     );
+  const run = standalone ? activeRun(a.class) : '';
   if (
     !confirm(
       translate('Replace the plan for ') +
         className(a.class) +
-        (standalone && namedRun.test(activeRun(a.class))
-          ? ' · ' +
-            JSON.parse(profileStorage().getItem(prefix + 'sid-live04.' + activeRun(a.class) + '.name'))
-          : '') +
+        (namedRun.test(run) ? ' · ' + runName(run) : '') +
         translate('? Your progress and notes will be kept.'),
     )
   )
     return;
   if (standalone) {
-    document.getElementById('classPick').value = a.class;
+    $('classPick').value = a.class;
     selectClass();
   }
 
   return writePlan(a);
 }
 
+/** @param {Plan} a */
 export function writePlan(a) {
-  for (const [k, v] of Object.entries({
-    gear: a.gear,
-    order: a.order,
-    targets: a.targets,
-    goals: a.goals,
-    wishes: a.wishes,
-    pins: a.pins,
-    config: a.config,
-  }))
-    save(k, v);
+  save('gear', a.gear);
+  save('order', a.order);
+  save('targets', a.targets);
+  save('goals', a.goals);
+  save('wishes', a.wishes);
+  save('pins', a.pins);
+  save('config', a.config);
   applyPlan();
   atlasState.oldTier = -1;
   routeUI();
@@ -96,14 +109,29 @@ export function writePlan(a) {
 
 export const shelfKey = prefix + 'atlas.shelf';
 
+/**
+ * @param {unknown} entry
+ * @returns {entry is SavedPlan}
+ */
+function savedPlan(entry) {
+  return (
+    record(entry) && typeof entry.name === 'string' && entry.name.length <= 64 && validPlan(entry.plan)
+  );
+}
+
+/** @returns {SavedPlan[]} */
 export function shelf() {
   try {
-    return JSON.parse(profileStorage().getItem(shelfKey) || '[]').filter((x) => validPlan(x.plan));
+    /** @type {unknown} */
+    const entries = JSON.parse(profileStorage().getItem(shelfKey) || '[]');
+
+    return Array.isArray(entries) ? entries.filter(savedPlan) : [];
   } catch {
     return [];
   }
 }
 
+/** @param {SavedPlan[]} list */
 export function updateShelf(list) {
   try {
     profileStorage().setItem(shelfKey, JSON.stringify(list));
@@ -114,17 +142,13 @@ export function updateShelf(list) {
   }
 }
 
-const safeInt = (x) => Number.isInteger(x) && x >= 0;
-const listing = (o, fn) =>
-  o && typeof o === 'object' && !Array.isArray(o) && Object.entries(o).every(([k, v]) => fn(k, v));
-
+/**
+ * @param {string} k
+ * @param {unknown} v
+ */
 function allowed(k, v) {
-  if (k === shelfKey.slice(prefix.length))
-    return (
-      Array.isArray(v) &&
-      v.every((e) => typeof e?.name === 'string' && e.name.length <= 64 && validPlan(e.plan))
-    );
-  if (k === 'atlas04class') return Object.keys(presets).includes(v);
+  if (k === shelfKey.slice(prefix.length)) return Array.isArray(v) && v.every(savedPlan);
+  if (k === 'atlas04class') return typeof v === 'string' && Object.keys(presets).includes(v);
   if (k.startsWith('atlas.active.')) {
     const cls = k.slice('atlas.active.'.length);
 
@@ -141,62 +165,17 @@ function allowed(k, v) {
     );
   if (!parts) return false;
   const name = parts[1];
-  switch (name) {
-    case 'outcomes':
-      return validOutcomes(v);
-    case 'name':
-      return namedRun.test(k.split('.')[1]) && validName(v);
-    case 'gear':
-    case 'collected':
-      return validGear(v);
-    case 'notes':
-    case 'trail':
-      return (
-        Array.isArray(v) &&
-        v.every(
-          (r) =>
-            Array.isArray(r) &&
-            r.length === (name === 'notes' ? 4 : 3) &&
-            Number.isInteger(r[0]) &&
-            Number.isFinite(r[1]) &&
-            Number.isFinite(r[2]) &&
-            (name === 'trail' || typeof r[3] === 'string'),
-        )
-      );
-    case 'done':
-      return listing(v, (id, x) => /^\d+_\d+$/.test(id) && typeof x === 'boolean');
-    case 'archive':
-      return listing(
-        v,
-        (id, x) => /^[a-zA-Z][\w-]*$/.test(id) && (typeof x === 'boolean' || [0, 1, 2].includes(x)),
-      );
-    case 'config':
-      return validConfig(v);
-    case 'order':
-      return validOrder(v);
-    case 'wishes':
-      return validWishes(v);
-    case 'goals':
-      return validGoals(v);
-    case 'pins':
-      return (
-        Array.isArray(v) && v.every((x) => typeof x === 'string' && /^[tbsclra]\/\w{1,100}$/.test(x))
-      );
-    case 'targets':
-      return listing(v, (id, x) => /^[a-zA-Z]\w{0,90}$/.test(id) && safeInt(x) && x <= 10);
-    default:
-      return (
-        name.startsWith('count-') &&
-        guideData.traits.some((t) => t.id === name.slice(6) && !t.book && safeInt(v) && v <= t.goal)
-      );
-  }
+  if (name === 'name') return namedRun.test(k.split('.')[1]) && validName(v);
+
+  return validProfileValue(name, v);
 }
 
 function stored() {
+  /** @type {BackupEntry[]} */
   const entries = [];
   for (let j = 0; j < profileStorage().length; j++) {
     const key = profileStorage().key(j);
-    if (!key.startsWith(prefix)) continue;
+    if (!key?.startsWith(prefix)) continue;
     const k = key.slice(prefix.length);
     if (
       !k.startsWith('sid-live04.') &&
@@ -205,6 +184,8 @@ function stored() {
     )
       continue;
     const val = profileStorage().getItem(key);
+    if (val === null) continue;
+    /** @type {unknown} */
     const value = k === 'atlas04class' ? val : JSON.parse(val);
     if (allowed(k, value)) entries.push([k, value]);
   }
@@ -218,16 +199,27 @@ export function backup() {
   return { format: 'dargroth-local-1', entries: stored() };
 }
 
+/**
+ * @param {unknown} entries
+ * @returns {entries is BackupEntry[]}
+ */
+function validEntries(entries) {
+  if (!Array.isArray(entries) || !entries.length) return false;
+  /** @type {Set<string>} */
+  const keys = new Set();
+  for (const row of entries) {
+    if (!Array.isArray(row) || row.length !== 2) return false;
+    const [key, value] = row;
+    if (typeof key !== 'string' || keys.has(key) || !allowed(key, value)) return false;
+    keys.add(key);
+  }
+
+  return true;
+}
+
+/** @param {unknown} data */
 export function restore(data) {
-  if (
-    data?.format !== 'dargroth-local-1' ||
-    !Array.isArray(data.entries) ||
-    !data.entries.length ||
-    new Set(data.entries.map((row) => row?.[0])).size !== data.entries.length ||
-    !data.entries.every(
-      (row) => Array.isArray(row) && row.length === 2 && typeof row[0] === 'string' && allowed(...row),
-    )
-  )
+  if (!record(data) || data.format !== 'dargroth-local-1' || !validEntries(data.entries))
     throw Error('invalid backup');
   const profiles = new Set(
     data.entries
@@ -245,12 +237,16 @@ export function restore(data) {
     translate('Restore backup? Matching entries will be replaced.'),
   ];
   if (!confirm(summary.join('\n'))) return;
+  /** @type {Map<string, string | null>} */
   const old = new Map();
   try {
     for (const [k, v] of data.entries) {
       const key = prefix + k;
       if (!old.has(key)) old.set(key, profileStorage().getItem(key));
-      profileStorage().setItem(key, k === 'atlas04class' ? v : JSON.stringify(v));
+      profileStorage().setItem(
+        key,
+        k === 'atlas04class' && typeof v === 'string' ? v : JSON.stringify(v),
+      );
     }
   } catch (e) {
     for (const [key] of old) profileStorage().removeItem(key);

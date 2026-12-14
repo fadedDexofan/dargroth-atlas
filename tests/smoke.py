@@ -326,6 +326,54 @@ def test_site(page: Page, url: str, server: ProjectServer) -> str:
     return link
 
 
+def test_storage_shape(page: Page, url: str) -> None:
+    """Valid JSON of the wrong shape must fall back without changing stored data."""
+    page.goto(url + '?lang=en')
+    expect(page.locator('#status')).to_have_text('Planner')
+    failures = page.evaluate(
+        """async () => {
+          const {read, prefix} = await import('./src/storage.js');
+          const {atlasState} = await import('./src/ui.js');
+          const {emptyConfig} = await import('./src/config.js');
+          const problems = [];
+          const cases = [
+            ['notes', [], [0, 1, 2, 'private'], [0, 1, 2, false]],
+            ['trail', [], [0, 1, 2], [0, 1]],
+            ['gear', [], 'ring_avallor', 'not_an_item'],
+            ['collected', [], 'ring_avallor', 42],
+            ['pins', [], 't/hardy', 'invalid'],
+            ['goals', [], 'hardy', null],
+            ['wishes', [], 'stone_listener', 'unknown'],
+            ['order', [], atlasState.plan, [[0]]],
+            ['outcomes', {}, {'1_6': 'ring'}, {'1_6': 'invalid'}],
+            ['done', {}, {'1_0': true}, {'1_0': 'yes'}],
+            ['targets', {}, {health: 2}, {health: -1}],
+            ['archive', {}, {diary: 1}, {diary: 50}],
+            ['count-hardy', 0, 10, 500],
+            ['config', emptyConfig(), {...emptyConfig(), floor: 2}, {floor: 2}],
+          ];
+          for (const [key, fallback, one, bad] of cases) {
+            const name = prefix + 'sid-live04.' + atlasState.profile + '.' + key;
+            const value = x => Array.isArray(fallback) && key !== 'order' ? [x] : x;
+            const samples = [
+              ['{', fallback],
+              ['"wrong shape"', fallback],
+              [JSON.stringify(value(bad)), fallback],
+              [JSON.stringify(value(one)), value(one)],
+            ];
+            for (const [raw, expected] of samples) {
+              localStorage.setItem(name, raw);
+              const actual = read(key, fallback);
+              if (JSON.stringify(actual) !== JSON.stringify(expected)) problems.push([key, raw]);
+              if (localStorage.getItem(name) !== raw) problems.push([key, 'rewritten']);
+            }
+          }
+          return problems;
+        }"""
+    )
+    assert not failures, failures
+
+
 def test_backup(page: Page, url: str) -> None:
     page.set_default_timeout(8000)
     page.on('dialog', lambda d: d.accept('Test build') if d.type == 'prompt' else d.accept())
@@ -790,6 +838,9 @@ def main() -> None:
         test_languages(language, url)
         language.close()
         test_control_layout(browser, engine, url)
+        storage = browser.new_page()
+        test_storage_shape(storage, url)
+        storage.close()
         for locale in ('ru', 'en'):
             files = browser.new_page()
             files.on('pageerror', lambda err: errors.append(f'files {err} {err.stack}'))

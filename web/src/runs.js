@@ -4,38 +4,55 @@ import { prefix } from './storage.js';
 import { selectClass } from './planner.js';
 import { snapshot, writePlan } from './profiles.js';
 
+/** @param {string} cls */
 const activeKey = (cls) => prefix + 'atlas.active.' + cls;
+/** @param {string} id */
 const keyFor = (id) => prefix + 'sid-live04.' + id + '.';
+/** @param {string} cls */
 const defaultId = (cls) => 'plan-' + cls;
 
 export const namedRun = /^plan-(Warrior|Thief|BlackSmith|Hunter)-[a-f0-9]{24}$/;
 
+/**
+ * @param {unknown} s
+ * @returns {s is string}
+ */
 export const validName = (s) => typeof s === 'string' && s.length <= 42 && !!s.trim();
 const error = () => alert(translate('Browser storage unavailable.'));
 
+/** @param {string} cls */
 export function activeRun(cls) {
   try {
-    const id = JSON.parse(localStorage.getItem(activeKey(cls)));
-    if (namedRun.exec(id)?.[1] === cls && validName(runName(id))) return id;
+    /** @type {unknown} */
+    const id = JSON.parse(localStorage.getItem(activeKey(cls)) ?? 'null');
+    if (typeof id === 'string' && namedRun.exec(id)?.[1] === cls && validName(runName(id))) return id;
   } catch {}
 
   return defaultId(cls);
 }
 
-function runName(id) {
-  return JSON.parse(localStorage.getItem(keyFor(id) + 'name'));
+/** @param {string} id */
+export function runName(id) {
+  /** @type {unknown} */
+  const name = JSON.parse(localStorage.getItem(keyFor(id) + 'name') ?? 'null');
+
+  return typeof name === 'string' ? name : '';
 }
 
 export function showRun() {
   const id = atlasState.profile;
   const name = namedRun.test(id) ? runName(id) : translate('Runs');
-  $('runButton').querySelector('span').textContent = name;
+  const label = $('runButton').querySelector('span');
+  if (label) label.textContent = name;
   $('runButton').title = translate('Runs') + ' · ' + (namedRun.test(id) ? name : translate('Default'));
 }
 
+/** @param {string} id */
 function choose(id) {
+  const cls = planClass();
+  if (!cls) return;
   try {
-    localStorage.setItem(activeKey(planClass()), JSON.stringify(id));
+    localStorage.setItem(activeKey(cls), JSON.stringify(id));
   } catch {
     return error();
   }
@@ -44,6 +61,11 @@ function choose(id) {
   $('runs').close();
 }
 
+/**
+ * @param {HTMLElement} row
+ * @param {string} text
+ * @param {() => void} fn
+ */
 function button(row, text, fn) {
   const btn = document.createElement('button');
   btn.textContent = text;
@@ -54,8 +76,9 @@ function button(row, text, fn) {
 }
 
 function render() {
-  const cls = planClass(),
-    base = defaultId(cls);
+  const cls = planClass();
+  if (!cls) return;
+  const base = defaultId(cls);
   const list = $('runList');
   list.replaceChildren();
   const keys = Object.keys(localStorage);
@@ -112,12 +135,14 @@ export function initRuns() {
   };
 
   $('closeRuns').onclick = () => $('runs').close();
-  $('createRun').onsubmit = (e) => {
+  $('createRun').onsubmit = (/** @type {SubmitEvent} */ e) => {
     e.preventDefault();
     const name = $('runName').value.trim();
     if (!validName(name)) return $('runName').focus();
+    const cls = planClass();
+    if (!cls) return;
     const id =
-      defaultId(planClass()) +
+      defaultId(cls) +
       '-' +
       Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) =>
         b.toString(16).padStart(2, '0'),

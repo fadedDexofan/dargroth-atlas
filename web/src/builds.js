@@ -5,7 +5,7 @@ import { snapshot, usePlan, shelf, updateShelf, backup, restore } from './profil
 import { element, click } from './controls.js';
 
 /**
- * @param {ReturnType<typeof snapshot>} plan
+ * @param {import('./profiles.js').Plan | null} plan
  * @param {() => void} refresh
  */
 export function saveNamed(plan, refresh) {
@@ -22,7 +22,7 @@ export function saveNamed(plan, refresh) {
 
 /**
  * @param {HTMLElement} root
- * @param {{refresh: () => void}} actions
+ * @param {import('./lab.js').LabActions} actions
  */
 export function profilePage(root, { refresh }) {
   const top = element(root, 'div', '', 'labRow');
@@ -73,9 +73,7 @@ export function profilePage(root, { refresh }) {
     const row = element(root, 'div', '', 'subCard labRow');
     const title = element(row, 'div', '', 'grow');
     element(title, 'b', e.name);
-    /** @type {string[]} */
-    const ids = e.plan.goals;
-    const goals = ids.map((id) => guideData.traits.find((t) => t.id === id)?.name);
+    const goals = e.plan.goals.map((id) => guideData.traits.find((t) => t.id === id)?.name);
     element(title, 'div', [className(e.plan.class), goals.join(' / ')].filter(Boolean).join(' · '));
     click(row, translate('Apply'), () => {
       if (usePlan(e.plan)) refresh();

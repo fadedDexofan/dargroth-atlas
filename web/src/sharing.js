@@ -18,10 +18,11 @@ export function initSharing() {
     setTimeout(() => URL.revokeObjectURL(a.href), 10000);
   };
 
-  $('importPlan').onclick = () => $('planFile').click();
-  $('planFile').onchange = async (e) => {
-    const f = e.target.files[0];
-    e.target.value = '';
+  const picker = $('planFile');
+  $('importPlan').onclick = () => picker.click();
+  picker.onchange = async () => {
+    const f = picker.files?.[0];
+    picker.value = '';
     if (!f) return;
     try {
       if (f.size > 65536) throw Error();
