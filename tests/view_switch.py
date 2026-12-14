@@ -31,7 +31,9 @@ def check_bar(page, parent, active, canvas):
             return [...list].filter(el=>{
               const r=el.getBoundingClientRect();
               if(!r.width) return false;
-              return r.left<0 || r.right>innerWidth+0.5 || (el.closest('#pairBar') ? r.top<top+height && r.bottom>top+.5 : r.bottom>top+.5) ||
+              const overlaps = r.bottom>top+.5 && (!el.closest('#pairBar') || r.top<top+height);
+              return r.left<0 || r.right>innerWidth+0.5 || overlaps ||
+              (el.closest('.cameraBar') && el.scrollWidth>el.clientWidth+1) ||
               !el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))
             }).map(el=>el.id||el.innerText)
           }""",
