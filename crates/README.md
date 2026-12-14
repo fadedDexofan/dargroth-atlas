@@ -60,6 +60,16 @@ cargo mutants --workspace --all-features --jobs 2
 
 Review survivors separately from compile failures and timeouts. Add a test for each change that alters observable behavior. Record why each remaining case is equivalent within the tested bounds or why it remains unresolved. The four focused checks still run before publication.
 
+### Check the 0.26.8 shadow paths
+
+The [first audit of 0.26.8](https://github.com/fadedDexofan/dargroth-atlas/actions/runs/49309476761) tested 1,048 changes. The suite caught 906, 126 failed to compile and 16 survived. Eleven of the survivors appear in the historical table below. The other five affect the separate border and interior paths.
+
+The border test now checks a step just below, exactly at and just above the height threshold in both directions. The interior test checks all 256 alpha values on a flat surface. These checks caught all five changes on replay. Use this filter for the line numbers in 0.26.8.
+
+```sh
+cargo mutants --workspace --all-features --re 'surface.rs:(339|346|416):.*(replace > with >=|replace \* with /|replace < with <=)'
+```
+
 ### Reading the 0.25.0 audit
 
 | Native suite | Total | Caught | Survived | Did not compile | Timed out |

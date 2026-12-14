@@ -437,26 +437,31 @@ fn stone_joints_and_slope_shading_follow_the_gpu_detail_thresholds() -> Result<(
 fn contact_occlusion_starts_strictly_above_the_projected_height_gap() -> Result<()> {
     let mut frame = Frame::default();
     let index = CAMERA.width * CAMERA.height - 1;
-    // At a one-pixel offset and scale 8 the threshold is stretch/10
-    // plus 0.34/8. A quarter-depth step contributes 0.2 horizontally,
-    // and another 0.075 vertically. Use the bottom row to check the halo.
-    for (offset, stretch, shadow) in [(1, 1.575, 0xffea_c377), (CAMERA.width, 2.325, 0xffe6_c075)] {
-        for (depth, expected) in [
-            (2.25_f32.next_down(), COLOR),
-            (2.25, COLOR),
-            (2.25_f32.next_up(), shadow),
-        ] {
-            frame.begin(&Camera {
-                scale: 8.,
-                detail: 8.,
-                stretch,
-                ..CAMERA
-            })?;
-            frame.color.fill(COLOR);
-            frame.depth.fill(0.);
-            *frame.depth.get_mut(index).ok_or(Buffer)? = 2.;
-            *frame.depth.get_mut(index - offset).ok_or(Buffer)? = depth;
-            assert_eq!(frame.finish()?.last(), Some(&expected));
+    // Exercise both the clipped border and the last interior pixel.
+    for pixel in [CAMERA.width + 1, index] {
+        // At a one-pixel offset and scale 8 the threshold is stretch/10
+        // plus 0.34/8. A quarter-depth step contributes 0.2 horizontally,
+        // and another 0.075 vertically.
+        for (offset, stretch, shadow) in
+            [(1, 1.575, 0xffea_c377), (CAMERA.width, 2.325, 0xffe6_c075)]
+        {
+            for (depth, expected) in [
+                (2.25_f32.next_down(), COLOR),
+                (2.25, COLOR),
+                (2.25_f32.next_up(), shadow),
+            ] {
+                frame.begin(&Camera {
+                    scale: 8.,
+                    detail: 8.,
+                    stretch,
+                    ..CAMERA
+                })?;
+                frame.color.fill(COLOR);
+                frame.depth.fill(0.);
+                *frame.depth.get_mut(pixel).ok_or(Buffer)? = 2.;
+                *frame.depth.get_mut(pixel - offset).ok_or(Buffer)? = depth;
+                assert_eq!(frame.finish()?.get(pixel), Some(&expected));
+            }
         }
     }
     // At the detail cutoff even a tall discontinuity casts no shadow.
@@ -511,6 +516,25 @@ fn unoccluded_pixel_keeps_the_supplied_palette_word() -> Result<()> {
             frame.triangle(&triangle)?;
             assert_eq!(frame.finish()?, &[rgba]);
         }
+    }
+    Ok(())
+}
+
+#[test]
+fn flat_interior_preserves_alpha_with_all_shadow_taps_present() -> Result<()> {
+    let mut frame = Frame::default();
+    frame.begin(&Camera {
+        width: 8,
+        height: 8,
+        scale: 4.,
+        detail: 4.,
+        ..CAMERA
+    })?;
+    frame.depth.fill(1.);
+    for alpha in u8::MIN..=u8::MAX {
+        let rgba = u32::from_le_bytes([37, 81, 193, alpha]);
+        frame.color.fill(rgba);
+        assert_eq!(frame.finish()?, &[rgba; 64]);
     }
     Ok(())
 }
