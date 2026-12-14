@@ -10,7 +10,8 @@ function site(version = '1.2.3') {
   const storage = new Map<string, string>();
   const location = new URL('https://example.org/atlas/');
   const showModal = vi.fn();
-  const dialog = { showModal } as unknown as HTMLDialogElement;
+  const notes = { scrollTop: 80 };
+  const dialog = { showModal, querySelector: () => notes } as unknown as HTMLDialogElement;
   class VersionButton {
     onclick?: () => void;
     querySelector() {
@@ -38,6 +39,7 @@ function site(version = '1.2.3') {
     busy,
     storage,
     showModal,
+    notes,
     names,
     load: (standalone = true) => initChangelog(button as unknown as HTMLButtonElement, dialog, standalone),
   };
@@ -57,6 +59,7 @@ test('a first visit stays on the map, updates open once across languages and the
   await app.load();
   assert.equal(app.storage.get(key), '1.2.3');
   assert.equal(app.showModal.mock.calls.length, 1);
+  assert.equal(app.notes.scrollTop, 0);
   app.button.onclick?.();
   assert.equal(app.showModal.mock.calls.length, 2);
 });
@@ -86,6 +89,30 @@ test('a shared plan, Live and an existing dialog leave the update for the next v
   assert.equal(app.storage.get(key), '1.2.2');
   await app.load();
   assert.equal(app.showModal.mock.calls.length, 1);
+});
+
+test('a blocked cache lookup leaves the map open and records the first visit', async () => {
+  const app = site();
+  vi.stubGlobal('caches', {
+    keys: async () => {
+      throw new DOMException('Blocked', 'SecurityError');
+    },
+  });
+  await app.load();
+  assert.equal(app.showModal.mock.calls.length, 0);
+  assert.equal(app.storage.get(key), '1.2.3');
+  app.button.onclick?.();
+  assert.equal(app.showModal.mock.calls.length, 1);
+});
+
+test('an unversioned button opens notes manually without changing the stored version', async () => {
+  const app = site('');
+  app.storage.set(key, '1.2.2');
+  await app.load();
+  assert.equal(app.showModal.mock.calls.length, 0);
+  app.button.onclick?.();
+  assert.equal(app.showModal.mock.calls.length, 1);
+  assert.equal(app.storage.get(key), '1.2.2');
 });
 
 test('manual reading still works if browser storage is blocked', async () => {

@@ -5,7 +5,7 @@ import { elevation } from './comparison.js';
 import { decorate, describe } from './art.js';
 import { normalizeName as norm } from './item-search.js';
 import { translate } from './language.js';
-import { $, standalone, atlasState, enabled } from './ui.js';
+import { $, standalone, atlasState, enabled, info } from './ui.js';
 import { contents, poi, notePoints, honors, creatures, archiveRows, groups, groupAvailable } from './catalog.js';
 import { save, read } from './storage.js';
 import { isLiveGroup, groundItems, containerLoot, liveCreatures, layerOrder } from './map-layers.js';
@@ -245,16 +245,30 @@ function initLibrary() {
           );
           if (!atlasState.veil && (j === 7 || j === containerLoot) && meta?.hint)
             describe(make(cell, 'small', ''), '', contents(meta, j === containerLoot), true);
-          make(row, 'button', translate('Show on map')).onclick = () => {
+          const action = translate('Show on map');
+          const locate = make(row, 'button', action);
+          locate.ariaLabel = action + ' · ' + title + ' · ' + translate('Tier ') + (n + 1) + ' · #' + id;
+          locate.onclick = (event) => {
             box.close();
             jumpTo(n, u, v, j, id);
+            const heading = info.querySelector('h3');
+            if (!event.detail && !info.hidden && heading) {
+              heading.tabIndex = -1;
+              heading.onkeydown = (key) => {
+                if (key.key === 'Escape' && !key.altKey && !key.ctrlKey && !key.metaKey)
+                  $('directory').focus({ preventScroll: true });
+              };
+              heading.focus({ preventScroll: true });
+            }
           };
         }
       }
 
       const shown = staticResults.size + liveRows.childElementCount;
       list.prepend(liveRows);
-      summary.textContent = translate('Showing ') + shown + translate(' of ') + total;
+      // Avoid announcing the same result count after every Live refresh.
+      const count = translate('Showing ') + shown + translate(' of ') + total;
+      if (summary.textContent !== count) summary.textContent = count;
     }
 
     if (!list.childElementCount) make(list, 'article', translate('No matches. Try a different filter.'));
@@ -357,6 +371,28 @@ function initLibrary() {
 
     show();
   }
+
+  search.onkeydown = (event) => {
+    // Some browsers end composition before dispatching the final IME keydown.
+    if (
+      journal ||
+      event.key !== 'Enter' ||
+      event.isComposing ||
+      event.keyCode === 229 ||
+      event.repeat ||
+      event.altKey ||
+      event.ctrlKey ||
+      event.metaKey ||
+      event.shiftKey ||
+      !search.value.trim()
+    )
+      return;
+    const actions = list.querySelectorAll<HTMLButtonElement>('article[data-group] > button');
+    if (actions.length === 1) {
+      event.preventDefault();
+      actions[0].click();
+    }
+  };
 
   type.onchange = changeType;
   search.oninput = filter.onchange = () => show();

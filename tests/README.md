@@ -28,7 +28,8 @@ Run each script as `python tests/<filename>.py`. Use the table to pick a check a
 | Area | Script | What to verify |
 | --- | --- | --- |
 | Mobile layout | [ui_review.py](ui_review.py), [guide_terms.py](guide_terms.py) | Open dialogs, check text at narrow widths, inspect version labels and follow route hints. |
-| Map updates | [changelog.py](changelog.py) | Check upgrades from the old offline cache, one automatic display per version, access through Guide, shared links, language changes and blocked storage. |
+| Search | [search_journey.py](search_journey.py) | Find chest 205877 by touch and keyboard. Check its contents across all views and the action above a simulated phone keyboard. |
+| Map updates | [changelog.py](changelog.py) | Check upgrades from the old offline cache, one automatic display per version, access through Guide, shared links, language changes and blocked storage. Check scrolling, close buttons, focus, nested dialogs and backdrop clicks with and without native support. |
 | Map readability | [visual_layout.py](visual_layout.py) | Check both languages for captions covered by controls, ruler contrast and room to scroll through items on short screens. |
 | Walkthrough | [walkthrough.py](walkthrough.py), [release_view.py](release_view.py) | Open all 47 steps with a desktop keyboard and on a narrow touch screen. Check the instructions and keyboard focus after marking a step. In both languages, **Show on map** centres the intended step within one CSS pixel without changing progress. |
 | Route numbers | [route_order.py](route_order.py) | At 390 × 844 on tier I in Russian, connectors must leave numbers intact. At 460 × 320, check steps 9 and 12 against the toolbar. |

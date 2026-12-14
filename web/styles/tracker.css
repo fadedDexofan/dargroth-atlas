@@ -1,8 +1,4 @@
 #tracker {
-  background: #111e23;
-  color: #eee2c7;
-  border: 1px solid #57706f;
-  border-radius: 12px;
   width: min(1060px, 96vw);
   height: min(830px, 94dvh);
   padding: 18px;
@@ -13,13 +9,6 @@
   display: flex;
   flex-direction: column;
   gap: 13px;
-}
-#tracker::backdrop {
-  background: #020a0dbe;
-}
-#trackerTitle {
-  font: 24px Georgia;
-  color: #efcf97;
 }
 #tracker .row,
 #tabsLive {

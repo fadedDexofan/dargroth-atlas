@@ -137,6 +137,7 @@ button.primary,
   font-weight: 600;
 }
 button svg,
+#toLive svg,
 .brand svg {
   display: inline-block;
   vertical-align: middle;
@@ -353,15 +354,29 @@ header {
 .mapTools {
   justify-content: space-between;
 }
-#closeRoute,
-#closeLayers,
-#close {
-  padding: 5px;
-  background: none;
-  border-color: transparent;
-  color: var(--sub);
-  width: var(--control-height);
+button.dismiss {
+  position: relative;
   flex: none;
+  width: var(--control-height);
+  height: var(--control-height);
+  padding: 0;
+  color: var(--warm);
+  border-color: #597477;
+}
+button.dismiss::before,
+button.dismiss::after {
+  content: '';
+  position: absolute;
+  width: 18px;
+  border-top: 2px solid currentColor;
+  transform: rotate(45deg);
+}
+button.dismiss::after {
+  transform: rotate(-45deg);
+}
+button.dismiss:is(:hover, :focus-visible) {
+  border-color: var(--gold);
+  color: var(--gold);
 }
 #progress,
 #detail small {
@@ -699,7 +714,6 @@ aside .line,
 }
 #close {
   float: right;
-  font-size: 20px;
 }
 footer {
   padding: 7px 20px;
@@ -718,42 +732,66 @@ footer {
   color: var(--sub);
   margin-left: auto;
 }
-#runs,
-#share,
-#changelog {
-  width: min(500px, 94vw);
+dialog:has(> .dialogHead) {
   border-radius: 14px;
   border: 1px solid #51635f;
   background: var(--pane);
-  padding: 22px;
   color: var(--warm);
+  box-shadow: var(--shadow);
+  overflow: hidden;
+}
+dialog > .dialogHead {
+  display: flex;
+  align-items: center;
+  flex: none;
+  flex-wrap: nowrap;
+  gap: var(--control-gap);
+  border-bottom: 1px solid var(--hair);
+  padding-block-end: 10px;
+}
+dialog > .dialogHead > :is(h2, b) {
+  margin: 0 auto 0 0;
+  font:
+    clamp(20px, 5vw, 24px)/1.12 Georgia,
+    serif;
+  color: var(--gold);
+  overflow-wrap: anywhere;
+}
+@media (max-height: 400px) {
+  dialog > .dialogHead {
+    padding-block-end: 3px;
+  }
+}
+:is(#runs, #share, #changelog) {
+  width: min(500px, 94vw);
+  max-height: min(740px, 90dvh);
+  padding: 0;
+  --inset: clamp(14px, 4vw, 22px);
+}
+:is(#runs, #share, #changelog)[open] {
+  display: flex;
+  flex-direction: column;
+}
+:is(#runs, #share, #changelog) .dialogHead {
+  padding: 10px var(--inset);
+}
+.dialogBody {
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  margin-bottom: 10px;
+  padding: 0 var(--inset) 8px;
+}
+.dialogBody:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: -2px;
 }
 #changelog {
   width: min(560px, 94vw);
-  max-height: min(740px, 90dvh);
-  padding: 0;
-  overscroll-behavior: contain;
   line-height: 1.5;
-  --inset: clamp(16px, 4vw, 26px);
-}
-#changelog form {
-  position: sticky;
-  top: 0;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  background: #122125;
-  border-bottom: 1px solid var(--hair);
-  padding: 12px var(--inset);
-}
-#changesTitle {
-  margin: 0;
-  font-size: clamp(20px, 5vw, 25px);
 }
 #changelog article {
-  margin-inline: var(--inset);
-  padding-block: 20px;
+  padding-block: 18px;
 }
 #changelog article + article {
   border-top: 1px solid var(--hair);
@@ -808,6 +846,12 @@ dialog p {
   flex: 1;
   overflow-wrap: anywhere;
 }
+#toLive svg {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  margin-left: 4px;
+}
 #toLive {
   text-decoration: none;
 }
@@ -819,17 +863,7 @@ dialog p {
 #shareActions:has(#toLive[hidden]) #copyLink {
   grid-column: 1/-1;
 }
-#share h2 {
-  margin: 0;
-}
 @media (max-width: 375px) {
-  #share,
-  #runs {
-    padding: 14px;
-  }
-  #share h2 {
-    font-size: 20px;
-  }
   #shareActions > :is(a, button) {
     padding-inline: 4px;
   }

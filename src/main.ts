@@ -16,6 +16,28 @@ import { selectClass } from './planner.js';
 import { snapshot, writePlan } from './profiles.js';
 import { initSharing } from './sharing.js';
 
+// Older browsers ignore closedby. A drag or a tap on the dialog's padding must stay inside.
+if (!('closedBy' in HTMLDialogElement.prototype)) {
+  for (const dialog of document.querySelectorAll<HTMLDialogElement>('dialog[closedby="any"]')) {
+    let startedOutside = false;
+    const onBackdrop = (event: MouseEvent) => {
+      if (event.target !== dialog || event.button !== 0) return false;
+      const { left, right, top, bottom } = dialog.getBoundingClientRect();
+      return event.clientX < left || event.clientX >= right || event.clientY < top || event.clientY >= bottom;
+    };
+    dialog.addEventListener('pointerdown', (event) => {
+      startedOutside = event.isPrimary && onBackdrop(event);
+    });
+    dialog.addEventListener('pointercancel', () => {
+      startedOutside = false;
+    });
+    dialog.addEventListener('click', (event) => {
+      if (startedOutside && onBackdrop(event)) dialog.close();
+      startedOutside = false;
+    });
+  }
+}
+
 $('closeLayers').onclick = () => $('show').click();
 $('closeRoute').onclick = () => $('guide').click();
 document.addEventListener('keydown', (e) => {

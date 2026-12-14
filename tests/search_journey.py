@@ -1,0 +1,117 @@
+"""Find a specific chest and follow it through the three map views."""
+
+import os
+import threading
+
+from playwright.sync_api import expect, sync_playwright
+from smoke import PREFIX, RU, ProjectHandler, ProjectServer
+
+
+def check(page, url, mobile):
+    errors = []
+    page.on('pageerror', lambda error: errors.append(str(error)))
+    page.goto(url + ('?lang=ru' if mobile else '?lang=en'))
+    page.set_default_timeout(30000)
+    opener = page.locator('#directory')
+    term = page.locator('#term')
+    dialog = page.locator('#library')
+
+    def activate(button):
+        if mobile:
+            button.tap()
+        else:
+            button.press('Enter')
+
+    activate(opener)
+    expect(term).to_be_focused()
+    expect(dialog).to_have_accessible_name(RU['Map search'] if mobile else 'Map search')
+    expect(page.locator('#libInfo')).to_have_role('status')
+    page.keyboard.press('Escape')
+    expect(opener).to_be_focused()
+    activate(opener)
+    term.fill('20')
+    term.press('Enter')
+    expect(term).to_be_focused()
+    term.fill('205877')
+    result = page.locator('#libRows article > button')
+    expect(result).to_have_count(1)
+    if mobile:
+        # A reduced viewport approximates the space above a software keyboard.
+        for width, height in [(320, 280), (390, 260), (568, 320), (640, 320)]:
+            page.set_viewport_size({'width': width, 'height': height})
+            assert result.evaluate("""button=>{
+              const box=button.getBoundingClientRect();
+              const list=document.querySelector('#libRows');
+              const area=list.getBoundingClientRect();
+              return box.top>=area.top && box.bottom<=area.bottom &&
+                box.width>=36 && box.height>=36 && list.scrollWidth<=list.clientWidth &&
+                document.elementFromPoint(box.left+box.width/2,box.top+box.height/2)===button;
+            }"""), (width, height, 'search action clipped')
+    else:
+        for state in [{'isComposing': True}, {'keyCode': 229}, {'repeat': True}]:
+            term.dispatch_event('keydown', {'key': 'Enter', **state})
+            expect(term).to_be_focused()
+    title = page.locator('#libRows article b').first.text_content()
+    action = 'Show on map'
+    expect(result).to_have_accessible_name(
+        (RU[action] if mobile else action)
+        + ' · '
+        + title
+        + ' · '
+        + (RU['Tier '] if mobile else 'Tier ')
+        + '1 · #205877'
+    )
+    if mobile:
+        result.tap()
+        page.set_viewport_size({'width': 390, 'height': 740})
+    else:
+        term.press('Enter')
+        expect(page.locator('#info h3')).to_be_focused()
+        page.keyboard.press('Escape')
+        expect(opener).to_be_focused()
+        activate(opener)
+        term.fill('205877')
+        result.press('Enter')
+        expect(page.locator('#info h3')).to_be_focused()
+    expect(dialog).not_to_be_visible()
+    expect(page.locator('#info details')).to_contain_text('#205877')
+    for selector, content in [
+        ('#openRelief', '#read3'),
+        ('#explore3', '#exCard'),
+        ('#exPlan', '#info'),
+    ]:
+        activate(page.locator(selector))
+        panel = page.locator(content)
+        expect(panel).to_be_visible(timeout=30000)
+        expect(panel.locator('.inventory [role="listitem"]')).to_have_count(2)
+        expect(panel.locator('.inventory strong')).to_have_text('×5')
+    expect(page.locator('#info details')).to_contain_text('#205877')
+    assert not errors, errors
+    print(
+        'Touch' if mobile else 'Keyboard',
+        'chest 205877 retained through 2D, relief, 3D and 2D',
+        flush=True,
+    )
+
+
+def main():
+    with ProjectServer(('127.0.0.1', 0), ProjectHandler) as server, sync_playwright() as pw:
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        browser = pw.chromium.launch(
+            executable_path=os.getenv('CHROMIUM'),
+            args=['--enable-unsafe-swiftshader', '--use-angle=swiftshader'],
+        )
+        for mobile in [True, False]:
+            page = browser.new_page(
+                viewport={'width': 390 if mobile else 1280, 'height': 740 if mobile else 720},
+                has_touch=mobile,
+                is_mobile=mobile,
+                service_workers='block',
+            )
+            check(page, f'http://127.0.0.1:{server.server_port}{PREFIX}', mobile)
+            page.close()
+        browser.close()
+
+
+if __name__ == '__main__':
+    main()

@@ -20,7 +20,8 @@ export async function initChangelog(button: HTMLButtonElement, dialog: HTMLDialo
 
   function open() {
     dialog.showModal();
-    dialog.scrollTop = 0;
+    const notes = dialog.querySelector('.dialogBody');
+    if (notes) notes.scrollTop = 0;
     if (!version) return;
     try {
       localStorage.setItem(key, version);

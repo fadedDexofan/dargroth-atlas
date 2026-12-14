@@ -8,6 +8,8 @@ The header and **Guide** show the Atlas version and the game build used to check
 
 Select the version in either place to open **Map updates**. The web map remembers the last version you saw in this browser. Updates appear once on your next regular visit. Opening a shared plan or connecting through Live takes you straight to the map. If your browser blocks storage, you can still open the notes yourself.
 
+Use **×** or **Esc** to close a window. You can also click the dimmed area around Map updates, Search, Collections, Guide, Character or Share. If you open Map updates from Guide, closing it takes you back to Guide. The Runs window stays open when you click outside so you can finish entering a name.
+
 ## Start a run
 
 Choose a class at the top of the map. To play the same class again, open **Runs**, enter a name and choose whether to copy the build without its progress. Select **Create**. The button now shows the name of your run.
@@ -22,7 +24,7 @@ In instructions, italic text highlights books and notes. Other highlighted words
 
 ## Find an item or a passage
 
-1. Select the magnifying glass or press `/`. Search by name, ID or Unity object name. Search starts on the current tier. Choose **All tiers** to widen it. Turn off **Layers → Fewer spoilers** to reveal hidden items.
+1. Select the magnifying glass or press `/`. Search by name, ID or Unity object name. If there is one match, press **Enter** to open it on the map. Search starts on the current tier. Choose **All tiers** to widen it. Turn off **Layers → Fewer spoilers** to reveal hidden items.
 2. Choose **Show on map** and zoom in. Dotted outlines indicate possible locations. A number next to a dot groups nearby markers. Use the arrows on the card to move between them.
 3. Select **3D**. If you selected a container, the camera aims at the chest or compartment. Click its body or the pin above it to open the card. A drawer and the door next to it can have separate cards. The models show where to look. Contents and availability depend on the run.
 4. Select **2.5D** at the top of the map or 3D viewer to see the room in relief. Drag to rotate and scroll to zoom. Hold Shift or toggle the four-arrow button to pan. On a phone, use two fingers to pan and zoom.
@@ -166,6 +168,8 @@ Choose **Layers → Live · Ground items** or **Live · Container loot**. Search
 Each filter controls what you see. While either loot layer is on, the companion reads both sets of objects to distinguish loose items from stored ones. Turn both off or enable **Fewer spoilers** to stop requesting inventories. The map clears these results when you switch heroes or disconnect. Loot stays out of links and backups.
 
 The hero button centres the map on your character. **Follow** keeps the character centred until you drag the map or select a step. Automatic tier switching tracks floor changes. The arrow shows character rotation, which can differ from camera direction. The turquoise trail contains the last 6,000 positions. Clearing it affects only the selected hero.
+
+In **2D**, select a marker on your character’s tier. **From hero** shows its compass direction, straight-line distance and any difference in height. For example, **E · 5.0 m · ↓ 4.0 m** means the target lies east of you, four metres below. The distance includes height and ignores walls. The reading updates when you move or the mod reports a new position for the creature.
 
 Purple dashed lines link Cartography entrances and exits. A dash indicates missing data and zero means an empty list. The hero marker disappears after 3.5 seconds without updates.
 

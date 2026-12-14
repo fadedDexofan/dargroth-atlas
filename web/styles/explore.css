@@ -284,8 +284,9 @@ footer.exBar {
   }
 }
 
-#exDismiss {
-  flex-shrink: 0;
+#explorer button.dismiss {
+  width: var(--exSize);
+  padding: 0;
 }
 #exMeta:empty {
   display: none;

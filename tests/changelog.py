@@ -6,7 +6,7 @@ import threading
 from pathlib import Path
 
 from playwright.sync_api import expect, sync_playwright
-from smoke import PREFIX, ProjectHandler, ProjectServer
+from smoke import PREFIX, RU, ProjectHandler, ProjectServer
 
 VERSION = json.loads((Path(__file__).resolve().parents[1] / 'package.json').read_text())['version']
 KEY = f'dargroth:{PREFIX}:seenVersion'
@@ -35,6 +35,16 @@ def check_updates(browser, url):
     expect(dialog.locator('article h3').first).to_have_text('Atlas ' + VERSION)
     expect(dialog.locator('#changesTitle')).to_have_text('Map updates')
     english = dialog.inner_text()
+    expect(dialog.get_by_role('button', name='Close')).to_have_attribute('title', 'Close')
+    assert dialog.locator('#closeChanges').inner_text() == ''
+    page.mouse.move(640, 220)
+    page.mouse.down()
+    page.mouse.move(2, 2, steps=4)
+    page.mouse.up()
+    expect(dialog).to_be_visible()
+    box = dialog.bounding_box()
+    page.mouse.click(box['x'] + 3, box['y'] + 35)
+    expect(dialog).to_be_visible()
     page.keyboard.press('Escape')
     expect(dialog).to_be_hidden()
     expect(page.locator('#showChanges')).to_be_focused()
@@ -56,19 +66,53 @@ def check_updates(browser, url):
     assert dialog.inner_text() != english
     expect(dialog.locator('#changesTitle')).not_to_have_text('Map updates')
     assert page.evaluate("localStorage.getItem('dargroth:/elsewhere/:seenVersion')") == '0.26.1'
+    expect(dialog.get_by_role('button', name=RU['Close'])).to_have_attribute('title', RU['Close'])
     for w, h in [(320, 568), (844, 390), (1280, 760)]:
         page.set_viewport_size({'width': w, 'height': h})
         assert dialog.evaluate("""el => {
             const box = el.getBoundingClientRect();
             const button = el.querySelector('#closeChanges').getBoundingClientRect();
-            return box.left>=0 && box.right<=innerWidth && box.top>=0 && box.bottom<=innerHeight
+            const body = el.querySelector('.dialogBody');
+            body.scrollTop = body.scrollHeight;
+            const style = getComputedStyle(el);
+            const corners = ['TopLeft','TopRight','BottomLeft','BottomRight'];
+            return corners.every(c=>parseFloat(style['border'+c+'Radius'])>0)
+                && style.overflow==='hidden' && body.scrollTop>0
+                && body.getBoundingClientRect().bottom<box.bottom-5
+                && button.top===el.querySelector('#closeChanges').getBoundingClientRect().top
+                && button.width>=40 && button.width===button.height
+                && box.left>=0 && box.right<=innerWidth && box.top>=0 && box.bottom<=innerHeight
                 && el.scrollWidth<=el.clientWidth+1 && button.bottom<=innerHeight;
         }"""), (w, h)
     page.click('#closeChanges')
     expect(dialog).to_be_hidden()
     assert seen(page) == VERSION
+    page.click('#showChanges')
+    assert dialog.locator('.dialogBody').evaluate('el => el.scrollTop') == 0
+    page.mouse.click(2, 2)
+    expect(dialog).to_be_hidden()
+    expect(page.locator('#showChanges')).to_be_focused()
     visit(page, url + '?lang=en')
     expect(dialog).to_be_hidden()
+    for opener, modal in [
+        ('sendPlan', 'share'),
+        ('directory', 'library'),
+        ('labButton', 'lab'),
+        ('showTracker', 'tracker'),
+    ]:
+        page.click('#' + opener)
+        panel = page.locator('#' + modal)
+        expect(panel).to_be_visible()
+        expect(panel.locator('.dialogHead .dismiss')).to_have_accessible_name('Close')
+        page.mouse.click(2, 2)
+        expect(panel).to_be_hidden()
+        expect(page.locator('#' + opener)).to_be_focused()
+    page.click('#runButton')
+    page.fill('#runName', 'draft')
+    page.mouse.click(2, 2)
+    expect(page.locator('#runName')).to_be_visible()
+    expect(page.locator('#runName')).to_have_value('draft')
+    page.click('#closeRuns')
     page.set_viewport_size({'width': 320, 'height': 568})
     page.click('#labButton')
     page.click('#lab .versions')
@@ -76,6 +120,10 @@ def check_updates(browser, url):
     page.keyboard.press('Escape')
     expect(dialog).to_be_hidden()
     expect(page.locator('#lab')).to_be_visible()
+    page.click('#lab .versions')
+    page.mouse.click(2, 2)
+    expect(dialog).to_be_hidden()
+    expect(page.locator('#lab .versions')).to_be_focused()
     assert not errors, errors
     page.close()
 
@@ -99,6 +147,8 @@ def main():
         returning.close()
 
         page = browser.new_page(service_workers='block')
+        # Emulate a browser without native backdrop dismissal, including the ignored HTML attribute.
+        page.add_init_script('delete HTMLDialogElement.prototype.closedBy')
         page.add_init_script("""Object.defineProperty(window,'localStorage',{
             get(){throw new DOMException('disabled','SecurityError')}
         })""")
@@ -106,6 +156,14 @@ def main():
         expect(page.locator('#changelog')).to_be_hidden()
         page.click('#showChanges')
         expect(page.locator('#changelog')).to_be_visible()
+        page.locator('#changelog').evaluate("d => d.removeAttribute('closedby')")
+        page.mouse.move(640, 220)
+        page.mouse.down()
+        page.mouse.move(2, 2, steps=4)
+        page.mouse.up()
+        expect(page.locator('#changelog')).to_be_visible()
+        page.mouse.click(2, 2)
+        expect(page.locator('#changelog')).to_be_hidden()
         browser.close()
         server.shutdown()
     print('Change history, update prompts and storage isolation passed')
