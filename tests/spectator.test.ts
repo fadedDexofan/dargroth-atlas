@@ -1,11 +1,62 @@
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { fitTier, flyDelta, furnitureBatches } from '../web/src/spectator.js';
-import { reliefTile, beyondRooms } from '../web/src/walk.js';
-import { terrain } from '../web/src/surface.js';
+import { fitTier, flyDelta, furnitureBatches } from '#atlas/spectator';
+import { reliefTile, beyondRooms } from '#atlas/walk';
+import { terrain } from '#atlas/surface';
+import type { Furniture } from '#atlas/containers';
+import type { Survey } from '#atlas/surface';
 
-const data = (name) => JSON.parse(readFileSync(new URL('../web/data/v0.4/' + name + '.json', import.meta.url)));
+function record(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+
+function data(name: string) {
+  const url = new URL('../web/data/v0.4/' + name + '.json', import.meta.url);
+  const value: unknown = JSON.parse(readFileSync(url, 'utf8'));
+  assert.ok(record(value), name);
+  return value;
+}
+
+function numbers(value: unknown): value is number[] {
+  return Array.isArray(value) && value.every(Number.isFinite);
+}
+
+function rows(value: unknown): value is number[][] {
+  return Array.isArray(value) && value.every(numbers);
+}
+
+function indexed(value: unknown): value is Record<number, number[]> {
+  return record(value) && Object.values(value).every(numbers);
+}
+
+function model(tier: number) {
+  const geometry = data('geometry-' + tier);
+  const { clip, slopes, stairs, tiles, deck, walls, caps } = data('survey-' + tier);
+  assert.ok(rows(geometry.data) && numbers(geometry.terrainMask));
+  assert.ok(indexed(clip) && indexed(slopes));
+  assert.ok(rows(stairs) && rows(tiles) && rows(walls));
+  assert.ok(numbers(deck) && numbers(caps));
+  const survey: Survey = { clip, slopes, stairs, tiles, deck, walls, caps };
+  return terrain(geometry.data, geometry.terrainMask, survey);
+}
+
+function shape(value: unknown): value is Furniture['shapes'][number] {
+  return (
+    Array.isArray(value) &&
+    value.length === 2 &&
+    typeof value[0] === 'string' &&
+    rows(value[1]) &&
+    value[1].every((box) => box.length === 6)
+  );
+}
+
+function furniture(tier: number): Furniture {
+  const { shapes, instances } = data('furniture-' + tier);
+  assert.ok(Array.isArray(shapes) && shapes.every(shape) && rows(instances));
+  return { shapes, instances };
+}
+
 test('flight follows the view vector with bounded speed even looking straight down', () => {
   for (let i = -12; i <= 12; i++) {
     const pitch = (i * Math.PI) / 24;
@@ -19,8 +70,7 @@ test('flight follows the view vector with bounded speed even looking straight do
 });
 for (const n of [1, 2, 3, 4]) {
   test('tier ' + n + ' fits every navigation vertex on mobile and desktop', () => {
-    const src = data('geometry-' + n),
-      m = terrain(src.data, src.terrainMask, data('survey-' + n));
+    const m = model(n);
     for (const [width, height] of [
       [320, 500],
       [430, 820],
@@ -33,25 +83,25 @@ for (const n of [1, 2, 3, 4]) {
         [1.1, 0.3],
       ]) {
         const stretch = 1.5;
-        const rows = [[22, 125, 335, -29.5]];
+        const rows: [number, number, number, number][] = [[22, 125, 335, -29.5]];
         const { ox, oy, scale } = fitTier(m, { width, height, yaw, pitch, stretch, cut: 10, rows });
         assert.ok(Number.isFinite(scale) && scale > 0);
 
-        function check(x, z, y) {
+        function check(x: number, z: number, y: number) {
           const dx = (x - ox) * Math.cos(yaw) - (z - oy) * Math.sin(yaw);
           const dy =
             ((x - ox) * Math.sin(yaw) + (z - oy) * Math.cos(yaw)) * Math.sin(pitch) - y * stretch * Math.cos(pitch);
           if (Math.abs(dx * scale) > width / 2 - 31 || Math.abs(dy * scale) > height / 2 - 19)
-            assert.fail('clipped point ' + [x, z, y]);
+            assert.fail('clipped point ' + [x, z, y].join());
         }
 
         for (let j = 0; j < m.floorCount; j += 3) check(m.xyz[j], m.xyz[j + 1], m.xyz[j + 2]);
-        check(...rows[0].slice(1));
+        for (const [, x, z, y] of rows) check(x, z, y);
       }
     }
   });
   test('tier ' + n + ' has unique placements, valid faces and nonempty prop families', () => {
-    const layer = data('furniture-' + n);
+    const layer = furniture(n);
     const types = new Set(layer.shapes.map((s) => s[0]));
     for (const kind of ['table', 'bed', 'cabinet', 'seat', 'chest', 'bucket', 'book']) assert.ok(types.has(kind));
     assert.equal(new Set(layer.instances.map((row) => row.join())).size, layer.instances.length);
@@ -63,7 +113,7 @@ for (const n of [1, 2, 3, 4]) {
 }
 
 test('camp cupboard bodies retain their roll and fifteen parts beside the detached doors', () => {
-  const { shapes, instances } = data('furniture-1');
+  const { shapes, instances } = furniture(1);
   for (const [x, z] of [
     [111838, 229405],
     [111952, 227828],
@@ -81,11 +131,10 @@ test('camp cupboard bodies retain their roll and fifteen parts beside the detach
 });
 
 test('outer rooms on tier four have survey walls and floors past the stream cutoff', () => {
-  const g = data('geometry-4');
-  const t = terrain(g.data, g.terrainMask, data('survey-4'));
+  const t = model(4);
   const outside = reliefTile(t, 128, 320, true);
-  assert.ok(outside.get(0).length > 90);
-  assert.ok(outside.get(2).length > 90);
+  assert.ok((outside.get(0)?.length ?? 0) > 90);
+  assert.ok((outside.get(2)?.length ?? 0) > 90);
   for (const v of outside.values())
     for (let i = 0; i < v.length; i += 9) {
       assert.ok(beyondRooms((v[i] + v[i + 3] + v[i + 6]) / 3, (v[i + 2] + v[i + 5] + v[i + 8]) / 3));

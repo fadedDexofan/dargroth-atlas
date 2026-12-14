@@ -1,6 +1,6 @@
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
-import { rooms } from '../web/src/rooms.js';
+import { rooms } from '#atlas/rooms';
 
 test('ATX2 keeps sub-centimetre float coordinates and the winding of odd-sized batches', () => {
   const p = Buffer.alloc(8 + 56 * 2);
@@ -36,7 +36,7 @@ test('ATX1 still decodes centimetre grid coordinates in the shared loader', () =
   p.writeInt16LE(-25, 20);
   p.writeInt16LE(50, 22);
   p.writeInt16LE(75, 24);
-  let value;
+  let value: number[] | undefined;
   rooms(p.buffer, 1, (xyz) => (value = Array.from(xyz.subarray(0, 3))));
   assert.deepEqual(value, [-0.5, 1, 1.5]);
 });

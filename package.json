@@ -3,6 +3,12 @@
   "private": true,
   "version": "0.26.1",
   "type": "module",
+  "imports": {
+    "#atlas/*": {
+      "types": "./src/*.ts",
+      "default": "./web/src/*.js"
+    }
+  },
   "scripts": {
     "build": "node tools/control-types.mjs && node tools/build-web.mjs",
     "badges": "node tools/readme-badges.mjs",

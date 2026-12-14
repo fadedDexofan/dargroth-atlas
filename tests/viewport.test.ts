@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
-import { ringBounds, windowBounds, intersects, previewTransform } from '../web/src/viewport.js';
+import { ringBounds, windowBounds, intersects, previewTransform } from '#atlas/viewport';
 
 test('whole rings survive viewport clipping, including holes around the view', () => {
   const view = windowBounds(

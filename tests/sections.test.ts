@@ -1,12 +1,12 @@
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
-import { sectionCaps } from '../web/src/sections.js';
-import { miniTarget } from '../web/src/spectator.js';
+import { sectionCaps } from '#atlas/sections';
+import { miniTarget } from '#atlas/spectator';
 
-function face(x, X, z, angle, kind = 0) {
+function face(x: number, X: number, z: number, angle: number, kind = 0) {
   const c = Math.cos(angle),
     s = Math.sin(angle);
-  const point = (u, y) => [u * c - z * s, y, z * c + u * s];
+  const point = (u: number, y: number) => [u * c - z * s, y, z * c + u * s];
 
   return {
     xyz: [...point(x, 0), ...point(X, 0), ...point(x, 4), ...point(X, 4)],
@@ -15,7 +15,7 @@ function face(x, X, z, angle, kind = 0) {
   };
 }
 
-function covered({ xyz, indices }, x, z) {
+function covered({ xyz, indices }: ReturnType<typeof sectionCaps>, x: number, z: number) {
   for (let j = 0; j < indices.length; j += 3) {
     const edges = [0, 1, 2].map((k) => {
       const a = indices[j + k] * 3,
@@ -34,7 +34,7 @@ test('wall tops meet across batches, keep the opening and respect the chosen hei
     const parts = [face(-2, 2, 0, angle), face(2, -2, 0.5, angle), face(3, 5, 0, angle), face(5, 3, 0.5, angle)];
     for (const y of [0.25, 1.1, 2.15, 2.8, 3.75]) {
       const caps = sectionCaps(parts, y);
-      const at = (x, z) =>
+      const at = (x: number, z: number) =>
         covered(caps, x * Math.cos(angle) - z * Math.sin(angle), x * Math.sin(angle) + z * Math.cos(angle));
       assert.ok(caps.xyz.every((n, i) => Number.isFinite(n) && (i % 3 !== 1 || Math.abs(n - y) < 1e-6)));
       assert.ok(caps.indices.every((i) => i * 3 < caps.xyz.length));
