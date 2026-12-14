@@ -138,6 +138,17 @@ def build(folder: Path, tier: int) -> dict:
         elif other in keys:
             edges.add((k, relation, other))
 
+    # PortalWay.RemotePoint points to a Transform, not a script. Most
+    # destinations are spawn points without a corresponding portal marker.
+    portals = set(scripts['PortalWay'].values()) & keys
+    for component, owner in scripts['PortalWay'].items():
+        raw = links[component]
+        gates = struct.unpack_from('<I', raw, 32)[0]
+        # Skip SteelGates and LocalPoint before reading RemotePoint.
+        remote = pointer(raw, 48 + gates * 12)
+        if owner in portals and remote in portals and remote != owner:
+            edges.add((owner, 'leads', remote))
+
     for kind in FIELDS.keys() | ARRAYS.keys():
         for i, k in scripts[kind].items():
             if k not in keys:
