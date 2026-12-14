@@ -104,6 +104,7 @@ Open **3D** from the map or an object card. With the whole tier in view, the cam
 
 - **Fly** passes through walls. Press **L** for mouse look and **Esc** to release the cursor. Move with **WASD**, rise or descend with **E/Q** and hold **Shift** to accelerate. Change **Flight speed** in **View and controls**. On a phone, move with the joystick and drag with another finger to look around.
 - Click the floor or the mini-map to move the camera. For a distant room, select it in **2D** or **2.5D** and switch to **3D**. Your character stays put.
+- Opening **?** in **View and controls** stops the camera. Close help and press a movement key again to continue.
 - In **Orbit**, drag to rotate and scroll or pinch to zoom. Pan with the right mouse button, two fingers or WASD.
 - **Walk** starts on the nearest reachable surface and follows the navigation mesh.
 - Select a pin to open its card. The objective button takes you to the current step. **2D** returns to the plan. In Live, use the hero button in **View and controls** to find your character.
@@ -161,7 +162,7 @@ Open **Layers**. The three light filters distinguish sources that start lit, lig
 
 ## Follow a character in Live
 
-Run the game and browser on the same computer. With Live 0.26.6 installed, choose **Layers → Connect to Live** on the website or a local copy of Atlas. Check **Map address** and select **Connect and open the map**. Keep the mod page open while you play in the new tab. Choose **Disconnect** on the mod page to stop sharing.
+Run the game and browser on the same computer. With Live 0.26.7 installed, choose **Layers → Connect to Live** on the website or a local copy of Atlas. Check **Map address** and select **Connect and open the map**. Keep the mod page open while you play in the new tab. Choose **Disconnect** on the mod page to stop sharing.
 
 Before closing the connected tab, save a private backup to keep your notes and trail. A shared plan opens the planner and cannot establish a Live connection. If you installed the offline package, the [offline map](http://127.0.0.1:19747/) connects directly and keeps progress in your browser between sessions.
 

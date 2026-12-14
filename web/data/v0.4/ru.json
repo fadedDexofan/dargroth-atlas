@@ -1,4 +1,7 @@
 {
+  "In 3D, the camera no longer jumps when you start moving after a pause. Short key presses register between frames, and opening help stops movement.": "В 3D камера больше не дёргается в начале движения после паузы. Даже короткие нажатия между кадрами срабатывают. Если открыть справку, камера остановится.",
+  "In Guide → Items, filtering the list and clearing the search field now take less time.": "В разделе «Справочник» → «Предметы» поиск и сброс фильтра теперь работают быстрее.",
+  "The 2.5D view draws fewer surfaces outside the screen as you move around a tier.": "При движении по ярусу в 2.5D карта отрисовывает меньше поверхностей за пределами экрана.",
   "Open ? for map help. The Guide and the settings in 2.5D and 3D open the section for your current view. You can check offline access there too.": "Нажми «?», чтобы открыть справку. Из справочника и настроек 2.5D и 3D сразу откроется нужный раздел. Там же можно проверить, доступна ли карта без сети.",
   "Item cards keep long names separate from their buttons. Use the Item list tab to see the items you saved.": "В карточках предметов длинные названия больше не смешиваются с кнопками. Сохранённые предметы собраны на вкладке «Что найти».",
   "In the walkthrough, you can now mark a step next to its map button. Each required note has its own location and status controls.": "В прохождении теперь можно отметить шаг рядом с кнопкой «На карте». У каждой нужной записки свои кнопки поиска и смены статуса.",
