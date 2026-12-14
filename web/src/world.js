@@ -2,12 +2,29 @@ import { bundledWorld } from './art.js';
 
 // Published tiles use module-relative paths, including on GitHub Pages.
 // Only the companion may read from its separate UserData endpoint.
+/**
+ * @typedef {[hash: string, x: number, z: number, bytes: number, size: number, margin: number]} Tile
+ * @typedef {[number, number, number, number]} UV
+ * @typedef {Record<number, [string, string | null, UV, number]>} Surfaces
+ * @typedef {Record<number, [string, string | null | undefined, UV, number]>} Materials
+ * @typedef {{ image: ImageBitmap, dispose(): void }} Texture
+ * @typedef {{ map: Texture, size: number, last: number }} Resource
+ * @typedef {{
+ *   uniforms: {surfaceMap: {value: Texture}, detailMap?: {value: Texture}},
+ *   dispose(): void
+ * }} Shader
+ */
 const live = () => location.origin === 'http://127.0.0.1:19747';
+/** @param {string} name */
 const file = (name, art = false) =>
   new URL('../data/v0.4/' + (art ? 'art/' : 'world/') + name, import.meta.url);
 const hash = /^[a-f0-9]{64}$/;
 const headers = { 'X-Atlas-World': '1' };
 
+/**
+ * @param {number} tier
+ * @param {AbortSignal} [signal]
+ */
 export async function readWorld(tier, signal) {
   if (!live() && !bundledWorld()) return null;
   const r = live()
@@ -15,6 +32,7 @@ export async function readWorld(tier, signal) {
     : await fetch(file('index.json'), { signal });
   if (r.status === 204) throw Error('Missing world pack');
   if (!r.ok) throw Error('World manifest unavailable');
+  /** @type {{version: number, tiers: Tile[][], surfaces: Surfaces}} */
   const data = await r.json();
   const tiles = data.tiers?.[tier - 1];
   if (
@@ -46,6 +64,10 @@ export async function readWorld(tier, signal) {
   return { tiles, surfaces: data.surfaces, web: !live() };
 }
 
+/**
+ * @param {string} id
+ * @param {AbortSignal} [signal]
+ */
 export async function worldFile(id, signal, art = false) {
   if (!hash.test(id)) throw Error('Invalid world file');
   const response =
@@ -59,19 +81,34 @@ export async function worldFile(id, signal, art = false) {
 
 // Keep one decoded copy per texture across all visible cells. Shaders refer to
 // the same bitmaps even when the game's UV transforms differ.
+/**
+ * @param {Materials} entries
+ * @param {AbortSignal} signal
+ * @param {() => void} invalidate
+ * @param {(image: ImageBitmap) => Texture} makeTexture
+ * @param {(color: Texture, detail: Texture | null, uv: UV, clip: number) => Shader} makeShader
+ */
 export function worldMaterials(entries, signal, invalidate, makeTexture, makeShader) {
+  /** @type {Map<string, Resource>} */
   const resources = new Map(),
+    /** @type {Map<number, Shader>} */
     shaders = new Map(),
+    /** @type {Set<string>} */
     failed = new Set();
   const budget = 112 * 1024 * 1024;
   let bytes = 0,
     frame = 0,
     busy = 0;
+  /** @type {string[]} */
   let queue = [];
+  /** @type {Set<string>} */
   const loading = new Set();
+  /** @type {Set<string>} */
   const artFiles = new Set();
+  /** @type {Map<string, number>} */
   const priorities = new Map();
 
+  /** @param {Resource} item */
   function free(item) {
     bytes -= item.size;
     item.map.image.close();
@@ -87,6 +124,7 @@ export function worldMaterials(entries, signal, invalidate, makeTexture, makeSha
     }
   }
 
+  /** @param {string} key */
   async function load(key) {
     loading.add(key);
     busy++;
@@ -119,10 +157,15 @@ export function worldMaterials(entries, signal, invalidate, makeTexture, makeSha
   function pump() {
     while (busy < 3 && queue.length) {
       const key = queue.pop();
+      if (key === undefined) break;
       if (!loading.has(key) && !resources.has(key) && !failed.has(key)) load(key);
     }
   }
 
+  /**
+   * @param {string} key
+   * @param {number} score
+   */
   function request(key, score) {
     const item = resources.get(key);
     if (item) {
@@ -140,6 +183,7 @@ export function worldMaterials(entries, signal, invalidate, makeTexture, makeSha
   return {
     // Container UVs were already transformed in localBatches. Negative
     // surface IDs keep their material slots separate from Unity terrain IDs.
+    /** @param {[string, (string | null)?][]} rows */
     containers(rows) {
       rows.forEach(([base, detail], i) => {
         artFiles.add(base);
@@ -151,6 +195,10 @@ export function worldMaterials(entries, signal, invalidate, makeTexture, makeSha
       frame++;
       priorities.clear();
     },
+    /**
+     * @param {number} id
+     * @param {number} distance
+     */
     material(id, distance) {
       const row = entries[id];
       if (!row) return null;
@@ -175,7 +223,9 @@ export function worldMaterials(entries, signal, invalidate, makeTexture, makeSha
         }
       }
 
-      queue = [...priorities.keys()].sort((a, b) => priorities.get(b) - priorities.get(a));
+      queue = [...priorities.keys()].sort(
+        (a, b) => (priorities.get(b) ?? Infinity) - (priorities.get(a) ?? Infinity),
+      );
       pump();
     },
     dispose() {

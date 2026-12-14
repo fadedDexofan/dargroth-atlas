@@ -1,16 +1,37 @@
 // Loot snapshots are read-only and never stored in the browser cache or a plan.
+/**
+ * @typedef {{id: number, tier: number, lootRev?: number | null}} Hero
+ * @typedef {[id: number, x: number, y: number, z: number, key: string]} Entity
+ * @typedef {[id: number, x: number, y: number, z: number, open: boolean | null, keys: string[] | null]} Box
+ * @typedef {{
+ *   id: number, tier: number, rev: number, hasLoot?: unknown,
+ *   creatures?: Entity[] | null, items: Entity[], containers: Box[]
+ * }} Snapshot
+ */
+/** @param {unknown[]} row */
 function validPosition([id, x, y, z]) {
   return Number.isInteger(id) && [x, y, z].every(Number.isFinite);
 }
 
+/** @param {unknown} value */
 function validKey(value) {
   return typeof value === 'string' && value.length > 0;
 }
 
+/**
+ * @param {{ creatures?: unknown, hasLoot?: unknown }} data
+ * @param {number} mask
+ */
 function supports(data, mask) {
   return (!(mask & 4) || Array.isArray(data.creatures)) && (!(mask & 3) || data.hasLoot !== false);
 }
 
+/**
+ * @param {Record<string, unknown> | null} data
+ * @param {Hero} state
+ * @param {number} mask
+ * @returns {data is Snapshot}
+ */
 function matches(data, state, mask) {
   return (
     data?.id === state.id &&
@@ -32,8 +53,15 @@ function matches(data, state, mask) {
   );
 }
 
+/**
+ * @param {(signal: AbortSignal) => Promise<Record<string, unknown> | null>} request
+ * @param {(data: Snapshot | null, mask: number) => void} publish
+ * @returns {(state: Hero | null, mask: number) => Promise<void>}
+ */
 export function lootSource(request, publish) {
+  /** @type {{key: string | null, mask: number, controller: AbortController} | null | undefined} */
   let pending,
+    /** @type {{key: string | null, data: Snapshot} | null | undefined} */
     current,
     loadedMask = 0,
     retryAt = 0;
@@ -45,7 +73,7 @@ export function lootSource(request, publish) {
   }
 
   return async (state, mask) => {
-    const available = mask && Number.isInteger(state?.lootRev);
+    const available = mask && state && Number.isInteger(state.lootRev);
     const key = available ? [state.id, state.tier, state.lootRev].join('/') : null;
     if (pending && (pending.key !== key || pending.mask !== mask)) {
       pending.controller.abort();

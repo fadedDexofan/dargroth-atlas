@@ -10,5 +10,25 @@
     "checkJs": true,
     "types": []
   },
-  "include": ["web/src/viewport.js", "web/src/frame-stats.js"]
+  "include": [
+    "web/src/art.js",
+    "web/src/comparison.js",
+    "web/src/containers.js",
+    "web/src/foundations.js",
+    "web/src/frame-stats.js",
+    "web/src/item-search.js",
+    "web/src/live-loot.js",
+    "web/src/locales.js",
+    "web/src/map-layers.js",
+    "web/src/mechanics.js",
+    "web/src/rooms.js",
+    "web/src/sections.js",
+    "web/src/spectator.js",
+    "web/src/story.js",
+    "web/src/supplies.js",
+    "web/src/terms.js",
+    "web/src/viewport.js",
+    "web/src/walk.js",
+    "web/src/world.js"
+  ]
 }

@@ -1,4 +1,5 @@
 // Version 0.4. These predicates describe independent dialogue checks, not quest completion.
+/** @type {Record<string, [title: string, ids: string[], threshold: number, anyMatch?: boolean][]>} */
 export const textChecks = {
   '0_1': [['Read the bell ringer’s note', ['n1017'], 2]],
   '1_3': [
@@ -27,6 +28,10 @@ export const textChecks = {
   ],
 };
 
+/**
+ * @param {string} step
+ * @param {Record<string, number> | null} [found]
+ */
 export function checkTexts(step, found) {
   return (textChecks[step] || []).map(([title, ids, threshold, any]) => {
     const count = found ? ids.filter((id) => found[id] >= threshold).length : null;
@@ -43,6 +48,7 @@ export function checkTexts(step, found) {
   });
 }
 
+/** @type {Record<string, string>} */
 export const signals = {
   Page: '0_0',
   BellNote: '0_1',
@@ -61,6 +67,7 @@ export const signals = {
   ThreeHeadedBooksSealed: '3_14',
 };
 
+/** @param {string[] | null} [events] */
 export function automaticSteps(events) {
   return Object.fromEntries(
     (events ?? []).filter((e) => Object.hasOwn(signals, e)).map((e) => [signals[e], true]),
@@ -68,10 +75,28 @@ export function automaticSteps(events) {
 }
 
 // False is meaningful. Never interpret an unavailable section as a failed condition.
+/**
+ * @typedef {{
+ *   diary11?: boolean, aygredSpoken?: boolean, aygredCurse?: boolean,
+ *   avallorReward?: boolean, yargeeCurse?: boolean, grallionReturned?: boolean,
+ *   items?: string[], active?: boolean, returned?: number, sealed?: boolean, rewardUsed?: boolean
+ * }} Quest
+ * @typedef {{ traits?: { negative: boolean, state: string }[] }} Progress
+ */
+/**
+ * @param {string} step
+ * @param {{ quest?: Quest, events?: string[], progress?: Progress } | null} [live]
+ */
 export function questFacts(step, live) {
   const q = live?.quest ?? {},
+    /** @type {[label: string, value: boolean | null][]} */
     rows = [];
+  /**
+   * @param {string} label
+   * @param {boolean | null | undefined} value
+   */
   const flag = (label, value) => rows.push([label, typeof value === 'boolean' ? value : null]);
+  /** @param {string} name */
   const event = (name) => live?.events?.includes(name);
   if (step === '1_3') {
     flag('Adept’s diary page found', q.diary11);
@@ -121,6 +146,7 @@ export function questFacts(step, live) {
 }
 
 // Memory groups track the choice even after an effect expires or is removed.
+/** @type {Record<string, [option: string, label: string, details: string][]>} */
 export const branches = {
   '1_3': [
     [
@@ -153,8 +179,10 @@ export const branches = {
   ],
 };
 
+/** @param {string} id */
 export const branchKey = (id) => (id === '1_3' ? 'aygredOutcome' : 'avallorOutcome');
 
+/** @param {unknown} value */
 export function validOutcomes(value) {
   return (
     value &&

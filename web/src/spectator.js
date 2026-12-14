@@ -1,4 +1,13 @@
 // World space is X right, Y up, Z south. Look along -Z at yaw zero.
+/**
+ * @param {number} yaw
+ * @param {number} pitch
+ * @param {number} side
+ * @param {number} forward
+ * @param {number} rise
+ * @param {number} length
+ * @returns {[x: number, y: number, z: number]}
+ */
 export function flyDelta(yaw, pitch, side, forward, rise, length) {
   const planar = forward * Math.cos(pitch);
   const dy = rise + forward * Math.sin(pitch);
@@ -14,11 +23,25 @@ export function flyDelta(yaw, pitch, side, forward, rise, length) {
 export const fov = 68;
 
 // CSS pixels per metre on a plane at the camera's focus distance.
+/**
+ * @param {number} height
+ * @param {number} distance
+ */
 export function sceneScale(height, distance) {
   return height / (2 * Math.tan((fov * Math.PI) / 360) * distance);
 }
 
 // Orthographic relief uses the same height projection for terrain and pins.
+/**
+ * @typedef {{
+ *   width: number, height: number, yaw: number, pitch: number, stretch: number,
+ *   rows: [unknown, number, number, number, ...unknown[]][], cut: number
+ * }} TierView
+ */
+/**
+ * @param {{ diagram?: ArrayLike<number>, xyz: ArrayLike<number>, floorCount: number }} model
+ * @param {TierView} view
+ */
 export function fitTier(model, { width, height, yaw, pitch, stretch, rows, cut }) {
   const cos = Math.cos(yaw),
     sin = Math.sin(yaw);
@@ -28,6 +51,11 @@ export function fitTier(model, { width, height, yaw, pitch, stretch, rows, cut }
     t = Infinity,
     b = -Infinity;
 
+  /**
+   * @param {number} x
+   * @param {number} z
+   * @param {number} y
+   */
   function include(x, z, y) {
     const u = x * cos - z * sin,
       v = x * sin + z * cos - y * vertical;
@@ -49,12 +77,18 @@ export function fitTier(model, { width, height, yaw, pitch, stretch, rows, cut }
 }
 
 // Assemble collision-derived proxies in spatial batches for frustum culling.
+/** @typedef {[x: number, y: number, z: number, w: number, h: number, d: number]} Box */
+/** @param {{ shapes: [string, Box[]][], instances: number[][] }} model */
 export function furnitureBatches({ shapes, instances }) {
   const batches = new Map();
   for (const [id, ...m] of instances) {
     const [kind, parts] = shapes[id];
     const cell = [Math.floor(m[3] / 16000), Math.floor(m[11] / 16000)];
 
+    /**
+     * @param {Box} box
+     * @param {number} material
+     */
     function solid(box, material, round = false) {
       const key = [...cell, material].join();
       if (!batches.has(key)) batches.set(key, { xyz: [], indices: [], material });
@@ -106,6 +140,11 @@ export function furnitureBatches({ shapes, instances }) {
 // The HUD plan stays north-up as the camera turns. Inputs are CSS fractions.
 export const miniSpan = 25;
 
+/**
+ * @param {number[]} point
+ * @param {number} u
+ * @param {number} v
+ */
 export function miniTarget([x, y, z], u, v) {
   if (Math.hypot(u - 0.5, v - 0.5) > 0.5) return null;
 

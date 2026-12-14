@@ -210,11 +210,17 @@ export const englishTerms = {
 
 // Folding stays length-preserving in the two supported interface languages.
 // Retain offsets into the exact source so copying and text search still work.
+/** @param {string} text */
 function fold(text) {
   return text.toLowerCase().replaceAll('’', "'").replaceAll('\u0451', '\u0435');
 }
 
+/**
+ * @param {Record<string, string[]>} groups
+ * @returns {(text: string) => {kind: string | undefined, start: number, end: number}[]}
+ */
 export function makeMatcher(groups) {
+  /** @type {Map<string, string>} */
   const phrases = new Map();
   for (const [kind, names] of Object.entries(groups))
     for (const name of names) {
@@ -239,11 +245,20 @@ export function makeMatcher(groups) {
     }));
 }
 
+/** @type {ReturnType<typeof makeMatcher> | undefined} */
 let matchTerms;
 
+/**
+ * @param {typeof englishTerms | null | undefined} terms
+ * @param {string[]} creatures
+ * @param {string[]} traits
+ * @param {string[]} books
+ * @param {string[]} items
+ */
 export function installTerms(terms, creatures, traits, books, items) {
   const glossary = terms ?? englishTerms;
   // Single common words in titles can have unrelated meanings in a sentence.
+  /** @param {string[]} names */
   const compound = (names) => names.filter((name) => name?.includes(' '));
   matchTerms = makeMatcher({
     ...glossary,
@@ -255,6 +270,11 @@ export function installTerms(terms, creatures, traits, books, items) {
 }
 
 // Use only on a plain label, before attaching any interactive descendants.
+/**
+ * @template {Element} T
+ * @param {T} node
+ * @returns {T}
+ */
 export function emphasize(node) {
   const text = node.textContent;
   if (!text || !matchTerms) return node;

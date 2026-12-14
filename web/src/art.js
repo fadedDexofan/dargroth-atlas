@@ -2,8 +2,16 @@ import { emphasize } from './terms.js';
 
 // The optional art edition supplies one local sprite table for all languages.
 // Never put live item keys in URLs, the worker cache or persisted profiles.
+/**
+ * @typedef {{ models?: boolean, world?: boolean, sprites: string[], keys: Record<string, number> }} Art
+ * @typedef {{
+ *   source: string, state?: string, note?: string, rows: {key: string, name: string, count: number}[]
+ * }} Inventory
+ */
+/** @type {Art | null | undefined} */
 let table;
 
+/** @param {Art | null} data */
 export function installArt(data) {
   table = data;
 }
@@ -13,7 +21,7 @@ export function bundledModels() {
 }
 
 export function bundledWorld() {
-  return bundledModels() && table.world === true;
+  return bundledModels() && table?.world === true;
 }
 
 const creatureKeys = new Map([
@@ -27,6 +35,10 @@ const creatureKeys = new Map([
   ['MeatHtonikaController', 'krovoglot'],
 ]);
 
+/**
+ * @param {import('./map-layers.js').Row | null | undefined} row
+ * @param {string[] | null} [keys]
+ */
 export function pointKeys(row, keys) {
   if (!row) return [];
   if (row[0] === 22 || row[0] === 24) return [creatureKeys.get(row[row[0] === 22 ? 7 : 8])];
@@ -35,6 +47,10 @@ export function pointKeys(row, keys) {
   return keys ?? [];
 }
 
+/**
+ * @param {Element} node
+ * @param {Iterable<string | undefined>} keys
+ */
 export function decorate(node, keys) {
   if (!table?.sprites.length) return;
   const fragment = document.createDocumentFragment();
@@ -55,8 +71,14 @@ export function decorate(node, keys) {
 
 // Keep item rows in place during position updates. Only the leading
 // distance changes while the player moves with a container selected.
+/** @type {WeakMap<Element, { prefix: HTMLSpanElement, signature: string, text: string }>} */
 const descriptions = new WeakMap();
 
+/**
+ * @param {Element} node
+ * @param {string} text
+ * @param {Inventory | null} [stock]
+ */
 export function describe(node, text, stock, compact = false) {
   const signature = JSON.stringify(stock);
   const last = descriptions.get(node);
@@ -76,6 +98,10 @@ export function describe(node, text, stock, compact = false) {
   descriptions.set(node, { prefix, signature, text });
   if (!stock) return;
 
+  /**
+   * @param {Element} parent
+   * @param {string} cls
+   */
   function span(parent, cls, label = '') {
     const el = document.createElement('span');
     el.className = cls;

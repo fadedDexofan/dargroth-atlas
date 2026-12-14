@@ -9,6 +9,19 @@ export const nests = [
   [185.5, 208.5, -1, 0],
 ];
 
+/**
+ * @typedef {{
+ *   xyz: ArrayLike<number>, faces: ArrayLike<number>, floorCount: number,
+ *   wallStart: number, propStart: number
+ * }} Terrain
+ * @typedef {(x: number, z: number, y: number, step: number) => number | null} Ground
+ */
+/**
+ * @param {number} tier
+ * @param {number} x
+ * @param {number} y
+ * @param {number} z
+ */
 export function nestSurface(tier, x, y, z) {
   if (tier !== 1 || y < 0.9 || y > 3.15) return false;
 
@@ -20,19 +33,35 @@ export function nestSurface(tier, x, y, z) {
   });
 }
 
+/**
+ * @param {number} tier
+ * @param {Terrain} terrain
+ * @param {Ground} ground
+ */
 export function foundations(tier, terrain, ground) {
   const { xyz, faces, wallStart, propStart } = terrain;
+  /** @type {number[]} */
   const stone = [],
+    /** @type {number[]} */
     mound = [],
+    /** @type {number[]} */
     core = [];
   sealVoids(terrain, ground, stone);
 
+  /**
+   * @param {number[]} buf
+   * @param {number[]} a
+   * @param {number[]} b
+   * @param {number[]} c
+   * @param {number[]} d
+   */
   function quad(buf, a, b, c, d) {
     buf.push(...a, ...b, ...c, ...a, ...c, ...d);
   }
 
   // Continue the floor underneath the wall plinths. The baked walkable
   // contour stops short of walls by the navigation agent's clearance.
+  /** @param {number} i */
   const foot = (i) => [xyz[3 * i], -0.012, xyz[3 * i + 1]];
   for (let j = wallStart; j < propStart; j += 4) {
     const a = foot(faces[j]),
@@ -43,6 +72,11 @@ export function foundations(tier, terrain, ground) {
       dz = b[2] - a[2],
       length = Math.hypot(dx, dz);
     if (length < 0.01) continue;
+    /**
+     * @param {number[]} p
+     * @param {number} s
+     * @param {number} t
+     */
     const offset = (p, s, t) => [
       p[0] + (dx * s - dz * t) / length,
       -0.012,
@@ -72,6 +106,11 @@ export function foundations(tier, terrain, ground) {
 
   if (tier === 1)
     for (const [x, z, u, v] of nests) {
+      /**
+       * @param {number} depth
+       * @param {number} side
+       * @param {number} height
+       */
       const at = (depth, side, height) => [x - depth * u + side * v, height, z - depth * v - side * u];
       quad(
         stone,
@@ -94,6 +133,10 @@ export function foundations(tier, terrain, ground) {
             [4.25, 0.18],
           ];
 
+          /**
+           * @param {number} j
+           * @param {number} l
+           */
           function corner(j, l) {
             const a = (j * 2 * Math.PI) / 9 + 0.14 * l;
             const [y, w] = levels[l];
@@ -113,6 +156,10 @@ export function foundations(tier, terrain, ground) {
       const rings = 14,
         steps = 48;
 
+      /**
+       * @param {number} i
+       * @param {number} j
+       */
       function point(i, j) {
         const angle = ((j % steps) * 2 * Math.PI) / steps;
         const r = i / rings;
@@ -144,9 +191,15 @@ export function foundations(tier, terrain, ground) {
 // Some one-metre obstacles have no visible model. Reuse only small, closed
 // ground contours with level neighbours on all sides. Leave shafts, stair
 // openings, detached islands and contours with ambiguous junctions alone.
+/**
+ * @param {Terrain} terrain
+ * @param {Ground} ground
+ * @param {number[]} stone
+ */
 function sealVoids({ xyz, faces, floorCount }, ground, stone) {
   const edges = new Map(),
     coords = new Map();
+  /** @param {number} i */
   const id = (i) => Math.round(xyz[i * 3] * 100) * 100000 + Math.round(xyz[i * 3 + 1] * 100);
   for (let i = 0; i < faces.length && faces[i] * 3 < floorCount; i += 4) {
     const a = faces[i],
@@ -176,6 +229,7 @@ function sealVoids({ xyz, faces, floorCount }, ground, stone) {
   const seen = new Set();
   for (const start of links.keys()) {
     if (seen.has(start)) continue;
+    /** @type {number | undefined} */
     let prev,
       at = start;
     const ring = [];
@@ -185,7 +239,7 @@ function sealVoids({ xyz, faces, floorCount }, ground, stone) {
       if (neighbours.length !== 2) break;
       const p = coords.get(at) * 3;
       ring.push([xyz[p], -0.012, xyz[p + 1]]);
-      [prev, at] = [at, neighbours.find((n) => n !== prev)];
+      [prev, at] = [at, neighbours.find((/** @type {number} */ n) => n !== prev)];
     }
 
     if (at !== start || ring.length < 3 || ring.length > 18) continue;

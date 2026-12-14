@@ -1,9 +1,20 @@
 // The same clipped navigation triangles as the relief, indexed by 2 m cells.
 // Stacked passages must be queried at the current elevation, never max(Y).
+/**
+ * @typedef {{ xyz: ArrayLike<number>, faces: ArrayLike<number>, floorCount: number }} Mesh
+ * @typedef {{
+ *   a: number[], b: number[], c: number[],
+ *   dx: number, dz: number, ux: number, uz: number, det: number
+ * }} Triangle
+ */
+/** @param {Mesh} mesh */
 export function navigation({ xyz, faces, floorCount }) {
   const grid = new Map(),
+    /** @type {Triangle[]} */
     tris = [],
+    /** @type {(x: number, z: number) => number} */
     cell = (x, z) => Math.floor(x / 2) * 4096 + Math.floor(z / 2);
+  /** @param {number} i */
   const point = (i) => [xyz[i * 3], xyz[i * 3 + 2], xyz[i * 3 + 1]];
   for (let j = 0; j < faces.length && faces[j] * 3 < floorCount; j += 4) {
     const [a, b, c] = [faces[j], faces[j + 1], faces[j + 2]].map(point);
@@ -32,6 +43,11 @@ export function navigation({ xyz, faces, floorCount }) {
       }
   }
 
+  /**
+   * @param {number} x
+   * @param {number} z
+   * @param {number} y
+   */
   function ground(x, z, y, step = Infinity) {
     let h = null,
       dist = step;
@@ -52,6 +68,10 @@ export function navigation({ xyz, faces, floorCount }) {
     return h;
   }
 
+  /**
+   * @param {number} x
+   * @param {number} z
+   */
   function snap(x, z, y = 0) {
     const hit = ground(x, z, y);
     let best = hit === null ? Infinity : (hit - y) ** 2,
@@ -87,6 +107,11 @@ export function navigation({ xyz, faces, floorCount }) {
     return result;
   }
 
+  /**
+   * @param {number[]} p
+   * @param {number} dx
+   * @param {number} dz
+   */
   function advance(p, dx, dz) {
     const count = Math.max(1, Math.ceil(Math.hypot(dx, dz) / 0.07));
     dx /= count;
@@ -109,6 +134,7 @@ export function navigation({ xyz, faces, floorCount }) {
     return p;
   }
 
+  /** @param {number[]} point */
   function heading([x, y, z]) {
     let best = 0,
       yaw = 0;
@@ -116,6 +142,7 @@ export function navigation({ xyz, faces, floorCount }) {
       const a = (i * Math.PI) / 16;
       let space = 0;
       for (const offset of [0, -0.36, 0.36]) {
+        /** @type {number | null} */
         let h = y;
         for (let r = 0.22; r <= 10; r += 0.22) {
           h = ground(x + Math.sin(a + offset) * r, z - Math.cos(a + offset) * r, h, 0.44);
@@ -133,15 +160,24 @@ export function navigation({ xyz, faces, floorCount }) {
     return yaw;
   }
 
-  return { ground, snap, advance, heading };
+  return { ground, snap, advance, heading, walkable: tris.length > 0 };
 }
 
 // Public ATX1 streams keep triangle centres inside the exporter crop.
+/**
+ * @param {number} x
+ * @param {number} z
+ */
 export const beyondRooms = (x, z) => Math.abs(x - 140) >= 183 || Math.abs(z - 140) >= 183;
 
 // Use only the existing relief where a room pack is absent. The navigation
 // floor is already drawn. Extrude the 1.1 m wall section to an illustrative
 // height, retaining the original Y of platforms, stairs and furniture.
+/**
+ * @param {Mesh} mesh
+ * @param {number} x
+ * @param {number} z
+ */
 export function reliefTile({ xyz, faces, floorCount }, x, z, edgeOnly = false) {
   const batches = new Map();
   for (let j = 0; j < faces.length; j += 4) {

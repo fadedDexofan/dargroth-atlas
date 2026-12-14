@@ -1,9 +1,25 @@
 // Intersect wall faces with the horizontal clipping plane. ATX triangles
 // have no winding and adjacent rooms need not share vertex indices.
+/**
+ * @param {{ xyz: ArrayLike<number>, faces: ArrayLike<number>, kind: number }[]} parts
+ * @param {number} height
+ */
 export function sectionCaps(parts, height) {
+  /** @type {number[]} */
   const vertices = [],
+    /** @type {number[]} */
     indices = [];
 
+  /**
+   * @param {number} ax
+   * @param {number} az
+   * @param {number} bx
+   * @param {number} bz
+   * @param {number} cx
+   * @param {number} cz
+   * @param {number} dx
+   * @param {number} dz
+   */
   function quad(ax, az, bx, bz, cx, cz, dx, dz) {
     const i = vertices.length / 3;
     vertices.push(ax, height, az, bx, height, bz, cx, height, cz, dx, height, dz);
@@ -12,6 +28,13 @@ export function sectionCaps(parts, height) {
 
   const bins = new Map();
 
+  /**
+   * @param {number} x
+   * @param {number} z
+   * @param {number} X
+   * @param {number} Z
+   * @param {number} kind
+   */
   function edge(x, z, X, Z, kind) {
     const len = Math.hypot(X - x, Z - z);
     if (len < 0.004) return;

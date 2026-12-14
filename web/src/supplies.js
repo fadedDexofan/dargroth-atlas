@@ -9,6 +9,7 @@ const counters = {
   days: 'Days',
 };
 
+/** @param {Record<string, number | null> | null} [frame] */
 export function supplies(frame) {
   return Object.entries(counters).flatMap(([id, label], slot) => {
     const value = frame?.[id];

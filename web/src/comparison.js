@@ -1,4 +1,14 @@
 // Catalog coordinates are X, Z, height. Measurements use unexaggerated metres.
+/**
+ * @typedef {[unknown, number, number, number, ...unknown[]]} LocationRow
+ * @typedef {[x: number, y: number]} Pixel
+ * @typedef {{ u: number, v: number, h: number }} Pin
+ * @typedef {(message: string) => string} Translate
+ */
+/**
+ * @param {LocationRow} a
+ * @param {LocationRow} b
+ */
 export function measureLink(a, b) {
   const x = b[1] - a[1],
     z = b[2] - a[2],
@@ -11,6 +21,12 @@ export function measureLink(a, b) {
   };
 }
 
+/**
+ * @param {LocationRow} a
+ * @param {LocationRow} b
+ * @param {Translate} tr
+ * @param {string[]} compass
+ */
 export function describeLink(a, b, tr, compass) {
   const { distance, rise, direction } = measureLink(a, b);
   const dy = Math.round(rise * 10) / 10;
@@ -25,6 +41,15 @@ export function describeLink(a, b, tr, compass) {
 }
 
 // Invert the relief projection at the pair midpoint, then fit its projected span.
+/**
+ * @param {LocationRow} a
+ * @param {LocationRow} b
+ * @param {number} w
+ * @param {number} h
+ * @param {number} yaw
+ * @param {number} pitch
+ * @param {number} stretch
+ */
 export function pairView(a, b, w, h, yaw, pitch, stretch) {
   const c = Math.cos(yaw),
     s = Math.sin(yaw);
@@ -47,6 +72,11 @@ export function pairView(a, b, w, h, yaw, pitch, stretch) {
   };
 }
 
+/**
+ * @param {CanvasRenderingContext2D} ctx
+ * @param {Pixel} a
+ * @param {Pixel} b
+ */
 export function connection(ctx, a, b) {
   ctx.save();
   ctx.beginPath();
@@ -64,7 +94,22 @@ export function connection(ctx, a, b) {
 
 // Rectangles already include the radius of the tap target. Seek the nearest
 // free edge, also considering intersections with other labels and controls.
+/**
+ * @param {number} x
+ * @param {number} y
+ * @param {number} w
+ * @param {number} h
+ * @param {number[][]} rects
+ * @param {Pixel[]} labels
+ * @param {number} margin
+ * @param {number} gap
+ * @returns {Pixel}
+ */
 export function placeLabel(x, y, w, h, rects, labels, margin, gap) {
+  /**
+   * @param {number} a
+   * @param {number} b
+   */
   const free = (a, b) =>
     a >= margin &&
     b >= margin &&
@@ -87,6 +132,7 @@ export function placeLabel(x, y, w, h, rects, labels, margin, gap) {
   }
 
   let best = Infinity,
+    /** @type {Pixel} */
     label = [x, y];
   for (const a of xs)
     for (const b of ys) {
@@ -101,11 +147,18 @@ export function placeLabel(x, y, w, h, rects, labels, margin, gap) {
 }
 
 // Preserve left/right order even when A is to the right of B.
+/**
+ * @param {Pixel[]} ends
+ * @param {number} w
+ * @param {number} h
+ * @param {number[][]} controls
+ */
 export function placePair(ends, w, h, controls) {
   const [[ax, ay], [bx, by]] = ends;
   const spread = Math.hypot(ax - bx, ay - by) < 48 ? (ax <= bx ? 26 : -26) : 0;
   // The relief toolbar rectangles already include 14 px for normal markers.
   const rects = controls.map(([l, r, t, d]) => [l - 8, r + 8, t - 8, d + 8]);
+  /** @type {Pixel[]} */
   const labels = [];
   for (const [i, [u, v]] of ends.entries()) {
     const x = u + (i ? spread : -spread);
@@ -120,9 +173,17 @@ export function placePair(ends, w, h, controls) {
 
 // Lines always terminate at the original world coordinates. Only the
 // labels and their tap targets move to avoid each other and the toolbar.
+/**
+ * @param {CanvasRenderingContext2D} ctx
+ * @param {Pin} a
+ * @param {Pin} b
+ * @param {(x: number, z: number, height: number) => Pixel} project
+ * @param {{ x: number, y: number, items: Pin[], radius: number }[]} targets
+ * @param {Pixel[]} labels
+ */
 export function drawPair(ctx, a, b, project, targets, labels) {
   const ends = [a, b].map((p) => project(p.u, p.v, p.h));
-  connection(ctx, ...ends);
+  connection(ctx, ends[0], ends[1]);
   for (const [i, [x, y]] of labels.entries()) {
     if (x !== ends[i][0] || y !== ends[i][1]) connection(ctx, ends[i], [x, y]);
   }
@@ -149,12 +210,24 @@ export function drawPair(ctx, a, b, project, targets, labels) {
   ctx.restore();
 }
 
+/**
+ * @param {number} y
+ * @param {Translate} tr
+ */
 export function elevation(y, tr) {
   if (!Number.isFinite(y) || Math.abs(y) < 0.05) return '';
 
   return tr('Height') + ' ' + (y < 0 ? '−' : '+') + Math.abs(y).toFixed(1) + tr(' m');
 }
 
+/**
+ * @param {{ x: number, y: number, z: number, hero?: boolean, step?: number, title: string }} p
+ * @param {number} tier
+ * @param {{tier: number, point: number[], y: number} | null | undefined} live
+ * @param {string | undefined} category
+ * @param {string | undefined} flag
+ * @param {Translate} tr
+ */
 export function markerSummary(p, tier, live, category, flag, tr) {
   const { x, y, z } = p;
   const near =
@@ -178,6 +251,13 @@ export function markerSummary(p, tier, live, category, flag, tr) {
     .join(' · ');
 }
 
+/**
+ * @template {{u: number, v: number}} Badge
+ * @param {Badge[]} badges
+ * @param {number} x
+ * @param {number} y
+ * @param {number} radius
+ */
 export function closestBadge(badges, x, y, radius) {
   let closest,
     best = radius * radius;

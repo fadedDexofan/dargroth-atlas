@@ -1,16 +1,31 @@
 // Spark in the Dark 0.4. Pure calculations. See MECHANICS.md for the game methods.
+/**
+ * @typedef {{ kind: number, quality: number, adj: number, rare?: boolean }} Armor
+ * @typedef {{
+ *   delta: Record<string, number>, base: number, location: number, floor: number,
+ *   cargo: number, reading: number, mode?: number, resist?: number,
+ *   invisible?: boolean, cursed?: boolean, beacon?: boolean,
+ *   transition?: boolean, damaged?: boolean
+ * }} Loadout
+ */
+/** @param {number} n */
 export function nearestEven(n) {
   const a = Math.floor(n);
 
   return n - a === 0.5 ? a + (a % 2 !== 0 ? 1 : 0) : Math.round(n);
 }
 
+/** @param {number} will */
 export function grimoireChance(will, bonusPercent = 0) {
   const threshold = will + nearestEven((bonusPercent * 26) / 100);
 
   return Math.min(26, Math.max(0, Math.ceil(threshold))) / 26;
 }
 
+/**
+ * @param {number} level
+ * @param {number} target
+ */
 export function skillCost(level, target, current = 0) {
   if (target <= level) return 0;
   let sum = 0;
@@ -19,12 +34,20 @@ export function skillCost(level, target, current = 0) {
   return Math.max(0, sum - current);
 }
 
+/**
+ * @param {number} weight
+ * @param {number} limit
+ */
 export function overload(weight, limit) {
   if (weight <= 0 || weight <= limit) return 0;
 
   return limit / weight >= 0.85 ? 1 : limit / weight >= 0.7 ? 2 : 3;
 }
 
+/**
+ * @param {Armor | null | undefined} item
+ * @param {number} tier
+ */
 export function armorValues(item, tier) {
   if (!item) return { weight: 0, defense: [0, 0], durability: [0, 0] };
   const k = item.kind,
@@ -34,6 +57,10 @@ export function armorValues(item, tier) {
   const defense = (10 + 2 * tierIndex) * [1, 1.7, 2.4][k] * scale;
   const durability = [400, 600, 800][k] * (1 + 0.05 * tierIndex) * scale;
   const weight = baseWeight + item.adj;
+  /**
+   * @param {number} n
+   * @param {number} factor
+   */
   const range = (n, factor) => {
     const a = nearestEven(n);
 
@@ -49,12 +76,25 @@ export function armorValues(item, tier) {
   };
 }
 
+/**
+ * @param {{ id: string, value: number }[]} specs
+ * @param {string[]} traits
+ * @param {Loadout} config
+ * @param {Armor | null} [item]
+ */
 export function compute(specs, traits, config, item) {
   const values = Object.fromEntries(
     specs.map((t) => [t.id, Math.max(1, t.value + (config.delta[t.id] || 0))]),
   );
   const { Strength: s, Constitution: c, Will: w, Perception: p } = values;
+  /** @param {string} x */
   const has = (x) => traits.includes(x);
+  /**
+   * @param {string} first
+   * @param {string} second
+   * @param {number} a
+   * @param {number} b
+   */
   const book = (first, second, a, b) => (has(first) ? a : has(second) ? b : 0);
   const stamina = (10 + (0.6 * c + 0.4 * s) * 2.3) * (1 - book('beyond_gaze', 'alien_sight', 0.2, 0.4));
   const limit = 10 + c * 2;

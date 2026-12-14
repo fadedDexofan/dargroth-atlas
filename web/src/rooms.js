@@ -1,3 +1,8 @@
+/**
+ * @param {ArrayBuffer} buffer
+ * @param {number} tier
+ * @param {(xyz: Int16Array | Float32Array, indices: Uint16Array, kind: number) => void} add
+ */
 export function rooms(buffer, tier, add) {
   const bytes = new DataView(buffer);
   const precise = bytes.getUint32(0) === 0x41545832;
@@ -26,6 +31,12 @@ export function rooms(buffer, tier, add) {
 
 // World tiles carry a shared vertex buffer, original triangles and an optional
 // distant draw range. Ray queries always use the full-resolution triangles.
+/** @typedef {{ st: Float32Array, surface: number, small: number, count: number, lod: number }} Material */
+/**
+ * @param {ArrayBuffer} buffer
+ * @param {number} tier
+ * @param {(xyz: Float32Array, indices: Uint16Array, kind: number, material: Material) => void} add
+ */
 export function worldRoom(buffer, tier, add) {
   const data = new DataView(buffer);
   if (data.getUint32(0) !== 0x41545731 || data.getUint32(4, true) !== tier)
