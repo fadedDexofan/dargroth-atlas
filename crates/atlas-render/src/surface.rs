@@ -138,7 +138,13 @@ impl Frame {
         let v = ((y - self.center[1]) / self.scale) * self.tilt + depth_value * self.rise;
         let tx = (self.origin[0] + u * self.cos + v * self.sin) / block;
         let ty = (self.origin[1] - u * self.sin + v * self.cos) / block;
-        let edge = (tx - tx.round()).abs().min((ty - ty.round()).abs()) * block * self.detail;
+        // Only distance to the nearest joint matters. At a half block either
+        // rounding direction gives the same distance. WASM has a native nearest.
+        let edge = (tx - tx.round_ties_even())
+            .abs()
+            .min((ty - ty.round_ties_even()).abs())
+            * block
+            * self.detail;
         if edge < 0.65 {
             return Ok(0.85);
         }
@@ -376,3 +382,6 @@ impl Triangle {
         Some((first, last))
     }
 }
+
+#[cfg(test)]
+mod contracts;

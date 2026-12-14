@@ -126,7 +126,9 @@ export function createScene() {
   };
 }
 
-function intersects(bounds, j, origin, inv, limit, cut) {
+// Parallel rays need a containment test. For the common oblique ray, reuse
+// the sign of each reciprocal to pick the near and far planes at every node.
+function parallelHit(bounds, j, origin, inv, limit, cut) {
   let near = 0;
   for (let k = 0; k < 3; k++) {
     const a = bounds[j + k],
@@ -165,9 +167,34 @@ export function createTracer(scene = createScene()) {
     ray.origin.toArray(origin);
     ray.direction.toArray(inv);
     for (let i = 0; i < 3; i++) inv[i] = 1 / inv[i];
+    const dx = inv[0],
+      dy = inv[1],
+      dz = inv[2];
+    const finite = Number.isFinite(dx) && Number.isFinite(dy) && Number.isFinite(dz);
+    const x = dx < 0 ? 3 : 0,
+      z = dz < 0 ? 5 : 2;
+    const ox = origin[0],
+      oy = origin[1],
+      oz = origin[2];
     let best,
       bestId = Infinity,
       limit = caster.far;
+
+    function intersects(bounds, j) {
+      if (!finite) return parallelHit(bounds, j, origin, inv, limit, cut);
+      const low = bounds[j + 1];
+      if (low > cut) return false;
+      let near = Math.max(0, (bounds[j + x] - ox) * dx, (bounds[j + z] - oz) * dz);
+      let far = Math.min(limit, (bounds[j + (3 - x)] - ox) * dx, (bounds[j + (7 - z)] - oz) * dz);
+      if (near > far + 1e-8) return false;
+      const a = (low - oy) * dy;
+      const b = (Math.min(cut, bounds[j + 4]) - oy) * dy;
+      near = Math.max(near, dy < 0 ? b : a);
+      far = Math.min(far, dy < 0 ? a : b);
+
+      return near <= far + 1e-8;
+    }
+
     for (const id of scene.candidates(meshes, ray, limit, cut)) {
       const mesh = meshes[id];
       if (!mesh.visible || (skipInfill && mesh.infill)) continue;
@@ -216,7 +243,7 @@ export function createTracer(scene = createScene()) {
 
       // The scene pass already tested the root at the original far limit.
       for (let n = 0; n < nodes.length;) {
-        if ((n || best) && !intersects(bounds, n * 2, origin, inv, limit, cut)) {
+        if ((n || best) && !intersects(bounds, n * 2)) {
           n = nodes[n + 2] * 3;
           continue;
         }

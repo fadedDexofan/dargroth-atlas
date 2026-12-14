@@ -176,3 +176,6 @@ mod tests {
         assert_eq!(&[[0, 1, 1]], tree.nodes());
     }
 }
+
+#[cfg(test)]
+mod contracts;

@@ -191,7 +191,8 @@ fn in_view(r: &Row, planes: &[f64; 24], cut: f64) -> bool {
 
 fn entry(b: &Row, origin: [f64; 3], inv: [f64; 3], mut limit: f64, cut: f64) -> Option<f64> {
     let mut near = 0_f64;
-    for k in [0, 1, 2] {
+    // Reject by floor footprint before testing the clipped vertical span.
+    for k in [0, 2, 1] {
         let lo = *b.get(k)?;
         let hi = if k == 1 {
             b.get(k + 3)?.min(cut)
@@ -379,3 +380,6 @@ mod tests {
         assert_eq!(Ok(Some((1, [0., 1., 4., 4.]))), RAY.cast(&faces, 0., 5.));
     }
 }
+
+#[cfg(test)]
+mod contracts;
