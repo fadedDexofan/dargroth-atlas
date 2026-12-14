@@ -7,11 +7,45 @@ from playwright.sync_api import expect, sync_playwright
 from smoke import PREFIX, RU, ProjectHandler, ProjectServer
 
 
+def check_collections(page):
+    page.wait_for_selector('header:not([inert])')
+    opener = page.locator('#journalBtn')
+    opener.press('Enter')
+    status = page.locator('#libRows article > button')
+    for kind in ['ach', 'beasts', '']:
+        page.select_option('#kind', kind)
+        entry = status.nth(13)
+        entry.focus()
+        before = entry.inner_text()
+        scroll = page.locator('#libRows').evaluate('el=>el.scrollTop')
+        page.keyboard.press('Enter')
+        expect(entry).not_to_have_text(before)
+        expect(entry).to_be_focused()
+        assert page.locator('#libRows').evaluate('el=>el.scrollTop') == scroll
+    # A status change can remove the only matching row.
+    term = page.locator('#term')
+    term.fill('n1017')
+    page.select_option('#which', '0')
+    status.press('Enter')
+    expect(status).to_have_count(0)
+    expect(term).to_be_focused()
+    page.select_option('#which', '')
+    note = page.locator('#libRows .locateNote')
+    name = page.locator('#libRows .bookName').inner_text()
+    assert name in note.get_attribute('aria-label')
+    note.press('Enter')
+    expect(page.locator('#info h3')).to_be_focused()
+    page.keyboard.press('Escape')
+    expect(opener).to_be_focused()
+    expect(page.locator('#info')).to_be_hidden()
+
+
 def check(page, url, mobile):
     errors = []
     page.on('pageerror', lambda error: errors.append(str(error)))
     page.goto(url + ('?lang=ru' if mobile else '?lang=en'))
     page.set_default_timeout(30000)
+    check_collections(page)
     opener = page.locator('#directory')
     term = page.locator('#term')
     dialog = page.locator('#library')

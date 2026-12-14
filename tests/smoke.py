@@ -631,7 +631,11 @@ def test_live(page: Page) -> None:
     page.fill('#term', NAMES['de']['bandage'])
     expect(page.locator('#libRows article[data-group="19"]')).to_have_count(1)
     expect(page.locator('#libRows article').first).to_have_attribute('data-group', '19')
-    page.locator('#libRows article[data-group="20"] button').click()
+    live_result = page.locator('#libRows article[data-group="20"] button')
+    live_result.focus()
+    page.evaluate("window.dispatchEvent(new Event('atlas-loot'))")
+    expect(live_result).to_be_focused()
+    live_result.click()
     expect(page.locator('#info')).to_contain_text('Bandage ×2')
     expect(page.locator('#info')).to_contain_text('Live · Closed')
     assert len(calls) == 1

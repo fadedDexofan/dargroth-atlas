@@ -1,6 +1,6 @@
 import { initTabs } from './tabs.js';
 import type { Profile } from './storage.js';
-import type { Row } from './catalog.js';
+import type { Destination, Row } from './catalog.js';
 import { emphasize } from './terms.js';
 import { elevation } from './comparison.js';
 import { decorate, describe } from './art.js';
@@ -59,6 +59,19 @@ function initLibrary() {
   };
   const labels = [translate('Missing'), translate('Found'), translate('Read')];
 
+  function openPoint(event: MouseEvent, target: Destination) {
+    const opener = journal ? $('journalBtn') : $('directory');
+    box.close();
+    jumpTo(...target);
+    const heading = info.querySelector('h3');
+    if (event.detail || info.hidden || !heading) return;
+    heading.tabIndex = -1;
+    heading.onkeydown = (key) => {
+      if (key.key === 'Escape' && !key.altKey && !key.ctrlKey && !key.metaKey) opener.focus({ preventScroll: true });
+    };
+    heading.focus({ preventScroll: true });
+  }
+
   function records(view: 'ach' | 'beasts', q: string, f: string) {
     const achievement = view === 'ach',
       items = achievement ? honors : creatures;
@@ -107,12 +120,14 @@ function initLibrary() {
       }
 
       const btn = make(row, standalone ? 'button' : 'span', status, done ? 'yes' : '');
-      if (standalone)
+      if (standalone) {
+        btn.dataset.entry = view + id;
         btn.onclick = () => {
           manualFound[view + id] = !done;
           save('archive', manualFound);
           show(false);
         };
+      }
 
       shown++;
     }
@@ -128,10 +143,23 @@ function initLibrary() {
   }
 
   function show(reset = true, refreshLoot = false) {
+    // A status change or a Live update rebuilds rows. Match the action by
+    // identity, never by position: a different result can occupy that slot.
+    const active = document.activeElement;
+    const entry = !reset && active instanceof HTMLElement && list.contains(active) && active.dataset.entry;
+    const scroll = reset ? 0 : list.scrollTop;
+    renderRows(refreshLoot);
+    list.scrollTop = scroll;
+    if (entry) {
+      const button = list.querySelector<HTMLButtonElement>('button[data-entry="' + CSS.escape(entry) + '"]');
+      (button ?? search).focus({ preventScroll: true });
+    }
+  }
+
+  function renderRows(refreshLoot: boolean) {
     const query = norm(search.value.trim()),
       k = type.value,
-      f = filter.value,
-      scroll = reset ? 0 : list.scrollTop;
+      f = filter.value;
     if (refreshLoot) {
       // Keep static search results and keyboard focus during Live updates.
       for (const row of list.querySelectorAll(
@@ -143,7 +171,6 @@ function initLibrary() {
     const summary = $('libInfo');
     if (journal && (k === 'ach' || k === 'beasts')) {
       records(k, query, f);
-      list.scrollTop = scroll;
 
       return;
     }
@@ -167,19 +194,21 @@ function initLibrary() {
         );
         const point = notePoints.get(key);
         if (point && !atlasState.veil) {
-          make(cell, 'button', translate('Show on map'), 'locateNote').onclick = () => {
-            box.close();
-            jumpTo(...point);
-          };
+          const locate = make(cell, 'button', translate('Show on map'), 'locateNote');
+          locate.dataset.entry = 'locate:' + key;
+          locate.ariaLabel = translate('Show on map') + ' · ' + name + ' · #' + key.slice(1);
+          locate.onclick = (event) => openPoint(event, point);
         }
 
         const btn = make(row, standalone ? 'button' : 'span', state ? labels[status] : '—', status ? 'yes' : '');
-        if (standalone)
+        if (standalone) {
+          btn.dataset.entry = key;
           btn.onclick = () => {
             manualFound[key] = (status + 1) % 3;
             save('archive', manualFound);
             show(false);
           };
+        }
       }
 
       summary.textContent =
@@ -249,19 +278,8 @@ function initLibrary() {
           const action = translate('Show on map');
           const locate = make(row, 'button', action);
           locate.ariaLabel = action + ' · ' + title + ' · ' + translate('Tier ') + (n + 1) + ' · #' + id;
-          locate.onclick = (event) => {
-            box.close();
-            jumpTo(n, u, v, j, id);
-            const heading = info.querySelector('h3');
-            if (!event.detail && !info.hidden && heading) {
-              heading.tabIndex = -1;
-              heading.onkeydown = (key) => {
-                if (key.key === 'Escape' && !key.altKey && !key.ctrlKey && !key.metaKey)
-                  $('directory').focus({ preventScroll: true });
-              };
-              heading.focus({ preventScroll: true });
-            }
-          };
+          if (isLiveGroup(j)) locate.dataset.entry = n + ':' + j + ':' + id;
+          locate.onclick = (event) => openPoint(event, [n, u, v, j, id]);
         }
       }
 
@@ -273,7 +291,6 @@ function initLibrary() {
     }
 
     if (!list.childElementCount) make(list, 'article', translate('No matches. Try a different filter.'));
-    list.scrollTop = scroll;
   }
 
   function openLib(view: boolean) {
