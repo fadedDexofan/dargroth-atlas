@@ -35,7 +35,7 @@ JS = """async name => {
         }
       } else if(op==='drawElements') {
         stats.indexed++; stats.tris+=args[1]/3;
-      } else if(args[2]>3) {
+      } else if(gl.isEnabled(gl.DEPTH_TEST)) {
         stats.direct++; stats.tris+=args[2]/3;
       }
       return method(...args);
@@ -46,11 +46,11 @@ JS = """async name => {
   for(let i=0;i<4;i++) {
     const model=schematic(data[i],terrainMask[i],surveys[i],interiors[i].props,containers[i],await loadBacking(i));
     const [x0,y0]=routes[i][0];
-    for(const mode of ['pan','rotate','layers','idle']){
+    for(const mode of ['pan','rotate','layers','idle','zoom']){
       stats={tier:i+1,mode,tris:0,uploads:0,bytes:0,indexed:0,direct:0,hash:[],hits:[]};
       for(let f=0;f<12;f++){
         const yaw=-.72+(mode==='rotate'? f*.03:0),pitch=.8;
-        const view={X:192,Y:120,ox:x0+(mode==='idle'?0:f*.31),oy:y0+(mode==='idle'?0:f*.2),scale:11,stretch:1.5,cos:Math.cos(yaw),sin:Math.sin(yaw),tilt:Math.sin(pitch),rise:Math.cos(pitch)};
+        const view={X:192,Y:120,ox:x0+(mode==='idle'?0:f*.31),oy:y0+(mode==='idle'?0:f*.2),scale:mode==='zoom'? 2*Math.pow(1.4,f):11,stretch:1.5,cos:Math.cos(yaw),sin:Math.sin(yaw),tilt:Math.sin(pitch),rise:Math.cos(pitch)};
         const pick=gpu.draw(model,view,mode==='layers' && f>=6 ? 0 : 10,mode!=='layers',true);
         gl.readPixels(0,0,384,240,gl.RGBA,gl.UNSIGNED_BYTE,pixels);
         let h=0;
@@ -92,13 +92,13 @@ def main():
         after = page.evaluate(JS, 'relief-gpu')
         browser.close()
         server.shutdown()
-    assert len(before) == len(after) == 16
+    assert len(before) == len(after) == 20
     for a, b in zip(before, after, strict=True):
         for key in ('tier', 'mode', 'hash', 'hits'):
             assert a[key] == b[key], (a['tier'], a['mode'], key)
-    print('192 matching frames and pick pairs')
+    print('240 matching frames and pick pairs')
     for name, rows in [('reference', before), ('current', after)]:
-        for mode in ['pan', 'rotate', 'layers', 'idle', 'total']:
+        for mode in ['pan', 'rotate', 'layers', 'idle', 'zoom', 'total']:
             part = [row for row in rows if mode == 'total' or row['mode'] == mode]
             print(
                 name,

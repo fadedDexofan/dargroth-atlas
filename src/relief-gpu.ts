@@ -179,7 +179,48 @@ function program<Name extends string>(gl: GL, vs: string, fs: string, names: Nam
   };
 }
 
-const batchSize = 8;
+// Adjacent triangles in the export can belong to different rooms. Merge
+// consecutive bounds only while the group stays local in the floor plan.
+// Never sort: equal-depth pixels must keep their original picking order.
+const batchSpan = 8;
+function localBatches(bounds: Float32Array) {
+  // Compact in place, retaining a face-word offset for each variable-size batch.
+  const ends = new Uint32Array(bounds.length / 6);
+  let count = 0;
+  for (let i = 0; i < bounds.length;) {
+    let x = bounds[i],
+      z = bounds[i + 1],
+      y = bounds[i + 2];
+    let right = bounds[i + 3],
+      far = bounds[i + 4],
+      high = bounds[i + 5];
+    i += 6;
+    while (i < bounds.length) {
+      const left = Math.min(x, bounds[i]),
+        nextRight = Math.max(right, bounds[i + 3]);
+      if (nextRight - left > batchSpan) break;
+      const near = Math.min(z, bounds[i + 1]),
+        nextFar = Math.max(far, bounds[i + 4]);
+      if (nextFar - near > batchSpan) break;
+      x = left;
+      z = near;
+      right = nextRight;
+      far = nextFar;
+      y = Math.min(y, bounds[i + 2]);
+      high = Math.max(high, bounds[i + 5]);
+      i += 6;
+    }
+    const k = count * 6;
+    bounds[k] = x;
+    bounds[k + 1] = z;
+    bounds[k + 2] = y;
+    bounds[k + 3] = right;
+    bounds[k + 4] = far;
+    bounds[k + 5] = high;
+    ends[count++] = (i / 6) * 4;
+  }
+  return { boxes: bounds.slice(0, count * 6), ends: ends.slice(0, count) };
+}
 
 // Build the GPU stream in a short-lived WASM instance. Do not retain the
 // expanded vertices in main memory or interfere with marker/picker buffers.
@@ -208,11 +249,11 @@ function upload(gl: GL, model: Diagram) {
     gl.STATIC_DRAW,
   );
   if (gl.getError() !== gl.NO_ERROR) throw Error('Relief mesh upload failed');
-  // Copy only the small bounds array out of the temporary WASM instance.
-  const ptrBounds = core.mesh_bounds(batchSize);
+  // The temporary WASM instance owns the individual triangle bounds.
+  const ptrBounds = core.mesh_bounds(1);
   if (!ptrBounds) throw RangeError('Invalid relief batch size');
 
-  return new Float32Array(core.memory.buffer, ptrBounds, Math.ceil(faces.length / (4 * batchSize)) * 6).slice();
+  return localBatches(new Float32Array(core.memory.buffer, ptrBounds, (faces.length / 4) * 6));
 }
 
 type DrawRange = { indexed: boolean; start: number; count: number };
@@ -224,7 +265,7 @@ const panMargin = 12;
 function prepareRange(
   gl: GL,
   indices: Uint32Array,
-  bounds: Float32Array,
+  { boxes: bounds, ends }: ReturnType<typeof localBatches>,
   view: View,
   cut: number,
   first: number,
@@ -239,11 +280,19 @@ function prepareRange(
     b = Math.abs(sin),
     vertical = rise * stretch;
   // Each triangle has four face words and three packed vertices.
-  const step = batchSize * 4;
   const limit = ((last - first) / 4) * 2;
   let count = 0;
-  for (let i = Math.floor(first / step) * step; i < last; i += step) {
-    const k = (i / step) * 6;
+  let startBatch = 0;
+  if (first) {
+    let stop = ends.length;
+    while (startBatch < stop) {
+      const mid = (startBatch + stop) >>> 1;
+      if (ends[mid] <= first) startBatch = mid + 1;
+      else stop = mid;
+    }
+  }
+  for (let j = startBatch, i = first; i < last; i = ends[j++]) {
+    const k = j * 6;
     const low = bounds[k + 2];
     if (low > cut) continue;
     const dx = (bounds[k + 3] - bounds[k]) * 0.5,
@@ -257,8 +306,8 @@ function prepareRange(
     // For wide views, keep the original contiguous draw as soon as
     // two thirds of the range would require a fresh index upload.
     if (count >= limit) break;
-    const end = Math.min(last, i + step) * 0.75;
-    for (let v = Math.max(first, i) * 0.75; v < end; v++) indices[count++] = v;
+    const end = Math.min(last, ends[j]) * 0.75;
+    for (let v = i * 0.75; v < end; v++) indices[count++] = v;
   }
 
   if (!count) return;
@@ -365,7 +414,7 @@ export function createReliefGPU(lost: () => void, allowSoftware = false) {
 
   let geometry: Float32Array | undefined;
 
-  let bounds: Float32Array;
+  let bounds: ReturnType<typeof localBatches>;
 
   let indices: Uint32Array;
   let selection: Selection | undefined;

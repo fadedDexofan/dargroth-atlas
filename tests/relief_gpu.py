@@ -22,7 +22,7 @@ COMPARE = """async () => {
   };
   const indexed=gl.drawElements.bind(gl), direct=gl.drawArrays.bind(gl);
   gl.drawElements=(...args)=>{submitted+=args[1]/3; return indexed(...args)};
-  gl.drawArrays=(...args)=>{if(args[2]>3)submitted+=args[2]/3; return direct(...args)};
+  gl.drawArrays=(...args)=>{if(gl.isEnabled(gl.DEPTH_TEST))submitted+=args[2]/3; return direct(...args)};
   const ctx=()=> {
     const c=document.createElement('canvas');
     c.width=384;c.height=240;
@@ -84,6 +84,18 @@ COMPARE = """async () => {
   const pick=gpu.draw({diagram,faces,sections:[]},
     {X:192,Y:120,ox:0,oy:0,scale:10,stretch:1,cos:1,sin:0,tilt:1,rise:0},10,true,true);
   if(submitted!==8||uploaded||!pick(192,120))throw Error('Contiguous triangle range did not draw directly');
+  // Each original group of eight crosses a 100 m gap. Only the central pair
+  // in each group is visible. The final group is incomplete.
+  const split=new Uint32Array(21*4);
+  for(let i=0;i<21;i++)split.set(i%8===3 || i%8===4?[3,4,5,0]:[0,1,2,0],i*4);
+  const mixed={diagram:diagram.slice(),faces:split,sections:[],wallStart:4*4,propStart:12*4};
+  const view={X:192,Y:120,ox:0,oy:0,scale:10,stretch:1,cos:1,sin:0,tilt:1,rise:0};
+  for(const [walls,decor,want] of [[true,true,6],[false,true,4],[false,false,1],[true,false,3]]) {
+    submitted=uploaded=0;
+    const sample=gpu.draw(mixed,view,10,walls,decor);
+    if(submitted!==want||!sample(192,120))
+      throw Error('Separated surfaces: expected '+want+' triangles, drew '+submitted);
+  }
   gpu.release();
   return rows;
 }"""
