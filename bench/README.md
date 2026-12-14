@@ -91,6 +91,25 @@ The browser job repeats the last two commands for every tier. It uses Chromium a
 
 The test sends 26 wheel events per view, discards two warmups and checks that the camera changes. It measures intervals between synchronous draw callbacks and the delay from synthetic input to the end of the draw callback. The 3D counter excludes skipped draws. Neither timing measures display presentation. Entry includes the Playwright click and the wait for a visible canvas or the ready state. The report gives median percentiles across five runs and totals over 16.67 and 33.33 ms. Heap is the largest sampled JS heap across those runs. It excludes textures, GPU memory and native browser allocations.
 
+## Marker rendering in 0.26.2
+
+Compare the same code with and without the marker sheet change, starting from `4015cec`. Build both checkouts and run this command from the candidate with the appropriate directory for each build.
+
+```sh
+python3 bench/run.py 2d --root PATH --software --size 1920x1080 --frames 60 --runs 2 --extra-layers --output OUTPUT
+```
+
+Chromium 156 on a shared Linux runner produced the same number of marker groups on all 480 measured frames. Each number below is p95 in milliseconds. The marker column times `paintPoints`, including any browser stalls during the call.
+
+| Tier | Marker drawing before → after | Full frame interval before → after |
+| --- | --- | --- |
+| I | 16.8 → 3.4 | 75.9 → 88.5 |
+| II | 18.5 → 3.2 | 119.0 → 143.7 |
+| III | 27.2 → 3.1 | 103.1 → 61.5 |
+| IV | 11.6 → 2.3 | 201.1 → 80.5 |
+
+The old sheet discarded all 64 cells at capacity. The new one holds 144 and replaces one cell at a time. The [cache test](../tests/marker-sheet.test.ts) draws 90 cluster sizes twice in opposite order and checks that the second pass can reuse every glyph. The larger sheet trades memory for fewer redraws. Frame intervals varied across tiers. Repeat the full workload on a hardware-accelerated desktop to assess the 60 Hz target.
+
 ## 0.26.1 checks
 
 For a short comparison with 0.26.0, use the two complete sites from the browser procedure above. Replace the archive revision with `f97f2aa` and run the following command.

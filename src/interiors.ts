@@ -209,6 +209,9 @@ const icons: Map<string, Path2D> = new Map();
 type Context = CanvasRenderingContext2D;
 type Sheet = { ratio: number; size: number; ctx: Context; cells: Map<string, Pixel> };
 
+// A busy desktop view can need over 64 styles. Bound the sheet at 144
+// cells and recycle a single slot when a new cluster count appears.
+const columns = 12;
 const sheets: WeakMap<Context, Sheet> = new WeakMap();
 
 function glyphFor(group: number, kind: string, name: string) {
@@ -270,7 +273,7 @@ function sheetFor(g: Context) {
   let sheet = sheets.get(g);
   if (!sheet || sheet.ratio !== ratio) {
     const canvas = document.createElement('canvas');
-    canvas.width = canvas.height = size * 8;
+    canvas.width = canvas.height = size * columns;
     const ctx = canvas.getContext('2d');
     if (!ctx) throw Error('Marker canvas unavailable');
     sheet = { ratio, size, ctx, cells: new Map() };
@@ -313,15 +316,17 @@ export function paintPoints(g: Context, bins: Bin<Marker>[], groups: string[][])
     const key = [j, color, rows.length > 1 ? rows.length : id || symbol, !!possible].join('/');
     let cell = cells.get(key);
     if (cell === undefined) {
-      if (cells.size === 64) {
-        cells.clear();
+      if (cells.size === columns * columns) {
+        const oldest = cells.entries().next().value;
+        if (!oldest) throw Error('Missing marker cell');
+        cells.delete(oldest[0]);
+        cell = oldest[1];
         ctx.resetTransform();
-        ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
+        ctx.clearRect(cell[0], cell[1], size, size);
+      } else {
+        cell = [(cells.size % columns) * size, Math.floor(cells.size / columns) * size];
       }
-
-      const dx = (cells.size % 8) * size,
-        dy = Math.floor(cells.size / 8) * size;
-      cell = [dx, dy];
+      const [dx, dy] = cell;
       cells.set(key, cell);
       ctx.setTransform(ratio, 0, 0, ratio, dx + size / 2, dy + size / 2);
       drawGlyph(ctx, color, symbol, id, possible, rows.length);
