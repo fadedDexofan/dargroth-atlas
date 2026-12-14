@@ -50,6 +50,23 @@ These short samples cover eight turns, eight pan inputs and eight zoom inputs pe
 
 The Rust change handles shadow samples at the border separately from pixels with all six neighbours. The WASM file grew from 45,698 to 46,421 bytes. The terrain comparison matched 400 images and 40,000 picks across all tiers. Separate CPU runs varied enough that the table above makes no claim about shadow speed or hardware FPS.
 
+### Measure personal marker heights
+
+Run `npm run build` and `node bench/relief-heights.mjs`. The probe compares the 0.26.8 full scan with the height lookup in 0.26.9. Each pass starts cold with the route, then adds 0, 100 or 500 personal markers at evenly spaced catalog entries. It includes building the index, alternates which method goes first and checks every height against the full scan.
+
+| Tier | 100 markers, ms before → after | 500 markers, ms before → after |
+| --- | ---: | ---: |
+| I | 9.6 → 2.6 | 35.0 → 3.7 |
+| II | 12.9 → 5.5 | 57.0 → 7.7 |
+| III | 5.9 → 2.9 | 29.3 → 3.4 |
+| IV | 6.9 → 3.0 | 30.4 → 4.3 |
+
+These are median user CPU times over ten runs per case after two warmups. A route alone skips the index. No speedup is assumed for that case. Markers far from a floor can still need a full scan.
+
+Use the same `--badges` script on both builds to include drawing. It reports the first pass over personal markers on each tier and the median during 24 movement frames. In Chromium the first pass on tier I varied enough to reverse the result between runs. The table measures height lookup only. For desktop frame rates, run the gesture tests with hardware acceleration.
+
+Across the four tiers, the 0.26.8 and 0.26.9 runs matched all 5,349 ordered targets in 12 views. The first nine canvas hashes matched. Tier IV matched when tested alone, but its three images differed after visiting tiers I–III. The reference build itself gave different images in the two sequences. Keep the tier order fixed and report canvas differences separately from target counts.
+
 ### Compare 2.5D geometry and item searches
 
 To compare 0.26.7 with 0.26.6, run the following commands after building the current site.

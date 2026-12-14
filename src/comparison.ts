@@ -238,6 +238,8 @@ export function closestBadge<Badge extends { u: number; v: number }>(
 // the same list. Index only when another badge actually needs a space.
 export function badgeProximity(points: readonly Pixel[], width: number) {
   const stride = Math.ceil(width / 32) + 2;
+  // Most collisions in a crowded view are in the candidate's own cell.
+  const neighbors = [0, -1, 1, -stride, stride, -stride - 1, -stride + 1, stride - 1, stride + 1];
   let indexed = 0;
   let cells: Map<number, Pixel[]> | undefined;
 
@@ -264,11 +266,9 @@ export function badgeProximity(points: readonly Pixel[], width: number) {
 
     // Both clearance radii fit within one cell in every direction.
     const center = Math.floor(x / 32) + stride * Math.floor(y / 32);
-    for (let row = -1; row <= 1; row++) {
-      for (let column = -1; column <= 1; column++) {
-        const cell = cells.get(center + row * stride + column);
-        if (cell && near(cell, x, y, radius)) return true;
-      }
+    for (const offset of neighbors) {
+      const cell = cells.get(center + offset);
+      if (cell && near(cell, x, y, radius)) return true;
     }
     return false;
   };

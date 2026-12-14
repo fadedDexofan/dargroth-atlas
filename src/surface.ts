@@ -276,9 +276,62 @@ export function schematic(
   const floor = floorPositions(model, containers);
   const diagram = model.xyz.slice();
   for (let i = 0; i < model.floorCount; i += 3) diagram[i + 2] = Math.abs(floor[i + 1]) < 0.01 ? 0 : model.xyz[i + 2];
-  model.diagram = diagram;
+  return { ...model, diagram };
+}
 
-  return model;
+// Query the nearest floor vertex, not the highest surface. Route steps and
+// notes at the same X/Z must keep the export order on stacked floors.
+export function floorHeightLookup({ xyz, floorCount }: Pick<Surface, 'xyz' | 'floorCount'>) {
+  const size = 4,
+    stride = 4096;
+  const cell = (x: number, z: number) => Math.floor(x / size) * stride + Math.floor(z / size);
+  let remaining = 24;
+  let grid: Map<number, number[]> | undefined;
+
+  return (x: number, z: number) => {
+    // A route alone needs only a handful of heights. Build once when a
+    // collection of notes would otherwise keep rescanning the whole tier.
+    if (!grid && --remaining === 0) {
+      grid = new Map();
+      for (let k = 0; k < floorCount; k += 3) {
+        const id = cell(xyz[k], xyz[k + 1]);
+        const list = grid.get(id);
+        if (list) list.push(k);
+        else grid.set(id, [k]);
+      }
+    }
+    let best = Infinity,
+      index = -1;
+    if (grid) {
+      const center = cell(x, z);
+      for (let i = -1; i <= 1; i++)
+        for (let j = -1; j <= 1; j++) {
+          const list = grid.get(center + i * stride + j);
+          if (!list) continue;
+          for (const k of list) {
+            const d = (xyz[k] - x) ** 2 + (xyz[k + 1] - z) ** 2;
+            if (d < best || (d === best && k < index)) {
+              best = d;
+              index = k;
+            }
+          }
+        }
+      // All points outside these nine cells are at least one cell away.
+      if (best < size * size) return xyz[index + 2];
+    }
+
+    // Sparse floors, shafts and positions beyond the map need an exact scan.
+    let value = 0;
+    best = Infinity;
+    for (let k = 0; k < floorCount; k += 3) {
+      const d = (xyz[k] - x) ** 2 + (xyz[k + 1] - z) ** 2;
+      if (d < best) {
+        best = d;
+        value = xyz[k + 2];
+      }
+    }
+    return value;
+  };
 }
 
 // Catalog arrays are immutable. Retain one drawing, including its backing
@@ -287,7 +340,7 @@ export function schematic(
 export function createSchematicCache() {
   let previous: unknown[];
 
-  let geometry: Surface | undefined;
+  let geometry: (ReturnType<typeof schematic> & { nearest: ReturnType<typeof floorHeightLookup> }) | undefined;
 
   return (
     data: number[][],
@@ -299,7 +352,8 @@ export function createSchematicCache() {
   ) => {
     const sources = [data, mask, survey, props, containers, backing];
     if (!geometry || !previous || sources.some((source, i) => source !== previous[i])) {
-      geometry = schematic(data, mask, survey, props, containers ?? [], backing);
+      const mesh = schematic(data, mask, survey, props, containers ?? [], backing);
+      geometry = { ...mesh, nearest: floorHeightLookup(mesh) };
       previous = sources;
     }
 

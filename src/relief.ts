@@ -1,6 +1,5 @@
 import type { Pixel, Pin } from './comparison.js';
 import type { Row } from './map-layers.js';
-import type { Diagram } from './relief-gpu.js';
 import { frameControls, probeFrame, recordFrame } from './frame-stats.js';
 import { isLiveGroup, refreshStack } from './map-layers.js';
 import { describe } from './art.js';
@@ -41,6 +40,12 @@ export type Point = Pin & {
 };
 type Badge = Point & { text: string; color: string };
 type Target = { x: number; y: number; items: Point[]; anchor?: Pixel; radius?: number };
+
+// The spiral is identical for all labels and camera poses.
+const offsets = Array.from({ length: 48 }, (_, i): Pixel => {
+  const r = 32 + Math.floor(i / 10) * 16;
+  return [Math.cos(i * 2.4) * r, Math.sin(i * 2.4) * r];
+});
 
 function context(canvas: HTMLCanvasElement) {
   const ctx = canvas.getContext('2d');
@@ -88,7 +93,7 @@ function initRelief() {
 
   let noteHeights: WeakMap<object, number> = new WeakMap();
 
-  let model: Diagram | null = null;
+  let model: ReturnType<typeof schematic> | null = null;
 
   let pick: ReturnType<typeof raster> | null = null;
 
@@ -150,7 +155,7 @@ function initRelief() {
       });
   }
 
-  function render(model: Diagram, frameTime: number) {
+  function render(model: ReturnType<typeof schematic>, frameTime: number) {
     const w = canvas.clientWidth,
       h = canvas.clientHeight;
     if (!w || !h) return;
@@ -310,7 +315,12 @@ function initRelief() {
     const reserved = pairLabels ? pairLabels.slice() : [];
     const nearBadge = badgeProximity(reserved, w);
 
-    const blocked = (x: number, y: number) => controls.some(([l, r, t, b]) => x >= l && x <= r && y >= t && y <= b);
+    function blocked(x: number, y: number) {
+      for (const rect of controls) {
+        if (x >= rect[0] && x <= rect[1] && y >= rect[2] && y <= rect[3]) return true;
+      }
+      return false;
+    }
 
     let highlight: Target | undefined;
 
@@ -319,11 +329,10 @@ function initRelief() {
       if (p.h > cut || x < 0 || x > w || y < 0 || y > h) return;
       let a = x,
         b = y;
-      for (let i = 0; i < 48; i++) {
+      for (const offset of offsets) {
         if (a > 15 && b > 15 && a < w - 15 && b < h - 15 && !blocked(a, b) && !nearBadge(a, b, 31)) break;
-        const r = 32 + Math.floor(i / 10) * 16;
-        a = x + Math.cos(i * 2.4) * r;
-        b = y + Math.sin(i * 2.4) * r;
+        a = x + offset[0];
+        b = y + offset[1];
       }
 
       if (blocked(a, b) || a < 14 || a > w - 14 || b < 14 || b > h - 14) return;
@@ -428,7 +437,7 @@ function initRelief() {
         if (n !== layer) continue;
         let h = noteHeights.get(row);
         if (h === undefined) {
-          h = nearest(u, v);
+          h = model.nearest(u, v);
           noteHeights.set(row, h);
         }
 
@@ -469,21 +478,6 @@ function initRelief() {
     const [group, u, v, h, title, , , , , id] = row;
 
     return { group, u, v, h, title, id, row };
-  }
-
-  function nearest(x: number, y: number) {
-    if (!model) return 0;
-    let best = Infinity,
-      value = 0;
-    for (let k = 0; k < model.floorCount; k += 3) {
-      const dist = (model.xyz[k] - x) ** 2 + (model.xyz[k + 1] - y) ** 2;
-      if (dist < best) {
-        best = dist;
-        value = model.xyz[k + 2];
-      }
-    }
-
-    return value;
   }
 
   let stack: Point[] = [];
@@ -641,7 +635,6 @@ function initRelief() {
     $('reliefTitle').textContent = translate('Relief · Tier ') + (layer + 1);
     $('sceneName').textContent = $('tier').selectedOptions[0].textContent.split(' · ').pop() ?? '';
     noteHeights = new WeakMap();
-    // The schematic cache always builds the level diagram alongside the navigation floor.
     model = schematic(
       data[layer],
       terrainMask[layer],
@@ -649,7 +642,8 @@ function initRelief() {
       interiors[layer].props,
       atlasState.veil ? null : containers[layer],
       backing,
-    ) as Diagram;
+    );
+    const { nearest } = model;
     routeY = routes[layer].map(([u, v]) => nearest(u, v));
     viewKey = '';
     settings(false);
@@ -689,7 +683,7 @@ function initRelief() {
   function openCamera(origin: 'relief' | 'plan') {
     if (!model) return;
     settings(false);
-    const start = selection || (!fullTier ? { u: ox, v: oy, h: nearest(ox, oy) } : null);
+    const start = selection || (!fullTier ? { u: ox, v: oy, h: model.nearest(ox, oy) } : null);
 
     function back(point: Point, view: 'relief' | 'plan' = origin) {
       if (point.group != null && isLiveGroup(point.group)) {

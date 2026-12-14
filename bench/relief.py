@@ -13,7 +13,8 @@ from playwright.sync_api import sync_playwright
 
 
 class Handler(SimpleHTTPRequestHandler):
-    def __init__(self, *args, backend, **kwargs):
+    def __init__(self, *args, backend, badges=False, **kwargs):
+        self.badges = badges
         self.backend = backend
         super().__init__(*args, **kwargs)
 
@@ -38,6 +39,22 @@ class Handler(SimpleHTTPRequestHandler):
         }
         function paintView(model, frameTime) {""",
         )
+        if self.badges:
+            start = 'for (const row of atlasState.notes) {'
+            end = '\n    }\n    const live = atlasState.live;'
+            if source.count(start) != 1 or end not in source[source.index(start) :]:
+                raise ValueError('Check the note timing probe')
+            prefix, loop = source.split(start)
+            source = (
+                prefix
+                + 'const noteStart = performance.now();'
+                + start
+                + loop.replace(
+                    end,
+                    '(window.noteCosts ??= []).push(performance.now() - noteStart);' + end,
+                    1,
+                )
+            )
         if self.backend != 'auto':
             setup = 'createReliefGPU(lost, true)' if self.backend == 'webgl2' else 'null'
             source = source.replace('createReliefGPU(lost)', setup)
@@ -98,6 +115,7 @@ def set_notes(page, tier, count, all_layers=False):
 def check_badges(page, tier):
     """Record all hit targets, including order, row data, callouts and personal notes."""
     set_notes(page, tier, 500, all_layers=True)
+    page.evaluate('() => {window.noteCosts = [];}')
     page.click('#openRelief')
     for control in ['goal3', 'home3', 'top3']:
         page.click('#' + control)
@@ -110,7 +128,18 @@ def check_badges(page, tier):
         print(tier + 1, control, len(targets), digest, pixels, flush=True)
     page.click('#home3')
     page.wait_for_timeout(450)
+    first = page.evaluate('() => {const first=window.noteCosts[0];window.noteCosts=[];return first;}')
     samples = page.evaluate(SCRIPT, 8)
+    costs = page.evaluate('() => window.noteCosts')
+    assert len(costs) >= 24
+    print(
+        tier + 1,
+        'notes first',
+        round(first, 1),
+        'moving p50',
+        round(sorted(costs[:24])[11], 1),
+        flush=True,
+    )
     for column, metric in [(0, 'paint'), (2, 'interval')]:
         values = sorted(row[column] for gesture in samples.values() for row in gesture)
         print(
@@ -190,14 +219,21 @@ def main():
     args.output.mkdir(parents=True, exist_ok=True)
     with (
         ThreadingHTTPServer(
-            ('127.0.0.1', 0), functools.partial(Handler, directory=str(args.docs), backend=args.backend)
+            ('127.0.0.1', 0),
+            functools.partial(
+                Handler, directory=str(args.docs), backend=args.backend, badges=args.badges
+            ),
         ) as server,
         sync_playwright() as pw,
     ):
         threading.Thread(target=server.serve_forever, daemon=True).start()
         browser = pw.chromium.launch(
             executable_path=os.getenv('CHROMIUM'),
-            args=['--enable-unsafe-swiftshader'] if args.backend == 'webgl2' else [],
+            args=['--enable-unsafe-swiftshader']
+            if args.backend == 'webgl2'
+            else (
+                ['--disable-accelerated-2d-canvas'] if args.badges and args.backend == 'wasm' else []
+            ),
         )
         page = browser.new_page(
             viewport={'width': 390, 'height': 844} if args.phone else {'width': 1280, 'height': 800},

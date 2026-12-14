@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import type { Container } from '#atlas/containers';
-import { containers, rasterContext } from '#tests/geometry-fixture';
+import { containers, rasterContext, geometry, places, survey as readSurvey } from '#tests/geometry-fixture';
 import * as surface from '#atlas/surface';
 import * as pins from '#atlas/interiors';
 import * as camera from '#atlas/spectator';
@@ -93,6 +93,7 @@ test('reopening reuses only static geometry, with independent picking and fresh 
   const pick = surface.raster(ctx, first, view, 10, true);
   const second = open(...sources, boxes, base);
   assert.equal(second.diagram, first.diagram);
+  assert.equal(second.nearest, first.nearest);
   assert.equal(second.faces, first.faces);
   surface.raster(ctx, second, { ...view, ox: 30 }, 10, true);
   assert.equal(pick.container(50, 50), 42);
@@ -100,6 +101,7 @@ test('reopening reuses only static geometry, with independent picking and fresh 
   const visible = open(...sources, boxes, base);
   assert.equal(visible.frames.size, 1);
   assert.notEqual(first.diagram, visible.diagram);
+  assert.notEqual(first.nearest, visible.nearest);
   const support = [-100, 0, 0, 0, 0, 100];
   assert.ok(open(...sources, boxes, support).faces.length > visible.faces.length);
 });
@@ -119,4 +121,40 @@ test('viewport and height clipping preserve a crossing triangle with no vertices
   const pick = surface.raster(ctx, scene, view, 1, true);
   assert.deepEqual(pick(50, 50), [0, 0, 1]);
   for (const x of [0, 99]) for (const y of [0, 99]) assert.equal(height(pick, x, y), 1);
+});
+
+test('nearest floor height always picks the first equal-distance vertex, including across cells', () => {
+  // The first two vertices tie from x=4. The last vertex is scenery.
+  const xyz = new Float32Array([5, -1, 3, 3, -1, -7, 5, -1, 8, 4, -1, 77]);
+  const height = surface.floorHeightLookup({ xyz, floorCount: 9 });
+  for (let i = 0; i < 64; i++) {
+    assert.equal(height(4, -1), 3);
+    assert.equal(height(5, -1), 3);
+    assert.equal(height(-300, 300), -7);
+    assert.equal(height(3.99999, -1), -7);
+    assert.equal(height(4.00001, -1), 3);
+  }
+  const empty = surface.floorHeightLookup({ xyz, floorCount: 0 });
+  for (let i = 0; i < 48; i++) assert.equal(empty(1, 1), 0);
+});
+
+test('indexed marker heights match a full floor scan on every tier', () => {
+  for (const [i, rows] of places().poi.entries()) {
+    const { data, terrainMask } = geometry(i + 1);
+    const mesh = surface.terrain(data, terrainMask, readSurvey(i + 1));
+    const height = surface.floorHeightLookup(mesh);
+    const { xyz, floorCount } = mesh;
+    for (const [, x, z] of rows) {
+      let best = Infinity,
+        expected = 0;
+      for (let k = 0; k < floorCount; k += 3) {
+        const distance = (xyz[k] - x) ** 2 + (xyz[k + 1] - z) ** 2;
+        if (distance < best) {
+          best = distance;
+          expected = xyz[k + 2];
+        }
+      }
+      assert.equal(height(x, z), expected);
+    }
+  }
 });
