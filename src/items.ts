@@ -154,7 +154,11 @@ export function gearPage(root: HTMLElement, { openPage }: Actions) {
 }
 
 function inventorySignature() {
-  return JSON.stringify([atlasState.live?.quest?.items, atlasState.live?.progress?.books]);
+  return JSON.stringify([
+    atlasState.live?.progress?.class,
+    atlasState.live?.quest?.items,
+    atlasState.live?.progress?.books,
+  ]);
 }
 
 export function indexPage(root: HTMLElement, { openPage }: Actions) {
@@ -179,10 +183,20 @@ export function indexPage(root: HTMLElement, { openPage }: Actions) {
   const count = element(head, 'span', '', 'itemCount');
   count.setAttribute('role', 'status');
   const list = element(root, 'div', '', 'itemGrid');
+  // Keep at most one category. Detach filtered cards so they stay out of
+  // the tab order and result count, but retain their sprites and controls.
+  type Card = { card: HTMLDivElement; update?: (added: boolean) => void };
+  const cards = new Map<string, Card>();
+  let empty: HTMLParagraphElement | undefined;
 
-  function render() {
+  function render(reset = false) {
     const restore = keepPosition(root, list, search);
-    list.replaceChildren();
+    if (reset) {
+      cards.clear();
+      list.replaceChildren();
+    }
+    empty?.remove();
+    empty = undefined;
     const k = category.value;
     const data =
       k === 'armor'
@@ -193,9 +207,22 @@ export function indexPage(root: HTMLElement, { openPage }: Actions) {
     const query = normalizeName(search.value.trim());
     const planning = planClass();
     const wanted = new Set(planning ? read('gear', []) : []);
+    let index = 0;
     for (const t of data) {
-      if (!t.search?.includes(query)) continue;
-      const card = element(list, 'div', '', 'kind' in t ? 'subCard armorCard' : 'subCard');
+      const cached = cards.get(t.id);
+      if (!t.search?.includes(query)) {
+        cached?.card.remove();
+        continue;
+      }
+      const card = cached?.card ?? element(list, 'div', '', 'kind' in t ? 'subCard armorCard' : 'subCard');
+      const next = list.children[index++];
+      if (next !== card) list.insertBefore(card, next ?? null);
+      if (cached) {
+        cached.update?.(wanted.has(t.id));
+        continue;
+      }
+      const entry: Card = { card };
+      cards.set(t.id, entry);
       card.dataset.item = t.id;
       decorate(element(card, 'b', t.name, 'kind' in t ? 'armorTitle' : ''), [t.key ?? t.id]);
       const stats = element(card, 'div', '', 'itemStats');
@@ -245,11 +272,13 @@ export function indexPage(root: HTMLElement, { openPage }: Actions) {
         action.dataset.want = t.id;
 
         function update(added: boolean) {
+          if (action.getAttribute('aria-pressed') === String(added)) return;
           action.textContent = added ? translate('✓ On list') : translate('Add to list');
           action.setAttribute('aria-pressed', String(added));
           identify(action, name);
         }
 
+        entry.update = update;
         update(wanted.has(t.id));
       }
 
@@ -265,15 +294,16 @@ export function indexPage(root: HTMLElement, { openPage }: Actions) {
     }
 
     count.textContent = list.children.length + ' / ' + data.length;
-    if (!list.children.length) element(list, 'p', translate('No matches. Try a different filter.'), 'itemEmpty');
+    if (!list.children.length)
+      empty = element(list, 'p', translate('No matches. Try a different filter.'), 'itemEmpty');
     restore();
   }
 
-  category.onchange = render;
-  search.oninput = render;
+  category.onchange = () => render(true);
+  search.oninput = () => render();
   render();
 
-  return watchInventory(render);
+  return watchInventory(() => render(true));
 }
 
 function locations(parent: HTMLElement, id: string, name: string) {

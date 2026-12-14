@@ -26,6 +26,9 @@ class Cell {
   }
   add() {}
   attributes = new Map<string, string>();
+  getAttribute(key: string) {
+    return this.attributes.get(key) ?? null;
+  }
   setAttribute(key: string, value: string) {
     this.attributes.set(key, value);
   }

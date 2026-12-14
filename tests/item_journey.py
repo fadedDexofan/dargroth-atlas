@@ -51,7 +51,38 @@ def journey(browser, url, language):
     tabs = page.locator('#labTabs button')
     tabs.nth(2).click()
     search = page.locator('#labBody input[type=search]')
+    # Clearing a search should restore the same controls in catalog order.
+    original = page.locator('.itemGrid').evaluate_handle('list => [...list.children]')
     armor_layout(page, search, language)
+    assert page.locator('.itemGrid').evaluate(
+        '((list, cards) => cards.length===list.children.length && cards.every((card,i)=>list.children[i]===card))',
+        original,
+    ), 'Filtering rebuilt existing item cards'
+    original.dispose()
+    # A Live change while filtered must also invalidate the detached cards.
+    held = page.locator('.itemGrid .subCard').first
+    item_id = held.get_attribute('data-item')
+    inventory = RU['✓ In inventory'] if language == 'ru' else '✓ In inventory'
+    for active in (True, False):
+        search.fill('xyzzy-nonexistent')
+        page.evaluate(
+            """async id => {
+            const {atlasState} = await import('./src/ui.js');
+            atlasState.live = id ? {quest: {items: [id]}} : null;
+            window.dispatchEvent(new Event('live-update'));
+        }""",
+            item_id if active else None,
+        )
+        search.fill('')
+        if active:
+            expect(held).to_contain_text(inventory)
+        else:
+            expect(held).not_to_contain_text(inventory)
+    category = page.locator('#labBody select')
+    category.select_option('ring')
+    expect(page.locator('.armorCard')).to_have_count(0)
+    category.select_option('armor')
+    expect(page.locator('.armorCard')).to_have_count(110)
     search.fill('xyzzy-nonexistent')
     expect(page.locator('.itemGrid .subCard')).to_have_count(0)
     empty = page.locator('.itemGrid').inner_text()
@@ -71,6 +102,11 @@ def journey(browser, url, language):
     expect(toggle).to_have_attribute('aria-pressed', 'false')
     toggle.press('Space')
     expect(toggle).to_have_attribute('aria-pressed', 'true')
+
+    search.fill('xyzzy-nonexistent')
+    search.fill('')
+    expect(toggle).to_have_attribute('aria-pressed', 'true')
+    toggle.focus()
 
     # Replay the guide's real Live refresh event. A user can scroll away
     # from a focused card without moving keyboard focus.
