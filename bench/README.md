@@ -25,28 +25,44 @@ Choose a row for a quick check. The Node commands measure CPU work in isolation.
 
 Use one copy of the probes for both builds. Pass a checkout containing `web/` to `run.py --root` or the site directory itself to `relief.py --docs`. Choose a fresh output directory for each run. The browser probes block service workers to avoid stale code. The smoke suite checks offline reloads separately. Reserve `run.py --trace` for a separate diagnostic run.
 
-### Compare 2.5D index uploads
+### Compare 2.5D geometry and item searches
 
-After building the site, compile the earlier WebGL module in a temporary directory. Both versions use the current scene data, camera paths, shaders from their own module and the same browser session.
+To compare 0.26.7 with 0.26.6, run the following commands after building the current site.
 
 ```sh
 base=$(mktemp -d)
-git archive 97b2654 src types tsconfig.json tsconfig.build.json | tar -x -C "$base"
+git archive c4dee49 src types tsconfig.json tsconfig.build.json | tar -x -C "$base"
 node_modules/.bin/tsc -p "$base/tsconfig.build.json" --typeRoots "$PWD/node_modules/@types"
-python3 bench/relief_stream.py "$base/web/src/relief-gpu.js"
+python bench/relief_stream.py "$base/web/src/relief-gpu.js"
+python bench/item_search.py --items "$base/web/src/items.js"
+python bench/item_search.py
 ```
 
-The probe draws 12 frames per tier and scenario at 384 × 240. It reads the framebuffer after every draw and compares the RGBA hash, surface height and container hit. On Chromium 156 with SwiftShader, all 192 frames and picks matched between 0.26.4 and 0.26.5.
+The 2.5D renderer used to group every eight successive triangles. A group could span several rooms, so even distant objects reached the GPU. The new groups grow until adding a triangle would take the floor area beyond eight metres on either axis. Large triangles stay intact. Keeping the export order preserves which surface wins at equal depth.
 
-| Scenario | Index uploads before → after | Bytes before → after |
+On Chromium 156 with SwiftShader, the probe compared 12 frames per tier and scenario at 384 × 240. All 240 framebuffer hashes, height picks and container picks matched. The counts below measure submitted geometry and index traffic.
+
+| Scenario | Triangles before → after | Index bytes before → after |
 | --- | ---: | ---: |
-| Pan | 48 → 20 | 5,158,368 → 2,226,336 |
-| Rotate | 48 → 48 | 5,059,488 → 5,080,224 |
-| Toggle layers | 96 → 48 | 4,126,560 → 2,112,192 |
-| Repeat a fixed view | 48 → 4 | 5,139,072 → 428,256 |
-| Total | 240 → 120 | 19,483,488 → 9,847,008 |
+| Pan | 447,696 → 107,366 | 2,226,336 → 531,012 |
+| Rotate | 423,352 → 98,394 | 5,080,224 → 1,180,728 |
+| Toggle layers and change the height limit | 354,304 → 57,131 | 2,112,192 → 335,328 |
+| Repeat a fixed view | 428,256 → 97,716 | 428,256 → 97,716 |
+| Zoom | 636,203 → 335,753 | 6,393,924 → 2,788,524 |
+| Total | 2,289,811 → 696,360 | 16,240,932 → 4,933,308 |
 
-A 12-pixel margin allows nearby views to reuse indices. It also raised the submitted triangle count from 1,623,624 to 1,653,608 (+1.85%). The probe forces redraws even for a fixed view. Use the browser benchmark above for actual frame intervals.
+For frame intervals, run `python bench/relief.py --backend webgl2 --frames 12 --docs web --output <new-directory>` on each build. The desktop test used a 1280 × 800 viewport. We isolated the renderer by swapping only `relief-gpu.js`. The first pair ran in release order, the second in reverse. Each tier has 72 intervals per build, combining turns, pans and zooms. The table uses the nearest rank for p95. An earlier trial overlapped other browser tests and is excluded from these timings.
+
+| Tier | Median interval, ms | p95 interval, ms |
+| --- | ---: | ---: |
+| I | 51.8 → 44.8 | 129.6 → 96.6 |
+| II | 34.3 → 28.6 | 60.8 → 44.2 |
+| III | 48.5 → 43.8 | 97.6 → 58.2 |
+| IV | 27.2 → 30.4 | 41.1 → 43.3 |
+
+Tier IV was slower in this short sample. We repeated that tier with `--tiers 4 --frames 48`, running the candidate first, the reference twice, then the candidate again. With 288 intervals per build, the median fell from 26.8 to 24.9 ms and p95 from 62.8 to 46.8 ms. Longer gestures cover more ground and different zoom levels. The two samples point in different directions. SwiftShader shares CPU time with the page, so these runs cannot establish a hardware GPU frame rate.
+
+The item search probe opens **Guide → Items** at 1440 × 900, types and clears two queries in 12 input events and forces layout after each one. It checks the resulting IDs and order each time. In seven measured runs after warm-up, median time for the sequence fell from 414.5 to 119.6 ms. Each sequence created 1,049 new cards before and zero after. This measures filtering within the already open armor category. Changing categories or refreshing inventory still rebuilds the cards.
 
 ### Compare marker placement
 

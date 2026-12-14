@@ -31,7 +31,7 @@ Run each script as `python tests/<filename>.py`. Use the table to pick a check a
 | Search | [search_journey.py](search_journey.py) | Find chest 205877 by touch and keyboard. Check its contents across all views and the action above a simulated phone keyboard. |
 | Help | [help.py](help.py) | Open help from the map, Guide and both 3D settings panels. Check keyboard focus, the selected topic, header layout and the offline indicator in both languages. |
 | Dialogs | [dialog_tabs.py](dialog_tabs.py) | Switch tabs by keyboard and touch. Check focus, selected state and panel IDs. |
-| Items | [item_journey.py](item_journey.py) | Check armor names and icons, button alignment, the filtered catalog and list changes. |
+| Items | [item_journey.py](item_journey.py) | Check armor names and icons, button alignment, card reuse during filtering, inventory changes and list updates. |
 | Runs | [runs_journey.py](runs_journey.py) | Rename and switch runs. Simulate failed writes and verify that the active run survives. |
 | Map updates | [changelog.py](changelog.py) | Check upgrades from the old offline cache, one automatic display per version, access through Guide, shared links, language changes and blocked storage. Check scrolling, close buttons, focus, nested dialogs and backdrop clicks with and without native support. |
 | Map readability | [visual_layout.py](visual_layout.py) | Check both languages for captions covered by controls, ruler contrast and room to scroll through items on short screens. |
@@ -41,6 +41,7 @@ Run each script as `python tests/<filename>.py`. Use the table to pick a check a
 | Changing views | [view_switch.py](view_switch.py), [compare_view.py](compare_view.py) | Switch from the plan, an inspected point and a comparison. Check the selected point after returning. |
 | Markers | [layers_view.py](layers_view.py), [interaction_view.py](interaction_view.py) | Pick a marker in a cluster, follow a hidden door and return. |
 | Containers | [scene_contents.py](scene_contents.py), [release_view.py](release_view.py) | Search for every scene item in all 14 game languages, check quantities, toggle spoilers and repeat a tap during a resize. |
+| 3D camera input | [camera_input.py](camera_input.py) | Simulate a long pause, a short key press between frames, and opening help while moving. Check that Walk stays idle when you press E. |
 | 3D | [explorer.py](explorer.py), [navigation_empty.py](navigation_empty.py) | Fly, orbit, walk and move by mini-map. With an injected empty navigation mesh, Walk stays disabled and the plan remains available. |
 | Rendering | [frame_stats.py](frame_stats.py), [relief_gpu.py](relief_gpu.py) | Check FPS in motion, at rest and while rooms load. Exercise graphics fallback. |
 | Live | [live/web_session.py](live/web_session.py) | Pair a web or local map. A separate tab opened from a shared link must have no access to position or inventory. This test simulates the mod. |
