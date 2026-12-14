@@ -24,6 +24,7 @@ jobs:
       - run: python tests/package_notices.py
       - run: npm run badges -- --check
       - run: python tests/data_coverage.py
+      - run: python tests/passages.py
       - run: ruff check . && ruff format --check .
       - run: clang-format --dry-run --Werror companion/*.cs
 
@@ -95,6 +96,9 @@ jobs:
           python tests/guide_terms.py
           python tests/changelog.py
           python tests/relief_gpu.py
+          python tests/room_worker.py
+          python bench/models.py --runs 1 --verify
+          python bench/relief.py --tiers 1 --frames 4
           python tests/frame_stats.py
           python tests/live/sessions.py
           python tests/live/web_session.py
