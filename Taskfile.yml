@@ -51,7 +51,16 @@ tasks:
         for function in near Scene::decode_flags Ray::cast records; do
           echo "$inventory" | grep -Eq "(in |replace )$function( ->|$)" || { echo "Missing mutations for $function"; exit 1; }
         done
-      - cargo mutants --workspace --all-features --jobs 1 --re '{{.MUTATIONS}}'
+        # Keep the scene packs out of the temporary build. Compare inventories
+        # before testing to catch accidental changes in workspace coverage.
+        root=$PWD
+        work=$(mktemp -d) || exit 1
+        trap 'rm -rf "$work"' EXIT
+        cp -R Cargo.toml Cargo.lock rust-toolchain.toml crates .cargo .config "$work/"
+        cd "$work"
+        staged=$(cargo mutants --workspace --all-features --list --re '{{.MUTATIONS}}') || exit 1
+        test "$inventory" = "$staged" || { echo "Different mutation inventory in temporary workspace"; exit 1; }
+        cargo mutants --workspace --all-features --jobs 1 --output "$root" --re '{{.MUTATIONS}}'
 
   rust:all:
     desc: Verify the Rust workspace and the checked-in WebAssembly binary
