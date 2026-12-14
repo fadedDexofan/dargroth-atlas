@@ -129,7 +129,7 @@ All 76 nonempty lists now have a name for each slot. The other 669 boxes may rec
 
 The [targeted export](../tools/README.md#verify-external-item-references) for 0.4.0.2 identifies 59 slots in 20 boxes, including 44 coins in 16 boxes. Those slots point to 15 distinct external objects. The exporter resolves each file index in its own scene and reads the item key from the referenced component. A file index and path ID alone cannot establish a match across tiers.
 
-The report identifies items by key. For 12 keys missing from the previous translation table, Atlas uses descriptive English and Russian labels. Roman numerals distinguish two variants of the same type and imply no difference in quality. You can also search by item key.
+The report contains 15 distinct item keys. The game's 14 language packs provide names for all 15. Three already appeared in the search index and matched in every language. You can search for any of the 27 items in the scene lists by its key or by its name in any of those languages.
 
 The earlier export names 85 slots directly. Matching identical references within a tier adds two bottles at 185207 and one flask at 245198. The 0.4.0.2 indices confirm all 88 references. The earlier export lacks a build digest, so verifying those names against 0.4.0.2 requires a fresh full export.
 

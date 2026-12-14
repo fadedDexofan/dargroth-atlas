@@ -29,7 +29,7 @@ Run each script as `python tests/<filename>.py`. Use the table to pick a check a
 | Route numbers | [route_order.py](route_order.py) | At 390 × 844 on tier I in Russian, connectors must leave numbers intact. At 460 × 320, check steps 9 and 12 against the toolbar. |
 | Changing views | [view_switch.py](view_switch.py), [compare_view.py](compare_view.py) | Switch from the plan, an inspected point and a comparison. Check the selected point after returning. |
 | Markers | [layers_view.py](layers_view.py), [interaction_view.py](interaction_view.py) | Pick a marker in a cluster, follow a hidden door and return. |
-| Containers | [scene_contents.py](scene_contents.py), [release_view.py](release_view.py) | Search by item, check quantities, toggle spoilers and repeat a tap during a resize. |
+| Containers | [scene_contents.py](scene_contents.py), [release_view.py](release_view.py) | Search for every scene item in all 14 game languages, check quantities, toggle spoilers and repeat a tap during a resize. |
 | 3D | [explorer.py](explorer.py), [navigation_empty.py](navigation_empty.py) | Fly, orbit, walk and move by mini-map. With an injected empty navigation mesh, Walk stays disabled and the plan remains available. |
 | Rendering | [frame_stats.py](frame_stats.py), [relief_gpu.py](relief_gpu.py) | Check FPS in motion, at rest and while rooms load. Exercise graphics fallback. |
 | Live | [live/web_session.py](live/web_session.py) | Pair a web or local map. A separate tab opened from a shared link must have no access to position or inventory. This test simulates the mod. |

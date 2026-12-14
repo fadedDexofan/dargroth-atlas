@@ -72,8 +72,8 @@ test('all indexed item names are usable for search, including loot outside the e
   }
 
   for (const [language, pack] of Object.entries(packs)) {
-    const expected = { en: 283, ru: 283, hu: 263 };
-    assert.equal(Object.keys(pack).length, expected[language] ?? 271);
+    assert.equal(Object.keys(pack).length, language === 'hu' ? 275 : keys.length);
+    for (const key of scene) assert.ok(pack[key], language + ' ' + key);
     for (const [key, label] of Object.entries(pack)) {
       assert.ok(Object.hasOwn(packs.en, key), key);
       assert.ok(label.trim() && label === label.trim(), key);

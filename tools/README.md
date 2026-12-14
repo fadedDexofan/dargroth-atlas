@@ -142,7 +142,7 @@ The floor plan and flight mini-map share two rock sections at 1.1 and 2.25 metre
 
 The second command reads `sharedassets0.assets`, `sharedassets1.assets` and `globalgamemanagers.assets` from the same directory. Keep the files together and use a single game build. It checks the English names against the equipment catalog and adds short names for pickup prefabs and supplies used in Live search.
 
-The published index covers 14 languages. English and Russian have 283 entries each. Twelve are descriptive Atlas labels for keys found in the [targeted export](#verify-external-item-references). The other packs have 271 entries each, except Hungarian with 263. When rebuilding, compare these labels with the game translations. The builder includes every published scene key and stops if it cannot find a corresponding English or Russian name.
+All 14 language packs include the 27 item keys used in scene lists. Each pack has 283 entries except Hungarian, which has 275. The builder reads scene keys from the published lists and checks that each has a name in every pack.
 
 Missing translations stay absent in the index. Live falls back to the English label or a readable form of an unknown item key. This index cannot establish whether a specific item spawned in a run. Do not commit scene archives or game assets.
 

@@ -36,7 +36,7 @@ Open **Map search → Containers with scene items**. Search across **All tiers**
 
 **Scene items** lists the starting loot in the level files. A count such as ×5 means five of the same item. For example, search for `item_coin` across all tiers to find 16 containers. The contents can change during play. A container without a list may still have loot.
 
-**Possible loot** appears on tier II chest `324458`. The level lists nine items. The game can narrow the selection based on your character.
+**Possible loot** appears on tier II chest `324458`. Search for **Silent Punisher** to find it. The level lists nine items. The game can narrow the selection based on your character.
 
 In Live, **Containers with scene items** still searches the level files. Use **Live · Container loot** to search the latest game data. When the mod can match the container, its reading takes priority in the card. **Empty** means the mod found no items. **Contents unknown** means it could not read the list.
 

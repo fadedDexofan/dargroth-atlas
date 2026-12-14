@@ -100,14 +100,14 @@ def main() -> None:
         expected,
         prefab_keys(args.sharedassets0.parent) | SUPPLIES | scene_keys,
     )
-    for locale in ('en', 'ru'):
+    output = DATA / 'item-names.json'
+    current = json.loads(output.read_text()) if output.exists() else {}
+    for locale in sorted({'en', 'ru'} | current.keys() | names.keys()):
         if missing := scene_keys.difference(names.get(locale, {})):
             raise ValueError(f'Missing {locale} names for scene items: {sorted(missing)}')
     for code, labels in sorted(names.items()):
         print(code, len(labels), '/', len(names['en']))
-    (DATA / 'item-names.json').write_text(
-        json.dumps(names, ensure_ascii=False, sort_keys=True, indent=2) + '\n'
-    )
+    output.write_text(json.dumps(names, ensure_ascii=False, sort_keys=True, indent=2) + '\n')
 
 
 if __name__ == '__main__':

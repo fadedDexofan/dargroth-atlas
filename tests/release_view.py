@@ -35,8 +35,33 @@ def check_contents(page, lang):
         f'{possible} (9)'
     )
     expect(rows.locator('.inventorySource').filter(has_text=scene)).to_have_count(75)
+    check_item_search(page, prefills)
     page.select_option('#which', value='0')
     page.select_option('#kind', value='')
+
+
+def check_item_search(page, prefills):
+    by_item = {}
+    for tier in prefills:
+        for point, keys in tier.items():
+            for key in set(keys):
+                by_item.setdefault(key, []).append(point)
+    queries = [
+        [locale, key, pack[key], ids] for locale, pack in NAMES.items() for key, ids in by_item.items()
+    ]
+    # Search also matches substrings, so other boxes can be legitimate results.
+    missing = page.locator('#term').evaluate(
+        r"""(input, queries) => queries.filter(([, , term, ids]) => {
+            input.value = term;
+            input.dispatchEvent(new Event('input', {bubbles:true}));
+            const rows = document.querySelectorAll('#libRows article[data-group="7"] small:first-of-type');
+            const found = new Set(Array.from(rows, row => row.textContent.match(/#(\d+)/)?.[1]));
+            return !ids.every(id => found.has(id));
+        })""",
+        queries,
+    )
+    assert not missing, missing[:3]
+    page.fill('#term', '')
 
 
 def check_choices(page, lang):

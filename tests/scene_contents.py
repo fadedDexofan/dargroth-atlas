@@ -73,8 +73,9 @@ def main():
         expect(result).to_have_count(1)
         expect(result).to_contain_text('#328587')
         expect(p.locator('#libInfo')).to_contain_text('76')
-        p.fill('#term', 'item_coin')
-        expect(result).to_have_count(16)
+        for term in ('item_coin', NAMES['ru']['item_coin'], NAMES['zh']['item_coin']):
+            p.fill('#term', term)
+            expect(result).to_have_count(16)
         p.fill('#term', '185207')
         coin = NAMES['ru']['item_coin']
         expect(result.locator('.inventoryItem')).to_have_text(
@@ -86,7 +87,7 @@ def main():
         )
         p.fill('#term', '181731')
         expect(result.locator('.inventoryItem')).to_have_text([coin + ' ×3'])
-        p.fill('#term', 'legendary_crossbow')
+        p.fill('#term', NAMES['hu']['legendary_crossbow'])
         expect(result).to_have_count(1)
         expect(result).to_contain_text('#324458')
         expect(result).to_contain_text(RU['Possible loot'])
