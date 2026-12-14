@@ -131,7 +131,7 @@ The [targeted export](../tools/README.md#verify-external-item-references) for 0.
 
 The report contains 15 distinct item keys. The game's 14 language packs provide names for all 15. Three already appeared in the search index and matched in every language. You can search for any of the 27 items in the scene lists by its key or by its name in any of those languages.
 
-The earlier export names 85 slots directly. Matching identical references within a tier adds two bottles at 185207 and one flask at 245198. The 0.4.0.2 indices confirm all 88 references. The earlier export lacks a build digest, so verifying those names against 0.4.0.2 requires a fresh full export.
+The [full export](../tools/README.md#scene-items) from 0.4.0.2 confirmed the other 88 slots as well. The importer checked every reference against the four scene indices. The rebuilt catalog matched the published item keys, quantities and slot order in all 76 lists. This includes two bottles at 185207 and a flask at 245198 that previously relied on matching references within a tier.
 
 A Live inventory takes precedence in a matched card. Atlas rounds positions to centimetres. Exactly one scene box must be within 2 cm on each axis, and only one observed inventory may match it. Ambiguous observations keep their own markers.
 

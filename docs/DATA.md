@@ -4,7 +4,7 @@ Use this page to check a marker against the level files. For item names and quan
 
 ## Game build
 
-The four Spark in the Dark 0.4.0.2 scene indices were compared with the previous export. The new Mono assembly has SHA-256 `892a12894170c4633feca30b5170cb377995e459990ac6c0f5ca525f89b19159`. All 38,306 navigation polygons matched. Container references also matched. A [targeted export](LOOT.md#scene-lists) identified the last 59 item slots. The other 88 names come from an earlier export. Those names, detailed meshes and textures still need comparison with a fresh full export.
+The four Spark in the Dark 0.4.0.2 scene indices were compared with the previous export. The new Mono assembly has SHA-256 `892a12894170c4633feca30b5170cb377995e459990ac6c0f5ca525f89b19159`. All 38,306 navigation polygons matched. Container references also matched. A [full export of the scene lists](LOOT.md#scene-lists) from this build confirmed all 147 item slots. Detailed meshes and textures still need comparison with a fresh export.
 
 ## Scene and route coverage
 
@@ -30,6 +30,27 @@ The four indices contain 3,263 `Container` components and 755 box actions. The t
 
 The private check compares 4,913 catalog rows with their scene components, active state and coordinates. It also checks 334 light positions and 47 route locations. At eight tier II and III points, one coordinate differs by more than 5.01 mm from the transformed scene origin. The largest difference is 5.061 mm. All differences are at most 5 mm after rounding both positions to millimetres. These checks cover transform origins. A player's interaction target can be elsewhere on the same object.
 
+## Passages and geometry
+
+Run `python tests/passages.py` to check the published marker pairs, route points and geometry. With `--exports /path/to/export`, the same script reads the four 0.4.0.2 scene indices. It compares all 38,306 navigation polygons vertex by vertex at centimetre precision, including height. It also checks the positions and active states of 217 scene markers and resolves 63 directed references. This check needs no game saves or item lists.
+
+| Scene feature | Markers | What the files connect |
+| --- | ---: | --- |
+| Hidden doors | 39 | Five pairs. The other 29 have empty link arrays. |
+| Ladders | 14 | Seven pairs, with one hatch reference per pair. |
+| Rope anchors | 37 | Nine pairs with fixed destinations. Six pairs have a rope attached at the start. |
+| Grates | 71 | Five pairs with fixed destinations. |
+| Portals | 26 | Two pairs on tier IV. The other 22 destinations use separate transforms. |
+| Tower portals | 21 | No assigned remote portal in these scenes. |
+| Tier gates and lift | 4 | One `NextLevelAction` per tier. |
+| Beacon and statues | 5 | All five positions match their walkthrough steps. |
+
+In the Great Librarium, rope anchor **548531** at X 177.63, Z 100.28 connects to **303052**. The hotfix sets `AlwaysMountedRope` on the first anchor. The Beacon at X 151.63, Z 156.28 has the same ID (**494269**) in the route, light layer and marker catalog. The scene records cannot tell which areas are free of curses in a particular save.
+
+On tier IV, the lift portals **396239** and **544412** point to each other. So do the museum portals **411214** and **544413**. Atlas links a portal to another marker only when `PortalWay.RemotePoint` names that marker’s transform. It never picks a portal by proximity.
+
+The relief contains 1,537 stair tread outlines from the earlier geometry export. The script checks their count and polygon structure. Navigation polygons alone cannot confirm exact tread or wall positions.
+
 ## Map checks in the game
 
 - Compare the same rooms across runs. The 751 pickup positions passed the placement filters in [build_interiors.py](../tools/build_interiors.py). Their persistence is unverified.
@@ -41,7 +62,7 @@ The private check compares 4,913 catalog rows with their scene components, activ
 
 The [plan filter](../tools/README.md#hidden-navigation-platforms) excludes 592 helper polygons. Of those, 132 also appeared in the relief and navigation masks. A lower floor can be reachable. Check a questionable surface against the game before excluding it.
 
-The static scene omits hidden characters and their 95 attachments. Of 222 nearby pickup models, 180 needed a downward adjustment to reach a supporting surface. The [contact builder](../tools/build_contacts.py) records 366 vertex ranges in 103 tiles. The [decoder check](../tests/verify-world.mjs) verified that the horizontal positions stayed fixed across all 714 tiles. The adjustment changes only how the model appears on the map.
+The static scene omits hidden characters and their 95 attachments. Of 241 nearby pickup models, 197 needed a downward adjustment to reach a supporting surface. The [contact builder](../tools/build_contacts.py) records 383 vertex ranges in 109 tiles. Run `uv run --python 3.12 tests/world_contacts.py` to check the gap to the nearest supporting surface in the published geometry. All 197 corrected models are within 2 mm of a surface. The [decoder check](../tests/verify-world.mjs) verified that the horizontal positions stayed fixed across all 714 tiles. The adjustment changes only how the model appears on the map.
 
 ## Lighting
 
@@ -88,7 +109,7 @@ The exporter prints a new output directory. Do not resume an earlier export. To 
 
 ```sh
 uv run --python 3.12 tools/build_lights.py "$HOME/Desktop/sid-atlas-EXAMPLE"
-npm test -- tests/map-layers.test.mjs
+npm test -- tests/map-layers.test.ts
 ```
 
 The builder rewrites `web/data/v0.4/lights.json` and lists active native lights without a mapped ancestor for inspection. Check whether each belongs to scenery, a moving object, an effect or an existing puzzle before publishing any additional markers. Keep the index archives private.
