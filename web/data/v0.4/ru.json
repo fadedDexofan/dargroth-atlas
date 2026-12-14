@@ -1,4 +1,9 @@
 {
+  "Use × or Esc to close a window. You can also click outside it, except when managing runs.": "Окна закрываются крестиком или клавишей Esc. Ещё можно нажать на фон. Окно «Забеги» при этом останется открытым.",
+  "When search finds one match, press Enter to show it on the map. On small screens the search results leave more room for the keyboard.": "Если в поиске одно совпадение, нажми Enter, чтобы увидеть его на карте. На маленьком экране над клавиатурой теперь видно больше результатов.",
+  "Search now recognises more German and Turkish item names in uppercase. Restored 86 missing armour icons.": "Поиск теперь распознаёт больше немецких и турецких названий, набранных заглавными буквами. Вернули 86 иконок брони.",
+  "The 2.5D map reuses nearby terrain as you pan, reducing how much data it sends to the graphics card.": "При сдвиге карты в 2.5D соседние участки остаются в памяти видеокарты. Карта передаёт ей меньше данных.",
+  "In Live, select a 2D marker to see the direction, distance and height difference from your character.": "В Live выбери метку на 2D-карте, чтобы увидеть направление, расстояние и перепад высоты относительно героя.",
   "The 3D view now prepares room and container bounds in the background.": "В 3D границы комнат и контейнеров теперь рассчитываются в фоне.",
   "Fixed lighting on textured surfaces across all four tiers. Five more items on tier I now rest on the ground.": "Исправили освещение поверхностей на всех четырёх ярусах. Ещё пять предметов на I ярусе больше не висят в воздухе.",
   "When you mark a step in the walkthrough, keyboard focus stays on that step.": "Когда отмечаешь шаг в прохождении, фокус клавиатуры остаётся на этом шаге.",

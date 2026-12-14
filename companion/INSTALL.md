@@ -1,4 +1,4 @@
-# Dargroth Live 0.26.4
+# Dargroth Live 0.26.5
 
 One DLL connects **Spark in the Dark 0.4.0.2** (Unity Mono) to either the [web map](https://fadeddexofan.github.io/dargroth-atlas/) or a local copy of Atlas. Run the browser on the same computer as the game. Live is experimental. Browser tests use simulated characters. In-game checks on Windows and macOS are pending.
 
@@ -29,7 +29,7 @@ On Windows, find the game folder whose name ends in `_Data`. Replace the example
 py -3 tools/package_live.py --managed "C:\Games\sid_Data\Managed"
 ```
 
-The first build needs access to NuGet. Extract `dist/Dargroth-Live-0.26.4-alpha.zip`. To include the map for offline play, append `--world web/data/v0.4/world` to the build command and extract the archive ending in `-offline.zip` instead. Both packages use the same DLL.
+The first build needs access to NuGet. Extract `dist/Dargroth-Live-0.26.5-alpha.zip`. To include the map for offline play, append `--world web/data/v0.4/world` to the build command and extract the archive ending in `-offline.zip` instead. Both packages use the same DLL.
 
 ## Install the mod
 
@@ -62,7 +62,7 @@ A creature can move between updates. Its marker does not tell you whether it is 
 | Symptom | What to check |
 | --- | --- |
 | The map opens in planner mode | Select **Layers → Connect to Live** in the planner and confirm in the local prompt. |
-| The new tab does not connect | Keep the prompt open, allow pop-ups from 127.0.0.1, and retry in the same browser. Check that both Atlas and Live are at version 0.26.4. |
+| The new tab does not connect | Keep the prompt open, allow pop-ups from 127.0.0.1, and retry in the same browser. Check that both Atlas and Live are at version 0.26.5. |
 | The local link will not open | Check that MelonLoader loaded the mod. Look for `Dargroth` in `MelonLoader/Latest.log` and check whether another program uses port `19747`. |
 | The map is waiting for the hero | Load a character and wait for the tier to finish loading. |
 | Some layers are missing | Check **Fewer spoilers** and the individual Live switches. Objects outside the game registry may never appear. |
