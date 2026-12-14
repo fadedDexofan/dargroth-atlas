@@ -91,6 +91,8 @@ The browser job repeats the last two commands for every tier. It uses Chromium a
 
 The test sends 26 wheel events per view, discards two warmups and checks that the camera changes. It measures intervals between synchronous draw callbacks and the delay from synthetic input to the end of the draw callback. The 3D counter excludes skipped draws. Neither timing measures display presentation. Entry includes the Playwright click and the wait for a visible canvas or the ready state. The report gives median percentiles across five runs and totals over 16.67 and 33.33 ms. Heap is the largest sampled JS heap across those runs. It excludes textures, GPU memory and native browser allocations.
 
+The camera audit uses the same Playwright tests and timing scripts for both builds. Only the site under `web/` changes. Both runs wait for the map to acknowledge pointer lock before sending the turn.
+
 ## Marker rendering in 0.26.2
 
 Compare the same code with and without the marker sheet change, starting from `4015cec`. Build both checkouts and run this command from the candidate with the appropriate directory for each build.

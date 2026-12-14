@@ -140,11 +140,28 @@ jobs:
       matrix:
         revision: [27802f6e81c197e26611985a5db8f82d32a61964, current]
     steps:
-      - uses: actions/checkout@v6
+      - if: matrix.revision == 'current'
+        uses: actions/checkout@v6
         with:
-          ref: ${{ matrix.revision == 'current' && github.sha || matrix.revision }}
           persist-credentials: false
-      # The historical revision includes its own prebuilt browser modules.
+      # Use the same input handling and timing hooks on both sites. Only
+      # the prebuilt web/ directory comes from the historical revision.
+      - if: matrix.revision != 'current'
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            bench
+            tests
+      - if: matrix.revision != 'current'
+        uses: actions/checkout@v6
+        with:
+          ref: ${{ matrix.revision }}
+          path: historical
+          persist-credentials: false
+          sparse-checkout: web
+      - if: matrix.revision != 'current'
+        run: mv historical/web web
       - if: matrix.revision == 'current'
         uses: actions/setup-node@v4
         with:
