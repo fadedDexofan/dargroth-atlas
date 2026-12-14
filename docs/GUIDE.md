@@ -24,6 +24,8 @@ In instructions, italic text highlights books and notes. Other highlighted words
 
 Use **Layers** to hide furnishings, disable automatic item markers, filter by height or export a PNG. To leave a note, select the pin tool and a location. Select your pin again to edit it.
 
+On tier IV, search for `548531` to find the rope near the lift in the Great Librarium. The other end is `303052`. In game version 0.4.0.2 the rope is already attached when you start a new run. An existing save can keep its previous state.
+
 ## Find containers by contents
 
 Open **Map search → Containers with scene items**. Search across **All tiers** or stay on one tier. Item names in the game's translations and internal item keys work. Search for `ring_teralixor` to find tier III box 328587. At tier I point 205877 the scene lists one grindstone and five bolts. Follow the card into Relief or 3D to see the same list. **Fewer spoilers** hides the filter and contents.

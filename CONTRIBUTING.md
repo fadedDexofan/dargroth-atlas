@@ -1,5 +1,9 @@
 # Working on Dargroth Atlas
 
+## Code and game content
+
+Submit only code you can contribute under the [MIT license](LICENSE). Keep new game exports, DLLs, textures, models, saves and logs out of commits and issue attachments. For a data correction, include the game version, tier, marker ID and a description of what you observed. See the [scope and third-party notices](web/NOTICE.txt).
+
 ## Where to work
 
 | Path | Responsibility |

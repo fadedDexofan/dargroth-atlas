@@ -8,9 +8,22 @@ import argparse
 import hashlib
 import json
 from pathlib import Path
+from zipfile import ZipFile
 
 DATA = Path(__file__).resolve().parents[1] / 'web/data/v0.4'
 ASSEMBLY = '61bb0c529a355f12894f2c51b85a4981018abd20d7b477d4e505b8e798cebfad'
+HOTFIX_0402 = '892a12894170c4633feca30b5170cb377995e459990ac6c0f5ca525f89b19159'
+BUILDS = {ASSEMBLY, HOTFIX_0402}
+
+
+def index_build(folder):
+    builds = set()
+    for tier in range(1, 5):
+        with ZipFile(folder / f'tier-{tier}-index.zip') as archive:
+            builds.add(json.loads(archive.read('report.json'))['assembly'])
+    if len(builds) != 1 or not builds <= BUILDS:
+        raise ValueError('Use four scene indices from the same audited Mono build.')
+    return builds.pop()
 
 
 def components(obj):
@@ -96,7 +109,7 @@ def main():
     if (root / 'Contents/Resources/Data').is_dir():
         root = root / 'Contents/Resources/Data'
     dll = root / 'Managed/Assembly-CSharp.dll'
-    if not dll.is_file() or hashlib.sha256(dll.read_bytes()).hexdigest() != ASSEMBLY:
+    if not dll.is_file() or hashlib.sha256(dll.read_bytes()).hexdigest() not in BUILDS:
         parser.error('Expected the audited Spark 0.4 Mono assembly. No catalog was written.')
     from UnityPy.helpers.TypeTreeGenerator import TypeTreeGenerator
 

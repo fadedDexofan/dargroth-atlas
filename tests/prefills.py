@@ -4,12 +4,29 @@ import json
 import struct
 import sys
 from pathlib import Path
+from tempfile import TemporaryDirectory
+from zipfile import ZipFile
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'tools'))
-from build_prefills import DATA, authored
+from build_prefills import ASSEMBLY, DATA, HOTFIX_0402, authored, index_build
 from import_prefills import join_lists, references
 
 if __name__ == '__main__':
+    with TemporaryDirectory() as directory:
+        folder = Path(directory)
+        for builds in [[ASSEMBLY] * 4, [HOTFIX_0402] * 4, [ASSEMBLY, HOTFIX_0402] * 2, ['unknown'] * 4]:
+            for tier, build in enumerate(builds, 1):
+                with ZipFile(folder / f'tier-{tier}-index.zip', 'w') as archive:
+                    archive.writestr('report.json', json.dumps({'assembly': build}))
+            if builds in ([ASSEMBLY] * 4, [HOTFIX_0402] * 4):
+                assert index_build(folder) == builds[0]
+            else:
+                try:
+                    index_build(folder)
+                except ValueError:
+                    pass
+                else:
+                    raise AssertionError('Accepted mixed or unaudited builds')
     known = {1: 'bandage', 2: 'rope_usual'}
 
     def read(*ids):

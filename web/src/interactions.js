@@ -21,7 +21,7 @@ const hints = {
     'Face the wall at close range. Stop running, aiming and blocking. Wait until danger passes. A lit lamp makes the seam easier to spot.',
   RopeTransition: 'Check the anchor at the descent. If there’s no rope, bring one.',
   GrillTransition:
-    'Unexplored grates can lead to different rooms each run. Check the odds before entering.',
+    'The exit can change between runs. Check the crossing odds and watch for creatures on your first trip.',
   StonePressurePlate: 'Stepping on the plate can trigger traps. Look for a switch before crossing.',
   CreatureSpawnPoint: 'Possible spawn point. A creature may appear here during a run.',
   CreatureCallTrigger:
@@ -54,11 +54,18 @@ export function indexInteractions(data, rows) {
   return { links, anchors: data.anchors, boxes: data.boxes };
 }
 
-export function interactionHint(row, links) {
+export function interactionHint(row, links, mountedRopes = []) {
+  if (
+    row[7] === 'RopeTransition' &&
+    (mountedRopes.includes(row[9]) ||
+      links.some((p) => p.kind === 'leads' && mountedRopes.includes(p.row[9])))
+  )
+    return 'In a new run, the rope is already attached here.';
+
   if (row[0] === 22)
     return 'Scene placement. The creature may move, appear later or be absent in your run.';
   if (row[7] === 'GrillTransition' && links.some((p) => p.label === 'Leads to'))
-    return 'Check the crossing odds before entering this grate.';
+    return 'Check the crossing odds. Creatures can appear on the first trip. Once explored, this grate takes you straight to the exit.';
 
   return hints[row[7]] || '';
 }

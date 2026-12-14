@@ -1,8 +1,10 @@
-# Dargroth Live 0.25.1
+# Dargroth Live 0.25.2
 
-Live runs a local copy of [Dargroth Atlas](https://fadeddexofan.github.io/dargroth-atlas/) on the computer running **Spark in the Dark 0.4** (Unity Mono). It adds the hero’s position, trail, stats and observations from the current tier. Live is experimental. Tests use simulated data. In-game validation on Windows and macOS is pending.
+Live runs a local copy of [Dargroth Atlas](https://fadeddexofan.github.io/dargroth-atlas/) on the computer running **Spark in the Dark 0.4.0.2** (Unity Mono). It adds the hero’s position, trail, stats and observations from the current tier. Live is experimental. Tests use simulated data. In-game validation on Windows and macOS is pending.
 
 **Already have a Live package?** Unpack it and [install the mod](#install-the-mod). The package contains `Mods/Dargroth.Live.dll` and `SHA256.txt`. A GitHub source archive contains the project files and needs a build first.
+
+The MIT license covers Atlas code only. The DLL embeds map data, and the World folder contains game-derived models and textures. Keep the build private unless you have permission to distribute those materials. See `LICENSE` and `NOTICE.txt` in the package.
 
 ## Build from source
 

@@ -6,7 +6,7 @@ import struct
 from pathlib import Path
 from zipfile import ZipFile
 
-from build_prefills import ASSEMBLY, DATA
+from build_prefills import DATA, index_build
 
 
 def references(raw):
@@ -37,7 +37,7 @@ def join_lists(boxes, supplied, known):
     return {tid: [labels.get(ref) for ref in refs] for tid, refs in boxes.items() if refs}
 
 
-def read_tier(folder, tier, scene, actors):
+def read_tier(folder, tier, scene, actors, assembly):
     boxes = {r[9] for r in scene if r[0] == 7}
     pending = {r[9]: r[7] for r in actors['points'] if r[0] == 22}
     actor_count = len(pending)
@@ -45,7 +45,7 @@ def read_tier(folder, tier, scene, actors):
     with ZipFile(folder / f'tier-{tier}-index.zip') as z:
         report = json.loads(z.read('report.json'))
         if (
-            report['assembly'] != ASSEMBLY
+            report['assembly'] != assembly
             or report['level'] != tier + 1
             or report['version'] != 2
             or z.testzip()
@@ -99,9 +99,10 @@ def main():
     places = json.loads((DATA / 'places.json').read_text())['poi']
     actors = json.loads((DATA / 'interactions.json').read_text())
     known = json.loads((DATA / 'item-names.json').read_text())['en']
+    assembly = index_build(args.folder)
     catalog = []
     for i, (scene, points, items) in enumerate(zip(places, actors, supplied, strict=True), 1):
-        result = join_lists(read_tier(args.folder, i, scene, points), items, known)
+        result = join_lists(read_tier(args.folder, i, scene, points, assembly), items, known)
         keys = [key for values in result.values() for key in values]
         print(
             f'{len(items)} supplied lists, {len(result)} nonempty lists, {len(keys) - keys.count(None)}/{len(keys)} named'

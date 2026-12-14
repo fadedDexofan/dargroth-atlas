@@ -1,4 +1,4 @@
-"""Build the optional companion locally, then package only the distributable files."""
+"""Build the optional companion locally, then package it for local use."""
 
 from __future__ import annotations
 
@@ -61,6 +61,8 @@ def package(dll: Path, output: Path, world: Path | None = None) -> Path:
     payload = dll.read_bytes()
     entries = {
         'Mods/Dargroth.Live.dll': payload,
+        'LICENSE': (ROOT / 'LICENSE').read_bytes(),
+        'NOTICE.txt': (ROOT / 'web/NOTICE.txt').read_bytes(),
         'README.md': (PROJECT.parent / 'INSTALL.md').read_bytes(),
         'GUIDE.md': (ROOT / 'docs/GUIDE.md').read_bytes(),
         'MECHANICS.md': (ROOT / 'docs/MECHANICS.md').read_bytes(),
@@ -70,7 +72,7 @@ def package(dll: Path, output: Path, world: Path | None = None) -> Path:
     with ZipFile(dest, 'w', compression=ZIP_DEFLATED, compresslevel=9) as archive:
         for name, content in entries.items():
             archive.writestr(name, content)
-        checksums = f'{sha256(payload).hexdigest()}  Mods/Dargroth.Live.dll\n'
+        checksums = ''.join(f'{sha256(data).hexdigest()}  {name}\n' for name, data in entries.items())
         if world:
             checksums += add_world(archive, world)
         archive.writestr('SHA256.txt', checksums)

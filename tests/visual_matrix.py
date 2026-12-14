@@ -87,7 +87,7 @@ def capture(page, name, view, output, reference, errors):
         errors.append((name, 'unstable image'))
     path = output / (name + '.png')
     path.write_bytes(png)
-    brand = page.locator('.brand small')
+    brand = page.locator('.brand .atlasVersion')
     stamp = brand.text_content()
     changed = False
     if reference:
@@ -192,9 +192,9 @@ def main():
                 page.goto(f'http://127.0.0.1:{server.server_port}/?lang={lang}')
                 page.wait_for_selector('#steps button', state='attached')
                 assert page.locator('html').get_attribute('lang') == lang
-                brand = page.locator('.brand small').text_content()
+                brand = page.locator('.brand .atlasVersion').text_content()
                 version = page.title().split()[-1]
-                if brand.split()[-1] != '.'.join(version.split('.')[:2]):
+                if brand != version:
                     errors.append(('version mismatch', brand, version))
                 for tier in range(4):
                     if tier:

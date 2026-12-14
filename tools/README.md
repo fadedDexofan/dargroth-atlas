@@ -137,6 +137,8 @@ group and ID when navigating from the directory.
 
 ## Scene items
 
+The container tools accept the original audited build and hotfix 0.4.0.2. The importer checks the assembly hash in all four reports and rejects mixed builds. Generate the item lists from the same installation. Geometry and texture exporters retain their own build checks.
+
 Keep raw exports outside the repository. Start with four fresh version 2 index ZIPs in `$export_dir` from the same audited Spark 0.4 Mono installation. No geometry pass is required. Generate the complete lists beside the indices, then validate the references and rebuild the public data.
 
 ```sh
@@ -186,7 +188,7 @@ uv run --python 3.12 tools/build_art.py "$HOME/Desktop/Atlas-Map" "$release/web/
 python3 "$release/start.py"
 ```
 
-The output supplements the existing rooms with original containers, shared cabinet parts, albedo maps and selected normal and gloss maps. It uses only the selected submeshes from static batches. The layered Living 021ATL surfaces use the matching baked 021ATL atlas. Materials without an exported base texture use map shading. The unchanged room geometry, dynamic actors and runtime effects are outside this build step. The optional art manifest only maps unambiguous item, buff and creature keys to sprites. The default manifest holds no art and preserves private loopback imports. Use separate release directories for different packs. When replacing an existing deployment, change the service worker cache version so different model packs cannot share an old cache.
+The output supplements the existing rooms with original containers, shared cabinet parts, albedo maps and selected normal and gloss maps. It uses only the selected submeshes from static batches. The layered Living 021ATL surfaces use the matching baked 021ATL atlas. Materials without an exported base texture use map shading. The unchanged room geometry, dynamic actors and runtime effects are outside this build step. The optional art manifest only maps unambiguous item, buff and creature keys to sprites. The checked-in manifest includes game sprites. Keep exports private unless redistribution is authorized. Use separate release directories for different packs. When replacing an existing deployment, change the service worker cache version so different model packs cannot share an old cache.
 
 ### Build a private Live environment pack
 
@@ -195,7 +197,7 @@ Use the same verified export for both builders. Use a fresh staging directory ou
 ```sh
 release="$(mktemp -d)"
 pack="$HOME/Desktop/Atlas-Map"
-cp -R web docs companion tools "$release/"
+cp -R LICENSE web docs companion tools "$release/"
 uv run --python 3.12 tools/build_art.py "$pack" "$release/web/data/v0.4"
 uv run --python 3.12 tools/build_world.py "$pack" "$release"
 node tests/verify-world.mjs "$release"

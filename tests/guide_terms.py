@@ -1,10 +1,28 @@
 """Check the displayed route corpus, diary alternatives and small screen navigation."""
 
+import json
 import os
 import threading
+from pathlib import Path
 
 from playwright.sync_api import expect, sync_playwright
 from smoke import PREFIX, ProjectHandler, ProjectServer
+
+
+def check_versions(page, parent):
+    versions = page.locator(parent + ' .versions')
+    expect(versions).to_be_visible()
+    package = Path(__file__).resolve().parents[1] / 'package.json'
+    version = json.loads(package.read_text())['version']
+    expect(versions.locator('.atlasVersion')).to_have_text(version)
+    expect(versions.locator('.gameVersion')).to_have_text('0.4.0.2')
+    assert versions.evaluate("""async el=>{
+        const {translate}=await import('./src/language.js');
+        const labels=Array.from(el.querySelectorAll('span'), n=>n.textContent);
+        const bounds=el.getBoundingClientRect();
+        return labels[0]===translate('Map') && labels[1]===translate('Game') &&
+               bounds.left>=0 && bounds.right<=innerWidth;
+    }""")
 
 
 def main():
@@ -19,12 +37,26 @@ def main():
                 is_mobile=True,
             )
             page.goto(f'http://127.0.0.1:{server.server_port}{PREFIX}?lang={lang}')
+            page.wait_for_selector('#steps button', state='attached')
+            for width, height in [(320, 568), (844, 390), (1280, 800), (390, 844)]:
+                page.set_viewport_size({'width': width, 'height': height})
+                check_versions(page, 'header')
+                assert page.locator('header').evaluate('el=>el.scrollWidth<=innerWidth')
+            assert page.evaluate("""async()=>{
+                const {poi,pointInfo}=await import('./src/catalog.js');
+                const {translate}=await import('./src/language.js');
+                const card=(id,hidden=false)=>pointInfo(3,poi[3].find(r=>r[9]===id),hidden).hint;
+                const rope=translate('In a new run, the rope is already attached here.');
+                return [548531,303052].every(id=>card(id).includes(rope) && !card(id,true)) &&
+                       !card(564304).includes(rope);
+            }""")
             page.click('#openRelief')
             page.click('#goal3')
             term = page.locator('#read3 strong.gameTerm').first
             expect(term).to_have_css('display', 'inline')
             page.click('#reliefClose')
             page.click('#labButton')
+            check_versions(page, '#lab')
             page.locator('#labTabs button').nth(3).click()
             assert page.locator('#labTabs').evaluate('el=>el.scrollWidth<=el.clientWidth+1')
             total = 0

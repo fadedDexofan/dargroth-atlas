@@ -1,5 +1,13 @@
 # Checks still needed in Spark in the Dark 0.4
 
+## Hotfix 0.4.0.2
+
+Compared the four scene indices against the previous export. The new Mono assembly has SHA-256 `892a12894170c4633feca30b5170cb377995e459990ac6c0f5ca525f89b19159`. All 38,306 navigation polygons matched. Container references matched, so the existing item lists were retained. Item names, detailed meshes and textures still need comparison with a fresh asset export.
+
+- Check both ends of the new tier IV rope in a fresh run and an older save.
+- Compare nearby curses before and after lighting the Beacon.
+- Test a first crossing and a return trip through a grate. The game places creatures at runtime on the first trip. The static spawn layer cannot predict their positions.
+
 ## Devices and rendering
 
 - Measure the same path in Safari on a physical iPhone and desktop browsers. Record model, OS, view, tier, camera position and renderer. Compare stationary readings with a continuous pan or turn. Keep the 60 FPS target open until measurements support it.

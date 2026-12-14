@@ -12,7 +12,7 @@ from pathlib import Path
 from zipfile import ZipFile
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'tools'))
-from build_prefills import ASSEMBLY, DATA
+from build_prefills import ASSEMBLY, DATA, index_build
 from import_prefills import join_lists, references
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -96,14 +96,14 @@ def placement(nodes, tid, origin):
     return (a - origin[0], origin[1] - c, b), active, menu
 
 
-def verify_export(folder, tier, points, routes, lamps, edges, lists, known):
+def verify_export(folder, tier, points, routes, lamps, edges, lists, known, assembly, mounted):
     nodes = {}
     components = defaultdict(dict)
     payloads = {}
     boxes = {}
     with ZipFile(folder / f'tier-{tier}-index.zip') as archive:
         report = json.loads(archive.read('report.json'))
-        assert report['assembly'] == ASSEMBLY and report['level'] == tier + 1 and report['version'] == 2
+        assert report['assembly'] == assembly and report['level'] == tier + 1 and report['version'] == 2
         with archive.open('links.bin') as source:
             while header := source.read(12):
                 key, size = struct.unpack('<qI', header)
@@ -123,6 +123,24 @@ def verify_export(folder, tier, points, routes, lamps, edges, lists, known):
                     raw = payloads[types['Container']]
                     assert struct.unpack_from('<iq', raw) == (0, obj), tid
                     boxes[tid] = references(raw)
+
+    # A random anchor can have AlwaysMountedRope without a fixed destination.
+    # Only a reciprocal pair with an assigned rope qualifies for a route hint.
+    ropes = components['RopeTransition']
+    attached = set()
+    for key, tid in ropes.items():
+        raw = payloads[key]
+        file_id, destination = struct.unpack_from('<iq', raw, 52)
+        if file_id or not destination or raw[64] or not raw[100]:
+            continue
+        assert struct.unpack_from('<iq', payloads[destination], 52) == (0, key)
+        assert struct.unpack_from('<q', raw, 80)[0]
+        assert [tid, 'leads', ropes[destination]] in edges
+        attached.add(tid)
+    expected = set(mounted)
+    if tier == 4 and assembly == ASSEMBLY:
+        expected.remove(548531)  # This anchor was not pre-rigged in the original build.
+    assert attached == expected, (tier, attached, expected)
 
     def locate(tid):
         return placement(nodes, tid, report['origin'])
@@ -202,6 +220,7 @@ def main():
     )
     args = parser.parse_args()
     places = read('places')
+    assembly = index_build(args.exports) if args.exports else None
     known = read('item-names')['en']
     signals = route_signals(places['routeOrder'])
     assert read('art')['models'] is True
@@ -250,7 +269,18 @@ def main():
             }
         )
         if args.exports:
-            verify_export(args.exports, tier, points, routes, lamps, edges, lists, known)
+            verify_export(
+                args.exports,
+                tier,
+                points,
+                routes,
+                lamps,
+                edges,
+                lists,
+                known,
+                assembly,
+                places['mountedRopes'][tier - 1],
+            )
     assert len(totals) == 4
     guide = (ROOT / 'docs/ROADMAP.md').read_text().splitlines()
     for label in totals[0]:

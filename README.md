@@ -7,7 +7,11 @@
   <a href="docs/GUIDE.md">Player guide</a>
 </div>
 
-An unofficial map and run planner for **Spark in the Dark 0.4**. Explore all four tiers, follow a 47-step walkthrough or find a chest by what’s inside. The web map works on a phone or computer without the game or an account.
+## Unofficial map for Spark in the Dark
+
+Plan a run across all four tiers, follow the 47-step walkthrough or find a chest by its contents. Open the map on your phone or computer. You don’t need an account or a copy of the game.
+
+**Atlas 0.25.2** · **Game 0.4.0.2**
 
 <p>
   <a href=".github/images/map-en.png"><img src=".github/images/map-en.png" width="49%" alt="Tier I floor plan with the route from the Crimson Swords camp"></a>
@@ -42,7 +46,7 @@ Want to avoid spoilers? Turn on **Layers → Fewer spoilers**. The current step 
 
 ## Install Live
 
-Version **0.25.1** targets the Unity Mono build of Spark in the Dark 0.4. Live is experimental. Tests use simulated game data. In-game checks on Windows and macOS are still pending.
+Version **0.25.2** targets the Unity Mono build of Spark in the Dark 0.4.0.2. Live is experimental. Tests use simulated game data. In-game checks on Windows and macOS are still pending.
 
 1. Close the game and install [MelonLoader 0.7.3](https://github.com/LavaGang/MelonLoader/releases/tag/v0.7.3). If you don’t have a matching Live package, [build it from this revision](companion/INSTALL.md#build-from-source). The source ZIP alone does not contain the compiled mod.
 2. Copy `Mods/Dargroth.Live.dll` into MelonLoader’s `Mods` folder. For full 3D scenery, merge the package’s `UserData/DargrothAtlas/World` into the same path under the game installation. Keep other mods and settings.
@@ -55,5 +59,11 @@ Version **0.25.1** targets the Unity Mono build of Spark in the Dark 0.4. Live i
 The rooms come from the level files. Doors, props and loot can change between runs. A missing list means the contents are unknown. Only a successful Live reading can confirm an empty container. Creature markers can lag behind movement and do not indicate hostility.
 
 Progress is stored in your browser separately for each address. To run the standalone map locally, run `python3 start.py` in the project folder and open [localhost](http://127.0.0.1:8080/).
+
+## License and game content
+
+The [MIT license](LICENSE) covers the original code of Dargroth Atlas and Live. It excludes data files, screenshots, artwork, branding and guides. See [third-party notices](web/NOTICE.txt) for the libraries.
+
+**Spark in the Dark** is a game by **Stellar Fish**. The game’s rights holders retain their rights to its content, including the models, textures, icons and text used here. Atlas cannot grant permission to redistribute game materials in `web/data/`, the Live DLL or the World folder. This is an independent fan project.
 
 [Report a problem](https://github.com/fadedDexofan/dargroth-atlas/issues) · [Loot coverage](docs/LOOT.md) · [Formulas](docs/MECHANICS.md) · [Known limitations](docs/ROADMAP.md) · [Development](CONTRIBUTING.md) · [Performance](docs/PERFORMANCE.md)

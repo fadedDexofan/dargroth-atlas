@@ -97,3 +97,11 @@ test('literal UI messages have Russian translations', () => {
   assert.ok(messages.size > 350);
   for (const message of messages) assert.ok(dictionary[message]?.trim(), message);
 });
+
+test('The Beacon lifts nearby curses without promising a clean tier', () => {
+  const hint = routes.find((r) => r[6] === 'beacon')[4];
+  assert.match(hint, /nearby/i);
+  assert.match(hint, /Three-Headed One/);
+  assert.match(hint, /seal the books/);
+  assert.ok(dictionary[hint]);
+});

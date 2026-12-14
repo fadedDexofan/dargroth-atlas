@@ -33542,6 +33542,12 @@
       ]
     ]
   ],
+  "mountedRopes": [
+    [],
+    [293492],
+    [316365, 445104],
+    [348241, 513013, 548531]
+  ],
   "routes": [
     [
       [
@@ -33897,7 +33903,7 @@
         156.28,
         "Awaken the Beacon",
         "Beacon",
-        "The lit Beacon clears the corruption and wakes the Three-Headed One. Its light is needed to seal the books.",
+        "Lighting the Beacon lifts curses in some nearby areas and wakes the Three-Headed One. You need its light to seal the books.",
         494269,
         "beacon"
       ],

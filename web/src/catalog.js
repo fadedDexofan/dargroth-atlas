@@ -349,7 +349,7 @@ export function pointInfo(tier, row, hideStory) {
   }
 
   if (!hideStory) {
-    const extra = interactionHint(row, linkedPoints(tier, row, false));
+    const extra = interactionHint(row, linkedPoints(tier, row, false), places.mountedRopes[tier]);
     if (extra) hint = [hint, translate(extra)].filter(Boolean).join(' ');
   }
 

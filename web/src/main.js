@@ -10,6 +10,7 @@ import { draw, build, resize } from './map.js';
 import { startLive } from './live.js';
 import { initSharing } from './sharing.js';
 
+$('labClose').before(document.querySelector('.brand .versions').cloneNode(true));
 $('closeLayers').onclick = () => $('show').click();
 $('closeRoute').onclick = () => $('guide').click();
 document.addEventListener('keydown', (e) => {

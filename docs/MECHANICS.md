@@ -19,6 +19,10 @@ Base vision is `3 + 0.35 × Perception`. The model applies the darkness mark, bo
 
 Darkness capacity is `4 × Will`, multiplied by 0.9 with the mark. In `DarknessOverlay.Update` the base rate is `0.65 − 0.045 × Will`. Multiply by difficulty (0.8, 1 or 1.2), the fraction left after resistance, 10 in a cursed area and 1.5 or 2 for the relevant book effect. Tier I adds a factor of 0.75. Tier IV with the Beacon adds a factor of 2/3. The time estimate assumes uninterrupted accumulation from zero to 80% of capacity. A nonpositive rate never reaches that threshold.
 
+### Ancient Beacon in 0.4.0.2
+
+Lighting the Beacon can lift several curses. `HolyBeacon.DispelCursedLocations` first deactivates its linked cursed location, if any. The remaining locations in the scene are grouped by parent under the cursed location folder. The game sorts nonempty groups by the distance from the Beacon light to the nearest location in each group. It uses the closest point on the box collider, falling back to the location position. It clears every location in the nearest `ceil(group count / 3)` groups. Four eligible groups therefore clear two groups. There is no fixed radius to draw on the map. This rule comes from the Mono assembly and still needs an in-game check.
+
 ## Books and rest
 
 `GrimoireCatalog.GetReadingResult` draws an integer uniformly from 0 through 25. Success requires a roll strictly below `Will + round(26 × bonus percent / 100)`. Ties round to the nearest even integer. Will 4 gives 4/26 without a bonus and 9/26 with a 20% bonus. The forecast applies to the next book after the selected effects.

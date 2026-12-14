@@ -119,3 +119,35 @@ test('Changing one category keeps partially selected groups and Live choices', (
   assert.equal(liveMask(noLoot, false), 7);
   assert.equal(liveMask(noLoot, true), 0);
 });
+
+test('Only confirmed rope pairs start attached, with a hint in both directions', () => {
+  const { mountedRopes } = data('places');
+  const expected = [[], [293492], [316365, 445104], [348241, 513013, 548531]];
+  assert.deepEqual(mountedRopes, expected);
+  const count = [0, 0, 0, 0];
+  for (const [tier, rows] of poi.entries()) {
+    const ends = new Set(expected[tier]);
+    for (const key of expected[tier]) {
+      const pair = scenes[tier].links.filter(([a, kind]) => a === key && kind === 'leads');
+      assert.equal(pair.length, 1);
+      const other = pair[0][2];
+      assert.ok(
+        scenes[tier].links.some(([a, kind, b]) => a === other && kind === 'leads' && b === key),
+      );
+      ends.add(other);
+    }
+
+    const links = scenes[tier].links;
+    for (const row of rows.filter((r) => r[7] === 'RopeTransition')) {
+      const destinations = links
+        .filter(([a]) => a === row[9])
+        .map(([, kind, to]) => ({ kind, row: rows.find((r) => r[9] === to) }));
+      const hint = interactionHint(row, destinations, mountedRopes[tier]);
+      assert.ok(ru[hint]);
+      assert.equal(hint.includes('already attached'), ends.has(row[9]));
+      if (ends.has(row[9])) count[tier]++;
+    }
+  }
+
+  assert.deepEqual(count, [0, 2, 4, 6]);
+});
