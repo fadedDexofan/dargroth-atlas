@@ -20,7 +20,7 @@ import {
   linkedPoints,
 } from './catalog.js';
 import { isLiveGroup, containerLoot, liveCreatures } from './map-layers.js';
-import { attachGeometry, linkButtons, markerQuery, outline } from './interactions.js';
+import { attachGeometry, linkButtons, markerQuery, outline, projectedMarkers } from './interactions.js';
 import { layoutScene, paintPoints } from './interiors.js';
 import { visible, detailZoom } from './markers.js';
 import { finished } from './storage.js';
@@ -749,13 +749,38 @@ export async function explore(
 
     const focused = (a: Pin) =>
       a.group != null && a.group === destination?.group && a.id === destination.id;
-    // Match the detailed scene's 120 m far plane. The projection below
-    // clips the sides of the camera view before any visibility rays.
-    // If pins are off, the early return above guarantees a live hero.
-    const use = pins
-      ? query(p, orbit ? zoom * 1.65 : 120, cut, false, goal, destination, live, waypoint)
-      : [live as Pin];
     const original = $('exOriginal').checked;
+
+    function projectPin(a: Pin) {
+      const frame = !original && a.frame;
+      const anchor = a.anchor;
+
+      return frame
+        ? world.project(frame.x, frame.y, frame.z)
+        : anchor
+          ? world.project(anchor.x, anchor.y, anchor.z)
+          : world.project(
+              a.x,
+              a.y + (a.step != null ? 1.1 : a.group === 22 || a.group === liveCreatures ? 0.9 : 0.48),
+              a.z,
+            );
+    }
+
+    // Orbit already limits the query to the small area around its target.
+    const projectedPins = pins && !orbit ? projectedMarkers(projectPin) : null;
+    const use = pins
+      ? query(
+          p,
+          orbit ? zoom * 1.65 : 120,
+          cut,
+          false,
+          goal,
+          destination,
+          live,
+          waypoint,
+          projectedPins?.accept,
+        )
+      : [live as Pin];
     const bounds = canvas.getBoundingClientRect();
     const controls = [];
     // The scene canvas and its controls are direct children of .exView.
@@ -777,16 +802,7 @@ export async function explore(
     const projected: [number, number, number, number, Pin][] = [];
     for (const a of use) {
       const frame = !original && a.frame;
-      const anchor = a.anchor;
-      const q = frame
-        ? world.project(frame.x, frame.y, frame.z)
-        : anchor
-          ? world.project(anchor.x, anchor.y, anchor.z)
-          : world.project(
-              a.x,
-              a.y + (a.step != null ? 1.1 : a.group === 22 || a.group === liveCreatures ? 0.9 : 0.48),
-              a.z,
-            );
+      const q = projectedPins ? projectedPins.pixels.get(a) : projectPin(a);
       if (!q) continue;
       const [x, center] = q;
       const y = frame

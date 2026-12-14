@@ -235,6 +235,7 @@ export type Query<T extends Marker> = (
   destination?: Pick<Marker, 'group' | 'id'> | null,
   live?: T | null,
   waypoint?: T | null,
+  accept?: (point: T) => boolean,
 ) => T[];
 
 export function markerQuery<T extends Marker>(points: T[], overview: T[] = points): Query<T> {
@@ -267,7 +268,7 @@ export function markerQuery<T extends Marker>(points: T[], overview: T[] = point
       ? all
       : overview.map((point, order) => ({ point, order, priority: 0, distance: 0 }));
 
-  return (p, radius, cut, wide, goal, destination, live, waypoint) => {
+  return (p, radius, cut, wide, goal, destination, live, waypoint, accept) => {
     const candidates: Candidate<T>[] = [];
 
     function add(entry: Candidate<T>) {
@@ -280,6 +281,8 @@ export function markerQuery<T extends Marker>(points: T[], overview: T[] = point
       // Use the same distance for exact boundary checks and stable sorting.
       const distance = Math.hypot(dx, dy, dz);
       if (!wide && distance >= radius) return;
+      // Offscreen markers cannot affect priority, distance or the original tie order.
+      if (accept && !accept(point)) return;
       const focused =
         point.group != null && point.group === destination?.group && point.id === destination.id;
       const priority = Number(focused) * 2 + Number(point === goal);
@@ -307,5 +310,23 @@ export function markerQuery<T extends Marker>(points: T[], overview: T[] = point
     candidates.sort((a, b) => b.priority - a.priority || a.distance - b.distance || a.order - b.order);
 
     return candidates.map((c) => c.point);
+  };
+}
+
+// The far plane reaches 120 m. Keep the exact projected pixels for this frame
+// so that offscreen candidates need neither sorting nor a second projection.
+export function projectedMarkers<T extends Marker>(project: (point: T) => Pixel | null) {
+  const pixels: Map<T, Pixel> = new Map();
+
+  return {
+    pixels,
+
+    accept(point: T) {
+      const q = project(point);
+      if (!q) return false;
+      pixels.set(point, q);
+
+      return true;
+    },
   };
 }

@@ -99,3 +99,54 @@ test('The full-tier query includes enabled points, notes and hero without the lo
     assert.ok(query(p, 18, 0, true, null, null, hero).every((a) => a.y <= 0));
   }
 });
+
+test('Discarding offscreen markers before sorting preserves visible order and never reuses a previous view', async () => {
+  const { markerQuery } = await import('../web/src/interactions.js');
+  const origin = { x: 0, y: 0, z: 0 };
+  const points = [-120, -119, -24, -24, 0, 24, 119, 120].map((x, id) => ({
+    ...origin,
+    x,
+    id,
+    group: 4,
+  }));
+  const goal = points[2];
+  const waypoint = { ...points[5], id: 11 };
+  const hero = { ...origin, hero: true };
+  const query = markerQuery(points);
+  const args = [origin, 120, 0, false, goal, waypoint, hero, waypoint];
+  const exact = query(...args);
+  for (const visible of [(p) => p.x >= 0, (p) => p.x <= 0, () => false, () => true]) {
+    const calls = [];
+    const result = query(...args, (p) => {
+      calls.push(p);
+
+      return visible(p);
+    });
+    assert.deepEqual(result, exact.filter(visible));
+    assert.equal(calls.length, exact.length);
+    assert.deepEqual(new Set(calls), new Set(exact));
+  }
+});
+
+test('Projected coordinates belong to the current frame, including pins sharing a position', async () => {
+  const { markerQuery, projectedMarkers } = await import('../web/src/interactions.js');
+  const origin = { x: 0, y: 0, z: 0 };
+  const points = [{ ...origin }, { ...origin }, { ...origin, x: 1 }];
+  const query = markerQuery(points);
+  for (const hidden of points) {
+    let projections = 0;
+    const view = projectedMarkers((p) => {
+      projections++;
+
+      return p === hidden ? null : [points.indexOf(p), p.z];
+    });
+    const selected = query(origin, 120, 70, false, null, null, null, null, view.accept);
+    assert.deepEqual(
+      selected,
+      points.filter((p) => p !== hidden),
+    );
+    assert.equal(projections, points.length);
+    assert.equal(view.pixels.has(hidden), false);
+    for (const p of selected) assert.deepEqual(view.pixels.get(p), [points.indexOf(p), p.z]);
+  }
+});

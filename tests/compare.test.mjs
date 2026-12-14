@@ -166,3 +166,62 @@ test('camera labels avoid toolbars and viewport edges without moving reachable p
 
   assert.deepEqual(labels[0], [300, 150]);
 });
+
+test('label search matches exhaustive columns, including ties and fully covered views', () => {
+  const w = 390,
+    h = 650,
+    margin = 14,
+    gap = 30;
+  const controls = [
+    [-8, 245, 0, 76],
+    [312, w, 0, 240],
+    [0, 160, h - 52, h],
+  ];
+  const labels = [
+    [195, 325],
+    [225, 355],
+    [65, 105],
+    [303, 212],
+    [186, 574],
+  ];
+  for (const rects of [[], controls, [[0, w, 0, h]]]) {
+    for (const [x, y] of [
+      [195, 325],
+      [14, 14],
+      [90, 0],
+      [365, 15],
+      [0, h],
+      [w, h],
+      [260.3, 315.2],
+    ]) {
+      const xs = [
+        x,
+        margin,
+        w - margin,
+        ...rects.flatMap(([a, b]) => [a - 1, b + 1]),
+        ...labels.flatMap(([a]) => [a - gap, a + gap]),
+      ];
+      const ys = [
+        y,
+        margin,
+        h - margin,
+        ...rects.flatMap(([, , a, b]) => [a - 1, b + 1]),
+        ...labels.flatMap(([, b]) => [b - gap, b + gap]),
+      ];
+      const distance = ([a, b]) => (x - a) ** 2 + (y - b) ** 2;
+      const valid = xs
+        .flatMap((a) => ys.map((b) => [a, b]))
+        .filter(
+          ([a, b]) =>
+            a >= margin &&
+            a <= w - margin &&
+            b >= margin &&
+            b <= h - margin &&
+            rects.every(([l, r, t, d]) => a < l || a > r || b < t || b > d) &&
+            labels.every(([u, v]) => (a - u) ** 2 + (b - v) ** 2 >= gap ** 2),
+        );
+      valid.sort((a, b) => distance(a) - distance(b));
+      assert.deepEqual(placeLabel(x, y, w, h, rects, labels, margin, gap), valid[0] ?? [x, y]);
+    }
+  }
+});

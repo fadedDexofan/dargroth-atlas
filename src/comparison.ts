@@ -87,13 +87,18 @@ export function placeLabel(
   margin: number,
   gap: number,
 ): Pixel {
-  const free = (a: number, b: number) =>
-    a >= margin &&
-    b >= margin &&
-    a <= w - margin &&
-    b <= h - margin &&
-    !rects.some(([l, r, t, d]) => a >= l && a <= r && b >= t && b <= d) &&
-    !labels.some(([u, v]) => (a - u) ** 2 + (b - v) ** 2 < gap * gap);
+  const free = (a: number, b: number) => {
+    if (!(a >= margin && b >= margin && a <= w - margin && b <= h - margin)) return false;
+    for (let i = 0; i < rects.length; i++) {
+      const r = rects[i];
+      if (a >= r[0] && a <= r[1] && b >= r[2] && b <= r[3]) return false;
+    }
+    for (let i = 0; i < labels.length; i++) {
+      const p = labels[i];
+      if ((a - p[0]) ** 2 + (b - p[1]) ** 2 < gap * gap) return false;
+    }
+    return true;
+  };
   if (free(x, y)) return [x, y];
 
   const xs = [x, margin, w - margin],
@@ -110,14 +115,18 @@ export function placeLabel(
 
   let best = Infinity,
     label: Pixel = [x, y];
-  for (const a of xs)
+  for (const a of xs) {
+    // No Y can improve this column's lower bound. Keep the first match on ties.
+    const dx = (a - x) ** 2;
+    if (a < margin || a > w - margin || dx >= best) continue;
     for (const b of ys) {
-      const d = (a - x) ** 2 + (b - y) ** 2;
+      const d = dx + (b - y) ** 2;
       if (d < best && free(a, b)) {
         best = d;
         label = [a, b];
       }
     }
+  }
 
   return label;
 }
