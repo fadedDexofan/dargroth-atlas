@@ -17,10 +17,10 @@ import {
 import { isLiveGroup, containerLoot, liveCreatures } from './map-layers.js';
 import { attachGeometry, linkButtons, markerQuery, outline } from './interactions.js';
 import { layoutScene, paintPoints } from './interiors.js';
-import { visible, jumpTo } from './markers.js';
+import { visible, jumpTo, detailZoom } from './markers.js';
 import { go } from './route.js';
 import { finished } from './storage.js';
-import { fitTier, flyDelta, miniTarget, miniSpan } from './spectator.js';
+import { fitTier, sceneScale, flyDelta, miniTarget, miniSpan } from './spectator.js';
 import { navigation } from './walk.js';
 
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
@@ -208,7 +208,7 @@ export async function explore(tier, model, start, heights, back) {
       color: '#f39863',
       text: '✦',
     }));
-  let overview = false;
+  let detailed = true;
   let shapes = [];
   let pile = [],
     itemIndex = 0;
@@ -218,7 +218,7 @@ export async function explore(tier, model, start, heights, back) {
     points.push(...steps, ...notes);
     byId.clear();
     activeRows.clear();
-    for (const row of visible(overview ? 0 : 10, tier)) {
+    for (const row of visible(detailed ? detailZoom : 0, tier)) {
       const group = row[0];
 
       const point = markerFor(row);
@@ -703,8 +703,10 @@ export async function explore(tier, model, start, heights, back) {
     targets = [];
     shapes = [];
     if (!pins && !live) return;
-    if (overview !== wide) {
-      overview = wide;
+    const showDetail =
+      !wide || sceneScale(h, orbit ? zoom : eye[1] / Math.max(0.1, -Math.sin(pitch))) >= detailZoom;
+    if (detailed !== showDetail) {
+      detailed = showDetail;
       refreshPoints();
     }
 
@@ -763,9 +765,10 @@ export async function explore(tier, model, start, heights, back) {
             );
       if (!q) continue;
       const [x, center] = q;
-      const y = frame
-        ? Math.max(16, (world.project(frame.x, frame.top, frame.z)?.[1] ?? center) - 21)
-        : center;
+      const y =
+        frame && !wide
+          ? Math.max(16, (world.project(frame.x, frame.top, frame.z)?.[1] ?? center) - 21)
+          : center;
 
       const highlighted = focused(a);
       if (
@@ -793,12 +796,12 @@ export async function explore(tier, model, start, heights, back) {
       const [u, v] = placeLabel(x, y, w, h, controls, placed, 18, 32);
       placed.push([u, v]);
       targets.push({ u, v, a });
-      if (frame || x !== u || y !== v) {
+      if ((frame && !wide) || x !== u || y !== v) {
         g.beginPath();
         g.strokeStyle = a.color;
         g.lineWidth = 1.4;
         g.moveTo(u, v);
-        g.lineTo(x, frame ? y + 21 : y);
+        g.lineTo(x, frame && !wide ? y + 21 : y);
         g.stroke();
       }
 
@@ -1089,15 +1092,22 @@ export async function explore(tier, model, start, heights, back) {
   function exit() {
     d.close();
     const p = focusPoint || position(foot);
-    if ($('relief').open)
-      back(
-        focusPoint === origin &&
-          start &&
-          (allowWaypoint || !start.row || activeRows.has(start.row)) &&
-          $('exPins').checked
-          ? start
-          : { u: p.x, h: nav.snap(p.x, p.z, p.y)[1], v: p.z },
-      );
+    if (!$('relief').open) return;
+    if (!card.hidden && selected?.row && $('exPins').checked && activeRows.has(selected.row)) {
+      const { x, y, z, row, group, title, id } = selected;
+      back({ u: x, v: z, h: y, row, group, title, id });
+
+      return;
+    }
+
+    back(
+      focusPoint === origin &&
+        start &&
+        (allowWaypoint || !start.row || activeRows.has(start.row)) &&
+        $('exPins').checked
+        ? start
+        : { u: p.x, h: nav.snap(p.x, p.z, p.y)[1], v: p.z },
+    );
   }
 
   click('exExit', exit);

@@ -26,6 +26,19 @@ Open **Map search → Containers with scene items**. Search across **All tiers**
 
 **Scene items** describes the starting references. **Unidentified item** preserves the count of unresolved references. The search filter always covers the scene, even in Live. Use **Live · Container loot** to search the current inventory. The selected card prioritizes the latest unambiguous observation, including an empty or unreadable list.
 
+## Read the relief diagram
+
+Relief draws the plan in volume. **Furniture** shows simplified chests, cabinet
+sections and other furnishings. Decorative stacks of crates are omitted. With
+markers enabled, tap a container icon, its visible line or the exposed part of
+the corresponding model. With a group selected, use the counter to cycle
+through its items. Tapping empty terrain still gives the coordinates.
+
+**Full tier** in the camera uses the same floor and wall data to frame the
+tier without loading every room. With **Show items on zoom**, item markers
+appear as the scale reaches six screen pixels per metre at the focus distance.
+Explicit layer choices still apply at any distance.
+
 ## Trace an interaction
 
 In **Layers**, choose **Secret doors**, **Mechanisms**, **Passages** or **Interaction points**.

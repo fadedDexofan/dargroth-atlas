@@ -6,6 +6,8 @@ import { translate, compass } from './language.js';
 import { $, atlasState, info, key } from './ui.js';
 import {
   terrainMask,
+  containers,
+  loadBacking,
   data,
   surveys,
   routes,
@@ -19,8 +21,8 @@ import { jumpTo, visible } from './markers.js';
 import { draw, world } from './map.js';
 import { go as goStep } from './route.js';
 import { finished } from './storage.js';
-import { terrain, raster } from './surface.js';
-import { layoutScene, paintPoints } from './interiors.js';
+import { schematic, raster } from './surface.js';
+import { layoutScene, paintPoints, reliefHit } from './interiors.js';
 
 function initRelief() {
   const d = $('relief'),
@@ -28,6 +30,8 @@ function initRelief() {
     ctx = canvas.getContext('2d');
   const surface = document.createElement('canvas'),
     solid = surface.getContext('2d');
+  const containerId = (row) => (row[0] === 7 ? row[9] : row[10]?.containerId);
+  let renderedRows;
   const pointers = new Map();
   const pairs = $('pair3');
   let paired,
@@ -181,6 +185,7 @@ function initRelief() {
     $('top3').setAttribute('aria-pressed', String(pitch === Math.PI / 2));
     $('iso3').setAttribute('aria-pressed', String(pitch !== Math.PI / 2));
     targets = [];
+    renderedRows = null;
 
     const controls = [...d.querySelectorAll('.scenePreset,.sceneRail,#scale3,#pitch3')].map((el) => [
       el.offsetLeft - 14,
@@ -199,6 +204,8 @@ function initRelief() {
         : null;
     const reserved = pairLabels ? pairLabels.slice() : [];
     const blocked = (x, y) => controls.some(([l, r, t, b]) => x >= l && x <= r && y >= t && y <= b);
+
+    let highlight;
 
     function badge(p, active) {
       const [x, y] = project(p.u, p.v, p.h);
@@ -248,7 +255,15 @@ function initRelief() {
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillText(p.text, a, b + 0.5);
-      targets.push({ x: a, y: b, items: [p] });
+      const badgeTarget = { x: a, y: b, items: [p] };
+      targets.push(badgeTarget);
+      if (
+        selection &&
+        ((p.step != null && selection.step === p.step) ||
+          (p.hero && selection.hero) ||
+          (p.note && selection.note && p.u === selection.u && p.v === selection.v))
+      )
+        highlight = badgeTarget;
       reserved.push([a, b]);
     }
 
@@ -290,14 +305,25 @@ function initRelief() {
       }
 
       const rows = visible(scale, layer).filter((row) => row[3] <= cut);
-      const bins = layoutScene(rows, project, w, h, reserved, scale, controls);
+      const anchor = (u, v, y, row) => {
+        const frame = decor && !fullTier && model.frames.get(containerId(row));
+
+        return frame && frame.y <= cut ? project(frame.x, frame.z, frame.y) : project(u, v, y);
+      };
+
+      const bins = layoutScene(rows, anchor, w, h, reserved, scale, controls);
       paintPoints(ctx, bins, groups);
       for (const b of bins) {
         const items = b.rows.map(fromRow);
-        targets.push({ x: b.u, y: b.v, items });
-        if (b.x !== b.u || b.y !== b.v) targets.unshift({ x: b.x, y: b.y, items });
+        const target = { x: b.u, y: b.v, items };
+        if (b.connector && (b.x !== b.u || b.y !== b.v)) target.anchor = [b.x, b.y];
+        if (selection?.row && b.rows.includes(selection.row)) highlight = target;
+        targets.push(target);
         reserved.push([b.u, b.v]);
       }
+
+      // Hold the existing filtered list, resolve mesh IDs only on a tap.
+      if (decor) renderedRows = rows;
 
       // The terrain and note coordinates are fixed until the dialog closes.
       // Editing a note creates a new row, including after a profile switch.
@@ -331,7 +357,9 @@ function initRelief() {
     if (paired && !atlasState.veil) {
       drawPair(ctx, selection, paired, project, targets, pairLabels);
     } else if (selection && selection.h <= cut) {
-      const [x, y] = project(selection.u, selection.v, selection.h);
+      const [x, y] = highlight
+        ? [highlight.x, highlight.y]
+        : project(selection.u, selection.v, selection.h);
       ctx.beginPath();
       ctx.arc(x, y, 17, 0, Math.PI * 2);
       ctx.strokeStyle = '#142631';
@@ -456,6 +484,7 @@ function initRelief() {
     }
 
     targets = [];
+    renderedRows = null;
     schedule();
   });
 
@@ -520,7 +549,8 @@ function initRelief() {
     ox = point.u - offset * Math.sin(yaw);
     oy = point.v - offset * Math.cos(yaw);
     if (point.h > +$('cut').value) $('cut').value = 10;
-    select($('points3').checked ? [point] : []);
+    // Recentring on a camera position is not a tap on the floor.
+    select($('points3').checked && point.title ? [point] : []);
   }
 
   function settings(open) {
@@ -531,12 +561,22 @@ function initRelief() {
   $('closeSettings3').onclick = () => settings(false);
   $('settings3').onclick = () => settings($('scenePanel').hidden);
 
-  function openRelief(camera) {
-    layer = atlasState.tier;
+  async function openRelief(camera) {
+    const tier = atlasState.tier;
+    const backing = await loadBacking(tier);
+    if (tier !== atlasState.tier || d.open) return;
+    layer = tier;
     $('reliefTitle').textContent = translate('3D map · Tier ') + (layer + 1);
     $('sceneName').textContent = $('tier').selectedOptions[0].textContent.split(' · ').pop();
     noteHeights = new WeakMap();
-    model = terrain(data[layer], terrainMask[layer], surveys[layer], interiors[layer].props);
+    model = schematic(
+      data[layer],
+      terrainMask[layer],
+      surveys[layer],
+      interiors[layer].props,
+      atlasState.veil ? [] : containers[layer],
+      backing,
+    );
     routeY = routes[layer].map(([u, v]) => nearest(u, v));
     viewKey = '';
     settings(false);
@@ -628,6 +668,7 @@ function initRelief() {
       pointers.clear();
       model = pick = paired = selection = null;
       stack = targets = links = [];
+      renderedRows = null;
       pairs.replaceChildren();
       viewKey = '';
       surface.width = canvas.width = 1;
@@ -710,7 +751,17 @@ function initRelief() {
     if (!start || !pick) return;
     const [x, y] = start;
     start = null;
-    const target = targets.findLast((p) => (p.x - x) ** 2 + (p.y - y) ** 2 < (p.radius ?? 14) ** 2);
+    const target = reliefHit(targets, x, y);
+    if (!target && renderedRows && $('points3').checked) {
+      const id = pick.container(x * pickScale, y * pickScale);
+      const rows = id == null ? [] : renderedRows.filter((row) => containerId(row) === id);
+      if (rows.length) {
+        select(rows.map(fromRow));
+
+        return;
+      }
+    }
+
     const pos = !target && pick(x * pickScale, y * pickScale);
     select(target?.items || (pos ? [{ u: pos[0], v: pos[1], h: pos[2] }] : []));
   };
@@ -743,6 +794,7 @@ function initRelief() {
   window.addEventListener('atlas-layers', () => {
     if (!d.open) return;
     targets = [];
+    renderedRows = null;
     frameTier();
     if (!$('points3').checked || stack.some((p) => p.row && !visible(scale, layer).includes(p.row)))
       select();

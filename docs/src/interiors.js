@@ -41,7 +41,7 @@ export function layoutPoints(
     height,
     view?.left ?? Infinity,
     view?.top ?? Infinity,
-    zoom >= 12 ? Math.min(44, 18 + zoom * 0.55) : 0,
+    !keepVisible && zoom >= 12 ? Math.min(44, 18 + zoom * 0.55) : 0,
     view?.x ?? 0,
     view?.y ?? 0,
     view?.cos ?? 1,
@@ -56,7 +56,7 @@ export function layoutPoints(
       data[pos++] = row[1];
       data[pos++] = row[2];
     } else {
-      const xy = project(row[1], row[2], row[3]);
+      const xy = project(row[1], row[2], row[3], row);
       if (keepVisible && xy[0] >= 0 && xy[0] <= width && xy[1] >= 0 && xy[1] <= height) inFrame++;
       data[pos++] = xy[0];
       data[pos++] = xy[1];
@@ -129,7 +129,49 @@ export function layoutPoints(
 }
 
 export function layoutScene(rows, project, width, height, reserved, zoom, controls) {
-  return layoutPoints(rows, project, width, height, reserved, zoom, controls, undefined, true);
+  // The scene already projects the height of the object. Only flat map
+  // markers need extra lift to expose the footprint underneath.
+  const bins = layoutPoints(rows, project, width, height, reserved, zoom, controls, undefined, true);
+  for (const bin of bins) {
+    if (!bin.connector || (bin.x === bin.u && bin.y === bin.v)) continue;
+    if (reserved?.some(([x, y]) => segmentDistance(bin.u, bin.v, bin.x, bin.y, x, y) < 16 ** 2))
+      bin.connector = false;
+  }
+
+  return bins;
+}
+
+function segmentDistance(a, b, c, d, x, y) {
+  const u = c - a,
+    v = d - b;
+  const k = Math.max(0, Math.min(1, ((x - a) * u + (y - b) * v) / (u * u + v * v || 1)));
+
+  return (x - a - k * u) ** 2 + (y - b - k * v) ** 2;
+}
+
+export function reliefHit(targets, x, y) {
+  let nearest,
+    best = Infinity;
+  // Give visible icons priority over the thin lines underneath them.
+  for (const pin of targets) {
+    const d = (pin.x - x) ** 2 + (pin.y - y) ** 2;
+    if (d <= (pin.radius ?? 18) ** 2 && d <= best) {
+      nearest = pin;
+      best = d;
+    }
+  }
+
+  if (nearest) return nearest;
+  for (const pin of targets) {
+    if (!pin.anchor) continue;
+    const d = segmentDistance(pin.x, pin.y, ...pin.anchor, x, y);
+    if (d < 8 ** 2 && d < best) {
+      nearest = pin;
+      best = d;
+    }
+  }
+
+  return nearest;
 }
 
 const glyphs = {
@@ -140,6 +182,11 @@ const glyphs = {
   Bandage: 'M-2 -6H2V-2H6V2H2V6H-2V2H-6V-2H-2Z',
   Shield: 'M-6 -4L0 -7L6 -4V0Q5 5 0 7Q-5 5 -6 0Z',
   Coin: 'M-6 0A6 6 0 1 0 6 0A6 6 0 1 0 -6 0M-1 -1H1V1H-1Z',
+  Weapon: 'M-5 5L5 -5L6 -7L3 -6L-4 1M-6 0L0 6M-6 6L-3 3',
+  Crowbar: 'M-5 6L3 -5Q6 -7 6 -3L5 -2',
+  RepairKit: 'M-6 -3H6V5H-6ZM-3 -3V-6H3V-3M-6 0H6M0 -1V2',
+  Lamp: 'M-5 5H5L4 -3H-4ZM-5 -3H5M-2 -4Q0 -9 2 -4M0 0V2',
+  HandItem: 'M-6 -3L0 -6L6 -3V3L0 6L-6 3ZM-6 -3L0 0L6 -3M0 0V6',
   item: 'M0 -7L5 -1L0 7L-5 -1ZM-5 -1H5',
 };
 const icons = new Map();
@@ -151,6 +198,8 @@ const sheets = new WeakMap();
 function glyphFor(group, kind, name) {
   if (group === 7) return /chest/i.test(name) ? 'chest' : 'box';
   if ((group === 15 || group === 11) && kind === 'Note') return 'Book';
+  if (group === 15 && kind === 'Diary') return 'Book';
+  if (group === 15 && kind === 'SurgicalKit') return 'Bandage';
   if (group === 15) return Object.hasOwn(glyphs, kind) ? kind : 'item';
 
   return null;

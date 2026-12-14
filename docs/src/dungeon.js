@@ -304,21 +304,30 @@ export function dungeon(canvas, tier, terrain, invalidate, status, ground, conta
     uniform float cut;
     void main(){
       if(pos.y>cut+.0001)discard;
+      // The two projections use the same paper, stone and elevation bands.
+      // Shared cap vertices interpolate kind across a wall. Classify the
+      // face by its normal, not by a threshold half way up the wall.
       vec3 n=normalize(cross(dFdx(pos),dFdy(pos)));
-      float key=dot(n,normalize(vec3(-.58,.83,.4)));
-      float height=smoothstep(-9.,5.,pos.y);
-      vec3 ground=mix(vec3(.12,.23,.29),vec3(.48,.64,.62),height);
-      vec3 surface=mat<.5?ground:mat<1.5?vec3(.79,.57,.35):
-        mat<2.5?vec3(.46,.43,.38):mat<3.5?vec3(.98,.86,.64):ground;
-      gl_FragColor=vec4(surface*(.63+.46*key),1.);
+      vec3 ink=vec3(.91,.85,.70);
+      if(mat>1.5 && mat<3.5) {
+        ink=abs(n.y)>.7 ? vec3(.51,.62,.62)
+          : vec3(.20,.30,.32)*(.72+.28*abs(n.z));
+      } else if(mat>.5 && mat<1.5) ink=vec3(.84,.60,.35);
+      else {
+        if(pos.y< -1.6) ink=vec3(.45,.79,.83);
+        if(pos.y>1.6) ink=vec3(.98,.67,.33);
+        ink*=clamp(1.+pos.y*.036,.52,1.1);
+      }
+      gl_FragColor=vec4(ink,1.);
     }`,
   });
   const plan = [];
 
   function buildPlan() {
-    const { xyz, faces, propStart } = terrain;
-    const v = new Float32Array(xyz.length);
-    const kinds = new Float32Array(xyz.length / 3);
+    const { faces, propStart } = terrain;
+    const xyz = terrain.diagram ?? terrain.xyz;
+    const v = new Float32Array(terrain.propVertex ?? xyz.length);
+    const kinds = new Float32Array(v.length / 3);
     const idx = new Uint32Array((propStart / 4) * 3);
     for (let j = 0; j < propStart; j += 4) {
       const k = faces[j + 3];
@@ -328,7 +337,7 @@ export function dungeon(canvas, tier, terrain, invalidate, status, ground, conta
         idx[(j / 4) * 3 + a] = id;
         kinds[id] = k;
         v[i] = xyz[i];
-        v[i + 1] = k === 2 || k === 3 ? xyz[i + 2] * 2.7 : xyz[i + 2] - (k === 0 ? 0.08 : 0);
+        v[i + 1] = k === 2 || k === 3 ? xyz[i + 2] * 2.7 : xyz[i + 2];
         v[i + 2] = xyz[i + 1];
       }
     }

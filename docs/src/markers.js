@@ -136,13 +136,15 @@ const selectionCache = new Map();
 // An explicit uncheck wins over automatic detail until zoom items are re-enabled.
 const excluded = new Set();
 
+export const detailZoom = 6;
+
 function visible(
   zoom = atlasState.zoom,
   tier = atlasState.tier,
   auto = $('autoLoot').checked,
   layers = enabled,
 ) {
-  const detail = zoom >= 6 && auto && !atlasState.veil;
+  const detail = zoom >= detailZoom && auto && !atlasState.veil;
   const F = $('heightFilter').selectedIndex;
   const signature = [
     poiRevision,

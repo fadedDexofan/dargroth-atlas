@@ -13,6 +13,24 @@ async function load(name) {
   return r.json();
 }
 
+// Optional diagram support is local to the requested tier. An unavailable
+// backing must not prevent opening either camera or poison a later retry.
+const backing = new Map();
+
+export function loadBacking(tier) {
+  if (!backing.has(tier))
+    backing.set(
+      tier,
+      load('backing-' + (tier + 1)).catch(() => {
+        backing.delete(tier);
+
+        return [];
+      }),
+    );
+
+  return backing.get(tier);
+}
+
 function loadTiers(layer) {
   return Promise.all([1, 2, 3, 4].map((tier) => load(layer + '-' + tier)));
 }

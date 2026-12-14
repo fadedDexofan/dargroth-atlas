@@ -1,0 +1,90 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { readFileSync } from 'node:fs';
+import * as surface from '../docs/src/surface.js';
+import * as pins from '../docs/src/interiors.js';
+import * as camera from '../docs/src/spectator.js';
+
+const read = (name) => JSON.parse(readFileSync('docs/data/v0.4/' + name + '.json'));
+const survey = { slopes: {}, clip: {}, tiles: [], deck: [], walls: [], caps: [], stairs: [] };
+const box = [42, 'chest', [1000, 0, 0, 0, 0, 1000, 0, 0, 0, 0, 1000, 0], [[0, 300, 0, 600, 600, 1200]]];
+const view = { X: 50, Y: 50, cos: 1, sin: 0, tilt: 1, rise: 0, stretch: 1, scale: 50, ox: 0, oy: 0 };
+const ctx = {
+  canvas: { width: 100, height: 100 },
+  createImageData: (w, h) => ({ data: new Uint8ClampedArray(w * h * 4) }),
+  putImageData() {},
+};
+
+test('schematic keeps navigation intact and only adds surveyed support to the visual floor', () => {
+  const floor = [[11, 1, 0, 0, 100, 0, 0, 100]];
+  const actual = surface.schematic(
+    floor,
+    [0],
+    survey,
+    [['crate', 0, 0, 100, 100, 100, 100, 0, 99]],
+    [],
+    [-100, 0, 0, 0, 0, 100],
+  );
+  assert.deepEqual(actual.xyz.slice(0, actual.floorCount), surface.terrain(floor, [0], survey).xyz);
+  assert.equal(actual.faces.length, actual.propStart);
+  const pick = surface.raster(ctx, actual, view, 10, true);
+  assert.ok(Math.abs(pick(60, 60)[2]) < 0.01);
+  assert.ok(pick(40, 60));
+  assert.equal(pick(40, 40), null);
+});
+
+test('chest surface, lid, empty corners, hidden furniture and a higher floor have distinct hits', () => {
+  const scene = surface.schematic([], [], survey, [], [box], []);
+  const pick = surface.raster(ctx, scene, view, 10, true);
+  assert.equal(pick.container(50, 50), 42);
+  assert.equal(pick.container(56, 70), 42);
+  assert.equal(pick.container(69, 70), null);
+  assert.ok(pick(50, 50)[2] > pick(64, 50)[2]);
+  assert.equal(surface.raster(ctx, scene, view, 10, true, false).container(50, 50), null);
+  const covered = surface.schematic(
+    [[200, 1, -100, -100, 100, -100, 0, 100]],
+    [0],
+    survey,
+    [],
+    [box],
+    [],
+  );
+  assert.equal(surface.raster(ctx, covered, view, 10, true).container(50, 50), null);
+  assert.equal(surface.raster(ctx, covered, view, 1, true).container(50, 50), 42);
+});
+
+test('all four diagrams use the exported container sections without decorative stacks', () => {
+  for (let n = 1; n <= 4; n++) {
+    const rows = read('containers-' + n);
+    const scene = surface.schematic([], [], survey, [], rows, []);
+    assert.deepEqual(
+      [...scene.frames.keys()],
+      rows.filter((row) => row[3].length).map((row) => row[0]),
+    );
+    assert.ok(scene.xyz.every(Number.isFinite));
+    assert.ok(scene.faces.every((x, i) => (i % 4 === 3 ? x <= 16 : x < scene.xyz.length / 3)));
+  }
+});
+
+test('projected chest pins sit on their anchors unless blocked and route badges stay readable', () => {
+  const [pin] = pins.layoutScene([[7, 100, 100]], (x, y) => [x, y], 300, 200, [], 30, []);
+  assert.deepEqual([pin.u, pin.v], [100, 100]);
+  const [shifted] = pins.layoutScene([[7, 100, 100]], (x, y) => [x, y], 300, 200, [[100, 100]], 30, []);
+  assert.ok(Math.hypot(shifted.u - 100, shifted.v - 100) >= 30);
+  assert.equal(shifted.connector, false);
+});
+
+test('relief hits prefer the closest visible icon, then its leader, without stealing empty terrain', () => {
+  const a = { x: 80, y: 40, anchor: [80, 110] },
+    b = { x: 110, y: 40 };
+  assert.equal(pins.reliefHit([a, b], 94, 40), a);
+  assert.equal(pins.reliefHit([a, b], 96, 40), b);
+  assert.equal(pins.reliefHit([a, b], 80, 85), a);
+  assert.equal(pins.reliefHit([a, b], 102, 85), undefined);
+});
+
+test('wide camera automatic loot depends on projected metres, including in portrait', () => {
+  assert.ok(camera.sceneScale(620, 50) > 6);
+  assert.ok(camera.sceneScale(620, 500) < 6);
+  assert.ok(camera.sceneScale(1240, 100) === camera.sceneScale(620, 50));
+});

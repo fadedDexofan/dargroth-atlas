@@ -1,8 +1,9 @@
+import { chamber, floorPositions } from './containers.js';
 import { createCore } from './interiors.js';
 
 // Orthographic depth buffer. The same depth serves rendering and picking,
 // including on WebViews without WebGL. Coordinates in metres: right, down, Y.
-export function terrain(data, mask, survey, props = []) {
+export function terrain(data, mask, survey, props = [], backing = [], containers = []) {
   const xyz = [],
     faces = [];
 
@@ -48,6 +49,14 @@ export function terrain(data, mask, survey, props = []) {
     faces.push(4);
   }
 
+  // Same recessed support as the room renderer. Never extend the navigation
+  // range (floorCount) or infer a floor across a shaft from its outline.
+  for (let j = 0; j < backing.length; j += 6) {
+    const base = xyz.length / 3;
+    for (let i = j; i < j + 6; i += 2) point(backing[i], backing[i + 1], -6.5);
+    faces.push(base, base + 1, base + 2, 4);
+  }
+
   const wallStart = faces.length,
     start = xyz.length / 3;
   for (const ring of survey.walls) {
@@ -65,7 +74,8 @@ export function terrain(data, mask, survey, props = []) {
     faces.push(3);
   }
 
-  const propStart = faces.length;
+  const propStart = faces.length,
+    propVertex = xyz.length;
   for (const [kind, x, z, y, w, d, h, angle] of props) {
     const a = (angle * Math.PI) / 180,
       cos = Math.cos(a),
@@ -115,13 +125,92 @@ export function terrain(data, mask, survey, props = []) {
     }
   }
 
+  const frames = new Map(),
+    sections = [];
+  for (const row of containers) {
+    const [id, style, m, parts] = row;
+    const frame = chamber(row);
+    if (!frame) continue;
+    frames.set(id, frame);
+    const first = faces.length;
+
+    // Use the section transform, including mirrored and tilted objects. An
+    // arched lid needs just two bevels. Cabinet fronts keep their own offsets.
+    function panel(x, y, z, width, height, depth, material, cap = width) {
+      const base = xyz.length / 3;
+      for (const top of [false, true]) {
+        for (const [sx, sz] of [
+          [-1, -1],
+          [1, -1],
+          [1, 1],
+          [-1, 1],
+        ]) {
+          const u = (x + (sx * (top ? cap : width)) / 2) / 1000,
+            v = (y + (top ? height : 0)) / 1000,
+            w = (z + (sz * depth) / 2) / 1000;
+          const axis = (i) => (m[i] * u + m[i + 1] * v + m[i + 2] * w + m[i + 3]) / 1000;
+          xyz.push(axis(0), axis(8), axis(4));
+        }
+      }
+
+      for (let i = 0; i < 4; i++) {
+        const a = base + i,
+          b = base + ((i + 1) % 4);
+        faces.push(a, b, b + 4, material + 1, b + 4, a + 4, a, material + 1);
+      }
+
+      faces.push(base + 4, base + 5, base + 6, material, base + 4, base + 6, base + 7, material);
+    }
+
+    for (const [x, y, z, w, h, d] of parts) {
+      const base = y - h / 2;
+      if (['cupboard', 'wall', 'shelf', 'safe'].includes(style)) {
+        // Draw cupboard sections back to their local frame, so a front
+        // collider does not appear as a free-standing sheet in oblique views.
+        const front = style === 'cupboard' || style === 'shelf';
+        const depth = front ? Math.max(d, z + d / 2) : d;
+        panel(x, base, z - (depth - d) / 2, w, h, depth, style === 'safe' || style === 'wall' ? 15 : 5);
+        panel(x, y - 24, z + d / 2, Math.min(w * 0.45, 160), 48, 52, 13);
+      } else if (style === 'broken') {
+        panel(x, base, z, w, h, d, 5);
+      } else {
+        const lid = h * 0.32;
+        panel(x, base, z, w, h - lid, d, 7);
+        panel(x, base + h - lid, z, w, lid, d, 7, w * 0.55);
+        for (const sign of [-1, 1])
+          panel(x, base + h - lid, z + sign * d * 0.29, w + 5, lid + 4, d * 0.08, 13, w * 0.55 + 5);
+      }
+    }
+
+    sections.push([id, first, faces.length]);
+  }
+
   return {
     xyz: Float32Array.from(xyz),
     faces: Uint32Array.from(faces),
     floorCount,
     wallStart,
     propStart,
+    propVertex,
+    frames,
+    sections,
   };
+}
+
+// Preserve the original navigation surface for walking, altitude and route
+// queries. Both overview cameras share a separate, level drawing surface.
+export function schematic(data, mask, survey, props, containers, backing) {
+  const furniture = props.filter(
+    ([kind]) => !['crate', 'chest', 'box', 'jewel', 'safe'].includes(kind),
+  );
+  const model = terrain(data, mask, survey, furniture, backing, containers);
+  const floor = floorPositions(model, containers);
+  const diagram = model.xyz.slice();
+  for (let i = 0; i < model.floorCount; i += 3)
+    diagram[i + 2] = Math.abs(floor[i + 1]) < 0.01 ? 0 : model.xyz[i + 2];
+  model.diagram = diagram;
+
+  return model;
 }
 
 function tint(r, g, b, f = 1) {
@@ -173,7 +262,8 @@ function shade(rgb, f) {
 const buffers = new WeakMap();
 
 export function raster(ctx, model, view, cut, walls, furniture = true) {
-  const { xyz, faces, wallStart, propStart } = model;
+  const { faces, wallStart, propStart } = model;
+  const xyz = model.diagram ?? model.xyz;
   const { width: w, height: h } = ctx.canvas;
   const { X, Y, cos, sin, tilt, rise, stretch, scale, ox, oy } = view;
   const detailScale = view.detailScale ?? scale;
@@ -205,7 +295,8 @@ export function raster(ctx, model, view, cut, walls, furniture = true) {
     pool.rampPtr = rampPtr;
   }
 
-  for (let i = 0; i < xyz.length; i += 3) {
+  const limit = furniture ? xyz.length : (model.propVertex ?? xyz.length);
+  for (let i = 0; i < limit; i += 3) {
     const u = xyz[i] - ox,
       v = xyz[i + 1] - oy,
       height = xyz[i + 2] * stretch;
@@ -258,8 +349,14 @@ export function raster(ctx, model, view, cut, walls, furniture = true) {
       zb = screen[b + 2] - za,
       zc = screen[c + 2] - za;
     const side = kind === 2 || (kind >= 6 && kind % 2 === 0);
-    const light = side ? 0.68 + 0.32 * Math.abs((bx - ax) / (Math.hypot(bx - ax, by - ay) || 1)) : 1;
-    const solid = side ? shade(materials[kind], light) : materials[kind];
+    // On a diagram wall, both triangles use a horizontal edge for lighting.
+    // The diagonal of the second triangle otherwise leaves a dark wedge.
+    const diagonal = model.diagram && side && ha !== hb && hb === hc;
+    const dx = diagonal ? cx - bx : bx - ax,
+      dy = diagonal ? cy - by : by - ay;
+    const light = side ? 0.68 + 0.32 * Math.abs(dx / (Math.hypot(dx, dy) || 1)) : 1;
+    const solid =
+      model.diagram && kind === 4 ? ramp[2000] : side ? shade(materials[kind], light) : materials[kind];
     const slant =
       kind === 0 ? Math.max(0.72, 1 - 0.24 * Math.abs(ux * (hb - ha) + vx * (hc - ha)) * scale) : 1;
     core.triangle(
@@ -295,7 +392,7 @@ export function raster(ctx, model, view, cut, walls, furniture = true) {
     ctx.putImageData(image, 0, 0);
   }
 
-  return (x, y) => {
+  const pick = (x, y) => {
     if (x < 0 || y < 0 || x >= w || y >= h) return null;
     x = Math.floor(x);
     y = Math.floor(y);
@@ -307,4 +404,38 @@ export function raster(ctx, model, view, cut, walls, furniture = true) {
 
     return [ox + u * cos + t * sin, oy - u * sin + t * cos, (z * tilt - v * rise) / stretch];
   };
+
+  // Re-test only container triangles on a tap. Matching the displayed depth
+  // keeps an occluded section from stealing a wall or upper-floor tap.
+  pick.container = (x, y) => {
+    if (!furniture || !model.sections || x < 0 || y < 0 || x >= w || y >= h) return null;
+    x = Math.floor(x);
+    y = Math.floor(y);
+    const z = depth[y * w + x];
+    if (!Number.isFinite(z)) return null;
+    for (const [id, first, last] of model.sections) {
+      for (let i = first; i < last; i += 4) {
+        const a = faces[i] * 3,
+          b = faces[i + 1] * 3,
+          c = faces[i + 2] * 3;
+        const ax = screen[a],
+          ay = screen[a + 1],
+          bx = screen[b] - ax,
+          by = screen[b + 1] - ay,
+          cx = screen[c] - ax,
+          cy = screen[c + 1] - ay;
+        const det = bx * cy - by * cx;
+        if (Math.abs(det) < 1e-6) continue;
+        const u = ((x - ax) * cy - (y - ay) * cx) / det,
+          v = ((y - ay) * bx - (x - ax) * by) / det;
+        if (u < -1e-6 || v < -1e-6 || u + v > 1.000001) continue;
+        const at = (buf) => buf[a + 2] * (1 - u - v) + buf[b + 2] * u + buf[c + 2] * v;
+        if (at(xyz) <= cut && Math.abs(at(screen) - z) < 0.00005) return id;
+      }
+    }
+
+    return null;
+  };
+
+  return pick;
 }

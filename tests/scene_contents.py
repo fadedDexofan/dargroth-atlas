@@ -65,6 +65,20 @@ def main():
         expect(p.locator('#info')).to_contain_text('×5')
         p.click('#openRelief')
         expect(p.locator('#read3')).to_contain_text('×5')
+        # Tap the lid of chest 205877 well outside its icon. The centre
+        # remains the inspected position through top view and button zoom.
+        p.click('#top3')
+        for _ in range(5):
+            p.click('#plus3')
+        p.wait_for_function("document.querySelector('#pitch3').textContent === '90°'")
+        for offset in (36, 0):
+            box = p.locator('#terrain').bounding_box()
+            p.mouse.click(box['x'] + box['width'] / 2, box['y'] + box['height'] / 2 + 100)
+            expect(p.locator('#read3')).not_to_contain_text('×5')
+            box = p.locator('#terrain').bounding_box()
+            p.mouse.click(box['x'] + box['width'] / 2 + offset, box['y'] + box['height'] / 2)
+            expect(p.locator('#read3')).to_contain_text('×5')
+            expect(p.locator('#read3')).not_to_contain_text('Y 0')
         p.context.set_offline(False)
         p.click('#explore3')
         expect(p.locator('#exCard')).to_be_visible()

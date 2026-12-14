@@ -13,6 +13,11 @@ export function flyDelta(yaw, pitch, side, forward, rise, length) {
 
 export const fov = 68;
 
+// CSS pixels per metre on a plane at the camera's focus distance.
+export function sceneScale(height, distance) {
+  return height / (2 * Math.tan((fov * Math.PI) / 360) * distance);
+}
+
 export function fitTier({ xyz, floorCount }, aspect) {
   const pitch = -1.14;
   let left = Infinity,
