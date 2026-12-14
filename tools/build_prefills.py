@@ -7,6 +7,8 @@
 import argparse
 import hashlib
 import json
+import re
+import struct
 from pathlib import Path
 from zipfile import ZipFile
 
@@ -14,6 +16,37 @@ DATA = Path(__file__).resolve().parents[1] / 'web/data/v0.4'
 ASSEMBLY = '61bb0c529a355f12894f2c51b85a4981018abd20d7b477d4e505b8e798cebfad'
 HOTFIX_0402 = '892a12894170c4633feca30b5170cb377995e459990ac6c0f5ca525f89b19159'
 BUILDS = {ASSEMBLY, HOTFIX_0402}
+ASSET = re.compile(r'[a-zA-Z0-9_.-]+[.]assets|level[0-9]+')
+GAME = Path.home() / 'Library/Application Support/Steam/steamapps/common/Spark in the Dark/sid.app'
+# Zero-based null slots in the public catalog. This keeps --missing standalone.
+MISSING = [
+    {
+        181731: (0, 1, 2),
+        182488: (0, 1),
+        185206: (0, 1),
+        185207: (0, 1, 4, 5, 6),
+        299653: (0, 1, 2, 3),
+        300523: (0,),
+    },
+    {
+        239997: (0, 1, 2),
+        241341: (0, 1, 2, 3),
+        241723: (0,),
+        245197: (0, 1, 2),
+        245198: (0, 1, 2, 3, 4),
+        324458: (0, 1, 2, 3, 4, 5, 6, 7, 8),
+        397217: (0, 1, 2),
+        453820: (0, 1, 2),
+    },
+    {253121: (0,), 347583: (0, 1), 347584: (0, 1), 347585: (0, 1), 347586: (0, 1), 347587: (0, 1)},
+    {},
+]
+# HandItem and all subclasses in the two audited assemblies.
+HAND_ITEMS = set(
+    """HandItem Armor ArmorElement Artifact Bandage Bolt Book Bottle Candy Coin CreatureInside
+Crossbow Crowbar Diary Grindstone Key KnowledgeBook Lamp Note Oiler Picklock Recipe RecipeArmor
+RecipeWeapon RepairKit Ring Rope Shield SurgicalKit Talisman Trap TrapDetail Weapon YargeeSkull""".split()
+)
 
 
 def index_build(folder):
@@ -33,16 +66,47 @@ def components(obj):
             yield ref.deref()
 
 
-def item_key(obj, known):
+def item_record(obj):
     if obj.type.name != 'GameObject':
-        return None
-    keys = []
+        raise ValueError('Expected a GameObject in Container.Prefabs')
+    matches = []
     for component in components(obj):
-        fields = component.read_typetree()
-        key = fields.get('ItemName')
-        if key:
-            keys.append(key)
-    return keys[0] if len(keys) == 1 and keys[0] in known else None
+        script = component.parse_monobehaviour_head().m_Script.deref_parse_as_object()
+        if (
+            script.m_AssemblyName.removesuffix('.dll') != 'Assembly-CSharp'
+            or script.m_Namespace != 'HandItems'
+            or script.m_ClassName not in HAND_ITEMS
+        ):
+            continue
+        # ItemName is the first serialized HandItem field. Skip the aligned
+        # MonoBehaviour name without decoding unrelated subclass fields.
+        raw = component.get_raw_data()
+        if len(raw) < 32:
+            raise ValueError('Missing MonoBehaviour name')
+        start = 32 + ((struct.unpack_from('<I', raw, 28)[0] + 3) & ~3)
+        if start + 4 > len(raw):
+            raise ValueError('Missing HandItem.ItemName')
+        size = struct.unpack_from('<I', raw, start)[0]
+        if size > 256 or start + 4 + size > len(raw):
+            raise ValueError('Invalid HandItem.ItemName length')
+        key = raw[start + 4 : start + 4 + size].decode('utf-8')
+        matches.append((script.m_ClassName, key or None))
+    return matches[0] if len(matches) == 1 else (None, None)
+
+
+def item_key(obj, known):
+    _, key = item_record(obj)
+    return key if key in known else None
+
+
+def external_file(scene, file_id):
+    # File IDs are one-based offsets into this scene's external table.
+    if not 1 <= file_id <= len(scene.externals):
+        raise ValueError('Invalid external prefab file ID')
+    name = Path(scene.externals[file_id - 1].path.replace('\\', '/')).name
+    if not ASSET.fullmatch(name):
+        raise ValueError('Unexpected external prefab file')
+    return name
 
 
 def authored(fields, resolve):
@@ -63,6 +127,68 @@ def authored(fields, resolve):
     return entries
 
 
+def references(raw):
+    # Spark 0.4 Mono, Unity v22. Prefabs is the first array after the component
+    # header and flags. Each Unity reference is scoped to this serialized scene.
+    if len(raw) < 40:
+        raise ValueError('Missing Container.Prefabs')
+    count = struct.unpack_from('<I', raw, 36)[0]
+    end = 40 + count * 12
+    if end > len(raw):
+        raise ValueError('Truncated Container.Prefabs')
+    refs = list(struct.iter_unpack('<iq', raw[40:end]))
+    if any(file < 0 or path == 0 for file, path in refs):
+        raise ValueError('Invalid prefab reference')
+    return refs
+
+
+def missing_items(root, tier, targets):
+    if not targets:
+        return []
+    import UnityPy
+
+    env = UnityPy.Environment()
+    env.path = str(root)
+    scene = env.load_file(str(root / f'level{tier + 1}'))
+    files = {}
+    records = {}
+    result = []
+    for tid, indices in targets.items():
+        obj, parts = box_components(scene, tid)
+        raw = parts['Container'].get_raw_data()
+        if struct.unpack_from('<iq', raw) != (0, obj.path_id):
+            raise ValueError(f'Invalid Container owner at {tid}')
+        refs = references(raw)
+        for index in indices:
+            file_id, path = refs[index]
+            name = external_file(scene, file_id)
+            # Load the exact named dependency, never a suffix match.
+            if name not in files:
+                source = root / name
+                if not source.is_file():
+                    raise FileNotFoundError(name)
+                files[name] = env.load_file(str(source))
+            if (name, path) not in records:
+                records[name, path] = item_record(files[name].objects[path])
+            result.append([tid, index, file_id, path, name, *records[name, path]])
+    print(f'Tier {tier}: {len(result)} slots, {len(records)} distinct prefab references')
+    return result
+
+
+def box_components(scene, tid):
+    transform = scene.objects[tid]
+    if transform.type.name != 'Transform':
+        raise ValueError(f'Unexpected transform for {tid}')
+    obj = transform.parse_as_object().m_GameObject.deref()
+    parts = {}
+    for part in components(obj):
+        script = part.parse_monobehaviour_head().m_Script.deref_parse_as_object()
+        parts[script.m_ClassName] = part
+    if 'Container' not in parts or 'BoxAction' not in parts:
+        raise ValueError(f'Unexpected component set for {tid}')
+    return obj, parts
+
+
 def tier_items(root, tier, rows, known, generator):
     import UnityPy
     from UnityPy.classes.PPtr import PPtr
@@ -76,16 +202,7 @@ def tier_items(root, tier, rows, known, generator):
     for row in rows:
         if row[0] != 7:
             continue
-        transform = scene.objects[row[9]]
-        if transform.type.name != 'Transform':
-            raise ValueError(f'Unexpected transform for {row[9]}')
-        obj = transform.parse_as_object().m_GameObject.deref()
-        parts = {}
-        for part in components(obj):
-            script = part.parse_monobehaviour_head().m_Script.deref_parse_as_object()
-            parts[script.m_ClassName] = part
-        if 'Container' not in parts or 'BoxAction' not in parts:
-            raise ValueError(f'Unexpected component set for {row[9]}')
+        _, parts = box_components(scene, row[9])
 
         def resolve(ref):
             pointer = PPtr(assetsfile=scene, m_FileID=ref['m_FileID'], m_PathID=ref['m_PathID'])
@@ -104,11 +221,16 @@ def tier_items(root, tier, rows, known, generator):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--data', required=True, type=Path, help='Game data folder or macOS .app')
+    parser.add_argument('--data', default=GAME, type=Path, help='Game data folder or macOS .app')
+    parser.add_argument('--out', type=Path, help='Private JSON output')
     parser.add_argument(
-        '--out', type=Path, required=True, help='Private prefills.json beside the tier ZIPs'
+        '--missing', action='store_true', help='Only inspect the 59 unidentified slots in 0.4.0.2'
     )
     args = parser.parse_args()
+    if args.out is None:
+        if not args.missing:
+            parser.error('Use --out for the private prefills.json beside the tier ZIPs')
+        args.out = Path.home() / 'Desktop/Atlas-missing.json'
     if (DATA / 'prefills.json').resolve() == args.out.resolve():
         parser.error('Keep the private export separate from the public catalog.')
     root = args.data.expanduser().resolve()
@@ -118,6 +240,12 @@ def main():
     assembly = hashlib.sha256(dll.read_bytes()).hexdigest() if dll.is_file() else None
     if assembly not in BUILDS:
         parser.error('Expected the audited Spark 0.4 Mono assembly. No catalog was written.')
+    if args.missing:
+        if assembly != HOTFIX_0402:
+            parser.error('--missing requires Spark 0.4.0.2')
+        tiers = [missing_items(root, i, targets) for i, targets in enumerate(MISSING, 1)]
+        save(args.out, {'assembly': assembly, 'missing': tiers})
+        return
     from UnityPy.helpers.TypeTreeGenerator import TypeTreeGenerator
 
     # Version string in the v22 serialized file metadata, as checked by sid_export.
@@ -131,10 +259,14 @@ def main():
     catalog = [tier_items(root, i, rows, known, generator) for i, rows in enumerate(places, 1)]
     if not any(key for tier in catalog for slots in tier.values() for _, _, key in slots):
         parser.error('No authored item lists resolved. Existing catalog retained.')
-    export = {'assembly': assembly, 'tiers': catalog}
-    tmp = args.out.with_suffix('.json.partial')
+    save(args.out, {'assembly': assembly, 'tiers': catalog})
+
+
+def save(output, export):
+    tmp = output.with_suffix('.json.partial')
     tmp.write_text(json.dumps(export, separators=(',', ':')) + '\n')
-    tmp.replace(args.out)
+    tmp.replace(output)
+    print(f'Private report saved to {output}')
 
 
 if __name__ == '__main__':

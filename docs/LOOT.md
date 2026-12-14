@@ -128,6 +128,8 @@ The original export names 85 entries in 56 complete lists. Identical references 
 
 The 0.4.0.2 indices confirm the slot references. They do not contain the external prefab objects. The original names-only export lacks a build digest, so the names still need verification in 0.4.0.2. A fresh export now preserves each reference alongside its item key, even when a neighbouring item has no known name. An equal file index and path ID on another tier cannot by itself establish a match.
 
+The [targeted export](../tools/README.md#inspect-unidentified-slots) checks the 59 slots without old ZIPs. For each file index it reads the matching entry in that scene's external file table. It accepts exactly one `HandItems.HandItem` or subclass on the referenced object. The private report keeps the serialized `ItemName` even if it lacks a translation in Atlas. The preview fills a slot only for a key in the item dictionary. No matching component, an empty name or more than one matching component leaves the slot unidentified.
+
 Counts describe references before generation. In particular, tier II point 324458 has nine references before its selection event. Generation and subsequent events can still add or remove entries. A Live inventory takes precedence in a matched card. Atlas rounds positions to centimetres. Exactly one scene box must be within 2 cm on each axis, and only one observed inventory may match it. Ambiguous observations keep their own markers.
 
 ## How Live reads a scene

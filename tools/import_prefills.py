@@ -6,22 +6,7 @@ import struct
 from pathlib import Path
 from zipfile import ZipFile
 
-from build_prefills import DATA, index_build
-
-
-def references(raw):
-    # Spark 0.4 Mono, Unity v22. Prefabs is the first array after the component
-    # header and flags. Each Unity reference is scoped to this serialized scene.
-    if len(raw) < 40:
-        raise ValueError('Missing Container.Prefabs')
-    count = struct.unpack_from('<I', raw, 36)[0]
-    end = 40 + count * 12
-    if end > len(raw):
-        raise ValueError('Truncated Container.Prefabs')
-    refs = list(struct.iter_unpack('<iq', raw[40:end]))
-    if any(file < 0 or path == 0 for file, path in refs):
-        raise ValueError('Invalid prefab reference')
-    return refs
+from build_prefills import ASSET, DATA, HAND_ITEMS, HOTFIX_0402, MISSING, index_build, references
 
 
 def read_supply(source, assembly):
@@ -113,15 +98,76 @@ def read_tier(folder, tier, scene, actors, assembly):
     return lists
 
 
+def read_missing(source, assembly):
+    report = json.loads(source.read_text())
+    if assembly != HOTFIX_0402 or not isinstance(report, dict) or report.get('assembly') != assembly:
+        raise ValueError('Expected a 0.4.0.2 targeted export')
+    tiers = report.get('missing')
+    if not isinstance(tiers, list) or len(tiers) != 4:
+        raise ValueError('Missing targeted tiers')
+    return tiers
+
+
+def apply_missing(boxes, catalog, targets, rows, known):
+    expected = {(tid, i) for tid, positions in targets.items() for i in positions}
+    if not isinstance(rows, list):
+        raise ValueError('Expected a list of targeted slots')
+    files = {}
+    records = {}
+    result = {tid: keys.copy() for tid, keys in catalog.items()}
+    for row in rows:
+        if not isinstance(row, list) or len(row) != 7 or any(type(v) is not int for v in row[:4]):
+            raise ValueError('Invalid targeted slot')
+        tid, index, file_id, path, name, kind, key = row
+        refs = boxes.get(str(tid), ())
+        if (
+            (tid, index) not in expected
+            or index >= len(refs)
+            or refs[index] != (file_id, path)
+            or file_id < 1
+        ):
+            raise ValueError('Unexpected or mismatched targeted reference')
+        expected.remove((tid, index))
+        if (
+            not isinstance(name, str)
+            or not ASSET.fullmatch(name)
+            or files.setdefault(file_id, name) != name
+            or records.setdefault((file_id, path), (kind, key)) != (kind, key)
+        ):
+            raise ValueError('Invalid or inconsistent external prefab')
+        if kind is not None and (not isinstance(kind, str) or kind not in HAND_ITEMS):
+            raise ValueError('Unknown HandItem type')
+        if key is None:
+            continue
+        if not kind or not isinstance(key, str) or not key or len(key.encode()) > 256:
+            raise ValueError('Invalid targeted item key')
+        if result[str(tid)][index] not in (None, key):
+            raise ValueError('Target disagrees with an identified item')
+        if key not in known:
+            print(f'Unlisted item at {tid} slot {index}. Inspect the private report.')
+            continue
+        result[str(tid)][index] = key
+    if expected:
+        raise ValueError('Incomplete targeted export')
+    return result
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('folder', type=Path)
+    parser.add_argument('--missing', type=Path, help='Private targeted report for 0.4.0.2')
     parser.add_argument('--out', type=Path, default=DATA / 'prefills.json')
     args = parser.parse_args()
     source = args.folder / 'prefills.json'
     if args.out.resolve() == source.resolve():
         parser.error('Keep raw export separate from the output')
+    if args.missing and args.out.resolve() in (
+        args.missing.resolve(),
+        (DATA / 'prefills.json').resolve(),
+    ):
+        parser.error('Choose a separate --out path for the targeted preview')
     assembly = index_build(args.folder)
+    targeted = read_missing(args.missing, assembly) if args.missing else None
     supplied, indexed = read_supply(source, assembly)
     if not indexed:
         print('Names-only export. Its assembly and exact prefab references cannot be verified.')
@@ -130,9 +176,10 @@ def main():
     known = json.loads((DATA / 'item-names.json').read_text())['en']
     catalog = []
     for i, (scene, points, items) in enumerate(zip(places, actors, supplied, strict=True), 1):
-        result = join_lists(
-            read_tier(args.folder, i, scene, points, assembly), items, known, indexed=indexed
-        )
+        boxes = read_tier(args.folder, i, scene, points, assembly)
+        result = join_lists(boxes, items, known, indexed=indexed)
+        if targeted:
+            result = apply_missing(boxes, result, MISSING[i - 1], targeted[i - 1], known)
         keys = [key for values in result.values() for key in values]
         print(
             f'{len(items)} supplied lists, {len(result)} nonempty lists, {len(keys) - keys.count(None)}/{len(keys)} named'

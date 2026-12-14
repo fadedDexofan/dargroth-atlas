@@ -6,11 +6,12 @@ import sys
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
+from unittest import TestCase
 from unittest.mock import patch
 from zipfile import ZipFile
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'tools'))
-from build_prefills import ASSEMBLY, DATA, HOTFIX_0402, authored, index_build, tier_items
+from build_prefills import ASSEMBLY, DATA, HOTFIX_0402, authored, index_build, item_key, tier_items
 from import_prefills import join_lists, references
 
 
@@ -102,11 +103,108 @@ def indexed_prefabs(folder):
             raise AssertionError(f'Accepted mismatched slots {bad}')
 
 
+def item_fields():
+    game_object = SimpleNamespace(type=SimpleNamespace(name='GameObject'))
+
+    def part(namespace, name, text):
+        script = SimpleNamespace(
+            m_Namespace=namespace, m_ClassName=name, m_AssemblyName='Assembly-CSharp'
+        )
+        raw = bytes(32) + struct.pack('<I', len(text)) + text.encode()
+        return SimpleNamespace(
+            parse_monobehaviour_head=lambda: SimpleNamespace(
+                m_Script=SimpleNamespace(deref_parse_as_object=lambda: script)
+            ),
+            read_typetree=lambda: {'ItemName': text},
+            get_raw_data=lambda: raw,
+        )
+
+    unrelated = part('UI', 'InventoryLabel', 'bandage')
+    matched = part('HandItems', 'Bandage', 'bandage')
+    with patch('build_prefills.components', return_value=[unrelated, matched]):
+        assert item_key(game_object, {'bandage'}) == 'bandage', 'Unrelated ItemName hid a HandItem'
+    with patch('build_prefills.components', return_value=[unrelated]):
+        assert item_key(game_object, {'bandage'}) is None
+    with patch('build_prefills.components', return_value=[matched, matched]):
+        assert item_key(game_object, {'bandage'}) is None
+
+    from build_prefills import item_record
+
+    with patch('build_prefills.components', return_value=[part('HandItems', 'Coin', 'unlisted')]):
+        assert item_record(game_object) == ('Coin', 'unlisted')
+        assert item_key(game_object, {'bandage'}) is None
+
+
+def missing_slots(folder):
+    from build_prefills import MISSING, external_file, missing_items
+    from import_prefills import apply_missing, read_missing
+
+    catalog = json.loads((DATA / 'prefills.json').read_text())
+    assert MISSING == [
+        {
+            int(tid): tuple(i for i, key in enumerate(keys) if key is None)
+            for tid, keys in tier.items()
+            if None in keys
+        }
+        for tier in catalog
+    ]
+    assert sum(len(indices) for tier in MISSING for indices in tier.values()) == 59
+    # A repeated path ID is a different object when the file ID changes.
+    files = ['sharedassets2.assets', 'sharedassets1.assets']
+    for name in files:
+        (folder / name).touch()
+    scene = SimpleNamespace(externals=[SimpleNamespace(path='archive:/' + name) for name in files])
+    assets = {name: SimpleNamespace(objects={7: name}) for name in files}
+    env = SimpleNamespace(
+        load_file=lambda path: scene if Path(path).name == 'level2' else assets[Path(path).name]
+    )
+    raw = struct.pack('<iq24xI', 0, 123, 3) + b''.join(struct.pack('<iq', f, 7) for f in (1, 2, 1))
+    box = (SimpleNamespace(path_id=123), {'Container': SimpleNamespace(get_raw_data=lambda: raw)})
+    targets = {12: (0, 1, 2)}
+    with (
+        patch.dict(sys.modules, {'UnityPy': SimpleNamespace(Environment=lambda: env)}),
+        patch('build_prefills.box_components', return_value=box),
+        patch(
+            'build_prefills.item_record',
+            side_effect=lambda name: (
+                ('Bandage', 'bandage') if name == files[0] else ('Coin', 'unlisted')
+            ),
+        ) as lookup,
+    ):
+        rows = missing_items(folder, 1, targets)
+        assert lookup.call_count == 2
+    assert rows[1] == [12, 1, 2, 7, files[1], 'Coin', 'unlisted']
+    source = folder / 'missing.json'
+    source.write_text(json.dumps({'assembly': HOTFIX_0402, 'missing': [rows, [], [], []]}))
+    assert read_missing(source, HOTFIX_0402)[0] == rows
+    reject = TestCase().assertRaises
+    with reject(ValueError):
+        read_missing(source, ASSEMBLY)
+    for bad in [0, -1, 3]:
+        with reject(ValueError):
+            external_file(scene, bad)
+    boxes = {'12': [(1, 7), (2, 7), (1, 7)]}
+    prior = {'12': [None, None, None]}
+    known = {'bandage', 'rope_usual'}
+    assert apply_missing(boxes, prior, targets, rows, known) == {'12': ['bandage', None, 'bandage']}
+    assert prior == {'12': [None, None, None]}
+    for bad in [rows[:-1], rows + [rows[0]]]:
+        with reject(ValueError):
+            apply_missing(boxes, prior, targets, bad, known)
+    for field, value in enumerate([13, 1, 2, 8, 'other.assets', 'InventoryLabel', 'rope_usual']):
+        bad = rows[0].copy()
+        bad[field] = value
+        with reject(ValueError):
+            apply_missing(boxes, prior, targets, [bad, *rows[1:]], known)
+
+
 if __name__ == '__main__':
     mixed_prefabs()
+    item_fields()
     with TemporaryDirectory() as directory:
         folder = Path(directory)
         indexed_prefabs(folder)
+        missing_slots(folder)
         for builds in [[ASSEMBLY] * 4, [HOTFIX_0402] * 4, [ASSEMBLY, HOTFIX_0402] * 2, ['unknown'] * 4]:
             for tier, build in enumerate(builds, 1):
                 with ZipFile(folder / f'tier-{tier}-index.zip', 'w') as archive:
