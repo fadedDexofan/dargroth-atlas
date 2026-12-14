@@ -8,7 +8,7 @@ The [Cargo workspace](../Cargo.toml) sets versions and lint rules. The [toolchai
 
 - [`atlas-render`](../crates/atlas-render/src/lib.rs) defines coordinate systems, ordering rules and geometry calculations. `lib.rs` exposes the public types and keeps the implementation modules private. The crate forbids unsafe code and has no browser, network or game dependencies. It uses `num-traits` for checked numeric conversions.
 - [`atlas-wasm`](../crates/atlas-wasm/src/lib.rs) exports the browser entry points, manages each instance’s buffers and translates Rust errors into the return values listed below. Keeping the adapter separate lets native tests call the renderer with slices and values. Only the WASM target exports unmangled symbols. Each name must identify exactly one function in the linked module. Rust 2024 requires an unsafe attribute for those exports. There are no unsafe blocks.
-- JavaScript schedules frames, sends data to workers, prepares projection inputs and draws with WebGL. [`core.js`](../web/src/core.js) compiles the module once per JavaScript environment. Each subsystem creates its own instance.
+- JavaScript schedules frames, sends data to workers, prepares projection inputs and draws with WebGL. [`core.ts`](../src/core.ts) compiles the module once per JavaScript environment. Each subsystem creates its own instance.
 
 Live uses one DLL. It embeds the connection page and its dependencies. The chosen website supplies `src/layout.wasm`. The optional offline package supplies the same file under `Map/src/` and stores streamed scenery in `World/`. See the [installation guide](../companion/INSTALL.md).
 
@@ -72,7 +72,7 @@ The follow-up tests replayed all 87 survivors. Extracting the frame size calcula
 
 ### Scope of the 12 survivors
 
-The Rust sources in the [audit revision](https://github.com/fadedDexofan/dargroth-atlas/tree/dc2ba63/crates) still match the 0.26.1 sources. Check this separately from the counts with `git diff dc2ba63 -- 'crates/**/*.rs'`. The historical run counts these cases as survivors even where the outputs are equivalent. Revisit the bounds if the [scene](../web/src/scene-index.js), [marker](../web/src/interiors.js) or [software relief](../web/src/surface.js) caller changes.
+The Rust sources in the [audit revision](https://github.com/fadedDexofan/dargroth-atlas/tree/dc2ba63/crates) still match the 0.26.1 sources. Check this separately from the counts with `git diff dc2ba63 -- 'crates/**/*.rs'`. The historical run counts these cases as survivors even where the outputs are equivalent. Revisit the bounds if the [scene](../src/scene-index.ts), [marker](../src/interiors.ts) or [software relief](../src/surface.ts) caller changes.
 
 | Location | Count | Why the current caller cannot distinguish the results |
 | --- | ---: | --- |

@@ -1,6 +1,6 @@
 # Atlas calculations for Spark in the Dark 0.4
 
-Use **Guide → Calculator** to compare builds. The [calculator](https://github.com/fadedDexofan/dargroth-atlas/blob/main/web/src/mechanics.js) uses class presets, item templates and rules from the 0.4 game files. The [tests](https://github.com/fadedDexofan/dargroth-atlas/blob/main/tests/mechanics.test.mjs) check the examples below. A comparison with a running game is still pending.
+Use **Guide → Calculator** to compare builds. The [calculator](https://github.com/fadedDexofan/dargroth-atlas/blob/main/src/mechanics.ts) uses class presets, item templates and rules from the 0.4 game files. The [tests](https://github.com/fadedDexofan/dargroth-atlas/blob/main/tests/mechanics.test.mjs) check the examples below. A comparison with a running game is still pending.
 
 [Character](#character) · [Light and darkness](#light-and-darkness) · [Books and rest](#books-and-rest) · [Story checks](#story-checks) · [Armor](#armor)
 
@@ -51,7 +51,7 @@ The chance of avoiding an invasion applies only once the game schedules one. The
 
 ## Story checks
 
-[Story rules](https://github.com/fadedDexofan/dargroth-atlas/blob/main/web/src/story.js) use text IDs from 0.4. Status 1 means acquired and 2 means read. These checks describe individual dialogue options. Completing a route step alone does not guarantee the outcome.
+[Story rules](https://github.com/fadedDexofan/dargroth-atlas/blob/main/src/story.ts) use text IDs from 0.4. Status 1 means acquired and 2 means read. These checks describe individual dialogue options. Completing a route step alone does not guarantee the outcome.
 
 - `Inventory.IsKnownNote` requires reading note 1017. `AygredController.IsDeadBrotherDiaryFound` calls `HasDiaryId(11)`, so any entry in that group suffices.
 - `AvallorController.ReadAboutAvallor` checks for an active blessing first, then `Inventory.HasTotalPoemSerie(3)`. Memory groups 2009, 2012 and 2015 correspond to `StandardReward`, `DoubleReward` and `SpecialReward` respectively. The last includes a ring. Conflicting groups leave the outcome unknown. For Aygred, 2030 and 2033 distinguish peace from a curse. The active effect is checked separately.

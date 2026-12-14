@@ -12,7 +12,7 @@
   <br>
   <a href="crates/README.md"><img src=".github/images/badges/rust.svg" alt="Rust 1.100.1"></a>
   <a href="crates/atlas-wasm"><img src=".github/images/badges/wasm.svg" alt="WebAssembly"></a>
-  <a href="web/src"><img src=".github/images/badges/js.svg" alt="JavaScript"></a>
+  <a href="src"><img src=".github/images/badges/ts.svg" alt="TypeScript"></a>
   <a href="bench/README.md"><img src=".github/images/badges/webgl.svg" alt="WebGL 2"></a>
   <a href="companion"><img src=".github/images/badges/live.svg" alt="C# net472"></a>
   <a href="https://github.com/LavaGang/MelonLoader/releases/tag/v0.7.3"><img src=".github/images/badges/loader.svg" alt="MelonLoader 0.7.3"></a>
@@ -74,7 +74,7 @@ Select **Disconnect** on the mod page to stop updates. Save a private backup bef
 
 The rooms come from the level files. Doors, props and loot can change between runs. A missing list means the contents are unknown. Only a successful Live reading can confirm an empty container. Creature markers can lag behind movement and do not indicate hostility.
 
-Progress is stored in your browser separately for each address. To run the standalone map locally, run `python3 start.py` in the project folder and open [localhost](http://127.0.0.1:8080/).
+Progress is stored in your browser separately for each address. To run a local copy, [build and start the map](CONTRIBUTING.md#website), then open [localhost](http://127.0.0.1:8080/).
 
 ## Development
 

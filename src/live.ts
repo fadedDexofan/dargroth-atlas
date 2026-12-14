@@ -1,0 +1,307 @@
+import type { Hero } from './ui.js';
+import { ended, endSession, hosted, connectUrl, readLive, mapRoot, webLive } from './bridge.js';
+import { translate } from './language.js';
+import { liveMask } from './map-layers.js';
+import { lootSource } from './live-loot.js';
+import { origins, localizeProgress, replaceLoot } from './catalog.js';
+import { atlasState, $, g, dist, c, standalone, enabled } from './ui.js';
+import { build, fit, focus, project, draw, resize } from './map.js';
+import { save } from './storage.js';
+import { routeUI } from './route.js';
+import { startPlanner, switchHero } from './planner.js';
+
+import { automaticSteps } from './story.js';
+
+const pollLoot = lootSource(
+  (signal) => readLive('loot', 0, signal),
+  (frame, mask) => {
+    replaceLoot(frame, mask);
+    const status = $('lootStatus');
+    status.hidden = !!frame || !liveMask(enabled, atlasState.veil);
+    window.dispatchEvent(new Event('atlas-loot'));
+  },
+);
+
+function updateLoot() {
+  const mask = liveMask(enabled, atlasState.veil);
+  if (!mask) $('lootStatus').hidden = true;
+  else if (!Number.isInteger(atlasState.live?.lootRev)) $('lootStatus').hidden = false;
+
+  return pollLoot(atlasState.live, mask);
+}
+
+function mapPoint(t: number, X: number, Z: number): [number, number] {
+  let [ox, oz] = origins[t - 1];
+
+  return [X - ox, oz - Z];
+}
+
+function here(center: boolean) {
+  if (!atlasState.live) return;
+  if (atlasState.tier !== atlasState.live.tier - 1) {
+    atlasState.tier = atlasState.live.tier - 1;
+    $('tier').selectedIndex = atlasState.tier;
+    $('heightFilter').selectedIndex = 0;
+    build();
+    fit(true);
+  }
+
+  if (center) {
+    atlasState.zoom = Math.max(atlasState.zoom, 8);
+    focus(...atlasState.live.point);
+  }
+}
+
+function behind() {
+  if (!atlasState.live || atlasState.tier + 1 !== atlasState.live.tier) return;
+  g.save();
+  g.lineJoin = 'round';
+  g.lineCap = 'round';
+  if ($('trail').checked) {
+    g.beginPath();
+    let prev = null;
+    for (const [tier, u, v] of atlasState.track) {
+      if (tier !== atlasState.live.tier) {
+        prev = null;
+        continue;
+      }
+
+      let p = project(u, v);
+      if (!prev || dist([u, v], prev) > 5) g.moveTo(...p);
+      else g.lineTo(...p);
+      prev = [u, v];
+    }
+
+    g.lineWidth = 4;
+    g.strokeStyle = '#061e27b0';
+    g.stroke();
+    g.lineWidth = 2;
+    g.strokeStyle = '#53f1ca';
+    g.stroke();
+  }
+
+  if ($('links').checked)
+    for (let [ax, az, bx, bz] of atlasState.live.links || []) {
+      let from = project(...mapPoint(atlasState.tier + 1, ax * 0.5 + 0.25, az * 0.5 + 0.25)),
+        to = project(...mapPoint(atlasState.tier + 1, bx * 0.5 + 0.25, bz * 0.5 + 0.25));
+      g.beginPath();
+      g.moveTo(...from);
+      g.lineTo(...to);
+      g.setLineDash([6, 5]);
+      g.strokeStyle = '#421965';
+      g.lineWidth = 4;
+      g.stroke();
+      g.lineWidth = 2;
+      g.strokeStyle = '#d99cff';
+      g.stroke();
+      g.setLineDash([]);
+      for (let pt of [from, to]) {
+        g.beginPath();
+        g.arc(...pt, 5, 0, Math.PI * 2);
+        g.fillStyle = '#983adc';
+        g.fill();
+      }
+    }
+
+  g.restore();
+}
+
+function avatar() {
+  if (!atlasState.live || atlasState.live.tier !== atlasState.tier + 1) return;
+  let [u, v] = project(...atlasState.live.point);
+  g.save();
+  g.translate(u, v);
+  g.rotate(atlasState.angle + Math.atan2(atlasState.live.dx, atlasState.live.dz));
+  g.beginPath();
+  g.arc(0, 0, 16, 0, Math.PI * 2);
+  g.fillStyle = '#08323bee';
+  g.fill();
+  g.strokeStyle = '#fff';
+  g.lineWidth = 2;
+  g.stroke();
+  g.beginPath();
+  g.moveTo(0, -15);
+  g.lineTo(10, 10);
+  g.lineTo(0, 5);
+  g.lineTo(-10, 10);
+  g.closePath();
+  g.fillStyle = '#58ffda';
+  g.fill();
+  g.restore();
+}
+
+type State = { live: false } | Omit<Hero, 'point'>;
+
+function update(s: State) {
+  if (!s.live) {
+    offline(translate('Waiting for hero'));
+
+    return;
+  }
+
+  if (
+    !Number.isInteger(s.id) ||
+    !Number.isInteger(s.tier) ||
+    !origins[s.tier - 1] ||
+    ![s.x, s.z, s.dx, s.dz, s.frame].every(Number.isFinite)
+  )
+    throw Error('Invalid position');
+  if (atlasState.lastFrame !== s.frame || atlasState.profile !== String(s.id)) {
+    atlasState.lastFrame = s.frame;
+    atlasState.lastAdvance = Date.now();
+  }
+
+  if (Date.now() - atlasState.lastAdvance > 3500) {
+    offline(translate('Game paused'));
+
+    return;
+  }
+
+  const previous = atlasState.live;
+  const first = !previous || previous.id !== s.id || previous.tier !== s.tier;
+  const newHero = atlasState.profile !== String(s.id);
+  if (newHero && previous) save('trail', atlasState.track);
+  if (newHero) {
+    for (const id of ['lab', 'tracker', 'library', 'share'] as const) $(id).close();
+    atlasState.beacon = null;
+    $('info').hidden = true;
+    atlasState.lastSave = 0;
+  }
+
+  s.events = Array.isArray(s.events) ? s.events : null;
+  if (s.progress) s.progress = localizeProgress(s.progress);
+  const point = mapPoint(s.tier, s.x, s.z);
+  atlasState.live = Object.assign(s, { point });
+  updateLoot();
+  if (atlasState.profile !== String(s.id)) switchHero(String(s.id));
+  if (s.progress?.class && (first || !previous?.progress?.class))
+    window.dispatchEvent(new Event('hero-ready'));
+  const signature = JSON.stringify([s.events, s.progress?.books, s.quest, s.journal?.found]);
+  if (signature !== atlasState.lastEvent) {
+    atlasState.automatic = automaticSteps(s.events);
+    atlasState.lastEvent = signature;
+    routeUI();
+  }
+
+  let prev = atlasState.track[atlasState.track.length - 1];
+  if (!prev || prev[0] !== s.tier || dist(point, prev.slice(1)) > 0.55) {
+    atlasState.track.push([s.tier, +point[0].toFixed(2), +point[1].toFixed(2)]);
+    if (atlasState.track.length > 6000) atlasState.track.shift();
+    if (Date.now() - atlasState.lastSave > 2500) {
+      save('trail', atlasState.track);
+      atlasState.lastSave = Date.now();
+    }
+  }
+
+  if ($('follow').checked) here(true);
+  else if (first && $('autoTier').checked) here(false);
+  if (first || previous.x !== s.x || previous.z !== s.z || previous.y !== s.y)
+    window.dispatchEvent(new Event('atlas-position'));
+  $('status').textContent = translate('● Hero ') + s.id + ' · ' + translate('Tier ') + s.tier;
+  $('metrics').textContent =
+    translate('Health ') +
+    s.hp +
+    '/' +
+    s.maxHp +
+    translate('   · Stamina ') +
+    s.sp +
+    '/' +
+    s.maxSp +
+    translate('   · Kills ') +
+    s.kills +
+    translate('   · Secrets ') +
+    s.secrets +
+    '/' +
+    s.total +
+    translate('   · Locks ') +
+    s.locks +
+    translate('   · Artifacts ') +
+    s.artifacts;
+  atlasState.renderProgress();
+  if ($('lab').open) window.dispatchEvent(new Event('live-update'));
+  $('status').title = 'X ' + s.x + '   Y ' + s.y + '   Z ' + s.z;
+  $('linkCount').textContent = String(s.links?.length ?? '—');
+  draw();
+}
+
+function offline(msg: string) {
+  if (atlasState.live) {
+    save('trail', atlasState.track);
+    atlasState.live = null;
+    updateLoot();
+    window.dispatchEvent(new Event('atlas-position'));
+    atlasState.automatic = {};
+    atlasState.lastEvent = '';
+    $('status').title = '';
+    routeUI();
+  }
+
+  atlasState.renderProgress();
+  if ($('lab').open) window.dispatchEvent(new Event('live-update'));
+  $('status').textContent = msg;
+  $('metrics').textContent = '';
+  $('linkCount').textContent = '—';
+  draw();
+}
+
+async function poll() {
+  try {
+    let c = new AbortController(),
+      tm = setTimeout(() => c.abort(), 1800);
+    try {
+      const mask = liveMask(enabled, atlasState.veil);
+      update((await readLive('state', mask, c.signal)) as State);
+    } finally {
+      clearTimeout(tm);
+    }
+  } catch {
+    offline(translate('Game disconnected'));
+  }
+
+  if (!ended) setTimeout(poll, atlasState.live ? 110 : 950);
+}
+
+function startLive() {
+  $('loc').onclick = () => here(true);
+  $('follow').onchange = () => {
+    if ($('follow').checked) here(true);
+  };
+
+  $('links').onchange = $('trail').onchange = draw;
+  $('resetTrack').onclick = () => {
+    if (atlasState.live && confirm(translate('Delete this trail?'))) {
+      atlasState.track = [];
+      save('trail', atlasState.track);
+      draw();
+    }
+  };
+
+  window.addEventListener('pagehide', () => {
+    if (!atlasState.restoring && atlasState.live) save('trail', atlasState.track);
+  });
+  new ResizeObserver(() => {
+    if (atlasState.width !== c.clientWidth || atlasState.height !== c.clientHeight) resize();
+  }).observe(c);
+  startPlanner();
+  if (hosted) {
+    const connect = $('connectLive');
+    connect.hidden = false;
+    connect.href = webLive
+      ? mapRoot + '?lang=' + document.documentElement.lang
+      : connectUrl(document.documentElement.lang);
+    if (webLive) {
+      connect.textContent = translate('Return to planner');
+      connect.onclick = endSession;
+      window.addEventListener('atlas-disconnected', () => offline(translate('Game disconnected')));
+    } else $('liveHelp').hidden = false;
+  }
+
+  if (!standalone) {
+    window.addEventListener('atlas-layers', updateLoot);
+    $('clear').addEventListener('click', updateLoot);
+    $('veil').addEventListener('change', updateLoot);
+    poll();
+  }
+}
+
+export { behind, avatar, startLive };

@@ -12,7 +12,7 @@
   <br>
   <a href="crates/README.md"><img src=".github/images/badges/rust.svg" alt="Rust 1.100.1"></a>
   <a href="crates/atlas-wasm"><img src=".github/images/badges/wasm.svg" alt="WebAssembly"></a>
-  <a href="web/src"><img src=".github/images/badges/js.svg" alt="JavaScript"></a>
+  <a href="src"><img src=".github/images/badges/ts.svg" alt="TypeScript"></a>
   <a href="bench/README.md"><img src=".github/images/badges/webgl.svg" alt="WebGL 2"></a>
   <a href="companion"><img src=".github/images/badges/live.svg" alt="C# net472"></a>
   <a href="https://github.com/LavaGang/MelonLoader/releases/tag/v0.7.3"><img src=".github/images/badges/loader.svg" alt="MelonLoader 0.7.3"></a>
@@ -73,9 +73,11 @@
 <details>
 <summary>Как собрать Live из исходников</summary>
 
-Установи Python 3.10 или новее и [.NET SDK](https://dotnet.microsoft.com/download). Для первой сборки нужен доступ к NuGet. Распакуй [исходники](https://github.com/fadedDexofan/dargroth-atlas/archive/refs/heads/main.zip). Открой терминал в папке с файлом `start.py`. В команде укажи путь к папке игры, где лежат `Assembly-CSharp.dll` и `UnityEngine.CoreModule.dll`.
+Установи Node.js 22, Python 3.10 или новее и [.NET SDK](https://dotnet.microsoft.com/download). Для первой сборки нужен доступ к NuGet. Распакуй [исходники](https://github.com/fadedDexofan/dargroth-atlas/archive/refs/heads/main.zip). Открой терминал в папке с файлом `start.py`. В команде укажи путь к папке игры, где лежат `Assembly-CSharp.dll` и `UnityEngine.CoreModule.dll`.
 
 ```sh
+npm ci --ignore-scripts
+npm run build
 python3 tools/package_live.py --managed "/путь/к/sid.app/Contents/Resources/Data/Managed"
 ```
 
@@ -91,7 +93,7 @@ python3 tools/package_live.py --managed "/путь/к/sid.app/Contents/Resources
 
 План комнат взят из файлов уровня. Состояние дверей, обстановка и добыча могут меняться. Если списка предметов нет, содержимое неизвестно. Только успешная проверка Live может подтвердить, что контейнер пуст. Существа могут перемещаться между обновлениями. По метке нельзя определить, враждебно ли существо.
 
-Браузер хранит прогресс отдельно для каждого адреса. Чтобы открыть карту локально без мода, запусти `python3 start.py` из папки проекта и перейди на [локальный сайт](http://127.0.0.1:8080/?lang=ru).
+Браузер хранит прогресс отдельно для каждого адреса. Чтобы открыть карту локально без мода, установи Node.js 22 и Python 3, выполни в папке проекта `npm ci --ignore-scripts`, `npm run build` и `python3 start.py` и перейди на [локальный сайт](http://127.0.0.1:8080/?lang=ru).
 
 ## Разработка
 

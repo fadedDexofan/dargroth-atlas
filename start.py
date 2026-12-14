@@ -38,6 +38,27 @@ def main() -> None:
     parser.add_argument('--no-browser', action='store_true')
     args = parser.parse_args()
     root = Path(__file__).resolve().parent / 'web'
+    entry_points = [
+        'index.html',
+        'sw.js',
+        'src/main.js',
+        'src/connect.js',
+        'src/three.js',
+        'src/layout.wasm',
+    ]
+    source = root.parent / 'src'
+    if source.is_dir():
+        entry_points.extend(
+            f'src/{path.stem}.js' for path in source.glob('*.ts') if not path.name.endswith('.d.ts')
+        )
+    missing = next((name for name in entry_points if not (root / name).is_file()), None)
+    if missing:
+        if source.is_dir():
+            parser.error(
+                f'Missing web/{missing}. From the repository root, run '
+                'npm ci --ignore-scripts and then npm run build. Restart start.py afterwards.'
+            )
+        parser.error(f'Missing web/{missing}. Extract the complete Atlas package and try again.')
     handler = partial(AtlasHandler, directory=str(root))
     try:
         server = ThreadingHTTPServer(('127.0.0.1', args.port), handler)

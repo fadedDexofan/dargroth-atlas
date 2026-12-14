@@ -9,6 +9,8 @@ The desktop target is a frame interval of 16.7 ms or less at p95 on a 60 Hz disp
 Use the repository root, Python 3.12, Playwright 1.62.0 and Node 22.24.0 to match the audit. Record your CPU, GPU, screen refresh rate, OS and browser. Keep the window in the foreground, close other heavy jobs and use the same power mode for both builds. Check the renderer in the 3D JSON. Compare SwiftShader runs separately from hardware runs.
 
 ```sh
+npm ci --ignore-scripts
+npm run build
 python3 -m pip install playwright==1.62.0
 python3 -m playwright install chromium
 ```

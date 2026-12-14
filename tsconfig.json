@@ -3,24 +3,15 @@
     "target": "ES2022",
     "module": "ESNext",
     "moduleResolution": "bundler",
-    "lib": [
-      "ES2022",
-      "DOM",
-      "DOM.Iterable"
-    ],
+    "moduleDetection": "legacy",
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
     "strict": true,
-    "noEmit": true,
-    "allowJs": true,
-    "checkJs": true,
-    "types": [
-      "node"
-    ]
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "noEmitOnError": true,
+    "types": ["node"],
+    "rootDir": "src",
+    "outDir": "web/src"
   },
-  "include": [
-    "web/src/**/*.js",
-    "types/**/*.ts"
-  ],
-  "exclude": [
-    "web/src/three.js"
-  ]
+  "include": ["src/**/*.ts", "types/**/*.d.ts"]
 }

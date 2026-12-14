@@ -1,0 +1,71 @@
+import { locale, translate } from './language.js';
+import { $, atlasState } from './ui.js';
+import { armorValues } from './mechanics.js';
+import { jumpTo } from './markers.js';
+import { go } from './route.js';
+
+export const element = <Tag extends keyof HTMLElementTagNameMap>(
+  parent: HTMLElement | DocumentFragment,
+  tag: Tag,
+  text: string | number = '',
+  className = '',
+) => {
+  const el = document.createElement(tag);
+  el.textContent = String(text);
+  if (className) el.className = className;
+  parent.append(el);
+
+  return el;
+};
+
+export const click = (node: HTMLElement, label: string, action: () => void, cls = '') => {
+  const b = element(node, 'button', label, cls);
+  b.onclick = action;
+
+  return b;
+};
+export function field(node: HTMLElement, title: string): HTMLInputElement;
+export function field(node: HTMLElement, title: string, tag: 'select'): HTMLSelectElement;
+export function field(node: HTMLElement, title: string, tag: 'input' | 'select' = 'input') {
+  const label = element(node, 'label', title);
+
+  return element(label, tag);
+}
+
+export const fmt = (n: number) => Number(n.toFixed(2)).toLocaleString(locale);
+
+export const range = (v: number[]) => v.map(fmt).join(' – ');
+
+export const armorLabel = (t: import('./catalog.js').Equipment['armor'][number]) =>
+  t.name +
+  ' · ' +
+  [translate('Light'), translate('Medium'), translate('Heavy')][t.kind] +
+  ' · ' +
+  fmt(armorValues(t, 1).weight) +
+  ' · #' +
+  t.id.slice(5);
+
+export function options(
+  node: HTMLSelectElement,
+  rows: readonly (readonly [value: string | number, label: string | number])[],
+  current?: string | number,
+) {
+  node.replaceChildren();
+  for (const [k, v] of rows) node.add(new Option(String(v), String(k)));
+  if (current !== undefined) node.value = String(current);
+}
+
+export function visit(n: number, original: number, dialog: HTMLDialogElement = $('lab')) {
+  dialog.close();
+  if (n !== atlasState.tier) {
+    $('tier').selectedIndex = n;
+    $('tier').onchange?.(new Event('change'));
+  }
+
+  go(atlasState.plan?.[n]?.indexOf(original) ?? original);
+}
+
+export function visitPoint(point: import('./catalog.js').Destination) {
+  $('lab').close();
+  jumpTo(...point);
+}

@@ -1,6 +1,6 @@
-// Run from the repository root. Names with no static importer still need a
+// Run from the repository root after npm run build. Names with no static importer still need a
 // search in dynamic consumers, tests, benchmarks and planned work.
-import { readFileSync, readdirSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { stdout } from 'node:process';
 import { Linter } from 'eslint';
 import { execFileSync } from 'node:child_process';
@@ -11,6 +11,18 @@ const root = 'web/src/';
 const files = readdirSync(root)
   .filter((name) => name.endsWith('.js') && name !== 'three.js')
   .sort();
+const sources = readdirSync('src')
+  .filter((name) => name.endsWith('.ts') && !name.endsWith('.d.ts'))
+  .sort();
+if (
+  !existsSync('web/sw.js') ||
+  !sources.length ||
+  sources.length !== files.length ||
+  sources.some((name, i) => name.slice(0, -3) + '.js' !== files[i])
+) {
+  throw Error('The generated modules do not match src/. Run npm run build first.');
+}
+
 const linter = new Linter();
 const modules = {};
 const imported = new Set();
@@ -97,14 +109,26 @@ const candidates = files.flatMap((name) =>
 );
 const duplicateBodies = [...bodies.values()].filter((group) => group.length > 1);
 const unreachable = files.filter((name) => !app.has(name));
-const project = JSON.parse(
-  execFileSync(execPath, ['node_modules/typescript/bin/tsc', '--showConfig', '-p', 'tsconfig.json'], {
-    encoding: 'utf8',
-  }),
-);
-const checked = new Set(project.files.map((path) => resolve(path)));
-const outsideProject = files.filter((name) => !checked.has(resolve(root, name)));
-const types = { listed: files.length - outsideProject.length, outsideProject };
+
+function checkedFiles(project) {
+  const config = execFileSync(
+    execPath,
+    ['node_modules/typescript/bin/tsc', '--showConfig', '-p', project],
+    {
+      encoding: 'utf8',
+    },
+  );
+
+  return new Set(JSON.parse(config).files.map((path) => resolve(path)));
+}
+
+const checked = checkedFiles('tsconfig.json');
+const outsideProject = sources.filter((name) => !checked.has(resolve('src', name)));
+const types = {
+  listed: sources.length - outsideProject.length,
+  outsideProject,
+  serviceWorker: checkedFiles('tsconfig.worker.json').has(resolve('worker/sw.ts')),
+};
 stdout.write(
   JSON.stringify(
     { count: files.length, types, unreachable, cycles, candidates, duplicateBodies, modules },

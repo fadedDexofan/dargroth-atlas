@@ -1,0 +1,201 @@
+// Version 0.4. These predicates describe independent dialogue checks, not quest completion.
+export const textChecks: Record<
+  string,
+  [title: string, ids: string[], threshold: number, anyMatch?: boolean][]
+> = {
+  '0_1': [['Read the bell ringer’s note', ['n1017'], 2]],
+  '1_3': [
+    [
+      'Find a page from the Four Towers adept’s diary',
+      ['n110', 'n111', 'n112', 'n113', 'n114', 'n116', 'n117', 'n118', 'n119'],
+      1,
+      true,
+    ],
+  ],
+  '1_6': [
+    [
+      'Collect all six parts of Avallor’s testament',
+      ['p3-12', 'p3-13', 'p3-14', 'p3-15', 'p3-16', 'p3-17'],
+      1,
+    ],
+  ],
+  '2_1': [['Find the Chief Architect’s records', ['n3007'], 1]],
+  '2_6': [
+    ['Find the Chief Architect’s records', ['n3007'], 1],
+    ['Read the Great Engineer series', ['b305', 'b306', 'b307'], 2],
+  ],
+  '3_8': [
+    ['Read either book about the archive', ['b401', 'b408'], 2, true],
+    ['Read Three Voices', ['b419'], 2],
+  ],
+};
+
+export function checkTexts(step: string, found?: Readonly<Record<string, number | boolean>> | null) {
+  return (textChecks[step] || []).map(([title, ids, threshold, any]) => {
+    const count = found ? ids.filter((id) => Number(found[id]) >= threshold).length : null;
+    const target = any ? 1 : ids.length;
+
+    return {
+      title,
+      ids,
+      threshold,
+      target,
+      count,
+      complete: count === null ? null : count >= target,
+    };
+  });
+}
+
+export const signals: Record<string, string> = {
+  Page: '0_0',
+  BellNote: '0_1',
+  SavedComrade: '0_2',
+  AstralColliderActivated: '0_9',
+  SoolObeliskActivated: '0_11',
+  GreatBellActivated: '0_12',
+  Paladin: '1_4',
+  WarriorAltarOath: '1_5',
+  AvallorTombRepaired: '1_6',
+  YargeeBurried: '1_7',
+  ForgeHeartActivated: '2_3',
+  StellarAnvilRepaired: '2_5',
+  TeralixorLegacyReceived: '2_6',
+  HolyBeaconActivated: '3_7',
+  ThreeHeadedBooksSealed: '3_14',
+};
+
+export function automaticSteps(events?: string[] | null) {
+  return Object.fromEntries(
+    (events ?? []).filter((e) => Object.hasOwn(signals, e)).map((e) => [signals[e], true]),
+  );
+}
+
+// False is meaningful. Never interpret an unavailable section as a failed condition.
+export type Quest = {
+  aygredOutcome?: 'peace' | 'curse';
+  avallorOutcome?: 'standard' | 'double' | 'ring';
+  diary11?: boolean;
+  aygredSpoken?: boolean;
+  aygredCurse?: boolean;
+  avallorReward?: boolean;
+  yargeeCurse?: boolean;
+  grallionReturned?: boolean | null;
+  items?: string[];
+  active?: boolean | null;
+  returned?: number;
+  sealed?: boolean | null;
+  rewardUsed?: boolean | null;
+};
+type Progress = { traits?: { negative: boolean; state: string }[] };
+
+export function questFacts(
+  step: string,
+  live?: { quest?: Quest | null; events?: string[] | null; progress?: Progress | null } | null,
+) {
+  const q = live?.quest ?? {},
+    rows: [label: string, value: boolean | null][] = [];
+
+  const flag = (label: string, value: boolean | null | undefined) =>
+    rows.push([label, typeof value === 'boolean' ? value : null]);
+
+  const event = (name: string) => live?.events?.includes(name);
+  if (step === '1_3') {
+    flag('Adept’s diary page found', q.diary11);
+    flag('Conversation with Aygred completed', q.aygredSpoken);
+    flag('Aygred’s curse active', q.aygredCurse);
+  }
+
+  if (step === '1_6') {
+    flag('Avallor’s pedestal activated', event('AvallorPedestalActivated'));
+    flag('Tomb restored', event('AvallorTombRepaired'));
+    flag('Avallor’s reward claimed', q.avallorReward);
+  }
+
+  if (step === '1_7') {
+    flag('Yargee buried', event('YargeeBurried'));
+    flag('Yargee’s curse active', q.yargeeCurse);
+  }
+
+  if (['2_6', '2_7'].includes(step)) {
+    flag('Forge Heart activated', event('ForgeHeartActivated'));
+    flag('Legacy claimed', event('TeralixorLegacyReceived'));
+  }
+
+  if (step === '3_8') {
+    flag('Grallion in inventory', q.items?.includes('artifact_grallion_book'));
+    flag('Grallion returned', q.grallionReturned);
+    flag('Aygred’s curse active', q.aygredCurse);
+  }
+
+  if (step === '3_14') {
+    flag('Statue awake', q.active);
+    flag('All five books returned', Number.isInteger(q.returned) ? q.returned === 5 : null);
+    flag('Books sealed', q.sealed ?? event('ThreeHeadedBooksSealed'));
+    flag('Reward used', q.rewardUsed);
+    if (q.sealed === true && q.rewardUsed === false) {
+      flag('Aygred’s curse can be lifted', q.aygredCurse);
+      flag('Grallion returned', q.grallionReturned);
+      flag('Yargee’s curse can be lifted', q.yargeeCurse);
+      flag(
+        'A negative trait can be removed',
+        live?.progress?.traits?.some((t) => t.negative && t.state === 'owned'),
+      );
+    }
+  }
+
+  return rows;
+}
+
+// Memory groups track the choice even after an effect expires or is removed.
+export const branches: Record<string, [option: string, label: string, details: string][]> = {
+  '1_3': [
+    [
+      'peace',
+      'Peaceful resolution',
+      'Find the diary on tier I. Ask about his brother, show Berred’s notes and hear Aygred out. He will give you the Grallion without a curse.',
+    ],
+    [
+      'curse',
+      'Aygred’s curse',
+      'Taking the book against his wishes curses your hero. Return the Grallion on tier IV before choosing a reward.',
+    ],
+  ],
+  '1_6': [
+    [
+      'standard',
+      'Blessing',
+      'Without the seal or a complete Testament, use the ordinary reply at the sarcophagus.',
+    ],
+    [
+      'double',
+      'Enhanced blessing',
+      'Collect all six parts of the Testament before the meeting. The tablets reply requires the seal to be inactive.',
+    ],
+    [
+      'ring',
+      'Avallor’s ring',
+      'Restore the statue first. While the blessing is active, fix the lid and mention the statue. This reply takes priority over the Testament.',
+    ],
+  ],
+};
+
+export const branchKey = (id: string) => (id === '1_3' ? 'aygredOutcome' : 'avallorOutcome');
+
+export function validOutcomes(value: unknown) {
+  return (
+    value &&
+    typeof value === 'object' &&
+    !Array.isArray(value) &&
+    Object.entries(value).every(
+      ([id, key]) => Object.hasOwn(branches, id) && branches[id].some((row) => row[0] === key),
+    )
+  );
+}
+
+export const bookSteps: Readonly<Record<string, number>> = {
+  artifact_grimoire_song: 9,
+  artifact_grimoire_voices: 10,
+  artifact_grimoire_doors: 11,
+  artifact_grimoire_dream: 12,
+  artifact_grimoire_roots: 13,
+};

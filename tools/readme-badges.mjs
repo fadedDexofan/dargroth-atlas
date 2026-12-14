@@ -1,7 +1,7 @@
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { makeBadge } from 'badge-maker';
-import { siDotnet, siJavascript, siRust, siWebassembly, siWebgl } from 'simple-icons';
+import { siDotnet, siTypescript, siRust, siWebassembly, siWebgl } from 'simple-icons';
 
 const read = (path) => readFileSync(path, 'utf8');
 const site = read('web/index.html');
@@ -26,7 +26,7 @@ const badges = {
   code: { label: 'Code', message: 'MIT', color: '22863a' },
   rust: { label: 'Rust', message: rust, color: 'b7410e', logoBase64: logo(siRust) },
   wasm: { message: 'WebAssembly', color: siWebassembly.hex, logoBase64: logo(siWebassembly) },
-  js: { message: 'JavaScript', color: siJavascript.hex, logoBase64: logo(siJavascript, 'black') },
+  ts: { message: 'TypeScript', color: siTypescript.hex, logoBase64: logo(siTypescript) },
   webgl: { message: 'WebGL 2', color: siWebgl.hex, logoBase64: logo(siWebgl) },
   live: { label: 'C#', message: target, color: siDotnet.hex, logoBase64: logo(siDotnet) },
   loader: { label: 'MelonLoader', message: loader, color: 'd95775' },

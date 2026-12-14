@@ -65,6 +65,9 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22.24.0'
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npm run build
       - uses: actions/checkout@v6
         with:
           ref: b4b4a8df00737f61dabb8fdb07dc47e3cc75e36d
@@ -101,6 +104,12 @@ jobs:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npm run build
       - uses: actions/checkout@v6
         with:
           ref: 27802f6e81c197e26611985a5db8f82d32a61964
@@ -135,6 +144,14 @@ jobs:
         with:
           ref: ${{ matrix.revision == 'current' && github.sha || matrix.revision }}
           persist-credentials: false
+      # The historical revision includes its own prebuilt browser modules.
+      - if: matrix.revision == 'current'
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - if: matrix.revision == 'current'
+        run: npm ci --ignore-scripts && npm run build
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'

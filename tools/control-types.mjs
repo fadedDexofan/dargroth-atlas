@@ -3,7 +3,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { format, resolveConfig } from 'prettier';
 import { parse } from 'parse5';
 
-const path = 'types/controls.ts';
+const path = 'types/controls.d.ts';
 const ids = new Map();
 
 function visit(node) {

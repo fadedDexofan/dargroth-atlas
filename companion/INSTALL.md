@@ -10,6 +10,13 @@ The MIT license covers Atlas code only. The optional `Map` and `World` folders c
 
 Install Python 3.10 or later and the [.NET SDK](https://dotnet.microsoft.com/download). Open a terminal in the Atlas source folder containing `start.py`. Find the game’s `Managed` directory. It must contain both `Assembly-CSharp.dll` and `UnityEngine.CoreModule.dll`. Leave those files in the game directory.
 
+Install Node.js 22 and build the browser files in that terminal. This step also builds the connection page embedded in the mod.
+
+```sh
+npm ci --ignore-scripts
+npm run build
+```
+
 On macOS, locate `sid.app` and use **Show Package Contents** to find the directory. Substitute the actual path.
 
 ```sh

@@ -22,3 +22,8 @@ node_modules/
 /target/
 /bench-results/
 /mutants.out*/
+
+# TypeScript outputs. The vendor module and the WASM build stay in Git.
+/web/src/*.js
+!/web/src/three.js
+/web/sw.js

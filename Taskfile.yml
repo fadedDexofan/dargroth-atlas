@@ -5,6 +5,16 @@ tasks:
     cmds:
       - task --list
 
+  build:
+    desc: Compile the browser modules and service worker into web/
+    cmds:
+      - npm run build
+
+  typecheck:
+    desc: Check browser and service worker types without writing JavaScript
+    cmds:
+      - npm run typecheck
+
   check:
     desc: Check web sources, TypeScript, Rust formatting, types and lints
     cmds:

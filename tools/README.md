@@ -28,6 +28,8 @@ Two builds carry the 0.4 label. The survey, local model and artwork tools requir
 
 ## Package Live
 
+Build the browser files first with Node.js 22. Run `npm ci --ignore-scripts` and `npm run build` at the repository root. Repeat the build after changing TypeScript. Use this same build before staging a private copy.
+
 Install the .NET SDK and Python 3.10 or later. The first build restores NuGet packages. Use either command to build the same `Dargroth.Live.dll` from the same checkout. Both read `Assembly-CSharp.dll` and `UnityEngine.CoreModule.dll` from `Managed` without including them in the ZIP.
 
 ```sh

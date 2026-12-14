@@ -1,0 +1,525 @@
+import type { Row } from './map-layers.js';
+import { decorate, pointKeys, describe } from './art.js';
+import {
+  isLiveGroup,
+  layerOrder,
+  groundItems,
+  containerLoot,
+  liveCreatures,
+  refreshStack,
+} from './map-layers.js';
+import { linkButtons, sceneLayers, layerSets, outline } from './interactions.js';
+import { closestBadge, connection } from './comparison.js';
+import { translate, compass } from './language.js';
+import { panel, $, info, enabled, atlasState, cycle, g, dist, rr } from './ui.js';
+import { draw, build, focus, project } from './map.js';
+import { routeUI } from './route.js';
+import { layoutPoints, paintPoints } from './interiors.js';
+import {
+  groups,
+  poi,
+  pointInfo,
+  groupAvailable,
+  poiRevision,
+  linkedPoints,
+  interactionIndex,
+} from './catalog.js';
+
+panel.classList.add('hide');
+$('show').onclick = () => {
+  panel.classList.toggle('hide');
+  info.hidden = true;
+  rr.classList.remove('mobile');
+  routeUI();
+};
+
+$('clear').onclick = () => {
+  enabled.clear();
+  $('autoLoot').checked = false;
+  sync();
+  draw();
+};
+
+$('furniture').onchange = draw;
+
+function sync() {
+  $('autoLoot').disabled = $('furniture').disabled = !!atlasState.veil;
+  routeUI();
+
+  info.hidden = true;
+  $('groups').replaceChildren();
+  const lists = [$('isoGroups'), $('exGroups')];
+  for (const list of lists) list.replaceChildren();
+  const counts = new Uint32Array(groups.length);
+  for (const row of poi[atlasState.tier]) counts[row[0]]++;
+  layerOrder.forEach((j) => {
+    const [name, color, symbol] = groups[j];
+    if (!groupAvailable(j, atlasState.veil)) return;
+    const el = document.createElement('div');
+    el.dataset.group = String(j);
+    const label = document.createElement('label');
+    const box = document.createElement('input');
+    box.dataset.layer = String(j);
+    box.type = 'checkbox';
+    const icon = document.createElement('b');
+    icon.style.color = color;
+    icon.textContent = symbol;
+    icon.ariaHidden = 'true';
+    label.append(box, icon, name);
+    el.append(label);
+    box.checked = enabled.has(j);
+
+    const change = (event: Event) => {
+      const field = event.currentTarget;
+      if (!(field instanceof HTMLInputElement)) return;
+      toggleLayer(j, field.checked);
+      applyLayers(field.checked);
+    };
+
+    box.onchange = change;
+    for (const list of lists) {
+      const copy = label.cloneNode(true);
+      if (!(copy instanceof HTMLLabelElement)) throw Error('Missing layer label');
+      const field = copy.querySelector('input');
+      if (!field) throw Error('Missing layer checkbox');
+      field.onchange = change;
+      const total = document.createElement('span');
+      total.textContent = String(counts[j]);
+      copy.append(total);
+      list.append(copy);
+    }
+
+    const num = document.createElement('button');
+    num.title = translate('Next location');
+    el.append(num);
+    setCount(num, j, counts[j]);
+    num.onclick = () => {
+      let key = atlasState.tier + '-' + j;
+      let arr = poi[atlasState.tier].filter((o) => o[0] === j).sort((a, b) => b[6] - a[6]);
+      if (!arr.length) return;
+      cycle[key] = ((cycle[key] ?? -1) + 1) % arr.length;
+      let pt = arr[cycle[key]];
+      enabled.add(j);
+      showPins(true);
+      $('heightFilter').selectedIndex = 0;
+      build();
+      atlasState.zoom = Math.max(atlasState.zoom, 14);
+      focus(pt[1], pt[2]);
+      atlasState.pressPoint = [atlasState.width / 2, atlasState.height / 2];
+      pick(pt[9], j);
+      atlasState.pressPoint = null;
+    };
+
+    $('groups').append(el);
+  });
+  reflectLayers();
+}
+
+function setCount(button: HTMLButtonElement, j: number, count: number) {
+  button.textContent = String(count);
+  button.ariaLabel = groups[j][0] + ' · ' + count + ' · ' + button.title;
+  button.disabled = !count;
+}
+
+let refreshCard: (() => void) | null = null;
+window.addEventListener('atlas-loot', () => {
+  for (const group of [groundItems, containerLoot, liveCreatures]) {
+    const button = document.querySelector('#groups [data-group="' + group + '"] button');
+    if (!(button instanceof HTMLButtonElement)) continue;
+    const count = poi[atlasState.tier].filter((o) => o[0] === group).length;
+    setCount(button, group, count);
+    for (const field of document.querySelectorAll('.sceneLayers [data-layer="' + group + '"]')) {
+      const total = field.parentElement?.lastElementChild;
+      if (total) total.textContent = String(count);
+    }
+  }
+
+  if (refreshCard) refreshCard();
+  atlasState.bins = [];
+  draw();
+});
+
+const selectionCache: Map<number, { signature: string; rows: Row[] }> = new Map();
+// An explicit uncheck wins over automatic detail until zoom items are re-enabled.
+const excluded: Set<number> = new Set();
+
+export const detailZoom = 6;
+
+function visible(
+  zoom = atlasState.zoom,
+  tier = atlasState.tier,
+  auto = $('autoLoot').checked,
+  layers = enabled,
+) {
+  const detail = zoom >= detailZoom && auto && !atlasState.veil;
+  const F = $('heightFilter').selectedIndex;
+  const signature = [
+    poiRevision,
+    F,
+    detail,
+    !!atlasState.veil,
+    excluded.has(7),
+    excluded.has(15),
+    ...layers,
+  ].join('/');
+  const entry = selectionCache.get(tier);
+  if (entry?.signature === signature) return entry.rows;
+
+  const rows = poi[tier]
+    .filter(
+      ([j, , , Y, , chance, active]) =>
+        groupAvailable(j, atlasState.veil) &&
+        (layers.has(j) || (detail && (j === 7 || j === 15) && !excluded.has(j) && active && !chance)) &&
+        (!F || F === (Y < -1.6 ? 2 : Y > 1.6 ? 3 : 1)),
+    )
+    .sort((a, b) => b[0] - a[0]);
+  selectionCache.set(tier, { signature, rows });
+
+  return rows;
+}
+
+// Every camera reads the same explicit layers. Only the zoom-dependent
+// automatic item overlay and the physical camera cut vary with the view.
+const masters = ['mapPins', 'points3', 'exPins'] as const;
+const autoBoxes = ['autoLoot', 'isoAuto', 'exAuto'] as const;
+
+const quick: Map<HTMLInputElement, string> = new Map();
+for (const prefix of ['iso', 'ex']) {
+  for (const name of Object.keys(layerSets)) {
+    const box = $(prefix === 'iso' && name === 'Loot' ? 'loot3' : prefix + name);
+    if (!(box instanceof HTMLInputElement)) throw Error('Missing layer switch ' + name);
+    quick.set(box, name);
+    box.onchange = () => {
+      const state = Object.keys(layerSets).map((k) => (k === name ? box.checked : undefined));
+      const next = sceneLayers(enabled, ...state);
+      for (const id of layerSets[name]) {
+        if (groupAvailable(id, atlasState.veil)) toggleLayer(id, next.has(id));
+      }
+
+      if (name === 'Loot' && !box.checked) $('autoLoot').checked = false;
+      applyLayers(box.checked);
+    };
+  }
+}
+
+function toggleLayer(id: number, value: boolean) {
+  if (layerSets.Loot.includes(id)) {
+    if (value) excluded.delete(id);
+    else excluded.add(id);
+  }
+
+  if (value) enabled.add(id);
+  else enabled.delete(id);
+}
+
+function reflectLayers() {
+  const veil = atlasState.veil;
+  for (const id of autoBoxes) {
+    $(id).checked = $('autoLoot').checked;
+    $(id).disabled = !!veil;
+  }
+
+  for (const [box, name] of quick) {
+    const ids = layerSets[name].filter((id) => groupAvailable(id, veil));
+    const count = ids.filter((id) => enabled.has(id)).length;
+    box.disabled = !ids.length;
+    box.checked = count > 0;
+    box.indeterminate = count > 0 && count < ids.length;
+  }
+
+  for (const box of document.querySelectorAll('#groups input, .sceneLayers [data-layer]')) {
+    if (box instanceof HTMLInputElement) box.checked = enabled.has(Number(box.dataset.layer));
+  }
+}
+
+function showPins(value: boolean) {
+  for (const id of masters) $(id).checked = value;
+}
+
+function applyLayers(reveal = false) {
+  if (reveal) showPins(true);
+  reflectLayers();
+  info.hidden = true;
+  atlasState.bins = [];
+  window.dispatchEvent(new Event('atlas-layers'));
+  draw();
+}
+
+for (const id of masters)
+  $(id).onchange = () => {
+    showPins($(id).checked);
+    applyLayers();
+  };
+
+for (const id of autoBoxes)
+  $(id).onchange = () => {
+    $('autoLoot').checked = $(id).checked;
+    excluded.clear();
+    applyLayers($(id).checked);
+  };
+
+function dots(controls: number[][]) {
+  if (!$('mapPins').checked) {
+    atlasState.bins = [];
+
+    return;
+  }
+
+  const nav = $('plus').parentElement;
+  if (!nav) throw Error('Missing map toolbar');
+  const left = nav.offsetLeft - 14,
+    top = nav.offsetTop - 14;
+  atlasState.bins = layoutPoints(
+    visible(),
+    project,
+    atlasState.width,
+    atlasState.height,
+    atlasState.spots,
+    atlasState.zoom,
+    controls,
+    {
+      left,
+      top,
+      x: atlasState.offsetX,
+      y: atlasState.offsetY,
+      cos: Math.cos(atlasState.angle),
+      sin: Math.sin(atlasState.angle),
+    },
+  );
+  // A call zone is an area, not the location of a monster.
+  if (enabled.has(23) && !atlasState.veil) {
+    const bounds = interactionIndex[atlasState.tier].boxes;
+
+    const flat: import('./interactions.js').Projection = (x, _y, z) => project(x, z);
+    for (const bin of atlasState.bins)
+      for (const row of bin.rows) {
+        if (row[0] !== 23 || !bounds[row[9]]) continue;
+        outline(g, { boxes: bounds[row[9]], color: groups[23][1], group: 23 }, flat, false);
+      }
+  }
+
+  // A link denotes an interaction, never a walkable path. Respect layer and height filters.
+  if (!info.hidden && atlasState.inspected && !atlasState.veil) {
+    const row = atlasState.inspected,
+      boxes = interactionIndex[atlasState.tier].boxes[row[9]];
+    if (boxes && row[0] !== 23)
+      outline(g, { boxes, color: groups[row[0]][1], group: row[0] }, (x, _y, z) => project(x, z), true);
+    const links = linkedPoints(atlasState.tier, row, false);
+    if (links.length) {
+      const shown = visible();
+      for (const { row: target } of links)
+        if (shown.includes(target))
+          connection(g, project(row[1], row[2]), project(target[1], target[2]));
+    }
+  }
+
+  paintPoints(g, atlasState.bins, groups);
+}
+
+function pick(preferred?: Row[9], group?: number) {
+  const { pressPoint } = atlasState;
+  if (!pressPoint || (!$('mapPins').checked && !preferred)) return;
+  // One transform can host both a quest action and an ordinary door.
+  const requested = (row: Row) => row[9] === preferred && row[0] === group;
+
+  const distance = (o: Row) => dist(pressPoint, project(o[1], o[2]));
+  const bin = !preferred && closestBadge(atlasState.bins, ...pressPoint, 14);
+  let hits = bin ? bin.rows.slice() : visible().filter((o) => distance(o) < 14);
+  hits.sort((a, b) => Number(requested(b)) - Number(requested(a)) || distance(a) - distance(b));
+  refreshCard = null;
+  info.hidden = !hits.length;
+  if (!hits.length) return;
+  panel.classList.add('hide');
+  let index = 0;
+
+  let lastStock: string | undefined;
+
+  function card() {
+    const row = hits[index];
+    const [j, u, v, h, title, , , kind, name, id] = row;
+    atlasState.inspected = row;
+    info.replaceChildren();
+
+    function make<Tag extends keyof HTMLElementTagNameMap>(
+      parent: HTMLElement,
+      tag: Tag,
+      text: string,
+      cls?: string,
+    ) {
+      const el = document.createElement(tag);
+      if (cls) el.className = cls;
+      el.textContent = text;
+      parent.append(el);
+
+      return el;
+    }
+
+    const close = make(info, 'button', '×');
+    close.id = 'close';
+    close.ariaLabel = translate('Close');
+    close.onclick = () => {
+      info.hidden = true;
+      draw();
+    };
+
+    const heading = make(info, 'h3', title);
+    heading.style.color = groups[j][1];
+    const { hint, flag, stock } = pointInfo(atlasState.tier, row, atlasState.veil);
+    lastStock = JSON.stringify(stock);
+    if (!atlasState.veil) decorate(heading, pointKeys(row));
+    if (flag) make(info, 'div', flag, 'pointFlag');
+    if (hint || stock) describe(make(info, 'p', '', 'pointHint'), hint, stock);
+    const links = linkedPoints(atlasState.tier, row, atlasState.veil);
+    if (links.length)
+      linkButtons(make(info, 'div', '', 'pointLinks'), row, links, translate, compass, (target) =>
+        jumpTo(atlasState.tier, target[1], target[2], target[0], target[9]),
+      );
+    if (links.length) {
+      const compare = make(info, 'button', translate('Compare in relief'), 'comparePair');
+      compare.onclick = () => window.dispatchEvent(new Event('atlas-compare'));
+    }
+
+    const bar = make(info, 'div', '', 'objectsBar');
+    if (hits.length > 1) {
+      for (const delta of [-1, 1]) {
+        if (delta === 1) make(bar, 'span', index + 1 + ' / ' + hits.length);
+        const b = make(bar, 'button', delta < 0 ? '‹' : '›');
+        b.ariaLabel = translate(delta < 0 ? 'Previous object' : 'Next object');
+        b.onclick = () => {
+          index = (index + delta + hits.length) % hits.length;
+          card();
+        };
+      }
+    }
+
+    const zoom = make(bar, 'button', '+');
+    zoom.ariaLabel = zoom.title = translate('Zoom in');
+    zoom.onclick = () => {
+      atlasState.fitMode = 0;
+      atlasState.zoom = Math.min(160, Math.max(24, atlasState.zoom * 2));
+      focus(u, v, atlasState.width / 2, (atlasState.height - info.offsetHeight) / 2);
+    };
+
+    const open = make(bar, 'button', '3D');
+    open.ariaLabel = translate('Free camera in 3D');
+    open.onclick = () => $('reliefBtn').click();
+    const details = make(info, 'details', '');
+    make(details, 'summary', translate('Coordinates and ID'));
+    make(
+      details,
+      'div',
+      'X ' +
+        u +
+        ' · Z ' +
+        v +
+        ' · Y ' +
+        h +
+        translate(' m') +
+        ' · #' +
+        id +
+        ' · ' +
+        kind +
+        ' · ' +
+        name,
+    );
+    info.scrollTop = 0;
+    draw();
+  }
+
+  if (hits.some((row) => row[0] === 7 || isLiveGroup(row[0])))
+    refreshCard = () => {
+      const next = !info.hidden && refreshStack(hits, index, visible());
+      if (!next) {
+        refreshCard = null;
+        atlasState.beacon = null;
+        atlasState.inspected = null;
+        info.hidden = true;
+        info.replaceChildren();
+
+        return;
+      }
+
+      const before = hits[index];
+      const changed = hits.length !== next.rows.length || index !== next.index;
+      hits = next.rows;
+      index = next.index;
+      const after = hits[index];
+      atlasState.inspected = after;
+      if (
+        (after[0] !== 7 ||
+          lastStock === JSON.stringify(pointInfo(atlasState.tier, after, atlasState.veil).stock)) &&
+        !changed &&
+        (before === after || JSON.stringify(before) === JSON.stringify(after))
+      )
+        return;
+      const expanded = info.querySelector('details')?.open;
+      const scroll = info.scrollTop;
+      card();
+      const details = info.querySelector('details');
+      if (details) details.open = !!expanded;
+      info.scrollTop = scroll;
+    };
+
+  card();
+  const [x, y] = pressPoint;
+  if (x < info.offsetLeft + info.offsetWidth + 20 && y > info.offsetTop - 34) {
+    const [, u, v] = hits[0];
+    atlasState.fitMode = 0;
+    if (info.offsetTop > 90) focus(u, v, atlasState.width / 2, info.offsetTop / 2);
+    else focus(u, v, (atlasState.width + info.offsetWidth - 52) / 2, atlasState.height / 2);
+  }
+}
+
+function spotlight() {
+  const coords =
+    !info.hidden && atlasState.inspected
+      ? atlasState.inspected
+      : atlasState.beacon?.[0] === atlasState.tier
+        ? atlasState.beacon
+        : null;
+  if (!coords) return;
+  const [X, Y] = project(coords[1], coords[2]);
+  g.save();
+  g.strokeStyle = '#fff5b4';
+  g.lineWidth = 2;
+  g.beginPath();
+  g.arc(X, Y, 18, 0, 2 * Math.PI);
+  g.stroke();
+  g.restore();
+}
+
+function jumpTo(n: number, u: number, v: number, group?: number, id?: Row[9], preserveView = false) {
+  if (group != null && !preserveView) showPins(true);
+  info.hidden = true;
+  $('follow').checked = false;
+  atlasState.tier = n;
+  $('tier').selectedIndex = n;
+  if (!preserveView) $('heightFilter').selectedIndex = 0;
+  if (
+    !preserveView &&
+    group != null &&
+    !(
+      [7, 15].includes(group) &&
+      !excluded.has(group) &&
+      !atlasState.veil &&
+      $('autoLoot').checked &&
+      poi[n].some((row) => row[0] === group && row[9] === id && row[6] && !row[5])
+    )
+  )
+    enabled.add(group);
+  rr.classList.add('collapsed');
+  rr.classList.remove('mobile');
+  panel.classList.add('hide');
+  atlasState.beacon = [atlasState.tier, u, v];
+  build();
+  if (!preserveView) atlasState.angle = 0;
+  atlasState.fitMode = 0;
+  atlasState.zoom = preserveView ? Math.max(atlasState.zoom, 14) : 14;
+  focus(u, v);
+  if (group != null) {
+    atlasState.pressPoint = project(u, v);
+    pick(id, group);
+  }
+}
+
+export { sync, visible, dots, spotlight, pick, jumpTo };

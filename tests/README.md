@@ -4,6 +4,7 @@ Run commands from the repository root. Use Node 22.15 or later in the 22.x serie
 
 ```sh
 npm ci --ignore-scripts
+npm run build
 npm test
 python -m pip install playwright==1.62.0
 python -m playwright install chromium

@@ -1,0 +1,94 @@
+import { initFrameStats } from './frame-stats.js';
+import { switchLanguage, translate } from './language.js';
+import { initLab } from './lab.js';
+import { initGestures } from './gestures.js';
+import { initTracker } from './tracker.js';
+import { initLibrary } from './library.js';
+import { initRelief } from './relief.js';
+import { $, standalone, info, panel, atlasState } from './ui.js';
+import { initMap, draw, build, resize } from './map.js';
+import { startLive, behind, avatar } from './live.js';
+import { sync, dots, spotlight } from './markers.js';
+import { placeSteps, paintSteps } from './route.js';
+import { initRuns } from './runs.js';
+import { selectClass } from './planner.js';
+import { snapshot, writePlan } from './profiles.js';
+import { initSharing } from './sharing.js';
+
+const versions = document.querySelector('.brand .versions');
+if (versions) $('labClose').before(versions.cloneNode(true));
+$('closeLayers').onclick = () => $('show').click();
+$('closeRoute').onclick = () => $('guide').click();
+document.addEventListener('keydown', (e) => {
+  if (document.querySelector('dialog[open]') || e.ctrlKey || e.altKey || e.metaKey) return;
+  if (e.key === 'Escape') {
+    if (!info.hidden) {
+      info.hidden = true;
+      draw();
+    } else if (!panel.classList.contains('hide')) $('show').click();
+    else if ($('route').classList.contains('mobile')) $('guide').click();
+    else if (atlasState.pin) $('marker').click();
+  }
+
+  if (e.key === '/' && e.target instanceof Element && !e.target.matches('input,select,textarea')) {
+    e.preventDefault();
+    $('directory').click();
+  }
+});
+import { prefix } from './storage.js';
+
+try {
+  atlasState.veil = localStorage.getItem(prefix + 'veil') === '1';
+} catch {}
+
+$('veil').checked = !!atlasState.veil;
+$('veil').onchange = () => {
+  atlasState.veil = $('veil').checked;
+  atlasState.beacon = null;
+  try {
+    localStorage.setItem(prefix + 'veil', atlasState.veil ? '1' : '0');
+  } catch {}
+
+  info.hidden = true;
+  build();
+  atlasState.renderProgress(true);
+};
+
+$('language').onclick = switchLanguage;
+initMap({ sync, behind, avatar, dots, spotlight, placeSteps, paintSteps });
+initFrameStats(prefix + 'fps');
+initLab();
+initGestures();
+initTracker();
+initLibrary();
+initRelief();
+$('names').onchange = draw;
+build();
+resize();
+window.onresize = resize;
+if (standalone) initRuns(selectClass, snapshot, writePlan);
+startLive();
+initSharing();
+// The catalog loads asynchronously. Do not accept clicks before handlers exist.
+const header = document.querySelector('body > header');
+if (header instanceof HTMLElement) header.inert = false;
+$('wrap').inert = false;
+
+if (standalone && 'serviceWorker' in navigator) {
+  const badge = $('offlineStatus');
+  const status = () => {
+    badge.textContent = navigator.onLine ? translate('Available offline') : translate('Offline');
+  };
+
+  navigator.serviceWorker
+    .register(new URL('../sw.js', import.meta.url))
+    .then(() => navigator.serviceWorker.ready)
+    .then(() => {
+      status();
+      window.addEventListener('online', status);
+      window.addEventListener('offline', status);
+    })
+    .catch(() => {
+      badge.textContent = translate('Offline cache unavailable');
+    });
+}

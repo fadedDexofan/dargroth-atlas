@@ -63,7 +63,7 @@ test('Cyrillic text is confined to translations, the Russian README and its lang
       }
 
       return entry.isFile() &&
-        /\.(?:md|txt|html|svg|css|js|mjs|json|rs|cs|csproj|py|toml|ya?ml|sh|xml)$/i.test(path)
+        /\.(?:md|txt|html|svg|css|js|ts|mjs|json|rs|cs|csproj|py|toml|ya?ml|sh|xml)$/i.test(path)
         ? [path]
         : [];
     });

@@ -10,7 +10,8 @@ Submit only code you can contribute under the [MIT license](LICENSE). Keep new g
 
 | Path | Responsibility |
 | --- | --- |
-| [web](web/) | Static site, JS modules, styles, service worker and versioned map data |
+| [src](src/) and [worker](worker/) | TypeScript for the browser and offline cache |
+| [web](web/) | Static site, styles, vendor library, WebAssembly and versioned map data |
 | [crates/atlas-render](crates/atlas-render/) | Marker placement, relief geometry, rasterization, scene queries |
 | [crates/atlas-wasm](crates/atlas-wasm/) | Browser entry points and buffer ownership |
 | [companion](companion/) | Live game integration and loopback server |
@@ -27,35 +28,37 @@ Submit only code you can contribute under the [MIT license](LICENSE). Keep new g
 
 ## Website
 
-Use Python 3.9 or later to serve the site. You only need Node.js 22 for development and tests.
+Build the site from source with Node.js 22 and serve it with Python 3.9 or later. Visitors to GitHub Pages need only a browser.
 
 ```sh
 git clone https://github.com/fadedDexofan/dargroth-atlas.git
 cd dargroth-atlas
+npm ci --ignore-scripts
+npm run build
 python3 start.py
 ```
 
 Check [Russian](http://127.0.0.1:8080/?lang=ru) and [English](http://127.0.0.1:8080/). After the checks pass on `main`, GitHub Actions publishes only `web/` under `/dargroth-atlas/`. Keep URLs relative.
 
-- Start at `web/src/main.js`. Map rendering uses `map.js`, `markers.js`, `interiors.js`, `relief.js`, `relief-gpu.js` and `surface.js`.
+- Start at `src/main.ts`. Map rendering uses `map.ts`, `markers.ts`, `interiors.ts`, `relief.ts`, `relief-gpu.ts` and `surface.ts`.
 - The relief mesh comes from `crates/atlas-render/src/mesh.rs`. Rebuild with `npm run wasm`. Run `python tests/relief_gpu.py` to compare both renderers and exercise context loss under SwiftShader.
-- `catalog.js` loads `web/data/v0.4/`. Write UI and catalog content in English and update `ru.json` for Russian. [Rebuild scene layers](tools/README.md) only when the underlying data changes.
-- `profiles.js` separates shareable plans from private backups. Test the current plan and backup formats. Only the latest release is supported. Do not add compatibility shims or migrations.
-- Register new offline assets in `web/sw.js`. Check their content types in `companion/WebAssets.cs` and the packaging rules in `tools/package_live.py`. Rebuild Live after UI changes.
+- `catalog.ts` loads `web/data/v0.4/`. Write UI and catalog content in English and update `ru.json` for Russian. [Rebuild scene layers](tools/README.md) only when the underlying data changes.
+- `profiles.ts` separates shareable plans from private backups. Test the current plan and backup formats. Only the latest release is supported. Do not add compatibility shims or migrations.
+- Register new offline assets in `worker/sw.ts`. Check their content types in `companion/WebAssets.cs` and the packaging rules in `tools/package_live.py`. Rebuild Live after UI changes.
 
 ### Type checking
 
-Run `npm run typecheck` after `npm ci --ignore-scripts`. Strict TypeScript checks the browser sources and [shared state](types/atlas.ts) with [tsconfig.json](tsconfig.json). A [separate project](tsconfig.worker.json) checks the service worker against the worker API. Both use `noEmit`. Pages and the local map run the JavaScript directly. Keep imports relative and ending in `.js`.
+Run `npm run typecheck` after `npm ci --ignore-scripts`. Strict TypeScript checks the browser sources and [shared state](types/atlas.d.ts) with [tsconfig.json](tsconfig.json). A [separate project](tsconfig.worker.json) checks the service worker against the worker API. The type check writes no files. Run `npm run build` after editing TypeScript. Both projects must compile before the build replaces the generated files in `web/src/` and `web/sw.js`. Git ignores these outputs. The tests, Pages and the optional local map all use this build. Keep imports relative and ending in `.js`.
 
-After changing IDs or element types in [index.html](web/index.html), run `node tools/control-types.mjs --write`. Review the [generated control types](types/controls.ts). The type check fails if they fall out of sync.
+After changing IDs or element types in [index.html](web/index.html), run `node tools/control-types.mjs --write`. Review the [generated control types](types/controls.d.ts). The type check fails if they fall out of sync.
 
-Run `node tools/web-inventory.mjs` to list the modules, exports, cycles and strict coverage. The map starts at `main.js`, the Live prompt at `connect.js`. The inventory follows static imports, literal dynamic imports and worker URLs. It cannot see every event handler or computed path. Inspect callers before removing an export. The map, route and profile modules currently share a dependency cycle. Test marker selection, hero changes and backups together when moving code between them.
+Run `node tools/web-inventory.mjs` to list the modules, exports, cycles and strict coverage. The map starts at `main.ts`, the Live prompt at `connect.ts`. The inventory follows static imports, literal dynamic imports and worker URLs. It cannot see every event handler or computed path. Inspect callers before removing an export. Keep runtime imports acyclic. Wire map overlays and the run picker in `src/main.ts`. The [module test](tests/module-graph.test.mjs) checks the built graph. Test marker selection, hero changes and backups together when moving code between them.
 
 ## Language and data
 
-Write source code, comments, test fixtures and documentation in English. Keep Russian text in localization data and `README.ru.md`, apart from the language link at the top of `README.md`. The English page works without a translation file. A missing message or an unsupported locale falls back to English. Keep labels out of the Live protocol. For example, `journal.supplies.coins` always carries a number. The tracker chooses the label. Preserve the slot order in `supplies.js` so missing readings cannot shift pinned counters.
+Write source code, comments, test fixtures and documentation in English. Keep Russian text in localization data and `README.ru.md`, apart from the language link at the top of `README.md`. The English page works without a translation file. A missing message or an unsupported locale falls back to English. Keep labels out of the Live protocol. For example, `journal.supplies.coins` always carries a number. The tracker chooses the label. Preserve the slot order in `supplies.ts` so missing readings cannot shift pinned counters.
 
-For an additional UI language, register its code in `locales.js`, add its dictionary next to `ru.json`, register it in the offline cache and extend the browser tests. Use the English message as a dictionary key. Object IDs, saved profiles and links must work across locales. The item search index is independent of interface translations.
+For an additional UI language, register its code in `locales.ts`, add its dictionary next to `ru.json`, register it in the offline cache and extend the browser tests. Use the English message as a dictionary key. Object IDs, saved profiles and links must work across locales. The item search index is independent of interface translations.
 
 ## Checks
 
@@ -97,7 +100,7 @@ The browser suite starts its own server and checks offline reloads, plan transfe
 
 For a layout review, run `BROWSER=webkit uv run --with playwright==1.62.0 python tests/ui_review.py > review.jsonl`. Repeat with Chromium and Firefox. Inspect `issues`, `clips` and any Russian text in English views across seven widths. The language picker retains the native language name. To compare marker order without a GPU, run `node bench/candidates.mjs`.
 
-The local Three.js subset includes its MIT notice. To regenerate it, run `sh tools/build_three.sh` from the repository root with npm installed. Keep the generated module in Git so the site needs no CDN. When changing room packs, bump the cache version in `web/sw.js`.
+The local Three.js subset includes its MIT notice. To regenerate it, run `sh tools/build_three.sh` from the repository root with npm installed. Keep the generated module in Git so the site needs no CDN. When changing room packs, bump the cache version in `worker/sw.ts`.
 
 ## Renderer and companion tests
 
