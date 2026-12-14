@@ -1,4 +1,8 @@
 {
+  "Open ? for map help. The Guide and the settings in 2.5D and 3D open the section for your current view. You can check offline access there too.": "Нажми «?», чтобы открыть справку. Из справочника и настроек 2.5D и 3D сразу откроется нужный раздел. Там же можно проверить, доступна ли карта без сети.",
+  "Item cards keep long names separate from their buttons. Use the Item list tab to see the items you saved.": "В карточках предметов длинные названия больше не смешиваются с кнопками. Сохранённые предметы собраны на вкладке «Что найти».",
+  "In the walkthrough, you can now mark a step next to its map button. Each required note has its own location and status controls.": "В прохождении теперь можно отметить шаг рядом с кнопкой «На карте». У каждой нужной записки свои кнопки поиска и смены статуса.",
+  "Use the arrow keys to switch tabs in Guide, Character and Collections. If the browser cannot save a switch to another run, your current run stays active.": "В справочнике, окне персонажа и коллекциях переключай вкладки стрелками. Если браузеру не удалось сохранить смену забега, текущий забег останется активным.",
   "Map help": "Справка по карте",
   "Find a chest or a marker": "Как найти сундук или метку",
   "On tier I, open Search or press /. Enter 205877 and press Enter to see the chest. For a name search, try All tiers if you get no results.": "На первом ярусе открой «Поиск» кнопкой или клавишей /. Введи 205877 и нажми Enter, чтобы увидеть сундук. Если ищешь по названию и ничего не нашлось, выбери «Все ярусы».",

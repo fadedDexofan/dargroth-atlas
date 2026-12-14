@@ -6,7 +6,11 @@
 
 The header and **Guide** show the Atlas version and the game build used to check the map. Connecting Live leaves these labels unchanged. Check your installed game version separately.
 
-Select the version in either place to open **Map updates**. The web map remembers the last version you saw in this browser. Updates appear once on your next regular visit. Opening a shared plan or connecting through Live takes you straight to the map. If your browser blocks storage, you can still open the notes yourself.
+Select **?** in the header or press **?** on the 2D map to open help. In **Guide**, **Terrain settings** and **View and controls**, the same button opens the relevant section. Close help with **Esc**, **×** or a click outside the window to return to what you were doing. In **Guide**, **Character** and **Collections**, focus a tab and use the arrow keys to switch sections.
+
+Open **? → Offline access and updates** to check the offline cache. **Available offline** means the browser has saved the base map. It may still need a connection to load 3D rooms. When the connection drops, look for a gold dot on **?**.
+
+Select the version in the header or **Guide** to open **Map updates**. The web map remembers the last version you saw in this browser. Updates appear once on your next regular visit. Opening a shared plan or connecting through Live takes you straight to the map. If your browser blocks storage, you can still open the notes yourself.
 
 Use **×** or **Esc** to close a window. You can also click the dimmed area around Map updates, Search, Collections, Guide, Character or Share. If you open Map updates from Guide, closing it takes you back to Guide. The Runs window stays open when you click outside so you can finish entering a name.
 
@@ -16,11 +20,11 @@ Choose a class at the top of the map. To play the same class again, open **Runs*
 
 Select a step in **Route** to see the destination. On a phone, tap the current task under the map to expand the list. Check a step when you finish it. In **Character → Route**, select the name to see the destination or use ↑ and ↓ to reorder steps. Each check stays with its objective.
 
-In **Guide → Walkthrough**, choose a tier. Select a step title for instructions or **Show on map** to go straight to the destination. Neither action checks off the step. Follow a prerequisite to find its location. Notes and items with known locations have their own links. With **Fewer spoilers** on, some steps and links stay hidden.
+In **Guide → Walkthrough**, choose a tier. Select a step title for instructions or **Show on map** to go straight to the destination. Neither action checks off the step. When you finish a step, expand it and select **Complete step**. Use **Mark incomplete** to undo it. Follow a prerequisite to find its location. Notes and items with known locations have their own links. With **Fewer spoilers** on, some steps and links stay hidden.
 
 **Next objective** finds the first unfinished step on this tier whose prerequisite steps are complete. Check notes and conversation outcomes separately. The atlas cannot tell which doors are open in your run.
 
-In instructions, italic text highlights books and notes. Other highlighted words identify characters, places, items, mechanisms and stats. Use **Show on map** next to a step or note to go there.
+In instructions, italic text highlights books and notes. Other highlighted words identify characters, places, items, mechanisms and stats. Use **Locate entry** to find a required note. When tracking it manually, press its status to cycle through **Missing**, **Found** and **Read**. The status also changes in **Collections**.
 
 ## Find an item or a passage
 
@@ -126,7 +130,7 @@ In **Character**, choose up to three regular traits. Nerves of Steel and Marked 
 
 In the [calculator](MECHANICS.md) under **Guide**, choose armor, its generation tier and the rest of your load. Set the tier for darkness separately. Save the build, adjust the inputs and choose the saved build under **Compare with**. Higher overload and faster darkness accumulation are penalties.
 
-Search **Items** with the in-game name in any of 14 languages. Use English for the eight missing Hungarian names. If names repeat, compare weight and protection. **Item list** includes marked items, armor used in the calculator and selected grimoires. Select **Missing only** to hide the ones you have.
+Search **Items** with the in-game name in any of 14 languages. Use English for the eight missing Hungarian names. If names repeat, compare weight and protection. The outline of a breastplate stands in for a missing armor icon. Select **Add to list** on an item card, then open the **Item list** tab in **Guide**. It includes marked items, armor used in the calculator and selected grimoires. Select **Missing only** to hide the ones you have.
 
 ## Collections and story
 
@@ -157,7 +161,7 @@ Open **Layers**. The three light filters distinguish sources that start lit, lig
 
 ## Follow a character in Live
 
-Run the game and browser on the same computer. With Live 0.26.5 installed, choose **Layers → Connect to Live** on the website or a local copy of Atlas. Check **Map address** and select **Connect and open the map**. Keep the mod page open while you play in the new tab. Choose **Disconnect** on the mod page to stop sharing.
+Run the game and browser on the same computer. With Live 0.26.6 installed, choose **Layers → Connect to Live** on the website or a local copy of Atlas. Check **Map address** and select **Connect and open the map**. Keep the mod page open while you play in the new tab. Choose **Disconnect** on the mod page to stop sharing.
 
 Before closing the connected tab, save a private backup to keep your notes and trail. A shared plan opens the planner and cannot establish a Live connection. If you installed the offline package, the [offline map](http://127.0.0.1:19747/) connects directly and keeps progress in your browser between sessions.
 
