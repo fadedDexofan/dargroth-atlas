@@ -62,9 +62,13 @@ The relief contains 1,537 stair tread outlines from the earlier geometry export.
 
 The [plan filter](../tools/README.md#hidden-navigation-platforms) excludes 592 helper polygons. Of those, 132 also appeared in the relief and navigation masks. A lower floor can be reachable. Check a questionable surface against the game before excluding it.
 
-The static scene omits hidden characters and their 95 attachments. Of 241 nearby pickup models, 197 needed a downward adjustment to reach a supporting surface. The [contact builder](../tools/build_contacts.py) records 383 vertex ranges in 109 tiles. Run `uv run --python 3.12 tests/world_contacts.py` to check the gap to the nearest supporting surface in the published geometry. All 197 corrected models are within 2 mm of a surface. The [decoder check](../tests/verify-world.mjs) verified that the horizontal positions stayed fixed across all 714 tiles. The adjustment changes only how the model appears on the map.
+The static scene omits hidden characters and their 95 attachments. The map lowers 202 pickup models whose supporting characters are missing, including five in nested groups on tier I. The [contact builder](../tools/build_contacts.py) records 397 vertex ranges in 112 tiles. Run `uv run --python 3.12 tests/world_contacts.py` to check the gap to the nearest supporting surface in the published geometry. All 202 corrected models are within 2 mm of a surface. The [decoder check](../tests/verify-world.mjs) verified that the horizontal positions stayed fixed across all 714 tiles. The adjustment changes only how the model appears on the map.
+
+Five other items need an in-game comparison. On tier I, check `216250` and `214183`. On tier II, check `265044`, `454801` and `271834`. Their groups also contain scenery, so the presence of a hidden body alone does not tell us what should support each item.
 
 ## Lighting
+
+The world builder reads the two components of a packed normal map before resizing them. Unity stores the horizontal component in the alpha channel on some surfaces. Resizing those textures as colour images can erase the direction of the surface. Run `uv run --python 3.12 tests/world_textures.py` to check both channel layouts on synthetic textures.
 
 Light markers show the starting state recorded in the level files. A lamp marked **Initially lit** can be out in a save, damaged or too far from the hero for the game to draw it. A **Light to activate** can require a puzzle, a nearby switch or a rest. An **Other light source** has a confirmed lighting controller but no verified starting state. These markers do not track live brightness.
 

@@ -262,16 +262,20 @@ def shaders(src, used, dest):
         pic = Image.open(io.BytesIO(src.read('textures/' + src.textures[normal][1] + '.png'))).convert(
             'RGBA'
         )
-        pic.thumbnail((512, 512), Image.Resampling.LANCZOS)
+        # Packed Unity normals store X in A and Y in G. Resizing RGBA first
+        # premultiplies the data by X and can erase both G and the white R flag.
         x = pic.getchannel('A' if pic.getextrema()[0] == (255, 255) else 'R')
-        gloss = Image.new('L', pic.size, 0)
+        y = pic.getchannel('G')
+        for axis in (x, y):
+            axis.thumbnail((512, 512), Image.Resampling.LANCZOS)
+        gloss = Image.new('L', x.size, 0)
         if spec:
             gloss = (
                 Image.open(io.BytesIO(src.read('textures/' + src.textures[spec][1] + '.png')))
                 .getchannel('A')
-                .resize(pic.size)
+                .resize(x.size)
             )
-        combined = Image.merge('RGB', (x, pic.getchannel('G'), gloss))
+        combined = Image.merge('RGB', (x, y, gloss))
         buf = io.BytesIO()
         combined.save(buf, 'JPEG', quality=91, subsampling=0)
         return save(dest, buf.getvalue())

@@ -10,11 +10,12 @@ import unittest
 from collections import defaultdict
 from functools import lru_cache
 from pathlib import Path
+from unittest.mock import Mock, patch
 
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'tools'))
-from build_contacts import BODY, Span, clearance, environment, read_tile
+from build_contacts import BODY, Span, clearance, environment, equipment, read_tile
 
 WORLD = Path(__file__).resolve().parents[1] / 'web/data/v0.4/world'
 # Tier III roots under G3/G4/G5/G7 groups with a skinned DeadCreature sibling.
@@ -89,10 +90,43 @@ class WorldContacts(unittest.TestCase):
         for name in ('G3_Warehouse', 'ROOM_thedeads', 'INTERIOR_theDeads'):
             self.assertIsNone(BODY.match(name))
 
+    def test_group_pivot(self):
+        # The cave spider room has one intermediate pivot per omitted body.
+        source = Mock(meshes={'model'})
+        source.mesh.return_value = (np.eye(3), None, np.arange(3), {0: (0, 3)})
+        for group, skinned, expected in [
+            ('Dead', True, {4}),
+            ('Hall', True, set()),
+            ('Dead', False, set()),
+        ]:
+            with self.subTest(group=group, skinned=skinned):
+                source.json.return_value = {
+                    'origin': (0, 0),
+                    'transforms': [
+                        [i, parent, i, name, 1, 0, 0, 0, 1, 0, 0, 0, 1, 1, 1]
+                        for i, parent, name in [
+                            (1, 0, group),
+                            (2, 1, 'pivot'),
+                            (3, 2, 'Skeleton'),
+                            (4, 2, 'Book'),
+                        ]
+                    ],
+                    'renderers': [
+                        (3, 'body', [], 3, 0, 0, False, skinned, None),
+                        (4, 'model', [], 4, 0, 0, False, False, None),
+                    ],
+                }
+                scripts = {1: set(), 2: set(), 3: {'DeadCreature'}, 4: {'Book', 'ObjectInteraction'}}
+                with patch('build_contacts.components', return_value=scripts):
+                    self.assertEqual(set(equipment(source, None, 1, {})), expected)
+
     def test_supports(self):
         world = json.loads((WORLD / 'index.json').read_bytes())
         for tier, tiles in enumerate(world['tiers'], 1):
             gaps = dict(placements(tier, tiles, world['contacts']))
+            if tier == 1:
+                nested = {214201, 212444, 205537, 230889, 332014}
+                self.assertFalse(nested - gaps.keys(), nested - gaps.keys())
             if tier == 3:
                 self.assertFalse(GROUPED - gaps.keys(), GROUPED - gaps.keys())
             for root, gap in gaps.items():

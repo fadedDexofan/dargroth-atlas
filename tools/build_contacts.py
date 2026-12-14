@@ -90,7 +90,13 @@ def equipment(src, indices, tier, materials):
         if not root or not EQUIPMENT.intersection(scripts[root]):
             continue
         parent = nodes[root][1]
-        if not parent or parent not in bodies or not BODY.match(nodes[parent][3]):
+        if not parent or parent not in bodies:
+            continue
+        # Some tier I groups put each body and its pickups inside a pivot.
+        # Keep the direct sibling check above even for these nested groups.
+        grandparent, name = nodes[parent][1], nodes[parent][3]
+        nested = name == 'pivot' and grandparent and nodes[grandparent][3] == 'Dead'
+        if not nested and not BODY.match(name):
             continue
         if any(nodes[i][3] in RIG_ROOTS or SKIP.search(nodes[i][3]) for i in chain):
             continue

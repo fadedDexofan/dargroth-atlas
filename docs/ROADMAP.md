@@ -7,7 +7,7 @@
 ## Next
 
 - **Check variable loot in the game.** Compare chest [324458](LOOT.md#scene-lists) before and after opening it with different characters. Record which of its nine candidates appear in each run.
-- **Check the map against the game.** Compare lower floors, stairs, hidden doors and pickup heights in a running game with the [scene data](DATA.md#passages-and-geometry). On tier IV, verify both ends of the new rope, the effect of the Beacon on nearby curses and the first and return crossings between tiers.
+- **Check the map against the game.** Compare lower floors, stairs, hidden doors and the [five uncertain pickup heights](DATA.md#hidden-geometry-and-pickup-heights) in a running game with the [scene data](DATA.md#passages-and-geometry). On tier IV, verify both ends of the new rope, the effect of the Beacon on nearby curses and the first and return crossings between tiers.
 
 ## Later
 
