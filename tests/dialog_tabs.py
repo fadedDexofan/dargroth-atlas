@@ -91,10 +91,12 @@ def check_character(page, width):
             tops = [cards.nth(j).locator('.pick').nth(i).bounding_box()['y'] for j in range(3)]
             assert max(tops) - min(tops) <= 1, tops
     picks = cards.first.locator('.pick')
+    original = picks.first.element_handle()
     for i in (0, 1, 1):
         picks.nth(i).focus()
         page.keyboard.press('Enter')
         expect(picks.nth(i)).to_be_focused()
+        assert original.evaluate('e=>e.isConnected'), 'Choosing a book outcome replaced the grid'
         expect(picks.nth(1 - i)).to_have_attribute('aria-pressed', 'false')
     expect(picks.nth(1)).to_have_attribute('aria-pressed', 'false')
     assert page.locator('#cards').evaluate('el=>el.scrollWidth<=el.clientWidth+1')
@@ -163,6 +165,40 @@ def check_pins(page):
     expect(pins).to_have_count(0)
 
 
+def check_traits(page):
+    page.set_viewport_size({'width': 320, 'height': 568})
+    page.click('#showTracker')
+    page.locator('#tabsLive button').first.click()
+    choices = page.locator('#cards .trait .pick')
+    original = choices.first.element_handle()
+    alert = page.locator('#tracker [role=alert]')
+    for i in [0, 1, 2]:
+        button = choices.nth(i)
+        button.press('Enter')
+        expect(button).to_be_focused()
+        expect(button).to_contain_text(f'{i + 1} / 3')
+        assert original.evaluate('e=>e.isConnected'), 'Choosing a trait replaced the grid'
+        counter = page.locator('#cards .trait input').nth(i)
+        assert abs(button.bounding_box()['y'] - counter.bounding_box()['y']) <= 1
+    choices.nth(3).press('Enter')
+    expect(alert).to_be_visible(timeout=1000)
+    expect(choices.nth(3)).to_have_attribute('aria-pressed', 'false')
+    choices.first.press('Enter')
+    expect(alert).to_be_hidden()
+    expect(choices.nth(2)).to_contain_text('2 / 3')
+    for i in [1, 2]:
+        choices.nth(i).press('Enter')
+    # The two incompatible traits should report the conflict inline.
+    for key in ('steel_nerves', 'marked_by_darkness'):
+        page.locator(f'.trait:has([data-pin="t/{key}"]) .pick').press('Enter')
+    expect(alert).to_be_visible(timeout=1000)
+    expect(page.locator('.trait .pick[aria-pressed=true]')).to_have_count(1)
+    page.locator('.trait .pick[aria-pressed=true]').press('Enter')
+    expect(alert).to_be_hidden()
+    page.keyboard.press('Escape')
+    page.set_viewport_size({'width': 1280, 'height': 720})
+
+
 def check_skills(page):
     page.click('#showTracker')
     page.locator('#tabsLive button').nth(2).click()
@@ -200,6 +236,7 @@ def check(browser, url, lang):
     page = browser.new_page(has_touch=True, service_workers='block')
     page.set_default_timeout(6000)
     page.goto(url + '?lang=' + lang)
+    check_traits(page)
     check_pins(page)
     check_skills(page)
     page.click('#showTracker')

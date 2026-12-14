@@ -718,6 +718,12 @@ def test_live(page: Page) -> None:
     expect(card.locator('button[data-entry]')).to_have_count(0)
     page.click('#labClose')
     expect(page.locator('#steps input').nth(3)).not_to_be_checked()
+    # Before the first progress update there is nothing to pin. Keep the
+    # connection message visible without reserving a screen of empty cards.
+    page.click('#showTracker')
+    expect(page.locator('#explain')).to_contain_text('No progress data')
+    expect(page.locator('#tracker > small')).to_be_hidden()
+    assert page.locator('#tracker').bounding_box()['height'] < 400
     frame['progress'] = {
         'class': 'Hunter',
         'limit': 3,
@@ -728,9 +734,9 @@ def test_live(page: Page) -> None:
             {'id': 'Will', 'value': 5, 'base': 5},
         ],
     }
-    page.click('#showTracker')
     page.locator('#tabsLive button').nth(3).click()
     expect(page.locator('#cards .count')).to_have_text(['7', '5'])
+    expect(page.locator('#tracker > small')).to_be_visible()
     expect(page.locator('#cards article').first).to_contain_text('Base 6')
     expect(page.locator('#cards article').first).to_contain_text('Maximum 12')
     expect(page.locator('#cards article').last).not_to_contain_text('undefined')

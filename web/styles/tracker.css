@@ -164,7 +164,7 @@
 #cards.order article > small {
   grid-column: 1 / -1;
 }
-#tracker:has(#cards.order) > small {
+#tracker:has(#cards:is(.order, :empty)) > small {
   display: none;
 }
 #cards.order .routeMap {
@@ -195,8 +195,12 @@
   border: 1px solid var(--control-edge);
 }
 
-/* Keep the tab strip stationary when switching to the shorter summary. */
-#tracker:has(#cards.attributes) {
+/* Live can show just a connection message before any progress arrives.
+   Keep the tabs in place as the first cards appear or the summary opens. */
+#cards:empty {
+  display: none;
+}
+#tracker:has(#cards:is(.attributes, :empty)) {
   height: fit-content;
   max-height: min(94dvh, 830px);
   margin-block-start: max(3dvh, 50dvh - 415px);
@@ -236,7 +240,7 @@
   margin-block: 4px;
 }
 @media (max-width: 650px) {
-  #tracker:has(#cards.attributes) {
+  #tracker:has(#cards:is(.attributes, :empty)) {
     max-height: 98dvh;
     margin-block-start: 1dvh;
   }
@@ -285,6 +289,27 @@
 }
 #cards :is(.trait, .outcome) .pick {
   align-self: start;
+}
+#cards .traitActions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--control-gap);
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--card-edge);
+}
+#cards .traitActions :is(.pick, label.accent) {
+  margin: 0;
+}
+#cards .traitActions input[type='number'] {
+  width: 64px;
+  font-size: 16px;
+}
+#cards .trait:has(.pick.chosen),
+#cards .grimoire:has(.pick.chosen) {
+  border-color: var(--selected-edge);
 }
 #cards .trait .count {
   flex: none;

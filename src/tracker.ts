@@ -153,6 +153,13 @@ function initTracker() {
     return button;
   }
 
+  function setChoice(button: HTMLButtonElement, chosen: boolean, action: string, name: string) {
+    button.classList.toggle('chosen', chosen);
+    button.setAttribute('aria-pressed', String(chosen));
+    button.textContent = action;
+    button.ariaLabel = action + ' · ' + name;
+  }
+
   function paint(force = false) {
     const p = standalone ? atlasState.manual : atlasState.live?.progress,
       hash = JSON.stringify([
@@ -276,15 +283,20 @@ function initTracker() {
     if (standalone)
       hint.textContent =
         [
-          translate('Choose up to three targets. Edit counters manually. Goals ') + atlasState.goals.length + ' / 3',
+          translate('Choose up to three targets. Edit counters manually. Goals '),
           translate(
             'Choose an outcome for each book to see how it affects your build. In the game, a roll decides the outcome.',
           ),
           translate('Select the star to pin a skill to the map.'),
           translate('Starting class attributes.'),
         ][tab] || '';
-    if (tab === 0 && atlasState.goals.length)
-      hint.textContent += '  ·  ' + atlasState.goals.map((id) => byId[id]?.name || id).join(' → ');
+    const goalHint = hint.textContent;
+    function showGoals() {
+      const goals = atlasState.goals;
+      const names = goals.map((id) => byId[id]?.name || id).join(' → ');
+      hint.textContent = goalHint + (standalone ? goals.length + ' / 3' : '') + (names ? '  ·  ' + names : '');
+    }
+    if (tab === 0) showGoals();
     if (tab === 7 || tab === 8)
       hint.textContent = atlasState.live?.journal
         ? tab === 7
@@ -334,6 +346,7 @@ function initTracker() {
       });
     }
 
+    const goalLabels: (() => void)[] = [];
     for (const t of p.traits.filter((t) => !t.book)) {
       const left = () =>
         t.state === 'active' && t.goal && t.value != null
@@ -362,35 +375,34 @@ function initTracker() {
       );
       if (tile) {
         tile.classList.add('trait');
-        const selected = atlasState.goals.includes(t.id),
-          next = selected ? atlasState.goals.filter((x) => x !== t.id) : [...atlasState.goals, t.id];
-        const button = el(
-          tile,
-          'button',
-          selected ? translate('✓ Target ') + (atlasState.goals.indexOf(t.id) + 1) + ' / 3' : translate('Add to build'),
-          'pick' + (selected ? ' chosen' : ''),
-        );
-        button.setAttribute('aria-pressed', String(selected));
-        button.ariaLabel = button.textContent + ' · ' + t.name;
+        const actions = el(tile, 'div', null, 'traitActions');
+        const button = el(actions, 'button', '', 'pick');
+        const refreshGoal = () => {
+          const index = atlasState.goals.indexOf(t.id);
+          const action = index >= 0 ? translate('✓ Target ') + (index + 1) + ' / 3' : translate('Add to build');
+          setChoice(button, index >= 0, action, t.name);
+        };
+        refreshGoal();
+        goalLabels.push(refreshGoal);
         button.onclick = () => {
-          if (!validGoals(next))
-            return alert(
+          const goals = atlasState.goals;
+          const next = goals.includes(t.id) ? goals.filter((x) => x !== t.id) : [...goals, t.id];
+          if (!validGoals(next)) {
+            warning.textContent =
               next.length > 3
                 ? translate('Choose up to three traits.')
-                : translate('You can’t combine Nerves of Steel and Marked by Darkness.'),
-            );
+                : translate('You can’t combine Nerves of Steel and Marked by Darkness.');
+            warning.hidden = false;
+            return;
+          }
           if (!reportSave(save('goals', next))) return;
           atlasState.goals = next;
-          paint(true);
-          const pick = grid
-            .querySelector('[data-pin="t/' + t.id + '"]')
-            ?.closest('article')
-            ?.querySelector('.pick');
-          if (pick instanceof HTMLButtonElement) pick.focus({ preventScroll: true });
+          showGoals();
+          for (const update of goalLabels) update();
         };
 
         if (standalone) {
-          const l = el(tile, 'label', translate('Counter  '), 'accent'),
+          const l = el(actions, 'label', translate('Counter  '), 'accent'),
             input = el(l, 'input');
           input.type = 'number';
           input.ariaLabel = translate('Counter  ').trim() + ' · ' + t.name;
@@ -440,27 +452,27 @@ function initTracker() {
       );
       if (!c) continue;
       c.classList.add('grimoire');
+      const choices: (() => void)[] = [];
       for (const t of outcomes) {
         const section = el(c, 'div', null, 'outcome');
         const title = standalone ? t.name : (t.state === 'owned' ? '✓ ' : '') + t.name + ' · ' + label(t);
         el(section, 'b', title, t.negative ? 'red' : 'accent');
         emphasize(el(section, 'div', t.description, 'detail'));
-        const chosen = atlasState.bookWishes.includes(t.id);
-        const pick = el(
-          section,
-          'button',
-          chosen ? translate('✓ Desired outcome') : translate('Choose outcome'),
-          'pick' + (chosen ? ' chosen' : ''),
-        );
+        const pick = el(section, 'button', '', 'pick');
         pick.dataset.outcome = t.id;
-        pick.ariaLabel = pick.textContent + ' · ' + t.name;
-        pick.setAttribute('aria-pressed', String(chosen));
+        const refreshChoice = () => {
+          const chosen = atlasState.bookWishes.includes(t.id);
+          setChoice(pick, chosen, chosen ? translate('✓ Desired outcome') : translate('Choose outcome'), t.name);
+        };
+        refreshChoice();
+        choices.push(refreshChoice);
         pick.onclick = () => {
+          const chosen = atlasState.bookWishes.includes(t.id);
           const next = atlasState.bookWishes.filter((x) => x !== b.success && x !== b.failure);
           if (!chosen) next.push(t.id);
           if (!reportSave(save('wishes', next))) return;
           atlasState.bookWishes = next;
-          paint(true);
+          for (const update of choices) update();
         };
       }
       if (!atlasState.veil && Object.hasOwn(bookSteps, b.id)) {
