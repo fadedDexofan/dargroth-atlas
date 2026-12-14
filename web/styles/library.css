@@ -164,7 +164,7 @@
   }
 }
 @media (max-height: 400px) {
-  .mapSearch #libHint {
+  #library #libHint {
     display: none;
   }
   #library.mapSearch #which {
@@ -193,6 +193,53 @@
   #library #which {
     flex: 1 1 0;
     min-width: 0;
+  }
+}
+/* Above a phone keyboard, put the Collections tabs and close action on
+   one line. Keep the dialog name available to assistive technology. */
+@media (max-height: 400px) {
+  #library[open]:not(.mapSearch) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-rows: auto auto auto minmax(0, 1fr);
+    gap: 3px;
+    padding-block: 4px;
+  }
+  #libSections {
+    padding: 2px;
+  }
+  #library:not(.mapSearch) .tools:not(.dialogHead) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 142px 142px;
+  }
+  #library:not(.mapSearch) .dialogHead {
+    display: contents;
+  }
+  #library:not(.mapSearch) #libTitle {
+    position: absolute;
+    clip-path: inset(50%);
+  }
+  #library:not(.mapSearch) #libClose {
+    grid-area: 1 / 2;
+    align-self: center;
+  }
+  #library:not(.mapSearch) :is(.tools:not(.dialogHead), #libInfo, #libRows) {
+    grid-column: 1 / -1;
+  }
+  #library:not(.mapSearch) #libInfo {
+    font-size: 12px;
+  }
+  #library:not(.mapSearch) #libRows article {
+    align-items: flex-start;
+    padding-block: 3px;
+  }
+}
+@media (max-height: 400px) and (max-width: 530px) {
+  #library:not(.mapSearch) .tools:not(.dialogHead) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  #library:not(.mapSearch) #term {
+    grid-column: 1 / -1;
   }
 }
 .needs {

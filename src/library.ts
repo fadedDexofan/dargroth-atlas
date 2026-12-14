@@ -224,7 +224,12 @@ function initLibrary() {
         make(
           cell,
           'small',
-          [kinds[key[0]], series, level ? translate('Level ') + level : '', '#' + key.slice(1)]
+          [
+            kinds[key[0]],
+            series === kinds[key[0]] ? '' : series,
+            level ? translate('Level ') + level : '',
+            '#' + key.slice(1),
+          ]
             .filter(Boolean)
             .join('  ·  '),
         );

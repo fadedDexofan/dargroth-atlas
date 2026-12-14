@@ -12,6 +12,23 @@ def check_collections(page):
     opener = page.locator('#journalBtn')
     opener.press('Enter')
     status = page.locator('#libRows article > button')
+    term = page.locator('#term')
+    size = page.viewport_size
+    for kind in ['ach', 'beasts', '']:
+        page.select_option('#kind', kind)
+        term.fill('' if kind else 'n1017')
+        for width, height in [(320, 280), (390, 260), (568, 320)]:
+            page.set_viewport_size({'width': width, 'height': height})
+            assert status.first.evaluate("""button=>{
+              const r=button.getBoundingClientRect();
+              const list=button.closest('#libRows').getBoundingClientRect();
+              return r.top>=list.top && r.bottom<=list.bottom && r.height>=36
+                && document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)===button;
+            }"""), (kind, width, height, 'Collection action clipped above keyboard')
+    page.set_viewport_size(size)
+    metadata = page.locator('#libRows article small').inner_text().split(' · ')
+    assert metadata[0] != metadata[1], metadata
+    term.fill('')
     for kind in ['ach', 'beasts', '']:
         page.select_option('#kind', kind)
         entry = status.nth(13)
@@ -23,7 +40,6 @@ def check_collections(page):
         expect(entry).to_be_focused()
         assert page.locator('#libRows').evaluate('el=>el.scrollTop') == scroll
     # A status change can remove the only matching row.
-    term = page.locator('#term')
     term.fill('n1017')
     page.select_option('#which', '0')
     status.press('Enter')
