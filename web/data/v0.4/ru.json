@@ -1,4 +1,5 @@
 {
+  "The 2.5D map responds faster when you pan, rotate or zoom out to see a tier with hundreds of personal markers.": "Если на ярусе сотни личных меток, карта в 2.5D теперь быстрее реагирует на перемещение, поворот и смену масштаба.",
   "In 3D, the camera no longer jumps when you start moving after a pause. Short key presses register between frames, and opening help stops movement.": "В 3D камера больше не дёргается в начале движения после паузы. Даже короткие нажатия между кадрами срабатывают. Если открыть справку, камера остановится.",
   "In Guide → Items, filtering the list and clearing the search field now take less time.": "В разделе «Справочник» → «Предметы» поиск и сброс фильтра теперь работают быстрее.",
   "The 2.5D view draws fewer surfaces outside the screen as you move around a tier.": "При движении по ярусу в 2.5D карта отрисовывает меньше поверхностей за пределами экрана.",
