@@ -17,8 +17,15 @@ def topic(page, trigger, section):
       const r=el.getBoundingClientRect()
       return el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))
     }""")
+    # The open attribute clears before Chromium delivers the native close
+    # event. Finish this dialog's lifecycle before clicking the next trigger.
+    dialog.evaluate("""el => {
+        el.dataset.awaitClose = 'true';
+        el.addEventListener('close', () => delete el.dataset.awaitClose, {once: true});
+    }""")
     page.keyboard.press('Escape')
     expect(dialog).not_to_be_visible()
+    expect(dialog).not_to_have_attribute('data-await-close', 'true')
     expect(button).to_be_focused()
 
 
@@ -82,6 +89,8 @@ def check(browser, url, lang):
         page.set_viewport_size(dict(width=w, height=h))
         topic(page, 'showHelp', 'find')
         page.click('#labButton')
+        expect(page.locator('#lab:modal')).to_be_visible()
+        expect(page.locator('#labTabs button').first).to_have_attribute('aria-selected', 'true')
         for i, section in enumerate(['items', 'runs', 'items', 'guide', 'items']):
             page.locator('#labTabs button').nth(i).click()
             expect(page.locator('#lab').get_by_text(label('Item list'), exact=True)).to_have_count(1)
