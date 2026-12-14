@@ -57,12 +57,15 @@ def main():
                     'document.pointerLockElement === document.querySelector("#exScene")'
                     ' && document.querySelector("#explorer").classList.contains("locked")'
                 )
-                heading = page.inner_text('#exCoords')
                 # A real headless mouse move can report zero movement. Dispatch
                 # the delta on the locked canvas and verify the event as delivered.
-                delta = page.eval_on_selector(
+                heading, delta = page.eval_on_selector(
                     '#exScene',
-                    """canvas => {
+                    """async canvas => {
+                        // Let pointer lock settle, then read the heading and send the
+                        // turn in the same task so another frame cannot intervene.
+                        await new Promise(requestAnimationFrame);
+                        const heading = document.getElementById('exCoords').innerText;
                         let dx;
                         canvas.addEventListener('mousemove', event => {
                             if (document.pointerLockElement === canvas) dx = event.movementX;
@@ -70,7 +73,8 @@ def main():
                         canvas.dispatchEvent(new MouseEvent('mousemove', {
                             bubbles: true, movementX: 600, movementY: 0
                         }));
-                        return dx;
+                        await new Promise(requestAnimationFrame);
+                        return [heading, dx];
                     }""",
                 )
                 assert delta == 600, delta
