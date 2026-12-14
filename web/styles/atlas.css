@@ -1084,6 +1084,11 @@ dialog p {
     margin: 0;
   }
 }
+@media (max-width: 420px) {
+  .brand svg {
+    display: none;
+  }
+}
 @media (max-width: 385px) {
   #runButton span {
     display: none;

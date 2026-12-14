@@ -38,10 +38,14 @@ def main():
             )
             page.goto(f'http://127.0.0.1:{server.server_port}{PREFIX}?lang={lang}')
             page.wait_for_selector('#steps button', state='attached')
-            for width, height in [(320, 568), (844, 390), (1280, 800), (390, 844)]:
+            wide = page.add_style_tag(
+                content='header * { font-family: "DejaVu Sans", sans-serif !important }'
+            )
+            for width, height in [(320, 568), (386, 844), (844, 390), (1280, 800), (390, 844)]:
                 page.set_viewport_size({'width': width, 'height': height})
                 check_versions(page, 'header')
                 assert page.locator('header').evaluate('el=>el.scrollWidth<=innerWidth')
+            wide.evaluate('el=>el.remove()')
             assert page.evaluate("""async()=>{
                 const {poi,pointInfo}=await import('./src/catalog.js');
                 const {translate}=await import('./src/language.js');
