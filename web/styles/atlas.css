@@ -396,7 +396,12 @@ header {
   color: var(--warm);
   flex-shrink: 0;
 }
+.hero {
+  min-width: 0;
+}
 #runButton {
+  flex-shrink: 1;
+  min-width: var(--control-height);
   max-width: 168px;
 }
 @media (min-width: 850px) and (max-width: 1160px) {
@@ -1218,7 +1223,7 @@ dialog p {
     min-width: 36px;
   }
 }
-@media (max-height: 560px) and (min-width: 500px) and (max-width: 849px) {
+@media (max-height: 560px) and (min-width: 460px) and (max-width: 849px) {
   header {
     height: 44px;
   }
@@ -1265,7 +1270,7 @@ dialog p {
     width: 38%;
   }
 }
-@media (max-height: 560px) and (min-width: 500px) and (max-width: 849px) {
+@media (max-height: 560px) and (min-width: 460px) and (max-width: 849px) {
   .brand {
     margin: 0;
   }
@@ -1315,7 +1320,7 @@ dialog p {
     display: none;
   }
 }
-@media (max-height: 560px) and (min-width: 500px) and (max-width: 849px) {
+@media (max-height: 560px) and (min-width: 460px) and (max-width: 849px) {
   #destinations {
     position: static;
     flex: 1;
@@ -1331,10 +1336,7 @@ dialog p {
     display: none;
   }
 }
-@media (min-width: 500px) and (max-width: 559px) and (max-height: 560px) {
-  .hero {
-    min-width: 0;
-  }
+@media (min-width: 460px) and (max-width: 559px) and (max-height: 560px) {
   #classPick {
     width: clamp(76px, 100vw - 360px, 120px);
   }
@@ -1605,7 +1607,6 @@ strong.gameTerm[data-term='book'],
     gap: 4px;
   }
   .hero {
-    min-width: 0;
     gap: 4px;
   }
   #classPick {
@@ -1616,7 +1617,7 @@ strong.gameTerm[data-term='book'],
     font-size: 12px;
   }
 }
-@media (max-height: 560px) and (min-width: 500px) and (max-width: 559px) {
+@media (max-height: 560px) and (min-width: 460px) and (max-width: 559px) {
   #destinations {
     min-width: 170px;
   }
@@ -1627,5 +1628,24 @@ strong.gameTerm[data-term='book'],
   #classPick {
     min-width: 0;
     flex-shrink: 1;
+  }
+}
+@media (min-width: 460px) and (max-width: 499px) and (max-height: 560px) {
+  header {
+    padding-inline: 2px;
+    gap: 2px;
+  }
+  .brand .versions {
+    font-size: 11px;
+    column-gap: 4px;
+  }
+  #destinations {
+    min-width: 160px;
+  }
+}
+@media (max-width: 330px), (min-width: 460px) and (max-width: 470px) and (max-height: 560px) {
+  #classPick {
+    font-size: 11px;
+    letter-spacing: -0.25px;
   }
 }

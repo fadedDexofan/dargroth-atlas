@@ -22,23 +22,14 @@ def topic(page, trigger, section):
     expect(button).to_be_focused()
 
 
-def check(browser, url, lang):
-    page = browser.new_page()
-    page.goto(url + '?lang=' + lang)
-    page.wait_for_selector('header:not([inert])')
-    page.set_default_timeout(7000)
-
-    def label(key):
-        return RU[key] if lang == 'ru' else key
-
-    dialog = page.locator('#helpDialog')
-    expect(dialog).not_to_be_visible()
-    expect(page.locator('#showHelp')).to_have_accessible_name(label('Map help'))
+def check_header(page, lang):
     for w, h in [
         (320, 568),
         (375, 740),
         (460, 320),
+        (480, 320),
         (500, 320),
+        (560, 760),
         (568, 320),
         (844, 390),
         (850, 720),
@@ -53,6 +44,27 @@ def check(browser, url, lang):
             return r.width>=32 && r.left>=0 && r.right<=innerWidth+.1 &&
               e.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));
         })"""), (w, h, lang)
+
+
+def check(browser, url, lang):
+    page = browser.new_page()
+    page.goto(url + '?lang=' + lang)
+    page.wait_for_selector('header:not([inert])')
+    page.set_default_timeout(7000)
+
+    def label(key):
+        return RU[key] if lang == 'ru' else key
+
+    dialog = page.locator('#helpDialog')
+    expect(dialog).not_to_be_visible()
+    expect(page.locator('#showHelp')).to_have_accessible_name(label('Map help'))
+    check_header(page, lang)
+    # A full-length run name must leave room for help and the language switch.
+    page.click('#runButton')
+    page.fill('#runName', 'W' * 42)
+    page.press('#runName', 'Enter')
+    expect(page.locator('#runButton')).to_contain_text('W' * 42)
+    check_header(page, lang)
     page.keyboard.press('?')
     expect(dialog).to_be_visible()
     expect(dialog.locator('details')).to_have_count(8)
