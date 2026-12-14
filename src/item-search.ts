@@ -1,6 +1,14 @@
 // Keep the display language independent of the language used in the game.
 export function normalizeName(value: string) {
-  return value.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').replace(/[’‘]/gu, "'");
+  // One index serves all game languages. Lowercasing alone splits
+  // Turkish ı / I and German ß / SS across different search terms.
+  return value
+    .toLowerCase()
+    .replaceAll('ı', 'i')
+    .replaceAll('ß', 'ss')
+    .normalize('NFD')
+    .replace(/\p{M}/gu, '')
+    .replace(/[’‘]/gu, "'");
 }
 
 export function itemSearch(

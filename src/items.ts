@@ -76,7 +76,7 @@ export function gearPage(root: HTMLElement, { openPage }: Actions) {
       };
 
       const text = element(title, 'div');
-      decorate(element(text, 'b', item.name, found ? 'positive' : ''), [item.id]);
+      decorate(element(text, 'b', item.name, found ? 'positive' : ''), [item.key ?? item.id]);
       const reason = studied
         ? translate('Already read')
         : held
@@ -146,7 +146,7 @@ export function indexPage(root: HTMLElement, { openPage }: Actions) {
     for (const t of data) {
       if (!t.search?.includes(query)) continue;
       const card = element(list, 'div', '', 'subCard');
-      decorate(element(card, 'b', t.name), [t.id]);
+      decorate(element(card, 'b', t.name), [t.key ?? t.id]);
       if (k !== 'recipes' && planClass()) {
         const action = click(card, '', () => {
           const ids: string[] = read('gear', []);

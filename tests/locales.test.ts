@@ -75,3 +75,18 @@ test('all indexed item names are usable for search, including loot outside the e
     }
   }
 });
+
+test('capitalization in every game language preserves the searchable name of each item', () => {
+  const missed: string[] = [];
+  for (const id of Object.keys(names.en)) {
+    const index = itemSearch({ id }, names);
+    for (const [lang, pack] of Object.entries(names)) {
+      const label = pack[id];
+      if (!label) continue;
+      for (const query of [label.toLocaleUpperCase(lang), label.toLocaleLowerCase(lang)]) {
+        if (!index.includes(normalizeName(query))) missed.push(lang + ' ' + id + ' ' + query);
+      }
+    }
+  }
+  assert.equal(missed.length, 0, missed.slice(0, 5).join(', '));
+});
