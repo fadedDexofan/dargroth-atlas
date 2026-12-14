@@ -1,9 +1,11 @@
-const url = new URL('./layout.wasm', import.meta.url);
-const bytes =
-  url.protocol === 'file:'
-    ? await (await import('node:fs/promises')).readFile(url)
-    : await (await fetch(url)).arrayBuffer();
-const module = await WebAssembly.compile(bytes);
+async function load(url: URL) {
+  if (url.protocol === 'file:') return (await import('node:fs/promises')).readFile(url);
+  const response = await fetch(url);
+  if (!response.ok) throw Error('layout.wasm HTTP ' + response.status);
+  return response.arrayBuffer();
+}
+
+const module = await WebAssembly.compile(await load(new URL('./layout.wasm', import.meta.url)));
 
 // The compiler exposes WASM functions as generic Function objects. This is
 // the JS call contract for crates/atlas-wasm/src/lib.rs (wasm32 pointers).
@@ -101,5 +103,53 @@ type Renderer = {
   ) => number;
 };
 
+// Keep the runtime checks exhaustive when a TypeScript signature changes.
+// WebAssembly exposes arity here, but not the scalar types or buffer layout.
+type Arity = {
+  [K in Exclude<keyof Renderer, 'memory'>]: Parameters<Renderer[K]>['length'];
+};
+
+const functions = Object.entries({
+  prepare: 1,
+  layout: 2,
+  output: 0,
+  mesh_input: 1,
+  mesh_vertices: 2,
+  mesh_bounds: 1,
+  begin_frame: 14,
+  triangle: 19,
+  finish_frame: 0,
+  depth_buffer: 0,
+  tree_input: 1,
+  tree_build: 1,
+  tree_faces: 0,
+  tree_bounds: 0,
+  tree_nodes: 0,
+  scene_input: 1,
+  scene_planes: 0,
+  scene_candidates: 0,
+  scene_select: 8,
+  scene_clip: 1,
+  scene_ray: 8,
+  ray_batch: 0,
+  ray_input: 0,
+  ray_hit: 0,
+  ray_cast: 11,
+} satisfies Arity);
+
+function checkRenderer(exports: WebAssembly.Exports): asserts exports is Renderer {
+  if (!(exports.memory instanceof WebAssembly.Memory))
+    throw new WebAssembly.LinkError('layout.wasm requires exported memory');
+  for (const [name, count] of functions) {
+    const entry = exports[name];
+    if (typeof entry !== 'function' || entry.length !== count)
+      throw new WebAssembly.LinkError('layout.wasm requires ' + name + ' with ' + count + ' arguments');
+  }
+}
+
 // Each subsystem can grow its own memory independently of other views.
-export const createCore = () => new WebAssembly.Instance(module).exports as Renderer;
+export function createCore(): Renderer {
+  const { exports } = new WebAssembly.Instance(module);
+  checkRenderer(exports);
+  return exports;
+}

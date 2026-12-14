@@ -70,6 +70,8 @@ export function layoutPoints<R extends Point>(
   }
 
   for (const rect of controls) {
+    // prepare() reuses memory. A short row would expose the previous frame's coordinates.
+    if (rect.length !== 4) throw RangeError('Invalid marker control rectangle');
     data.set(rect, pos);
     pos += 4;
   }

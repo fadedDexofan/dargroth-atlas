@@ -95,3 +95,21 @@ test('Tilted views retain crowded points under controls without importing off-sc
     assert.ok(Math.hypot(u - 119, v - 100) >= 30);
   }
 });
+
+test('marker controls cannot inherit coordinates from an earlier frame or overwrite the next rectangle', () => {
+  const project = (x: number, z: number): Pixel => [x, z];
+  const place = (rect: number[]) =>
+    current.layoutPoints([[2, 100, 100, 0]], project, 320, 430, [], 0, [rect, [200, 240, 60, 160]]);
+  const short = [80, 120, 60, 80];
+  const tall = [80, 120, 60, 160];
+  const clear = place(short);
+  const shifted = place(tall);
+  assert.notDeepEqual(clear, shifted);
+  for (const previous of [short, tall]) {
+    for (const malformed of [[], [80], [80, 120], [80, 120, 60], [80, 120, 60, 160, 200]]) {
+      const expected = place(previous);
+      assert.throws(() => place(malformed), { name: 'RangeError', message: /control rectangle/ });
+      assert.deepEqual(place(previous), expected);
+    }
+  }
+});
