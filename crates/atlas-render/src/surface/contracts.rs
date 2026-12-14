@@ -481,3 +481,36 @@ fn rgba_capacity_is_checked_before_allocating_either_buffer() {
     assert_eq!(frame_pixels(usize::MAX, 2), Err(Viewport));
     assert_eq!(frame_pixels(0, 8), Err(Viewport));
 }
+
+#[test]
+fn unoccluded_pixel_keeps_the_supplied_palette_word() -> Result<()> {
+    // The shadow pass starts above detail 3. A one-pixel frame has no
+    // neighbours, so enabling it must preserve the entire RGBA entry.
+    let mut frame = Frame::default();
+    let triangle = Triangle {
+        left: 0,
+        right: 0,
+        top: 0,
+        bottom: 0,
+        ax: 0.,
+        ay: 0.,
+        kind: 0,
+        ..FACE
+    };
+    for detail in [3., 4.] {
+        let camera = Camera {
+            width: 1,
+            height: 1,
+            scale: detail,
+            detail,
+            ..CAMERA
+        };
+        for alpha in u8::MIN..=u8::MAX {
+            let rgba = u32::from_le_bytes([37, 81, 193, alpha]);
+            *frame.begin(&camera)?.get_mut(2100).ok_or(Buffer)? = rgba;
+            frame.triangle(&triangle)?;
+            assert_eq!(frame.finish()?, &[rgba]);
+        }
+    }
+    Ok(())
+}

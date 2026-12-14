@@ -72,7 +72,7 @@ The follow-up tests replayed all 87 survivors. Extracting the frame size calcula
 
 ### Scope of the 12 survivors
 
-The Rust sources in the [audit revision](https://github.com/fadedDexofan/dargroth-atlas/tree/dc2ba63/crates) still match the 0.26.3 sources. Check this separately from the counts with `git diff dc2ba63 -- 'crates/**/*.rs'`. The historical run counts these cases as survivors even where the outputs are equivalent. Revisit the bounds if the [scene](../src/scene-index.ts), [marker](../src/interiors.ts) or [software relief](../src/surface.ts) caller changes.
+The Rust implementation in the [audit revision](https://github.com/fadedDexofan/dargroth-atlas/tree/dc2ba63/crates) still matches 0.26.4. The test suite has changed. Check this separately from the counts with `git diff dc2ba63 -- 'crates/**/*.rs' ':!crates/**/contracts.rs'`. The historical run counts these cases as survivors even where the outputs are equivalent. Revisit the bounds if the [scene](../src/scene-index.ts), [marker](../src/interiors.ts) or [software relief](../src/surface.ts) caller changes.
 
 | Location | Count | Why the current caller cannot distinguish the results |
 | --- | ---: | --- |
@@ -81,7 +81,7 @@ The Rust sources in the [audit revision](https://github.com/fadedDexofan/dargrot
 | `in_view` | 3 | Changing `> 0` to `>= 0` on any of the three axes selects the opposite bound only for a zero plane coefficient. With finite bounds either product is numerically zero. Its sign cannot affect the visibility comparison against −0.001. |
 | `shade` | 3 | In the preview and joint passes, slope and joint factors are in [0, 1]. At most three shadow taps subtract 0.075 and 0.09 each before an optional factor of 0.8. Each scaled channel fits in eight bits. No bits overlap between channels or the alpha mask, so XOR and OR pack the same word. |
 | `Frame::triangle` | 1 | A span of 24 has a first offset of zero in `Triangle::span`. Multiplication by that offset and addition to the finite gradients leave numeric coverage and picking unchanged. This claim does not cover the sign bit of a zero depth for arbitrary external inputs. |
-| `Frame::finish` | 1 | With factor exactly one, shading an opaque pixel again preserves all bytes. The material and elevation palettes use alpha 255. Unpainted pixels have nonfinite depth and skip this branch. An external translucent palette would invalidate this argument. |
+| `Frame::finish` | 1 | With factor exactly one, shading an opaque pixel again preserves all bytes. The material and elevation palettes use alpha 255. Unpainted pixels have nonfinite depth and skip this branch. The public Rust API also accepts translucent palettes. The 0.26.4 test covers all 256 alpha values on an unshaded pixel and catches this mutation. |
 | `layout`, `scene_ray` | 2 | Changing the sign of the fallback for a failed length conversion is unobservable on wasm32. Rust vectors hold at most 2,147,483,647 bytes. A 48-byte placement limits the length to 44,739,242. A successful scene query checks the output slice of four-byte IDs, limiting the count to 536,870,911. Both fit in an i32. This bound does not hold for 64-bit hosts. |
 
 The adapter tests call the exported functions directly. They compare returned buffer addresses with the owners and inspect data through safe references. The browser tests independently read WASM memory. The frame size test checks the last legal pixel count and the next one without allocating a two-gigabyte buffer.
