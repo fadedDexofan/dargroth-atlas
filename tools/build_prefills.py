@@ -52,15 +52,15 @@ def authored(fields, resolve):
     # No authored entries does not prove the container will be empty at runtime.
     if not refs:
         return []
-    keys = []
+    entries = []
     for ref in refs:
         if not isinstance(ref, dict) or not ref.get('m_PathID'):
             return None
-        key = resolve(ref)
-        if not key:
+        entry = resolve(ref)
+        if not entry:
             return None
-        keys.append(key)
-    return keys
+        entries.append(entry)
+    return entries
 
 
 def tier_items(root, tier, rows, known, generator):
@@ -72,7 +72,7 @@ def tier_items(root, tier, rows, known, generator):
     env.typetree_generator = generator
     scene = env.load_file(str(root / f'level{tier + 1}'))
     result = {}
-    skipped = 0
+    unidentified = 0
     for row in rows:
         if row[0] != 7:
             continue
@@ -89,27 +89,34 @@ def tier_items(root, tier, rows, known, generator):
 
         def resolve(ref):
             pointer = PPtr(assetsfile=scene, m_FileID=ref['m_FileID'], m_PathID=ref['m_PathID'])
-            return item_key(pointer.deref(), known)
+            # Preserve valid pointers even if the item has no unique, known name.
+            return [ref['m_FileID'], ref['m_PathID'], item_key(pointer.deref(), known)]
 
-        keys = authored(parts['Container'].read_typetree(), resolve)
-        if keys is None:
-            skipped += 1
-        elif keys:
-            result[row[9]] = keys
-    print(f'Tier {tier}: {len(result)} authored lists, {skipped} unresolved lists')
+        slots = authored(parts['Container'].read_typetree(), resolve)
+        if slots is None:
+            raise ValueError(f'Invalid Container.Prefabs reference at {row[9]}')
+        if slots:
+            result[row[9]] = slots
+            unidentified += sum(key is None for _, _, key in slots)
+    print(f'Tier {tier}: {len(result)} authored lists, {unidentified} unidentified entries')
     return result
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--data', required=True, type=Path, help='Game data folder or macOS .app')
-    parser.add_argument('--out', type=Path, default=DATA / 'prefills.json')
+    parser.add_argument(
+        '--out', type=Path, required=True, help='Private prefills.json beside the tier ZIPs'
+    )
     args = parser.parse_args()
+    if (DATA / 'prefills.json').resolve() == args.out.resolve():
+        parser.error('Keep the private export separate from the public catalog.')
     root = args.data.expanduser().resolve()
     if (root / 'Contents/Resources/Data').is_dir():
         root = root / 'Contents/Resources/Data'
     dll = root / 'Managed/Assembly-CSharp.dll'
-    if not dll.is_file() or hashlib.sha256(dll.read_bytes()).hexdigest() not in BUILDS:
+    assembly = hashlib.sha256(dll.read_bytes()).hexdigest() if dll.is_file() else None
+    if assembly not in BUILDS:
         parser.error('Expected the audited Spark 0.4 Mono assembly. No catalog was written.')
     from UnityPy.helpers.TypeTreeGenerator import TypeTreeGenerator
 
@@ -122,10 +129,11 @@ def main():
     places = json.loads((DATA / 'places.json').read_text())['poi']
     known = json.loads((DATA / 'item-names.json').read_text())['en']
     catalog = [tier_items(root, i, rows, known, generator) for i, rows in enumerate(places, 1)]
-    if not any(catalog):
+    if not any(key for tier in catalog for slots in tier.values() for _, _, key in slots):
         parser.error('No authored item lists resolved. Existing catalog retained.')
+    export = {'assembly': assembly, 'tiers': catalog}
     tmp = args.out.with_suffix('.json.partial')
-    tmp.write_text(json.dumps(catalog, separators=(',', ':')) + '\n')
+    tmp.write_text(json.dumps(export, separators=(',', ':')) + '\n')
     tmp.replace(args.out)
 
 

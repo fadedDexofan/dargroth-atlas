@@ -1,32 +1,42 @@
 # When does a chest get its contents?
 
-For an ordinary box in Spark in the Dark 0.4, the game can already have real item instances in a closed box **after the current tier finishes loading**. Live can read those instances without opening the box. A new run does not give Atlas a list of the contents of future tiers. Opening a particular box can also run an event.
+**An ordinary chest can already contain items when its tier finishes loading.** Live can read a closed chest on the loaded tier. It cannot predict what you’ll find on later tiers. Opening a chest may also trigger an event that changes its contents.
 
-This is a static analysis of the macOS Mono assembly and four matching scene indices. It covers the path to the game’s inventory dialog. It does not establish what any individual player will find. A controlled in-game comparison is still needed.
+For instructions, see [Find containers by contents](GUIDE.md#find-containers-by-contents). For the counts behind the map, see [Scene lists](#scene-lists). The findings below come from the macOS Mono assembly and level files. The [in-game check](#controlled-check-in-the-game) is still pending.
 
-## What the map can know
+## Reading a container card
 
-- **World item** means an observed item instance in the active scene. Interactions may still depend on the character or a quest.
-- **Contents** are the entries observed in a container at the time of the sample. Equal names can refer to separate instances. A count of item objects does not measure remaining uses or quality.
-- **Empty** requires a readable, empty list after loading. Missing components, unresolved references, missing snapshots and transitions give no reliable count.
-- **Open** describes the box's physical state. The game can open an empty box automatically. It is unsafe to infer that the player has visited or looted it.
-- **Possible location** comes from an exported scene. It says nothing about the contents of the current run.
+| Label or state | What it tells you |
+| --- | --- |
+| Scene items | The level file lists these items before the game generates loot. |
+| Live contents | The mod saw these entries during its last scan. A count measures item instances, regardless of quality or remaining uses. |
+| Empty | The mod read the list and found zero entries. |
+| Contents unknown | No reliable list was available. The game may still be loading or a reference may be missing. |
+| Open | The lid is open. The game can open an empty box automatically, even if you’ve never visited it. |
+| Ground item | The mod saw a loose item on this tier. A quest or character requirement may still prevent pickup. |
 
 ## Evidence from the game
 
-The audited SHA-256 of `Managed/Assembly-CSharp.dll` is `61bb0c529a355f12894f2c51b85a4981018abd20d7b477d4e505b8e798cebfad`. Check with `shasum -a 256 Managed/Assembly-CSharp.dll` from the game's Data directory. All four `report.json` files identify this assembly. The decimal offsets below are relative to the start of each method body, including the header. Subtract 12 for the standard fat headers here when comparing to instruction offsets in a CIL viewer.
+The method offsets below refer to the original 0.4 assembly. The map now uses the 0.4.0.2 scene indices. From the game’s Data directory, run `shasum -a 256 Managed/Assembly-CSharp.dll` and compare the result with `report.json` in each tier export.
+
+| Build | SHA-256 of `Managed/Assembly-CSharp.dll` |
+| --- | --- |
+| Original 0.4 analysis | `61bb0c529a355f12894f2c51b85a4981018abd20d7b477d4e505b8e798cebfad` |
+| 0.4.0.2 | `892a12894170c4633feca30b5170cb377995e459990ac6c0f5ca525f89b19159` |
+
+Offsets are decimal bytes from the start of each method body, including the header. For the standard 12-byte headers used here, subtract 12 to find the instruction in a CIL viewer.
 
 ### New run and tier transition
 
 1. `LevelManager.OnLevelFinishedLoading` checks `Game.LoadingType` at 144. Loading an existing save takes the branch at 152. A fresh tier calls `LevelGeneration` at 159. `LoadNextLevel` sets the next-level mode and clears the object registry. The first tier also initializes the hero when required.
-2. `LevelManager.LevelGeneration` copies the application version into `GeneratorVersion` at 676–681 and calls `Generator.Generate` at 691. That version identifies the build. `Game..cctor` constructs `Game.Random` with a parameterless constructor. I found no reproducible per-container seed in the examined save and placement paths.
+2. `LevelManager.LevelGeneration` copies the application version into `GeneratorVersion` at 676–681 and calls `Generator.Generate` at 691. That version identifies the build. `Game..cctor` constructs `Game.Random` with a parameterless constructor. The save and placement code examined here revealed no reproducible seed for an individual chest.
 3. `Generator.Generate` normalizes lists, then randomly disables interaction for roughly half the initially empty secret containers and removes them from the candidate pool (338–494). It reparents existing scene items, calls `InstantiateItemsInContainers` at 864 and collects saveable objects at 874. A scene can supply entries even when extra random filling is disabled.
 4. The predicate `<Generate>b__36_1` excludes containers with `DontGenerateItemsHere` from ordinary generation. `PutItemsIntoContainers` at 1391 uses `GetCandidateContainers`, including size and category rules. `PlaceItems` samples `Game.Random.Next` at 62 and adds a prefab to the selected list at 124. Notes, coins, special items and other changes have additional paths.
 5. `InstantiateItemsInContainers` runs again at 1432. Where an entry has no scene name it calls `SaveGameManager.CreateNewSaveableObject` at 185, replaces the reference and removes failed creations. `Generator.Generate` deactivates the stored objects at 1691. It can deactivate an empty container marked `DestroyIfEmpty` or call `Container.CheckInteraction`. Filtering the children by active status would hide real loot.
 
 ### Opening and taking items
 
-`BoxAction.Activate` gets the same object's `Container`, marks the interaction as known and checks its state. A locked box routes to `Lock.Activate`. First opening can invoke `EventTrigger.Activate` at 93, changes the state at 100 and updates the visual filling. The dialog can follow an animation. `ChestFilling.Show` toggles illustrative props. Its visible props are insufficient to identify items.
+`BoxAction.Activate` gets the same object's `Container`, marks the interaction as known and checks its state. A locked box routes to `Lock.Activate`. On first opening, the game may call `EventTrigger.Activate` at 93. It then changes the state at 100 and updates the visual filling. The dialog can follow an animation. `ChestFilling.Show` toggles illustrative props. You cannot identify the actual items by looking at these props.
 
 `Container.ShowContent` routes to quick loot or the dialog. `ContainerDialog.ShowDialog` reads `Container.Prefabs` at 315, projects them to hand items and adds them to the dialog at 400. The ordinary path contains no call to the tier generator. For some bodies the dialog also adds usable `Clothes.Armor` separately, so the prefab list alone may undercount a corpse's inventory.
 
@@ -40,27 +50,32 @@ The audited SHA-256 of `Managed/Assembly-CSharp.dll` is `61bb0c529a355f12894f2c5
 
 ## Coverage by family
 
-The four scene indices contain **3,263** objects with a `Container` component. Only **755** also have `BoxAction` (149, 217, 178 and 211 by tier). The other 2,508 include bodies, bags, living creatures and traps. Counting every container component as an accessible chest would be misleading.
+The four scenes contain **3,263** objects with a `Container` component. Bodies, bags, creatures and traps account for some of these. **755** also have `BoxAction` (149, 217, 178 and 211 by tier). Ten tier I boxes belong to the start menu, leaving **745** boxes on the map.
 
-The map has **745** group 7 entries (139, 217, 178 and 211). Ten additional tier I box components have no matching map entry. All 745 mapped entries have `BoxAction`, `Container`, `ObjectInteraction` and `SaveableObject` on the same GameObject. Of these, 672 are marked active without a placement flag. Those are scene observations, not guaranteed spawns.
+All 745 entries in map group 7 have `BoxAction`, `Container`, `ObjectInteraction` and `SaveableObject` on the same GameObject. They share the ordinary list and opening path. Even a box marked active in the scene can disappear when the game generates a run.
 
-All of these families share the ordinary list and opening path. The counts below give mapped entries followed by entries marked active without a placement flag.
+| Type | Mapped | Active without a placement flag |
+| --- | ---: | ---: |
+| Chests, including broken variants | 236 | 230 |
+| Freestanding and wall safes | 31 | 27 |
+| Cabinet sections, drawers and technical cupboards | 376 | 334 |
+| Shelves | 21 | 9 |
+| Jewelry boxes | 54 | 49 |
+| Mounted compartments | 14 | 14 |
+| Treasure chests | 13 | 9 |
+| **Total** | **745** | **672** |
 
-- Chests, including broken variants — 236 / 230.
-- Freestanding and wall safes — 31 / 27.
-- Cabinet sections, drawers and technical cupboards — 376 / 334.
-- Shelves — 21 / 9.
-- Jewelry boxes — 54 / 49.
-- Mounted compartments — 14 / 14.
-- Treasure chests — 13 / 9. Tier II point 324458 also carries an event and a character-dependent selection component. Its selection routine can reduce an existing list. The exported component list alone does not establish when that routine runs. Treat any reading as provisional.
+Tier II treasure chest `324458` has an event and a character-dependent selection component. Its selection routine can shorten the list. The component data does not tell us when it runs.
 
-An individual container can have authored contents, generated contents, both, or neither. The original four exports include the component names but **zero serialized Container records** in `links.bin`. They cannot distinguish those cases per object. To inspect authored references, run the [updated exporter](../tools/README.md) in a fresh output directory. No geometry pass is needed.
+### Reproduce the counts
+
+A box can start with items from the level file, receive generated loot, have both or stay empty. Early exports recorded component names but omitted the `Container` records from `links.bin`. If you have those exports, run the [current exporter](../tools/README.md#scene-items) in a fresh directory. You can skip geometry.
 
 ```sh
 uv run --python 3.12 tools/sid_export.py --lite --data "/path/to/sid.app"
 ```
 
-To reproduce the scene and map counts, run from the repository root with the four private indices. The final column counts serialized records for the container components.
+Set `export_dir` to the folder with the four tier ZIPs and `prefills.json`. Run `python3 tests/data_coverage.py --exports "$export_dir"` from the repository root to check the map, menu exclusions and starting lists. To inspect the component counts independently, use the script below. It prints the tier, containers, boxes, mapped boxes, active boxes without a placement flag and serialized container records.
 
 ```sh
 python3 - "$export_dir" <<'PY'
@@ -99,7 +114,7 @@ PY
 
 ## Scene lists
 
-The [optional extractor](../tools/README.md#scene-items) reads the original scene files and item references. The new four indices cover 3,263 Container records and all 745 mapped boxes. The [importer](../tools/import_prefills.py) checks component ownership and list length against the typed export. For this assembly the count starts at byte 36, followed at byte 40 by pairs of a 32-bit file index and a 64-bit path ID. Matches are scoped to one scene.
+The [optional extractor](../tools/README.md#scene-items) reads the original scene files and item references. The four 0.4.0.2 indices cover all 3,263 `Container` records, including every mapped box. The [importer](../tools/import_prefills.py) checks component ownership and list length against the typed export. For this assembly the count starts at byte 36, followed at byte 40 by pairs of a 32-bit file index and a 64-bit path ID. Matches are scoped to one scene.
 
 | Tier | Mapped boxes | Nonempty lists | Fully named | Named entries | Unidentified entries |
 | --- | ---: | ---: | ---: | ---: | ---: |
@@ -109,9 +124,13 @@ The [optional extractor](../tools/README.md#scene-items) reads the original scen
 | IV | 211 | 0 | 0 | 0 | 0 |
 | Total | 745 | 76 | 56 | 88 | 59 |
 
-The 56 complete lists supply 85 names. Identical references within the same tier add two bottles at 185207 and one flask at 245198. Each remaining unresolved slot is stored as `null` and shown as **Unidentified item**. Counts describe references before generation. In particular, tier II point 324458 has nine references before its selection event. Generation and subsequent events can still add or remove entries. A Live inventory takes precedence in a matched card. The join requires a unique scene box within two rounded centimetres on each axis and one observed inventory for that box. Ambiguous observations keep their own markers.
+The original export names 85 entries in 56 complete lists. Identical references within the same tier add two bottles at 185207 and one flask at 245198. Of the 20 remaining lists, two have some known items and 18 have none identified. The 59 unidentified slots contain 18 distinct references to external assets when counted separately by tier (4, 12, 2 and 0). They appear as `null` in the catalog and **Unidentified item** on the map.
 
-## Safe observation and remaining checks
+The 0.4.0.2 indices confirm the slot references. They do not contain the external prefab objects. The original names-only export lacks a build digest, so the names still need verification in 0.4.0.2. A fresh export now preserves each reference alongside its item key, even when a neighbouring item has no known name. An equal file index and path ID on another tier cannot by itself establish a match.
+
+Counts describe references before generation. In particular, tier II point 324458 has nine references before its selection event. Generation and subsequent events can still add or remove entries. A Live inventory takes precedence in a matched card. Atlas rounds positions to centimetres. Exactly one scene box must be within 2 cm on each axis, and only one observed inventory may match it. Ambiguous observations keep their own markers.
+
+## How Live reads a scene
 
 [Live](../companion/Loot.cs) samples the current scene's registered objects on Unity's main thread only while the local client requests loot. It reads `Container.Prefabs` and `HandItem.ItemName` directly, keeps inactive contained items and removes carried objects from the loose-item list. It checks usable armor separately on dead characters. A valid list can still contain skill-gated entries. Objects absent from the registry are outside this observation method.
 

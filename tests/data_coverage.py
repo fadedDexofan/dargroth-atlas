@@ -13,7 +13,7 @@ from zipfile import ZipFile
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'tools'))
 from build_prefills import ASSEMBLY, DATA, index_build
-from import_prefills import join_lists, references
+from import_prefills import join_lists, read_supply, references
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -178,8 +178,18 @@ def verify_export(folder, tier, points, routes, lamps, edges, lists, known, asse
         eligible = {key for key in by_kind[tag] if not locate(key)[2]}
         assert Counter(eligible) == Counter(row[9] for row in points if row[7] == tag), (tier, tag)
     mapped = {str(key): refs for key, refs in boxes.items() if not locate(key)[2]}
-    typed = json.loads((folder / 'prefills.json').read_text())[tier - 1]
-    assert join_lists(mapped, typed, known) == lists, tier
+    typed, indexed = read_supply(folder / 'prefills.json', assembly)
+    assert join_lists(mapped, typed[tier - 1], known, indexed=indexed) == lists, tier
+    unresolved = [
+        ref
+        for tid, keys in lists.items()
+        for ref, key in zip(mapped[tid], keys, strict=True)
+        if key is None
+    ]
+    external = {ref for ref in unresolved if ref[0] != 0}
+    print(
+        f'Tier {tier} unidentified slots {len(unresolved)}, distinct external references {len(external)}'
+    )
     assert components['Container'].keys() <= payloads.keys()
 
     # Eight public transform IDs cross the half-centimetre boundary in the 0.4 export.
@@ -192,6 +202,7 @@ def verify_export(folder, tier, points, routes, lamps, edges, lists, known, asse
     )
     actors = {r[7] for r in points if r[0] == 22}
     targets = {key: tid for actor in actors for key, tid in components[actor].items()}
+    paired = {a for a, relation, _ in edges if relation == 'paired'}
     for source, kind, dest in [
         ('OpenHiddenDoor', 'paired', components['OpenHiddenDoor']),
         ('CreatureCallTrigger', 'calls', targets),
@@ -202,6 +213,10 @@ def verify_export(folder, tier, points, routes, lamps, edges, lists, known, asse
                 continue
             data = payloads[key]
             (count,) = struct.unpack_from('<I', data, 32)
+            # The remaining mapped doors have empty arrays. A dangling null
+            # pointer or a duplicated destination must not count as empty.
+            if kind == 'paired':
+                assert count == int(tid in paired), (tier, tid, count)
             for index in range(count):
                 file, ref = struct.unpack_from('<iq', data, 36 + index * 12)
                 assert not file

@@ -5,15 +5,108 @@ import struct
 import sys
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from types import SimpleNamespace
+from unittest.mock import patch
 from zipfile import ZipFile
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'tools'))
-from build_prefills import ASSEMBLY, DATA, HOTFIX_0402, authored, index_build
+from build_prefills import ASSEMBLY, DATA, HOTFIX_0402, authored, index_build, tier_items
 from import_prefills import join_lists, references
 
+
+def mixed_prefabs():
+    # Exercise the real tier reader. The Unity substitutes supply a valid but
+    # unrecognized prefab between two GameObjects with identifiable items.
+    refs = [{'m_FileID': 2, 'm_PathID': path} for path in (88, 90, 89)]
+
+    def script(name):
+        return SimpleNamespace(m_ClassName=name)
+
+    parts = [
+        SimpleNamespace(
+            parse_monobehaviour_head=lambda name=name: SimpleNamespace(
+                m_Script=SimpleNamespace(deref_parse_as_object=lambda: script(name))
+            ),
+            read_typetree=lambda: {'Prefabs': refs},
+        )
+        for name in ('Container', 'BoxAction')
+    ]
+    box = object()
+    transform = SimpleNamespace(
+        type=SimpleNamespace(name='Transform'),
+        parse_as_object=lambda: SimpleNamespace(m_GameObject=SimpleNamespace(deref=lambda: box)),
+    )
+    scene = SimpleNamespace(objects={42: transform})
+    env = SimpleNamespace(load_file=lambda _: scene)
+
+    def pointer(assetsfile, m_FileID, m_PathID):
+        assert assetsfile is scene and m_FileID == 2
+        return SimpleNamespace(deref=lambda: m_PathID)
+
+    modules = {
+        'UnityPy': SimpleNamespace(Environment=lambda: env),
+        'UnityPy.classes.PPtr': SimpleNamespace(PPtr=pointer),
+    }
+    with (
+        patch.dict(sys.modules, modules),
+        patch('build_prefills.components', return_value=parts),
+        patch('build_prefills.item_key', side_effect=lambda obj, known: known.get(obj)),
+    ):
+        rows = [[7] + [0] * 8 + [42]]
+        result = tier_items(DATA, 1, rows, {88: 'bandage', 89: 'rope_usual'}, None)
+    assert 42 in result, 'An unknown prefab discarded both identifiable neighbours'
+    assert result[42] == [[2, 88, 'bandage'], [2, 90, None], [2, 89, 'rope_usual']]
+
+
+def indexed_prefabs(folder):
+    from import_prefills import read_supply
+
+    source = folder / 'prefills.json'
+    entries = {'42': [[2, 88, 'bandage'], [2, 90, None], [2, 89, 'rope_usual']]}
+    tiers = [entries, {}, {}, {}]
+    source.write_text(json.dumps({'assembly': HOTFIX_0402, 'tiers': tiers}))
+    supplied, indexed = read_supply(source, HOTFIX_0402)
+    assert indexed and supplied == tiers
+    try:
+        read_supply(source, ASSEMBLY)
+    except ValueError:
+        pass
+    else:
+        raise AssertionError('Accepted items from a different assembly')
+
+    known = {'bandage', 'rope_usual'}
+    boxes = {'42': [(2, 88), (2, 90), (2, 89)]}
+    assert join_lists(boxes, supplied[0], known, indexed=True) == {
+        '42': ['bandage', None, 'rope_usual']
+    }
+    # Reuse a name only for the same file and path. An empty box has no list.
+    more = {**boxes, '43': [(2, 90)], '44': []}
+    same = {**entries, '43': [[2, 90, 'rope_usual']]}
+    assert join_lists(more, same, known, indexed=True)['42'] == ['bandage', 'rope_usual', 'rope_usual']
+
+    first, missing, last = entries['42']
+    for bad in [
+        {},
+        {'42': [last, missing, first]},
+        {'42': [first, [3, 90, None], last]},
+        {'42': [first, [2, 91, None], last]},
+        {'42': [first, [2, 90, 'unknown_key'], last]},
+        {'42': [first, None, last]},
+        {'42': ['bandage', 'bandage', 'rope_usual']},
+    ]:
+        try:
+            join_lists(boxes, bad, known, indexed=True)
+        except ValueError:
+            pass
+        else:
+            raise AssertionError(f'Accepted mismatched slots {bad}')
+
+
 if __name__ == '__main__':
+    mixed_prefabs()
     with TemporaryDirectory() as directory:
         folder = Path(directory)
+        indexed_prefabs(folder)
         for builds in [[ASSEMBLY] * 4, [HOTFIX_0402] * 4, [ASSEMBLY, HOTFIX_0402] * 2, ['unknown'] * 4]:
             for tier, build in enumerate(builds, 1):
                 with ZipFile(folder / f'tier-{tier}-index.zip', 'w') as archive:
