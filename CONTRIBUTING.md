@@ -21,7 +21,7 @@ Submit only code you can contribute under the [MIT license](LICENSE). Keep new g
 ## Release checklist
 
 - Keep changes focused. Use [Conventional Commits](https://www.conventionalcommits.org/), for example `fix(ui): fit both versions on small screens`.
-- Update the affected guides and [roadmap](docs/ROADMAP.md) with the change. Distinguish browser checks and simulated Live sessions from tests in the game.
+- Update the affected guides. Keep [the roadmap](docs/ROADMAP.md) focused on open work. Remove completed tasks and record measurements with the relevant checks. Distinguish browser checks and simulated Live sessions from tests in the game.
 - Match the Atlas version in the package, page title, header and Live project. Set the game version to the build used to check the data. Refresh the README badge files with `npm run badges` and update the image descriptions in both languages. Run `npm run badges -- --check`.
 - When the views change, check the six README screenshots in both languages. Start on tier I at the camp and search for chest `205877` in 2.5D and 3D. Check the contents and the version labels before replacing the captures.
 
@@ -45,7 +45,11 @@ Check [Russian](http://127.0.0.1:8080/?lang=ru) and [English](http://127.0.0.1:8
 
 ### Type checking
 
-Use `npm run typecheck` after `npm ci --ignore-scripts`. The strict TypeScript project checks JavaScript modules with JSDoc and emits no files. See the [browser inventory](docs/WEB.md) for the scope and remaining work. Use [tsconfig.json](tsconfig.json) for page modules and [tsconfig.worker.json](tsconfig.worker.json) for workers. Keep browser imports relative and ending in `.js`. A future move to `.ts` needs one compiled site for the browser tests, Pages and the offline Live package.
+Run `npm run typecheck` after `npm ci --ignore-scripts`. Strict TypeScript checks the browser sources and [shared state](types/atlas.ts) with [tsconfig.json](tsconfig.json). A [separate project](tsconfig.worker.json) checks the service worker against the worker API. Both use `noEmit`. Pages and the local map run the JavaScript directly. Keep imports relative and ending in `.js`.
+
+After changing IDs or element types in [index.html](web/index.html), run `node tools/control-types.mjs --write`. Review the [generated control types](types/controls.ts). The type check fails if they fall out of sync.
+
+Run `node tools/web-inventory.mjs` to list the modules, exports, cycles and strict coverage. The map starts at `main.js`, the Live prompt at `connect.js`. The inventory follows static imports, literal dynamic imports and worker URLs. It cannot see every event handler or computed path. Inspect callers before removing an export. The map, route and profile modules currently share a dependency cycle. Test marker selection, hero changes and backups together when moving code between them.
 
 ## Language and data
 
@@ -54,6 +58,8 @@ Write source code, comments, test fixtures and documentation in English. Keep Ru
 For an additional UI language, register its code in `locales.js`, add its dictionary next to `ru.json`, register it in the offline cache and extend the browser tests. Use the English message as a dictionary key. Object IDs, saved profiles and links must work across locales. The item search index is independent of interface translations.
 
 ## Checks
+
+See [the test guide](tests/README.md) for user journeys and regression checks, [scene data](docs/DATA.md) for the expected counts and [the Live checklist](companion/TESTING.md) for game sessions.
 
 Install [uv](https://docs.astral.sh/uv/) and Node.js 22, then run these checks from the repository root.
 
@@ -95,7 +101,7 @@ The local Three.js subset includes its MIT notice. To regenerate it, run `sh too
 
 ## Renderer and companion tests
 
-Install the .NET 8 SDK for the companion tests. For the renderer, install [Task](https://taskfile.dev/) 3.55.0, rustup and [cargo-nextest](https://nexte.st/docs/installation/) 0.9.152. The repository pins the compiler, components and WebAssembly target. Review the [Rust contracts](docs/RUST.md) and [benchmarks](docs/PERFORMANCE.md) before changing the renderer.
+Install the .NET 8 SDK for the companion tests. For the renderer, install [Task](https://taskfile.dev/) 3.55.0, rustup and [cargo-nextest](https://nexte.st/docs/installation/) 0.9.152. The repository pins the compiler, components and WebAssembly target. Review the [Rust contracts](crates/README.md) and [benchmarks](bench/README.md) before changing the renderer.
 
 ```sh
 npm ci --ignore-scripts

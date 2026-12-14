@@ -297,12 +297,12 @@ def main():
                 places['mountedRopes'][tier - 1],
             )
     assert len(totals) == 4
-    guide = (ROOT / 'docs/ROADMAP.md').read_text().splitlines()
+    guide = (ROOT / 'docs/DATA.md').read_text().splitlines()
     for label in totals[0]:
         row = [tier[label] for tier in totals]
         line = '| ' + ' | '.join(map(str, [label, *row, sum(row)])) + ' |'
         print(line)
-        assert line in guide, f'Update docs/ROADMAP.md after reviewing {line}'
+        assert line in guide, f'Update docs/DATA.md after reviewing {line}'
 
 
 if __name__ == '__main__':

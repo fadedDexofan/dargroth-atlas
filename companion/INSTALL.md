@@ -62,7 +62,7 @@ A creature can move between updates. Its marker does not tell you whether it is 
 | The offline map opens the connection prompt instead | Check that `Map/manifest.sha256` and `Map/index.html` are present. Install the entire `Map` folder and DLL from the same archive. |
 | The offline map lacks textures | Check that `index.json` and the matching `.bin` files are directly inside `World`. Reopen 3D. |
 
-The local server listens on this computer only. Other programs on the computer may read its state. Keep logs and backups private. [Timing diagnostics](https://github.com/fadedDexofan/dargroth-atlas/blob/main/companion/TIMING.md) are disabled in release builds.
+The local server listens on this computer only. Other programs on the computer may read its state. Keep logs and backups private. [Timing diagnostics](https://github.com/fadedDexofan/dargroth-atlas/blob/main/companion/TESTING.md#measure-the-update-callback) are disabled in release builds.
 
 ## Update or uninstall
 

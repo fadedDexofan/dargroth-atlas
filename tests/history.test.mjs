@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { registerHooks } from 'node:module';
 
 // These tests can be replayed against the original modules without checking
-// out an old app. Each title starts with the fixing commit (see REGRESSIONS.md).
+// out an old app. Each title starts with the fixing commit (see tests/README.md).
 function install(t, stubs) {
   for (const [key, stub] of Object.entries(stubs)) {
     const previous = Object.getOwnPropertyDescriptor(globalThis, key);

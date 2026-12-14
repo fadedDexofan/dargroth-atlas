@@ -1,0 +1,89 @@
+# Testing Dargroth Atlas
+
+Run commands from the repository root. Use Node 22.15 or later in the 22.x series for the module hooks. Install Playwright in a Python virtual environment. The browser tests start their own HTTP servers.
+
+```sh
+npm ci --ignore-scripts
+npm test
+python -m pip install playwright==1.62.0
+python -m playwright install chromium
+BROWSER=chromium python tests/smoke.py
+```
+
+The [smoke test](smoke.py) covers the project URL, offline reload, named runs, plan transfer and private backups. For storage changes, check these three cases.
+
+- Share a plan. The recipient should get the build without private progress or notes.
+- Restore a private backup. It should recover progress and notes. A duplicate key must cancel the restore before any write.
+- Read a damaged profile. `test_storage_shape` checks 14 kinds of data, including valid JSON with invalid values. The map should use the default and leave the original entry untouched.
+
+For cross-browser checks, install Firefox and WebKit with `python -m playwright install firefox webkit`. Repeat the smoke command with `BROWSER=firefox` and `BROWSER=webkit`. See [Rust tests](../crates/README.md) for the renderer contracts and [benchmarks](../bench/README.md) for frame timings.
+
+## Choose a browser check
+
+Run each script as `python tests/<filename>.py`. Use the table to pick a check and interpret the result.
+
+| Area | Script | What to verify |
+| --- | --- | --- |
+| Mobile layout | [ui_review.py](ui_review.py), [guide_terms.py](guide_terms.py) | Open dialogs, check text at narrow widths, inspect version labels and follow route hints. |
+| Walkthrough | [release_view.py](release_view.py) | In both languages, **Show on map** opens the right tier and centres each step within one CSS pixel on both axes. Completion stays unchanged. |
+| Route numbers | [route_order.py](route_order.py) | At 390 × 844 on tier I in Russian, connectors must leave numbers intact. At 460 × 320, check steps 9 and 12 against the toolbar. |
+| Changing views | [view_switch.py](view_switch.py), [compare_view.py](compare_view.py) | Switch from the plan, an inspected point and a comparison. Check the selected point after returning. |
+| Markers | [layers_view.py](layers_view.py), [interaction_view.py](interaction_view.py) | Pick a marker in a cluster, follow a hidden door and return. |
+| Containers | [scene_contents.py](scene_contents.py), [release_view.py](release_view.py) | Search by item, check quantities, toggle spoilers and repeat a tap during a resize. |
+| 3D | [explorer.py](explorer.py), [navigation_empty.py](navigation_empty.py) | Fly, orbit, walk and move by mini-map. With an injected empty navigation mesh, Walk stays disabled and the plan remains available. |
+| Rendering | [frame_stats.py](frame_stats.py), [relief_gpu.py](relief_gpu.py) | Check FPS in motion, at rest and while rooms load. Exercise graphics fallback. |
+| Live | [live/web_session.py](live/web_session.py) | Pair a web or local map. A separate tab opened from a shared link must have no access to position or inventory. This test simulates the mod. |
+
+For a manual container check, search for `205877` on tier I. Switch to **2.5D**, close the inventory and tap the lid again as the map expands. The picker must use the frame still on screen. A floor height in place of the inventory indicates a missed tap. Expect one grindstone and five bolts in the scene data. Live contents can differ.
+
+For relief filtering, look beneath the stairs near step 14 on tier I. A creature helper at X 168, Z 245.6, Y −11.95 m should be hidden. The lower room near X 88, Z 218 and the tower floor near X 247, Z 198 should remain. Compare the lower plan, tilted relief and 3D mini-map. [Platform tests](platforms.test.mjs) also check picking and ground queries.
+
+## Compare screenshots
+
+Use the same Chromium build, fonts, OS and Playwright version for both sites. Point `--web` at the reference checkout. Both headers need separate map and game versions. Keep the output outside the repository.
+
+```sh
+python tests/visual_matrix.py /tmp/atlas-before --web ../atlas-before/web
+python tests/visual_matrix.py /tmp/atlas-after --compare /tmp/atlas-before
+BROWSER=chromium python tests/ui_review.py > /tmp/atlas-ui.jsonl
+```
+
+Expect 48 PNGs and a `matrix.json` per checkout. The matrix opens four tiers in English and Russian in 2D, 2.5D and 3D at 390 × 844 with touch and 1280 × 800 with a mouse. It waits for two identical frames. If an image changes, the comparison retries with the reference map version in the header. Investigate any remaining differences.
+
+With ImageMagick 7, compare the original PNGs including version text. This command writes `changes.json` and red difference masks without recapturing the pages.
+
+```sh
+python tests/visual_matrix.py /tmp/atlas-after --compare /tmp/atlas-before --diff /tmp/atlas-delta
+```
+
+In the JSONL report, verify that the `reliefBtn` sample has root `explorer` and that `relief` and `settings3` have root `relief`. Otherwise the probe may have sampled the plan while the camera loaded. Review `issues`, clipped text in `clips` and Cyrillic strings in the English UI under `ru`. The language selector intentionally shows the native name.
+
+For [README screenshots](../.github/images), use a fresh 1280 × 760 profile. Capture the first tier I objective in 2D, then chest `205877` in 2.5D and 3D. Wait for room loading and repeat in both languages.
+
+Canvas drawings need visual inspection even when DOM bounds pass. On tier III a marker can project over a nearer wall. Verify the room in the game. Check safe areas, text scaling, landscape controls and frame rate on a physical phone. Chromium touch emulation with SwiftShader cannot establish mobile GPU performance.
+
+## Replay a regression
+
+Run the current tests first. To check an old defect, keep the tests fixed and change only the production modules. Use a checkout with full Git history for the second command block.
+
+```sh
+node --test tests/history.test.mjs tests/wasm.test.mjs tests/floor-cache.test.mjs tests/live-timeout.test.mjs
+```
+
+For example, a timed-out Live request once left the local HTTP fetch running. The following replay should fail with `state remained in flight`. An import error or unrelated failure gives no evidence about cancellation.
+
+```sh
+out=$(mktemp -d)
+mkdir -p "$out/tests" "$out/web/src"
+cp tests/live-timeout.test.mjs "$out/tests/"
+cp package.json "$out/"
+for file in connect bridge language
+do
+  git show "f97f2aa:web/src/$file.js" > "$out/web/src/$file.js" || exit 1
+done
+(cd "$out" && node --test tests/live-timeout.test.mjs)
+```
+
+The test uses a real MessageChannel and substitutes the windows and HTTP listener. It checks that a retry can complete, other requests stay active and disconnecting releases pending requests. Verify timing in Unity separately.
+
+The [archived replay instructions and evidence](https://github.com/fadedDexofan/dargroth-atlas/blob/7a982506f2e6d598b08c2be195400d0f67d357c8/docs/REGRESSIONS.md) cover 20 checks across nine fixes and explain which earlier changes lack a replay. The [archived UI review](https://github.com/fadedDexofan/dargroth-atlas/blob/7a982506f2e6d598b08c2be195400d0f67d357c8/docs/UI.md) includes earlier captures, browser results and the limits of the camera probe.

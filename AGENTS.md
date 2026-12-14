@@ -7,11 +7,13 @@ Atlas is an unofficial map and run planner for Spark in the Dark 0.4. The public
 | Task | Entry points | What to check |
 | --- | --- | --- |
 | Run the site | `python3 start.py` from the repository root | The default URL, `?lang=en` and `?lang=ru` |
-| Change the interface | [Player guide](docs/GUIDE.md), [UI checks](docs/UI.md), [main.js](web/src/main.js) | English source strings, [Russian translations](web/data/v0.4/ru.json), touch and desktop layouts |
+| Change the interface | [Player guide](docs/GUIDE.md), [UI checks](tests/README.md), [main.js](web/src/main.js) | English source strings, [Russian translations](web/data/v0.4/ru.json), touch and desktop layouts |
 | Edit map data | [Export instructions](tools/README.md), [catalog.js](web/src/catalog.js) | Source build, tier, object IDs and coordinates in all views |
 | Change calculations | [Formulas](docs/MECHANICS.md) and [calculator tests](tests/mechanics.test.mjs) | Game version, evidence, assumptions and boundary cases |
-| Change rendering | [Rust contracts](docs/RUST.md), [browser modules](docs/WEB.md), [benchmarks](docs/PERFORMANCE.md) | Geometry, picking, visual fidelity and performance on the same workload before and after |
-| Change the mod | [Installation](companion/INSTALL.md), [Live checks](docs/LIVE-CHECKS.md), [loot](docs/LOOT.md) | Pages, a trusted loopback site and the optional offline package with the same DLL |
+| Verify map coverage | [Scene data and lights](docs/DATA.md), [container lists](docs/LOOT.md) | Check each reference against its tier and game build. Keep unresolved items distinct from empty containers. |
+| Change TypeScript contracts | [Type checking](CONTRIBUTING.md#type-checking), [shared state](types/atlas.ts), [control types](types/controls.ts) | Regenerate control types when HTML IDs change. Run the strict checks and [relevant journeys](tests/README.md). |
+| Change rendering | [Rust contracts](crates/README.md), [browser modules](CONTRIBUTING.md#type-checking), [benchmarks](bench/README.md) | Geometry, picking, visual fidelity and performance on the same workload before and after |
+| Change the mod | [Installation](companion/INSTALL.md), [Live checks](companion/TESTING.md), [loot](docs/LOOT.md) | Pages, a trusted loopback site and the optional offline package with the same DLL |
 
 ## Contracts
 
@@ -38,6 +40,6 @@ The smoke test starts its own HTTP server and checks offline loading and profile
 
 ## Before publishing
 
-- Use Conventional Commits with a concise English subject and an optional scope. Split unrelated changes into separate commits. Update the affected guides and [roadmap](docs/ROADMAP.md). Keep previous measurements tied to the revision tested.
+- Use Conventional Commits with a concise English subject and an optional scope. Split unrelated changes into separate commits. Update the affected guides. Use the [roadmap](docs/ROADMAP.md) for open priorities and completion criteria. Remove completed items. Keep release history in Git and measurements with the relevant benchmark.
 - Follow the [release checklist](CONTRIBUTING.md#release-checklist). Check the successful Pages deployment against `web/index.html` on `main`. Check the release tag and assets before describing a Live binary as published.
 - Report browser simulations separately from in-game results. Live still needs verification with a real character on Windows and macOS. Record any unverified story branch, missing Live translation or progression edge case with steps to reproduce it.

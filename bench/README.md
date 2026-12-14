@@ -1,0 +1,99 @@
+# Measuring Atlas performance
+
+Start with the view that feels slow. Check the frame interval first. This includes time the browser spends waiting between draws. A short JavaScript callback can still leave you waiting for the GPU.
+
+The desktop target is a frame interval of 16.7 ms or less at p95 on a 60 Hz display. Report misses by tier. For phones, check that gestures work and text remains readable while moving. The desktop target applies to hardware-accelerated rendering on a computer.
+
+## Run a benchmark
+
+Use the repository root, Python 3.12, Playwright 1.62.0 and Node 22.24.0 to match the audit. Record your CPU, GPU, screen refresh rate, OS and browser. Keep the window in the foreground, close other heavy jobs and use the same power mode for both builds. Check the renderer in the 3D JSON. Compare SwiftShader runs separately from hardware runs.
+
+```sh
+python3 -m pip install playwright==1.62.0
+python3 -m playwright install chromium
+```
+
+Choose a row for a quick check. The Node commands measure CPU work in isolation.
+
+| View | Browser | CPU |
+| --- | --- | --- |
+| 2D | `python3 bench/run.py 2d --headed --output bench-results/2d` | `node bench/layout.mjs` |
+| 2.5D | `python3 bench/relief.py --docs web --output bench-results/relief` | `node bench/raster.mjs` |
+| 3D | `python3 bench/run.py 3d --headed --output bench-results/3d` | `node bench/scene.mjs web` |
+
+Use one copy of the probes for both builds. Pass a checkout containing `web/` to `run.py --root` or the site directory itself to `relief.py --docs`. Choose a fresh output directory for each run. The browser probes block service workers to avoid stale code. The smoke suite checks offline reloads separately. Reserve `run.py --trace` for a separate diagnostic run.
+
+### What each probe measures
+
+`bench/run.py` defaults to 1920 × 1080, four tiers, one discarded warm-up and five runs of 120 animation ticks. The reports include individual observations and nearest-rank p50, p95 and p99 in milliseconds. Add `--extra-layers` to include interactions and potential encounters.
+
+- **2D** enables the original 16 groups, furnishings and automatic loot. The probe finds the busiest 60 × 48 m neighbourhood on each tier, zooms from 4 to 20 pixels per metre and pans. Check that the centres, inputs and group counts match across builds. The layout estimate subtracts marker selection and painting from the marker stage. Paint measures synchronous work, including browser stalls.
+- **2.5D** opens each tier at the route goal. The default sequence uses 16 turns, 16 pans and 16 wheel events. Compare the settled screenshots and target counts before interpreting paint times and frame intervals. See the [matrix workload](https://github.com/fadedDexofan/dargroth-atlas/blob/7a982506f2e6d598b08c2be195400d0f67d357c8/docs/PERFORMANCE.md#relief-and-marker-placement-in-0192) for runs with notes.
+- **3D** opens the same tier twice, moves and turns at speed, then changes camera modes. Cold and warm refer to those two openings in a fresh context. The probe counts WebGL calls, submitted triangles, uploads and skipped ticks. It records GPU timings when the driver supports queries. Frame time covers the explorer callback and excludes deferred GPU work. Movement uses elapsed time, so paths can diverge when a browser stalls.
+
+Use `python3 tests/lamp.py` to compare identical poses. The test reads WebGL pixels at X 109.365, Z 243.603, Y 9.328 after four abrupt turns. It compares a moving frame with a settled frame at the same pose and checks that disabling the lamp changes the image. It also checks rapid cut changes and times ten visibility rays. This bypasses input scheduling and cannot establish motion-to-photon latency. Run `python3 tests/motion.py` to check drawing resolution during movement.
+
+### Live
+
+The single [Live DLL](../companion/INSTALL.md) embeds the connection page and its dependencies. By default the map comes from GitHub Pages or a local site you choose. Exercise pairing with `python3 tests/live/web_session.py` and check how often 3D redraws during position updates with `python3 bench/live_view.py --check`. Both use simulated game data.
+
+For `python3 bench/run.py 2d --live --tiers 1 --headed`, install the optional offline package with `Map/` and `World/` and load a hero on tier I. The command expects a map at `http://127.0.0.1:19747/`. With the DLL alone that address opens the connection page. The probe enables both loot filters, skips screenshots and disallows traces. Stage timings are unavailable because the probe cannot instrument the files served by the mod. Keep the results private. See [Unity timing](../companion/TESTING.md#measure-the-update-callback) for measuring the mod itself.
+
+## Compare builds
+
+### Geometry and software relief
+
+[Renderer audit](../.github/workflows/audit.yml) compares the renderers from 0.23.0, 0.24.0 and the current commit on one Linux runner. Each checkout uses the same catalog. The job alternates the order for five rounds. Each scene timing lists p50, p95 and p99 in milliseconds. The upper percentiles of a five-sample index build are both the maximum. Each raster row also includes total user CPU time. The test requires identical scene and raster hashes across all runs.
+
+Use a checkout with the historical commits available. The commands below extract just the older renderer sources and point both at the current catalog. They leave the working tree untouched.
+
+```sh
+scratch=$(mktemp -d)
+mkdir -p "$scratch/v23" "$scratch/v24"
+git archive b4b4a8d docs/src | tar -x -C "$scratch/v23"
+git archive 27802f6 web/src | tar -x -C "$scratch/v24"
+ln -s docs "$scratch/v23/web"
+ln -s "$PWD/web/data" "$scratch/v23/docs/data"
+ln -s "$PWD/web/data" "$scratch/v24/web/data"
+python3 bench/compare.py "$scratch/v23" "$scratch/v24" . --output "$scratch/geometry.jsonl"
+```
+
+### Browser interaction
+
+Use a complete site for each build, including its own data. This example compares tier I against 0.24.0. The temporary copy contains all web assets and needs substantially more disk space than the geometry check.
+
+```sh
+scratch=$(mktemp -d)
+git archive 27802f6 web | tar -x -C "$scratch"
+python3 bench/journey.py "$scratch/web" web --tiers 1 > "$scratch/frames.jsonl"
+python3 bench/summarize.py "$scratch/frames.jsonl"
+```
+
+The browser job repeats the last two commands for every tier. It uses Chromium at 390 × 844, software Canvas and SwiftShader, with all marker groups requested. Each pair starts with a new context. The two load times include page navigation and waiting for the route buttons. The second is a reload with the HTTP cache available. Service workers are blocked to keep each renderer on its own revision.
+
+The test sends 26 wheel events per view, discards two warmups and checks that the camera changes. It measures intervals between synchronous draw callbacks and the delay from synthetic input to the end of the draw callback. The 3D counter excludes skipped draws. Neither timing measures display presentation. Entry includes the Playwright click and the wait for a visible canvas or the ready state. The report gives median percentiles across five runs and totals over 16.67 and 33.33 ms. Heap is the largest sampled JS heap across those runs. It excludes textures, GPU memory and native browser allocations.
+
+## 0.26.1 checks
+
+For a short comparison with 0.26.0, use the two complete sites from the browser procedure above. Replace the archive revision with `f97f2aa` and run the following command.
+
+```sh
+python3 bench/journey.py "$scratch/web" web --tiers 1234 --pairs 1 --frames 16
+```
+
+This samples 16 intervals per view on each tier. Both p95 and p99 equal the slowest sample. On a shared software renderer the result is sensitive to other browser jobs. Use the full five-pair run on the target device before drawing conclusions about a change in speed.
+
+The 14 December check used Chromium with software rendering. Each cell gives the p95 interval for 0.26.0 → 0.26.1 in milliseconds. Other browser jobs shared the CPU and finished at different times. The comparison shows missed deadlines in every view. It cannot isolate the cost of a code change.
+
+| Tier | 2D | 2.5D (WASM) | 3D (SwiftShader) |
+| --- | ---: | ---: | ---: |
+| I | 176 → 395 | 354 → 126 | 3434 → 2226 |
+| II | 299 → 60 | 461 → 113 | 3760 → 1188 |
+| III | 558 → 102 | 1175 → 79 | 4026 → 2555 |
+| IV | 111 → 111 | 310 → 231 | 2726 → 2634 |
+
+In both runs of `python3 bench/live_view.py --check`, the 12 overlay updates caused zero additional 3D draws while the camera was stationary. Changing the lamp still triggered a redraw. This check covers when the scene renders. It cannot establish the frame rate during motion.
+
+## Earlier measurements
+
+The [benchmark archive](https://github.com/fadedDexofan/dargroth-atlas/blob/7a982506f2e6d598b08c2be195400d0f67d357c8/docs/PERFORMANCE.md) records the matched renderer runs and device assumptions from 0.16 through 0.26.1. Use the corresponding revision when reproducing a result.

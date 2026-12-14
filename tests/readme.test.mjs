@@ -56,7 +56,7 @@ function links(path) {
 
 test('Markdown links resolve in the checkout, including repository links and section headings', () => {
   const files = [...readmes, 'CONTRIBUTING.md', 'AGENTS.md', badgeRoot + '/NOTICES.md'];
-  for (const dir of ['companion', 'docs', 'tools']) {
+  for (const dir of ['bench', 'companion', 'crates', 'docs', 'tests', 'tools']) {
     for (const file of readdirSync(dir)) if (file.endsWith('.md')) files.push(join(dir, file));
   }
 
@@ -88,4 +88,19 @@ test('player guides also work at the root of a Live archive without the source t
       if (!/^https?:|^#/.test(url)) assert.ok(packaged.includes(url.split('#')[0]), path + ' ' + url);
     }
   }
+});
+
+test('the project guide points to each maintained reference and technical guide', () => {
+  const paths = links('AGENTS.md').map((url) => url.split('#')[0]);
+  const guides = [
+    ...readdirSync('docs')
+      .filter((file) => file.endsWith('.md'))
+      .map((file) => 'docs/' + file),
+    'bench/README.md',
+    'companion/TESTING.md',
+    'crates/README.md',
+    'tests/README.md',
+    'tools/README.md',
+  ];
+  for (const path of guides) assert.ok(paths.includes(path), 'Missing AGENTS.md link to ' + path);
 });

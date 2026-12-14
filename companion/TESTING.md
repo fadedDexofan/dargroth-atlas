@@ -1,4 +1,42 @@
-# Measure the time Live spends in each game update
+# Check a Live session
+
+These tests simulate a game session. They need no game installation or saves. Run them from the repository root with .NET SDK 8, Node 22, Python and [Playwright with Chromium](../CONTRIBUTING.md#checks).
+
+```sh
+dotnet run --project tests/live -c Release
+node --test tests/live-session.test.mjs tests/map-layers.test.mjs
+python tests/live/sessions.py
+python tests/live/web_session.py
+```
+
+Set `CHROMIUM` to use a specific browser executable. To test the offline map from another checkout, run `python tests/live/sessions.py --web /path/to/checkout/web`.
+
+## What each test checks
+
+**.NET** runs the mod’s loot sampler and serializer against simulated Unity objects. It reuses object IDs across tiers, scenes, two heroes, a replacement player object and a reload of the same hero. It checks the delay while a save loads, revision changes, missing inventory and a return from the menu. Moving a creature or renaming an item after a scan must leave the recorded snapshot intact.
+
+The same command checks that the DLL can serve the connection page on its own. Temporary map files exercise manifest and file checks. On non-Windows systems the test also checks that symbolic links to files and directories are rejected.
+
+**Node** delays and drops responses to check that a late reply cannot restore loot from a previous tier or session. It covers the eight combinations of ground items, containers and creatures, along with negative heights and the spoiler switch.
+
+**Chromium** intercepts requests in two separate tests.
+
+- `sessions.py` follows two heroes across four tiers, interrupts the connection, reconnects and returns to the menu. Each hero keeps a separate trail. Private notes belong in backups. Shared plans exclude notes and hero IDs. Live container contents must stay out of plans, backups and browser storage.
+- `web_session.py` connects the same simulated mod to GitHub Pages and two local maps, including one in a subdirectory. It checks the address before launch, requires a click to connect and verifies that only the selected tab and origin can receive updates. It checks loot, tier changes, disconnecting and closing the tab. Connected maps keep trails in session storage.
+
+## What to verify in the game
+
+Use the [installed mod](INSTALL.md#connect-a-map). Repeat the session with the public map and both local configurations. Suspend the connected tab, resume it and restart the game. Confirm that only the chosen tab sees the new session.
+
+Test the latest build on macOS and Windows with MelonLoader 0.7.3, both with and without Cartography.
+
+- Compare unopened containers, a loose pickup and the loaded scene after restoring a save. Record missing items separately from empty containers. See [loot verification](../docs/LOOT.md).
+- Compare positions at a landmark, switch tiers, return to the menu and load a different character. Check that trails and goals stay separate.
+- Compare the trait queue before and after rest, then reload the save.
+- Verify the 15 automatic route steps in a real session. Twelve use HeroEvent names and three use signals from memory groups or the bell ringer’s note. Check notes, book returns and reward collection separately.
+- Compare the calculator with equipped armor and temporary effects.
+
+## Measure the update callback
 
 The target is **1 ms or less at p95** for the mod’s update callback. Only an in-game measurement can verify it. Release builds leave timing off.
 

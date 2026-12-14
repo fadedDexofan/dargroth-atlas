@@ -32,7 +32,7 @@ Rust owns the buffers. JavaScript requests space and fills the returned view syn
 3. Keep operations synchronous and bounded. Add a dependency or cache only for a measured need. Separate logical stages and implementations with blank lines. Document public error contracts and safety requirements. Keep implementation history in commits.
 4. Test private invariants in child modules and observable ABI behavior through the built binary. Do not widen visibility for tests. For a changed guard, demonstrate a failing test with the guard broken and a passing one with it restored.
 5. Run `task check` and `task all`. Formatting, native and WASM Clippy, tests, doctests and warning-free rustdoc must all pass. Fix diagnostics at the source. Any lint suppression or new unsafe operation requires explicit review. Keep the lockfile current and review dependencies with `task rust:dependencies`. The third-party license check applies to published dependencies. Both local crates are private and unpublished.
-6. Compare the same workloads in [PERFORMANCE.md](PERFORMANCE.md). Report changes to output, CPU cost and binary size separately. Check the Live connection with the matching site and offline package. Report simulations separately from real devices and game sessions.
+6. Compare the same workloads in [the benchmark guide](../bench/README.md). Report changes to output, CPU cost and binary size separately. Check the Live connection with the matching site and offline package. Report simulations separately from real devices and game sessions.
 
 ## Testing boundaries
 

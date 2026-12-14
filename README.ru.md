@@ -7,13 +7,13 @@
 
 <p align="center">
   <a href="https://fadeddexofan.github.io/dargroth-atlas/?lang=ru"><img src=".github/images/badges/atlas.svg" alt="Atlas 0.26.1"></a>
-  <a href="docs/ROADMAP.md"><img src=".github/images/badges/game.svg" alt="Игра 0.4.0.2"></a>
+  <a href="docs/DATA.md"><img src=".github/images/badges/game.svg" alt="Игра 0.4.0.2"></a>
   <a href="LICENSE"><img src=".github/images/badges/code.svg" alt="Код MIT"></a>
   <br>
-  <a href="docs/RUST.md"><img src=".github/images/badges/rust.svg" alt="Rust 1.100.1"></a>
+  <a href="crates/README.md"><img src=".github/images/badges/rust.svg" alt="Rust 1.100.1"></a>
   <a href="crates/atlas-wasm"><img src=".github/images/badges/wasm.svg" alt="WebAssembly"></a>
   <a href="web/src"><img src=".github/images/badges/js.svg" alt="JavaScript"></a>
-  <a href="docs/PERFORMANCE.md"><img src=".github/images/badges/webgl.svg" alt="WebGL 2"></a>
+  <a href="bench/README.md"><img src=".github/images/badges/webgl.svg" alt="WebGL 2"></a>
   <a href="companion"><img src=".github/images/badges/live.svg" alt="C# net472"></a>
   <a href="https://github.com/LavaGang/MelonLoader/releases/tag/v0.7.3"><img src=".github/images/badges/loader.svg" alt="MelonLoader 0.7.3"></a>
 </p>
@@ -95,7 +95,7 @@ python3 tools/package_live.py --managed "/путь/к/sid.app/Contents/Resources
 
 ## Разработка
 
-[Сборка и тесты](CONTRIBUTING.md) · [Замеры производительности](docs/PERFORMANCE.md)
+[Сборка и тесты](CONTRIBUTING.md) · [Замеры производительности](bench/README.md)
 
 ## Лицензия и материалы игры
 
@@ -103,4 +103,4 @@ python3 tools/package_live.py --managed "/путь/к/sid.app/Contents/Resources
 
 **Spark in the Dark** разработала студия **Stellar Fish**. Права на игровые модели, текстуры, иконки и тексты остаются у правообладателей игры. Atlas не даёт разрешения распространять игровые материалы из `web/data/`, архива мода и папок `Map` и `World`. Это независимый фанатский проект.
 
-[Сообщить об ошибке](https://github.com/fadedDexofan/dargroth-atlas/issues) · [Добыча](docs/LOOT.md) · [Расчёты](docs/MECHANICS.md) · [Ограничения](docs/ROADMAP.md)
+[Сообщить об ошибке](https://github.com/fadedDexofan/dargroth-atlas/issues) · [Добыча](docs/LOOT.md) · [Расчёты](docs/MECHANICS.md) · [Планы](docs/ROADMAP.md)

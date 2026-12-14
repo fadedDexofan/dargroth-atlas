@@ -1,10 +1,55 @@
-# Lighting in Spark in the Dark 0.4
+# What the map data covers
+
+Use this page to check a marker against the level files. For item names and quantities, see [container contents](LOOT.md). For export commands, see [the tools guide](../tools/README.md).
+
+## Game build
+
+The four Spark in the Dark 0.4.0.2 scene indices were compared with the previous export. The new Mono assembly has SHA-256 `892a12894170c4633feca30b5170cb377995e459990ac6c0f5ca525f89b19159`. All 38,306 navigation polygons matched. Container references matched, so the existing item lists were retained. Item names, detailed meshes and textures still need comparison with a fresh asset export.
+
+## Scene and route coverage
+
+Run `python tests/data_coverage.py` with Node.js 22 to check these counts against the published catalog, model packs and route logic. To compare the map with the four matching private scene indices and typed lists, run `python tests/data_coverage.py --exports /path/to/export`. See [how to export the lists](../tools/README.md#scene-items).
+
+| Record | I | II | III | IV | Total |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Pickup positions | 203 | 165 | 218 | 165 | 751 |
+| Mapped boxes with model IDs | 139 | 217 | 178 | 211 | 745 |
+| Active boxes without a placement flag | 120 | 188 | 175 | 189 | 672 |
+| Mounted compartments in that group | 10 | 0 | 4 | 0 | 14 |
+| Nonempty scene lists | 30 | 28 | 18 | 0 | 76 |
+| Fully identified lists | 24 | 20 | 12 | 0 | 56 |
+| Hidden doors | 10 | 8 | 7 | 14 | 39 |
+| Doors with a reciprocal link | 6 | 0 | 2 | 2 | 10 |
+| Spawn points | 10 | 12 | 12 | 14 | 48 |
+| Creature placements | 190 | 249 | 232 | 268 | 939 |
+| Call zones | 63 | 68 | 55 | 45 | 231 |
+| Route steps | 14 | 9 | 8 | 16 | 47 |
+| Steps with a Live signal | 6 | 4 | 3 | 2 | 15 |
+
+The four indices contain 3,263 `Container` components and 755 box actions. The ten extra box actions, one extra hidden door and seven extra call zones on tier I belong to the start menu. The 3D packs include game models for all 745 mapped boxes. The default view selects 672 of them before spoiler filters. The fallback geometry supplies bodies or panels for 658 and keeps existing housings for the 14 mounted compartments. A cabinet can contain several points.
+
+The private check compares 4,913 catalog rows with their scene components, active state and coordinates. It also checks 334 light positions and 47 route locations. At eight tier II and III points, one coordinate differs by more than 5.01 mm from the transformed scene origin. The largest difference is 5.061 mm. All differences are at most 5 mm after rounding both positions to millimetres. These checks cover transform origins. A player's interaction target can be elsewhere on the same object.
+
+## Map checks in the game
+
+- Compare the same rooms across runs. The 751 pickup positions passed the placement filters in [build_interiors.py](../tools/build_interiors.py). Their persistence is unverified.
+- Check cabinet compartments, shelves and chests for heights, clearances and camera angles. A missing list gives no evidence that a box is empty. Tier IV has no authored list in this export.
+- Compare overlapping stairways, door links and keys with the game. Five pairs of hidden doors have reciprocal references. The planner cannot determine whether a passage is open.
+- Check call zones and possible creature positions across runs, including the effect of a blocked path. A creature placement does not establish a live spawn or hostility.
+
+## Hidden geometry and pickup heights
+
+The [plan filter](../tools/README.md#hidden-navigation-platforms) excludes 592 helper polygons. Of those, 132 also appeared in the relief and navigation masks. A lower floor can be reachable. Check a questionable surface against the game before excluding it.
+
+The static scene omits hidden characters and their 95 attachments. Of 222 nearby pickup models, 180 needed a downward adjustment to reach a supporting surface. The [contact builder](../tools/build_contacts.py) records 366 vertex ranges in 103 tiles. The [decoder check](../tests/verify-world.mjs) verified that the horizontal positions stayed fixed across all 714 tiles. The adjustment changes only how the model appears on the map.
+
+## Lighting
 
 Light markers show the starting state recorded in the level files. A lamp marked **Initially lit** can be out in a save, damaged or too far from the hero for the game to draw it. A **Light to activate** can require a puzzle, a nearby switch or a rest. An **Other light source** has a confirmed lighting controller but no verified starting state. These markers do not track live brightness.
 
 To try a remote switch, find lamp 482873 on tier IV. Its switch is at X 17.97, Z 295.28, Y 1.79. The lamp is roughly 16 metres away. A lamp can have both a switch and a local interaction. Atlas shows the switch when it can verify the link.
 
-## Coverage
+### Coverage
 
 These counts come from the original four scene indices. The builder checks for assembly SHA-256 `61bb0c529a355f12894f2c51b85a4981018abd20d7b477d4e505b8e798cebfad`. The unit is one controller with a scene transform. Several emitters can belong to one controller.
 
@@ -18,7 +63,7 @@ These counts come from the original four scene indices. The builder checks for a
 
 The candidate set contains 296 `StaticLampAction`, 69 `Bonfire`, 24 `StaticLightPoint` and one `HolyBeacon`. Exclusions cover 47 inactive lamp hierarchies, three start menu objects and six fire objects without an active rest interaction. One belongs to an inactive bed and five are part of forge scenery. Equipment, particle effects and meshes with names like Lamp do not establish a stationary light source. The original indices lack native Unity Light records, so the total number of emitters is unknown.
 
-## How the controls were identified
+### How the controls were identified
 
 [build_lights.py](../tools/build_lights.py) checks the assembly and scene number, walks the transform hierarchy and converts world coordinates to map metres. Rows in [lights.json](../web/data/v0.4/lights.json) store X, Z, Y, transform ID, type, state, activation method and an optional switch point in the same coordinate order. The stable key combines the tier and transform ID. The marker sits at the control or light point. The emitting bulb may be offset.
 
@@ -28,7 +73,7 @@ The candidate set contains 296 `StaticLampAction`, 69 `Bonfire`, 24 `StaticLight
 - **Other linked controls.** `SoolObeliskAction`, `PedestalAction` and `TeralixorPortal` reference their light points at offsets 128, 92 and 96 respectively. Their light, pedestal and sphere activation routines enable these points. The controls account for three unlit markers.
 - **Uncertain lights.** An active `StaticLightPoint` can still lack a light reference. Its `Awake` method disables the component in that case. The remaining 13 controllers therefore stay in the unknown layer. A missing activation hint does not imply that activation is impossible.
 
-## Verify against a fresh export
+### Verify against a fresh export
 
 Check the game build first. The light builder uses the [assembly digest in build_survey.py](../tools/build_survey.py) and rejects the 0.4.0.2 hotfix. The byte offsets above apply to the original build. A new export from the hotfix alone cannot verify them.
 
