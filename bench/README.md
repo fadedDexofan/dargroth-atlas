@@ -25,6 +25,29 @@ Choose a row for a quick check. The Node commands measure CPU work in isolation.
 
 Use one copy of the probes for both builds. Pass a checkout containing `web/` to `run.py --root` or the site directory itself to `relief.py --docs`. Choose a fresh output directory for each run. The browser probes block service workers to avoid stale code. The smoke suite checks offline reloads separately. Reserve `run.py --trace` for a separate diagnostic run.
 
+### Compare 2.5D index uploads
+
+After building the site, compile the earlier WebGL module in a temporary directory. Both versions use the current scene data, camera paths, shaders from their own module and the same browser session.
+
+```sh
+base=$(mktemp -d)
+git archive 97b2654 src types tsconfig.json tsconfig.build.json | tar -x -C "$base"
+node_modules/.bin/tsc -p "$base/tsconfig.build.json" --typeRoots "$PWD/node_modules/@types"
+python3 bench/relief_stream.py "$base/web/src/relief-gpu.js"
+```
+
+The probe draws 12 frames per tier and scenario at 384 × 240. It reads the framebuffer after every draw and compares the RGBA hash, surface height and container hit. On Chromium 156 with SwiftShader, all 192 frames and picks matched between 0.26.4 and 0.26.5.
+
+| Scenario | Index uploads before → after | Bytes before → after |
+| --- | ---: | ---: |
+| Pan | 48 → 20 | 5,158,368 → 2,226,336 |
+| Rotate | 48 → 48 | 5,059,488 → 5,080,224 |
+| Toggle layers | 96 → 48 | 4,126,560 → 2,112,192 |
+| Repeat a fixed view | 48 → 4 | 5,139,072 → 428,256 |
+| Total | 240 → 120 | 19,483,488 → 9,847,008 |
+
+A 12-pixel margin allows nearby views to reuse indices. It also raised the submitted triangle count from 1,623,624 to 1,653,608 (+1.85%). The probe forces redraws even for a fixed view. Use the browser benchmark above for actual frame intervals.
+
 ### Compare marker placement
 
 Build the candidate as above. To reproduce the comparison with the last JavaScript sources, extract the old modules into an empty directory. Each probe reads the same game data from the current checkout.

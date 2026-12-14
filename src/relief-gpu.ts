@@ -215,10 +215,13 @@ function upload(gl: GL, model: Diagram) {
   return new Float32Array(core.memory.buffer, ptrBounds, Math.ceil(faces.length / (4 * batchSize)) * 6).slice();
 }
 
+type DrawRange = { indexed: boolean; start: number; count: number };
+const panMargin = 12;
+
 // Test the projected box against both viewport axes. A two-pixel margin
 // covers the half-pixel sampling offset and shader float rounding. Never
 // reorder triangles: depth ties also determine which container wins a tap.
-function submit(
+function prepareRange(
   gl: GL,
   indices: Uint32Array,
   bounds: Float32Array,
@@ -226,11 +229,12 @@ function submit(
   cut: number,
   first: number,
   last: number,
-) {
+  margin: number,
+): DrawRange | undefined {
   if (first >= last) return;
   const { X, Y, scale, ox, oy, cos, sin, tilt, rise, stretch } = view;
-  const w = (X + 2) / scale,
-    h = (Y + 2) / scale;
+  const w = (X + 2 + margin) / scale,
+    h = (Y + 2 + margin) / scale;
   const a = Math.abs(cos),
     b = Math.abs(sin),
     vertical = rise * stretch;
@@ -258,14 +262,38 @@ function submit(
   }
 
   if (!count) return;
-  if (count >= limit) {
-    gl.drawArrays(gl.TRIANGLES, first * 0.75, (last - first) * 0.75);
+  if (count >= limit) return { indexed: false, start: first * 0.75, count: (last - first) * 0.75 };
+  // Accepted vertices remain in ascending order, so a complete span needs no index buffer.
+  if (indices[count - 1] - indices[0] === count - 1) return { indexed: false, start: indices[0], count };
 
-    return;
-  }
+  // Each face range owns its part of the GPU index buffer. The floor and
+  // decorations must coexist when walls are off, including during a pan.
+  const start = first * 0.75 * Uint32Array.BYTES_PER_ELEMENT;
+  gl.bufferSubData(gl.ELEMENT_ARRAY_BUFFER, start, indices, 0, count);
+  return { indexed: true, start, count };
+}
 
-  gl.bufferSubData(gl.ELEMENT_ARRAY_BUFFER, 0, indices, 0, count);
-  gl.drawElements(gl.TRIANGLES, count, gl.UNSIGNED_INT, 0);
+type Selection = { view: View; cut: number; walls: boolean; decor: boolean; margin: number; ranges: DrawRange[] };
+
+// A translation moves every point by the same screen-space vector. Keep the
+// original anchor until the viewport leaves the extra margin on either axis.
+function panDistance(old: View, view: View) {
+  if (
+    old.X !== view.X ||
+    old.Y !== view.Y ||
+    old.scale !== view.scale ||
+    old.cos !== view.cos ||
+    old.sin !== view.sin ||
+    old.tilt !== view.tilt ||
+    old.rise !== view.rise ||
+    old.stretch !== view.stretch
+  )
+    return Infinity;
+  const dx = view.ox - old.ox,
+    dz = view.oy - old.oy;
+  return (
+    view.scale * Math.max(Math.abs(dx * view.cos - dz * view.sin), Math.abs(dx * view.sin + dz * view.cos) * view.tilt)
+  );
 }
 
 export function createReliefGPU(lost: () => void, allowSoftware = false) {
@@ -340,6 +368,7 @@ export function createReliefGPU(lost: () => void, allowSoftware = false) {
   let bounds: Float32Array;
 
   let indices: Uint32Array;
+  let selection: Selection | undefined;
 
   function resize(w: number, h: number) {
     if (w > limit || h > limit) throw Error('Relief exceeds texture size');
@@ -371,6 +400,7 @@ export function createReliefGPU(lost: () => void, allowSoftware = false) {
       if (gl.getError() !== gl.NO_ERROR) throw Error('Relief index allocation failed');
       gl.bindVertexArray(null);
       geometry = model.diagram;
+      selection = undefined;
     }
 
     if (w !== canvas.width || h !== canvas.height) resize(w, h);
@@ -384,12 +414,29 @@ export function createReliefGPU(lost: () => void, allowSoftware = false) {
     gl.uniform2f(mesh.size, w, h);
     gl.uniform4f(mesh.settings, cut, scale, detailScale, scale !== detailScale ? 1 : 0);
     gl.bindVertexArray(vao);
-    const { faces, propStart, wallStart } = model;
-    const end = decor ? faces.length : propStart;
-
-    const batch = (first: number, last: number) => submit(gl, indices, bounds, view, cut, first, last);
-    batch(0, walls ? end : wallStart);
-    if (!walls && decor) batch(propStart, end);
+    const pan =
+      selection && selection.cut === cut && selection.walls === walls && selection.decor === decor
+        ? panDistance(selection.view, view)
+        : Infinity;
+    if (!selection || pan > selection.margin) {
+      const { faces, propStart, wallStart } = model;
+      const end = decor ? faces.length : propStart;
+      // Avoid extra work during rotation and zoom. Start a guard band only
+      // after the camera translates without changing the projection.
+      const margin = Number.isFinite(pan) ? panMargin : 0;
+      const ranges: DrawRange[] = [];
+      const batch = (first: number, last: number) => {
+        const range = prepareRange(gl, indices, bounds, view, cut, first, last, margin);
+        if (range) ranges.push(range);
+      };
+      batch(0, walls ? end : wallStart);
+      if (!walls && decor) batch(propStart, end);
+      selection = { view: { ...view }, cut, walls, decor, margin, ranges };
+    }
+    for (const range of selection.ranges) {
+      if (range.indexed) gl.drawElements(gl.TRIANGLES, range.count, gl.UNSIGNED_INT, range.start);
+      else gl.drawArrays(gl.TRIANGLES, range.start, range.count);
+    }
     gl.bindVertexArray(null);
     gl.disable(gl.DEPTH_TEST);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);

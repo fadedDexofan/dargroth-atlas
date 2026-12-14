@@ -14,7 +14,12 @@ COMPARE = """async () => {
   const gpu=createReliefGPU(()=>{},true);
   if (!gpu) throw Error('WebGL 2 unavailable');
   const gl=gpu.canvas.getContext('webgl2');
-  let submitted=0;
+  let submitted=0, uploaded=0;
+  const upload=gl.bufferSubData.bind(gl);
+  gl.bufferSubData=(target,offset,data,start,count)=>{
+    if(target===gl.ELEMENT_ARRAY_BUFFER)uploaded+=data.BYTES_PER_ELEMENT*(count??data.length);
+    return upload(target,offset,data,start,count);
+  };
   const indexed=gl.drawElements.bind(gl), direct=gl.drawArrays.bind(gl);
   gl.drawElements=(...args)=>{submitted+=args[1]/3; return indexed(...args)};
   gl.drawArrays=(...args)=>{if(args[2]>3)submitted+=args[2]/3; return direct(...args)};
@@ -35,13 +40,22 @@ COMPARE = """async () => {
          tilt:Math.sin(pitch),rise:Math.cos(pitch)};
       if(mode===2) view.detailScale=32;
       const args=[scene,view,mode===3?0:10,mode!==1,mode!==3];
-      submitted=0;
+      const pixels=()=>{
+        capture.clearRect(0,0,384,240);
+        capture.drawImage(gpu.canvas,0,0);
+        return capture.getImageData(0,0,384,240).data;
+      };
+      uploaded=0;
+      gpu.draw(...args);
+      const fresh=pixels(), initialBytes=uploaded;
+      // Shift the camera by ten pixels along the projected horizontal axis.
+      // The next frame returns to the reference pose using both retained ranges.
+      gpu.draw(scene,{...view,ox:ox+10*view.cos/view.scale,oy:oy-10*view.sin/view.scale},...args.slice(2));
+      submitted=uploaded=0;
       const before=raster(cpu,...args),after=gpu.draw(...args);
       const total=((args[4]?scene.faces.length:scene.propStart)-(args[3]?0:scene.propStart-scene.wallStart))/4;
-      capture.clearRect(0,0,384,240);
-      capture.drawImage(gpu.canvas,0,0);
-      const a=cpu.getImageData(0,0,384,240).data;
-      const b=capture.getImageData(0,0,384,240).data;
+      const a=cpu.getImageData(0,0,384,240).data, b=pixels();
+      if(!fresh.every((value,i)=>value===b[i]))throw Error('Cached draw changed pixels');
       let covered=0, boundary=0, error=0, samples=0, wrong=0;
       for(let k=0;k<a.length;k+=4){
         if(a[k+3]||b[k+3])covered++;
@@ -59,9 +73,17 @@ COMPARE = """async () => {
         const other=after(x,y);
         if(!other||hit.some((v,j)=>Math.abs(v-other[j])>.002))wrong++;
       }
-      rows.push({tier:i+1,mode,total,submitted,covered,boundary,error:error/(3*covered),samples,wrong});
+      rows.push({tier:i+1,mode,total,submitted,initialBytes,uploaded,covered,boundary,error:error/(3*covered),samples,wrong});
     }
   }
+  // The middle eight triangles form a single visible range at a nonzero offset.
+  const diagram=new Float32Array([100,100,0,101,100,0,101,101,0,-2,-2,0,2,-2,0,0,2,0]);
+  const faces=new Uint32Array(24*4);
+  for(let i=0;i<24;i++)faces.set(i>=8&&i<16?[3,4,5,0]:[0,1,2,0],i*4);
+  submitted=uploaded=0;
+  const pick=gpu.draw({diagram,faces,sections:[]},
+    {X:192,Y:120,ox:0,oy:0,scale:10,stretch:1,cos:1,sin:0,tilt:1,rise:0},10,true,true);
+  if(submitted!==8||uploaded||!pick(192,120))throw Error('Contiguous triangle range did not draw directly');
   gpu.release();
   return rows;
 }"""
@@ -100,6 +122,8 @@ def main():
         for row in rows:
             print(row, flush=True)
         assert len(rows) == 16
+        assert sum(r['initialBytes'] for r in rows) > 0
+        assert all(r['uploaded'] == 0 for r in rows)
         assert all(r['covered'] and r['boundary'] < r['covered'] * 0.01 for r in rows)
         assert all(r['error'] < 3 for r in rows)
         assert all(0 < r['submitted'] <= r['total'] for r in rows)
