@@ -514,3 +514,102 @@ fn unoccluded_pixel_keeps_the_supplied_palette_word() -> Result<()> {
     }
     Ok(())
 }
+
+#[test]
+fn contact_shadows_match_scalar_taps_at_borders_and_interior() -> Result<()> {
+    let mut frame = Frame::default();
+    for (width, height) in [(1, 1), (3, 61), (65, 2), (101, 78)] {
+        for (scale, radius, middle) in [(2., 2, 1), (5., 4, 2), (10., 7, 3), (80., 28, 10)] {
+            let camera = Camera {
+                width,
+                height,
+                scale,
+                detail: 80.,
+                ..CAMERA
+            };
+            frame.begin(&camera)?;
+            frame.color.fill(COLOR);
+            for (i, z) in frame.depth.iter_mut().enumerate() {
+                if i % 13 != 0 {
+                    *z = (i.wrapping_mul(31) % 23).to_f32().ok_or(Coordinate)? * 0.31;
+                }
+            }
+            let mut expected = frame.color.clone();
+            for (i, color) in expected.iter_mut().enumerate() {
+                let center = *frame.depth.get(i).ok_or(Buffer)?;
+                if !center.is_finite() {
+                    continue;
+                }
+                let x = i % width;
+                let y = i / width;
+                let mut factor = 1.;
+                let mut edge = false;
+                for d in [1_usize, middle, radius] {
+                    let distance = d.to_f64().ok_or(Coordinate)? / scale;
+                    let delta = camera.stretch * 0.1 + distance * 0.34;
+                    for (inside, offset, rise, amount) in [
+                        (x >= d, d, 0., 0.075),
+                        (y >= d, d * width, distance * camera.rise, 0.09),
+                    ] {
+                        if !inside {
+                            continue;
+                        }
+                        let sample = *frame.depth.get(i - offset).ok_or(Buffer)?;
+                        if (f64::from(sample) - f64::from(center)) * camera.tilt + rise > delta {
+                            factor -= amount;
+                        }
+                        edge |= d == 1 && sample == f32::NEG_INFINITY;
+                    }
+                }
+                if x > 0 && y > 0 && edge {
+                    factor *= 0.8;
+                }
+                if factor < 1. {
+                    *color = shade(COLOR, factor)?;
+                }
+            }
+            assert_eq!(frame.finish()?, expected);
+        }
+    }
+    Ok(())
+}
+
+#[test]
+fn both_pixel_paths_include_each_edge_up_to_its_tolerance() -> Result<()> {
+    let mut frame = Frame::default();
+    let camera = Camera {
+        width: 1,
+        height: 1,
+        cut: 9.,
+        ..CAMERA
+    };
+    for hb in [1., 2.] {
+        for (u, v, inside) in [
+            (-1e-6, 0.25, true),
+            ((-1e-6_f64).next_down(), 0.25, false),
+            (0.25, -1e-6, true),
+            (0.25, (-1e-6_f64).next_down(), false),
+            (1.000_001, 0., true),
+            (1.000_001_f64.next_up(), 0., false),
+            (0.25, f64::NAN, false),
+            (f64::NAN, 0.25, false),
+        ] {
+            // At the origin, unit gradients make the weights exactly (u, v).
+            frame.begin(&camera)?;
+            frame.triangle(&Triangle {
+                left: 0,
+                right: 0,
+                top: 0,
+                bottom: 0,
+                ax: -u,
+                ay: -v,
+                ux: 1.,
+                vy: 1.,
+                hb,
+                ..FACE
+            })?;
+            assert_eq!(frame.finish()?, &[if inside { COLOR } else { 0 }]);
+        }
+    }
+    Ok(())
+}
