@@ -43,6 +43,7 @@ function initGestures() {
     d.download = 'Dargroth-' + (atlasState.tier + 1) + '.png';
     d.href = c.toDataURL();
     d.click();
+    draw();
   };
 
   c.onwheel = (e) => {

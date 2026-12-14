@@ -3,7 +3,7 @@ import type { Row } from './map-layers.js';
 import { decorate, pointKeys, describe } from './art.js';
 import { isLiveGroup, layerOrder, groundItems, containerLoot, liveCreatures, refreshStack } from './map-layers.js';
 import { linkButtons, sceneLayers, layerSets, outline } from './interactions.js';
-import { closestBadge, connection, describeLink } from './comparison.js';
+import { closestBadge, connection, describeLink, placeLabel } from './comparison.js';
 import { translate, compass } from './language.js';
 import { panel, $, info, enabled, standalone, atlasState, cycle, g, dist, rr } from './ui.js';
 import { draw, build, focus, project } from './map.js';
@@ -231,7 +231,45 @@ for (const id of autoBoxes)
     applyLayers($(id).checked);
   };
 
-function dots(controls: number[][]) {
+// Reserve transient overlays after clustering. A blocked anchor passed to the
+// cluster layout can drop an entire group in a crowded corner.
+function clearOverlays(overlays: number[][], controls: number[][], left: number, top: number) {
+  if (!overlays.length) return;
+  const { width, height, bins, spots } = atlasState;
+  const covered = (x: number, y: number) => overlays.some(([l, r, t, b]) => x >= l && x <= r && y >= t && y <= b);
+  if (!spots.some(([x, y]) => covered(x, y)) && !bins.some(({ u, v }) => covered(u, v))) return;
+
+  const blocked = [...overlays, ...controls, [left - 4, width, top - 4, height]];
+  const occupied: [number, number][] = [];
+  for (const [x, y] of spots) if (!covered(x, y)) occupied.push([x, y]);
+  for (const { u, v } of bins) if (!covered(u, v)) occupied.push([u, v]);
+  for (const spot of spots) {
+    const [x, y] = spot;
+    if (!covered(x, y)) continue;
+    const next = placeLabel(x, y, width, height, blocked, occupied, 18, 32);
+    occupied.push(next);
+    [spot[0], spot[1]] = next;
+    g.save();
+    g.beginPath();
+    g.moveTo(x, y);
+    g.lineTo(...next);
+    g.lineWidth = 3;
+    g.strokeStyle = '#142027';
+    g.stroke();
+    g.lineWidth = 1;
+    g.strokeStyle = '#efc27d';
+    g.stroke();
+    g.restore();
+  }
+  for (const bin of bins) {
+    if (!covered(bin.u, bin.v)) continue;
+    const next = placeLabel(bin.u, bin.v, width, height, blocked, occupied, 14, 31);
+    occupied.push(next);
+    [bin.u, bin.v] = next;
+  }
+}
+
+function dots(controls: number[][], overlays: number[][]) {
   if (!$('mapPins').checked) {
     atlasState.bins = [];
 
@@ -259,6 +297,7 @@ function dots(controls: number[][]) {
       sin: Math.sin(atlasState.angle),
     },
   );
+  clearOverlays(overlays, controls, left, top);
   // A call zone is an area, not the location of a monster.
   if (enabled.has(23) && !atlasState.veil) {
     const bounds = interactionIndex[atlasState.tier].boxes;

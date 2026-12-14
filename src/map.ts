@@ -13,7 +13,7 @@ type Layers = {
   avatar: () => void;
   spotlight: () => void;
   placeSteps: (controls: number[][]) => void;
-  dots: (controls: number[][]) => void;
+  dots: (controls: number[][], overlays: number[][]) => void;
   paintSteps: () => void;
 };
 
@@ -301,6 +301,40 @@ function paintFloor(r: number, width: number, height: number, meters: number, ex
   if (exact || !cache.draw(g, source, frame)) renderFloor(g, scene, frame);
 }
 
+function planControls(meters: number) {
+  const hint = atlasState.pin
+    ? translate('Tap the map to add a marker')
+    : !atlasState.storageAvailable
+      ? translate('Browser storage unavailable.')
+      : $('heightFilter').selectedIndex
+        ? $('heightFilter').value
+        : '';
+  if ($('hint').textContent !== hint) $('hint').textContent = hint;
+
+  // The ruler width changes with zoom. Use the incoming width so we can
+  // read layout once, before writing the new ruler and compass styles.
+  const controls: number[][] = [];
+  const scale = $('scale');
+  if (scale.offsetHeight) {
+    const x = scale.offsetLeft,
+      y = scale.offsetTop;
+    controls.push([x - 18, x + meters * atlasState.zoom + 18, y - 18, y + scale.offsetHeight + 18]);
+  }
+  if (hint) {
+    // The hint is centred with a CSS transform.
+    const map = c.getBoundingClientRect();
+    const box = $('hint').getBoundingClientRect();
+    controls.push([
+      box.left - map.left - 18,
+      box.right - map.left + 18,
+      box.top - map.top - 18,
+      box.bottom - map.top + 18,
+    ]);
+  }
+
+  return controls;
+}
+
 function paint(exact = true) {
   let r = c.width / atlasState.width;
   g.setTransform(r, 0, 0, r, 0, 0);
@@ -310,10 +344,11 @@ function paint(exact = true) {
   paintFloor(r, w, h, meters, exact);
 
   layers.behind();
+  const overlays = exact ? [] : planControls(meters);
   const controls = exact ? [] : frameControls(c);
   layers.placeSteps(controls);
-  layers.dots(controls);
-  printNames(controls, exact ? null : $('plus').parentElement);
+  layers.dots(controls, overlays);
+  printNames([...controls, ...overlays], exact ? null : $('plus').parentElement);
   layers.paintSteps();
   g.font = 'bold 14px system-ui';
   g.lineWidth = 4;
@@ -338,14 +373,6 @@ function paint(exact = true) {
   $('scale').style.width = meters * atlasState.zoom + 'px';
   const compass = $('center').firstElementChild;
   if (compass instanceof SVGElement) compass.style.transform = 'rotate(' + atlasState.angle + 'rad)';
-  const hint = atlasState.pin
-    ? translate('Tap the map to add a marker')
-    : !atlasState.storageAvailable
-      ? translate('Browser storage unavailable.')
-      : $('heightFilter').selectedIndex
-        ? $('heightFilter').value
-        : '';
-  if ($('hint').textContent !== hint) $('hint').textContent = hint;
 }
 
 function resize() {
