@@ -14,7 +14,7 @@ LAMP = """() => {
   const {draw,canvas}=window.probe;
   const gl=canvas.getContext('webgl2');
   const sample=(moving)=>{
-    draw([109.3653091157451,9.328127673849126,243.6028707601955],.32,-.88,2.9500000059604643,true,false,moving,false,true);
+    draw([109.3653091157451,9.328127673849126,243.6028707601955],.32,-.88,2.9500000059604643,true,false,moving,true);
     const {width,height}=canvas;
     const data=new Uint8Array(width*height*4);
     gl.readPixels(0,0,width,height,gl.RGBA,gl.UNSIGNED_BYTE,data);

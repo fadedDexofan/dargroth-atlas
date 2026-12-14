@@ -94,6 +94,12 @@ The website displays **Simplified geometry** near the Astral Collider on tier I,
 
 The viewer uses procedural materials and reconstructed surfaces. WebGL 2 and browser gzip support are required. The website caches room data as you visit it. Offline access lasts until the browser evicts those files. The full offline package and Live include all four tiers.
 
+## Check rendering speed
+
+Turn on **Show FPS and renderer** in **Map layers**, **Terrain settings** or **View and controls**. The setting applies to all three views in this browser. The public site and Live save it separately.
+
+Move or turn for a few seconds. The counter samples map draws about twice a second. It shows **— FPS** when idle. The plan uses **Canvas 2D**. Relief shows **WebGL 2** or **Rust · WASM** and updates the label if WebGL stops working. The 3D view uses **WebGL 2** and counts scene draws. Updating a marker alone does not count as a new 3D scene. The number describes this browser view, not the running game.
+
 ## Plan a build
 
 In **Character**, choose up to three regular traits. Nerves of Steel and Marked by Darkness conflict. Enter counters manually without Live. Choose one desired outcome per grimoire. These traits have separate slots. Select a star to pin a stat to the map.

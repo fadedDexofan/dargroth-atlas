@@ -32,7 +32,7 @@ PROBE = r"""async () => {
    };
  }
  function capture(turn,torch,moving){
-   draw(eye,.32+turn,-.88,2.9500000059604643,torch,false,moving,false,true);
+   draw(eye,.32+turn,-.88,2.9500000059604643,torch,false,moving,true);
    const pixels=new Uint8Array(canvas.width*canvas.height*4);
    gl.readPixels(0,0,canvas.width,canvas.height,gl.RGBA,gl.UNSIGNED_BYTE,pixels);
    if(gl.getError()!==gl.NO_ERROR)throw Error('Readback failed');
@@ -62,7 +62,7 @@ PROBE = r"""async () => {
  for(const cut of [1.25,2.50]){
    height.value=cut;
    height.dispatchEvent(new Event('input'));
-   draw(eye,.32,-.88,cut,true,false,true,false,true);
+   draw(eye,.32,-.88,cut,true,false,true,true);
    const state=window.probe.section();
    if(state.cut!==cut||(state.visible && state.cap!==cut))throw Error('Stale section: '+JSON.stringify(state));
  }
@@ -86,7 +86,9 @@ class Handler(SimpleHTTPRequestHandler):
             '    lastCut = cut;',
             '    if (u.cut.value !== cut) window.staleCap = true; lastCut = cut;',
         )
-        expose = """window.probe={draw,clear,canvas,section:()=>({
+        # Force two independent renders even for identical poses. The 3D
+        # camera uses the aerial light above four metres in flight.
+        expose = """window.probe={draw:(...args)=>{lastView=undefined;draw(...args)},clear,canvas,section:()=>({
           cut:u.cut.value,visible:lid?.visible,cap:lastCut
         })};
 """

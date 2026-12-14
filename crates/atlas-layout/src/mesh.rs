@@ -5,6 +5,7 @@ use std::cell::RefCell;
 
 thread_local! {
     static INPUT: RefCell<Vec<u32>> = const { RefCell::new(Vec::new()) };
+    static BOUNDS: RefCell<Vec<f32>> = const { RefCell::new(Vec::new()) };
     static VERTICES: RefCell<Vec<f32>> = const { RefCell::new(Vec::new()) };
 }
 
@@ -64,9 +65,58 @@ pub extern "C" fn mesh_vertices(coords: usize, indices: usize) -> *const f32 {
     })
 }
 
+// Keep submission order for coplanar floor and wall fragments. Bounds are
+// [min x,z,y, max x,z,y] for consecutive groups of complete triangles.
+fn bounds(vertices: &[f32], triangles: usize, output: &mut Vec<f32>) {
+    output.clear();
+    for group in vertices.chunks(triangles * 21) {
+        let mut lo = [f32::INFINITY; 3];
+        let mut hi = [f32::NEG_INFINITY; 3];
+        for vertex in group.as_chunks::<7>().0 {
+            for j in 0..3 {
+                lo[j] = lo[j].min(vertex[j]);
+                hi[j] = hi[j].max(vertex[j]);
+            }
+        }
+        output.extend(lo);
+        output.extend(hi);
+    }
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn mesh_bounds(triangles: usize) -> *const f32 {
+    VERTICES.with_borrow(|vertices| {
+        BOUNDS.with_borrow_mut(|output| {
+            bounds(vertices, triangles, output);
+            output.as_ptr()
+        })
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn every_vertex_is_in_its_batch_including_partial_tail() {
+        let mut vertices = vec![];
+        for i in 0..105 {
+            let x = (i % 19) as f32;
+            vertices.extend([x, -x, i as f32, 88., 91., 92., 93.]);
+        }
+        let mut out = vec![];
+        for size in 1..=36 {
+            bounds(&vertices, size, &mut out);
+            assert_eq!(out.len(), 35_usize.div_ceil(size) * 6);
+            for (i, v) in vertices.as_chunks::<7>().0.iter().enumerate() {
+                let b = &out[i / (size * 3) * 6..];
+                for j in 0..3 {
+                    assert!(b[j] <= v[j] && v[j] <= b[j + 3]);
+                }
+                assert!(b[3] <= 18.);
+            }
+        }
+    }
 
     #[test]
     fn slots_follow_ranges_and_wall_halves_share_light() {

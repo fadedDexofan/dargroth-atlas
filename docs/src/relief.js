@@ -1,3 +1,4 @@
+import { frameControls, recordFrame } from './frame-stats.js';
 import { isLiveGroup, refreshStack } from './map-layers.js';
 import { describe } from './art.js';
 import { explore } from './explore.js';
@@ -61,6 +62,7 @@ function initRelief() {
   let noteHeights = new WeakMap();
   let layer, model, ox, oy, scale, yaw, pitch, ratio, pick, targets, selection, routeY, start;
   let raf = 0,
+    frameTime,
     renderedWidth = 0,
     renderedHeight = 0,
     viewKey = '',
@@ -87,11 +89,16 @@ function initRelief() {
     schedule();
   }
 
+  canvas.addEventListener('atlas-stats', schedule);
+
   function schedule() {
     if (!raf)
-      raf = requestAnimationFrame(() => {
+      raf = requestAnimationFrame((now) => {
         raf = 0;
-        if (d.open && model && !$('explorer').open) render();
+        if (d.open && model && !$('explorer').open) {
+          frameTime = now;
+          render();
+        }
       });
   }
 
@@ -246,12 +253,14 @@ function initRelief() {
     targets = [];
     renderedRows = null;
 
+    recordFrame(canvas, gpu ? 'WebGL 2' : 'Rust · WASM', frameTime);
     const controls = [ruler, angle].map((el) => [
       el.offsetLeft - 14,
       el.offsetLeft + el.offsetWidth + 14,
       el.offsetTop - 14,
       el.offsetTop + el.offsetHeight + 14,
     ]);
+    controls.push(...frameControls(canvas));
     const pairLabels =
       paired && !atlasState.veil
         ? placePair(

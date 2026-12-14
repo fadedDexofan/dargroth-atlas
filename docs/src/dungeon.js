@@ -808,7 +808,7 @@ export function dungeon(canvas, tier, terrain, invalidate, status, ground, conta
 
     if (world) {
       const view = [...eye, yaw, pitch, cut, torch, orbit, aerial, sourceOnly, w, h, W, H].join();
-      if (!world.web && view === lastView && !pendingUploads.length) return;
+      if (view === lastView && !pendingUploads.length) return;
       lastView = view;
       if (skins?.missing) status('missing');
     }
@@ -917,6 +917,8 @@ export function dungeon(canvas, tier, terrain, invalidate, status, ground, conta
     renderer.render(post, flat);
     // Picking and movement must also see objects outside the current frustum.
     for (const mesh of nearMeshes) mesh.visible = true;
+
+    return true;
   }
 
   function hitAt(x, y) {

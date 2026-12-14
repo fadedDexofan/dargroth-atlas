@@ -249,7 +249,7 @@ for (const id of autoBoxes)
     applyLayers($(id).checked);
   };
 
-function dots() {
+function dots(controls) {
   if (!$('mapPins').checked) {
     atlasState.bins = [];
 
@@ -266,7 +266,7 @@ function dots() {
     atlasState.height,
     atlasState.spots,
     atlasState.zoom,
-    [],
+    controls,
     {
       left,
       top,

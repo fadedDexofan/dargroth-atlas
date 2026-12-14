@@ -79,3 +79,5 @@ jobs:
           python tests/release_view.py
           python tests/guide_terms.py
           python tests/relief_gpu.py
+          python tests/frame_stats.py
+          python bench/live_view.py --check

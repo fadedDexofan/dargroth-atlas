@@ -1,3 +1,4 @@
+import { recordFrame } from './frame-stats.js';
 import { closestBadge, markerSummary, placeLabel } from './comparison.js';
 import { decorate, pointKeys, describe } from './art.js';
 import { $, atlasState, key } from './ui.js';
@@ -579,8 +580,9 @@ export async function explore(tier, model, start, heights, back) {
         : aerial && pitch < -0.25
           ? Math.max(2.8, Math.min(eye[1] - 0.4, (focusPoint?.y ?? 0) + 2.8))
           : 70;
-    $('exLevel').value = $('exSlice').checked ? metres(cut) : '';
-    world.draw(
+    const level = $('exSlice').checked ? metres(cut) : '';
+    if ($('exLevel').value !== level) $('exLevel').value = level;
+    const drawn = world.draw(
       eye,
       yaw,
       pitch,
@@ -590,6 +592,7 @@ export async function explore(tier, model, start, heights, back) {
       now < movingUntil,
       aerial,
     );
+    if (drawn && d.dataset.state !== 'unsupported') recordFrame(labels, 'WebGL 2', now);
     // Resolve the initial view once, after the room has streamed in. An
     // alcove can put the nominal camera behind the opposite wall.
     if (findView && d.dataset.state === 'ready') {
@@ -621,15 +624,19 @@ export async function explore(tier, model, start, heights, back) {
 
     const live = hero(),
       p = position(foot);
-    $('exHero').hidden = !live;
-    $('exName').textContent = world.simplified(x, z) ? tr('Simplified geometry') : tierName;
-    $('exCoords').value = [
+    if ($('exHero').hidden !== !live) $('exHero').hidden = !live;
+    const name = world.simplified(x, z) ? tr('Simplified geometry') : tierName;
+    if ($('exName').textContent !== name) $('exName').textContent = name;
+    const coords = [
       compass[((Math.round((yaw * 4) / Math.PI) % 8) + 8) % 8],
       'X ' + x.toFixed(1),
       'Z ' + z.toFixed(1),
       'Y ' + (mode === 'Fly' ? eye[1] : y).toFixed(1),
     ].join('  ');
-    $('exGoal').querySelector('strong').textContent = metres(distance(goal, p));
+    if ($('exCoords').value !== coords) $('exCoords').value = coords;
+    const range = metres(distance(goal, p));
+    const output = $('exGoal').querySelector('strong');
+    if (output.textContent !== range) output.textContent = range;
     const pins = $('exPins').checked;
     mini(p, yaw, pins ? (live ? [live, ...steps] : steps) : []);
     const w = canvas.clientWidth,
@@ -1060,6 +1067,7 @@ export async function explore(tier, model, start, heights, back) {
     if (!tools.hidden || !card.hidden) options(false);
     else exit();
   });
+  on(labels, 'atlas-stats', () => schedule());
   const observer = new ResizeObserver(() => schedule());
   observer.observe(canvas);
   on(window, 'atlas-position', () => {

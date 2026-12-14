@@ -364,3 +364,26 @@ view. All 308 sampled interior picks agreed within 2 mm per axis. Shared edges c
 differ because GPU triangle coverage uses a half-open edge rule. The test also
 checks taps outside a container icon, a position update with no geometry draw, and
 a forced context loss with the same chest still selected.
+
+## Atlas 0.22.1 · Frame counter and visible geometry
+
+Enable **Show FPS and renderer** in any view. Pan or turn continuously for several seconds. The counter divides the number of frame intervals by elapsed time using animation timestamps over at least 500 ms. A view or backend change, a hidden tab or 1.2 seconds of inactivity resets the sample. The display measures browser draw cadence. It cannot tell when the compositor presented a frame, identify a physical GPU or measure the game. A 3D marker refresh that reuses the previous scene does not count as a new 3D frame.
+
+Use the same scripts from this revision with both site directories. The baseline is `1fd3da2`.
+
+```sh
+python bench/relief.py --backend webgl2 --phone --docs ../atlas-before/docs --output bench-results/phone-before
+python bench/relief.py --backend webgl2 --phone --docs docs --output bench-results/phone-after
+python bench/live_view.py --docs ../atlas-before/docs
+python bench/live_view.py --check
+python tests/frame_stats.py
+python tests/relief_gpu.py
+```
+
+Rust computes bounds for consecutive batches of eight triangles. A projected box can be excluded when it falls entirely outside the view or above the cut. The index list preserves depth ties and container IDs. Wide views keep a contiguous draw when the visible batches cover at least two thirds of a range. For the 16 relief test views, the original full ranges totalled 844,527 triangles. WebGL submitted 134,332 after culling. All 308 interior picks still matched the software path within 2 mm per axis.
+
+The 3D test simulates 12 position events at chest 205877 on the web build. It verifies each distance and counts WebGL calls on the scene canvas. Both builds updated the overlay 12 times. Scene draw calls fell from 1,116 to zero. Toggling the lamp with the next event issued 93 calls in each build. Live with a full World pack already reused this frame.
+
+The original lamp probe still passed the retired wide-view argument. This selected the walking light in the aerial test and failed the lamp threshold on 0.22.0. The corrected lamp and motion probes request aerial lighting at 9.33 m and force fresh renders for identical poses. Both revisions passed with the original thresholds.
+
+The first 192-input comparison used Chromium on Linux, a 390 × 844 viewport, device scale 3 and forced SwiftShader with the counter off. It covered 16 turns, 16 pans and 16 zooms per tier. All marker target counts and four settled screenshots matched. The median interval changed from 32.1 to 30.6 ms, but p95 rose from 61.9 to 73.3 ms. Synchronous callback time rose from 0.9 to 1.2 ms at the median. The reduced triangle count comes with CPU and index upload costs. This run preceded the final marker spacing adjustment around the optional counter. It does not demonstrate 60 FPS or predict Safari performance.

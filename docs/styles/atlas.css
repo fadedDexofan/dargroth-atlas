@@ -1224,3 +1224,35 @@ strong.gameTerm[data-term='book'],
   color: #ffe1ae;
   font-weight: 500;
 }
+
+.frameStats {
+  position: absolute;
+  left: 8px;
+  top: 8px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 9px;
+  background: #0b1b20ed;
+  color: var(--mint);
+  border: 1px solid var(--control-edge);
+  border-radius: 8px;
+  font:
+    600 12px/16px system-ui,
+    sans-serif;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+  user-select: none;
+}
+.frameStats strong {
+  color: var(--gold);
+  min-width: 6.5ch;
+  text-align: right;
+}
+.surface:has(#hint:not(:empty)) .frameStats {
+  top: auto;
+  bottom: 56px;
+}
+#explorer[data-state='unsupported'] .frameStats {
+  display: none;
+}

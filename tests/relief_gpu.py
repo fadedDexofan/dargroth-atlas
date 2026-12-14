@@ -13,6 +13,11 @@ COMPARE = """async () => {
   const {createReliefGPU}=await import('./src/relief-gpu.js');
   const gpu=createReliefGPU(()=>{},true);
   if (!gpu) throw Error('WebGL 2 unavailable');
+  const gl=gpu.canvas.getContext('webgl2');
+  let submitted=0;
+  const indexed=gl.drawElements.bind(gl), direct=gl.drawArrays.bind(gl);
+  gl.drawElements=(...args)=>{submitted+=args[1]/3; return indexed(...args)};
+  gl.drawArrays=(...args)=>{if(args[2]>3)submitted+=args[2]/3; return direct(...args)};
   const ctx=()=> {
     const c=document.createElement('canvas');
     c.width=384;c.height=240;
@@ -30,7 +35,9 @@ COMPARE = """async () => {
          tilt:Math.sin(pitch),rise:Math.cos(pitch)};
       if(mode===2) view.detailScale=32;
       const args=[scene,view,mode===3?0:10,mode!==1,mode!==3];
+      submitted=0;
       const before=raster(cpu,...args),after=gpu.draw(...args);
+      const total=((args[4]?scene.faces.length:scene.propStart)-(args[3]?0:scene.propStart-scene.wallStart))/4;
       capture.clearRect(0,0,384,240);
       capture.drawImage(gpu.canvas,0,0);
       const a=cpu.getImageData(0,0,384,240).data;
@@ -52,7 +59,7 @@ COMPARE = """async () => {
         const other=after(x,y);
         if(!other||hit.some((v,j)=>Math.abs(v-other[j])>.002))wrong++;
       }
-      rows.push({tier:i+1,mode,covered,boundary,error:error/(3*covered),samples,wrong});
+      rows.push({tier:i+1,mode,total,submitted,covered,boundary,error:error/(3*covered),samples,wrong});
     }
   }
   gpu.release();
@@ -95,6 +102,8 @@ def main():
         assert len(rows) == 16
         assert all(r['covered'] and r['boundary'] < r['covered'] * 0.01 for r in rows)
         assert all(r['error'] < 3 for r in rows)
+        assert all(0 < r['submitted'] <= r['total'] for r in rows)
+        assert sum(r['submitted'] for r in rows) < sum(r['total'] for r in rows)
         assert sum(r['samples'] for r in rows) > 100
         assert not any(r['wrong'] for r in rows)
 
@@ -104,6 +113,10 @@ def main():
         p.click('#openRelief')
         surface = p.locator('#terrain')
         expect(surface).to_have_attribute('data-renderer', 'webgl2')
+        p.click('#settings3')
+        p.check('#scenePanel [data-frame-stats]')
+        p.click('#closeSettings3')
+        expect(p.locator('.frameStats span')).to_have_text('WebGL 2')
         p.evaluate(INSTRUMENT)
         p.click('#top3')
         for _ in range(5):
@@ -128,11 +141,13 @@ def main():
         p.evaluate("""document.querySelector('#reliefGround').getContext('webgl2')
                     .getExtension('WEBGL_lose_context').loseContext()""")
         expect(surface).to_have_attribute('data-renderer', 'wasm')
+        expect(p.locator('.frameStats span')).to_have_text('Rust · WASM')
         expect(p.locator('#reliefGround')).to_have_count(0)
         p.click('#iso3')
         expect(p.locator('#read3')).to_contain_text('×5')
         p.click('#reliefClose')
         expect(p.locator('#info details')).to_contain_text('205877')
+        expect(p.locator('.surface .frameStats span')).to_have_text('Canvas 2D')
         assert not errors, errors
         browser.close()
         print('WebGL relief, Live overlay and context loss passed')

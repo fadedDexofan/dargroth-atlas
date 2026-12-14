@@ -172,6 +172,8 @@ function program(gl, vs, fs, names) {
   };
 }
 
+const batchSize = 8;
+
 // Build the GPU stream in a short-lived WASM instance. Do not retain the
 // expanded vertices in main memory or interfere with marker/picker buffers.
 function upload(gl, model) {
@@ -197,6 +199,59 @@ function upload(gl, model) {
     gl.STATIC_DRAW,
   );
   if (gl.getError() !== gl.NO_ERROR) throw Error('Relief mesh upload failed');
+  // Copy only the small bounds array out of the temporary WASM instance.
+  const ptrBounds = core.mesh_bounds(batchSize);
+
+  return new Float32Array(
+    core.memory.buffer,
+    ptrBounds,
+    Math.ceil(faces.length / (4 * batchSize)) * 6,
+  ).slice();
+}
+
+// Test the projected box against both viewport axes. A two-pixel margin
+// covers the half-pixel sampling offset and shader float rounding. Never
+// reorder triangles: depth ties also determine which container wins a tap.
+function submit(gl, indices, bounds, view, cut, first, last) {
+  if (first >= last) return;
+  const { X, Y, scale, ox, oy, cos, sin, tilt, rise, stretch } = view;
+  const w = (X + 2) / scale,
+    h = (Y + 2) / scale;
+  const a = Math.abs(cos),
+    b = Math.abs(sin),
+    vertical = rise * stretch;
+  // Each triangle has four face words and three packed vertices.
+  const step = batchSize * 4;
+  const limit = ((last - first) / 4) * 2;
+  let count = 0;
+  for (let i = Math.floor(first / step) * step; i < last; i += step) {
+    const k = (i / step) * 6;
+    const low = bounds[k + 2];
+    if (low > cut) continue;
+    const dx = (bounds[k + 3] - bounds[k]) * 0.5,
+      dz = (bounds[k + 4] - bounds[k + 1]) * 0.5;
+    const x = bounds[k] + dx - ox,
+      z = bounds[k + 1] + dz - oy;
+    if (Math.abs(x * cos - z * sin) > w + dx * a + dz * b) continue;
+    const y = (x * sin + z * cos) * tilt,
+      extent = (dx * b + dz * a) * tilt;
+    if (y - extent - bounds[k + 5] * vertical > h || y + extent - low * vertical < -h) continue;
+    // For wide views, keep the original contiguous draw as soon as
+    // two thirds of the range would require a fresh index upload.
+    if (count >= limit) break;
+    const end = Math.min(last, i + step) * 0.75;
+    for (let v = Math.max(first, i) * 0.75; v < end; v++) indices[count++] = v;
+  }
+
+  if (!count) return;
+  if (count >= limit) {
+    gl.drawArrays(gl.TRIANGLES, first * 0.75, (last - first) * 0.75);
+
+    return;
+  }
+
+  gl.bufferSubData(gl.ELEMENT_ARRAY_BUFFER, 0, indices, 0, count);
+  gl.drawElements(gl.TRIANGLES, count, gl.UNSIGNED_INT, 0);
 }
 
 export function createReliefGPU(lost, allowSoftware = false) {
@@ -230,6 +285,7 @@ export function createReliefGPU(lost, allowSoftware = false) {
   gl.bindVertexArray(vao);
   const buffer = gl.createBuffer();
   gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer());
   for (let i = 0; i < 3; i++) {
     gl.enableVertexAttribArray(i);
     gl.vertexAttribPointer(i, i === 2 ? 1 : 3, gl.FLOAT, false, 28, i * 12);
@@ -265,7 +321,7 @@ export function createReliefGPU(lost, allowSoftware = false) {
   const frame = gl.createFramebuffer(),
     colors = texture(),
     depths = texture();
-  let geometry;
+  let geometry, bounds, indices;
 
   function resize(w, h) {
     if (w > limit || h > limit) throw Error('Relief exceeds texture size');
@@ -301,7 +357,12 @@ export function createReliefGPU(lost, allowSoftware = false) {
       h = 2 * Y;
     if (gl.isContextLost()) throw Error('Relief context lost');
     if (geometry !== model.diagram) {
-      upload(gl, model);
+      bounds = upload(gl, model);
+      indices = new Uint32Array(model.faces.length * 0.75);
+      gl.bindVertexArray(vao);
+      gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, indices.byteLength, gl.STREAM_DRAW);
+      if (gl.getError() !== gl.NO_ERROR) throw Error('Relief index allocation failed');
+      gl.bindVertexArray(null);
       geometry = model.diagram;
     }
 
@@ -318,8 +379,7 @@ export function createReliefGPU(lost, allowSoftware = false) {
     gl.bindVertexArray(vao);
     const { faces, propStart, wallStart } = model;
     const end = decor ? faces.length : propStart;
-    const batch = (first, last) =>
-      gl.drawArrays(gl.TRIANGLES, (first / 4) * 3, ((last - first) / 4) * 3);
+    const batch = (first, last) => submit(gl, indices, bounds, view, cut, first, last);
     batch(0, walls ? end : wallStart);
     if (!walls && decor) batch(propStart, end);
     gl.bindVertexArray(null);

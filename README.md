@@ -15,6 +15,8 @@ An unofficial map and run planner for **Spark in the Dark 0.4**. Explore all fou
 2. Switch to [**2.5D**](.github/images/volume-en.png) to see the room layout, then **3D** to look around. Select **2D** to return to the plan. The same point stays selected. 2.5D uses graphics acceleration when available and also works without it. 3D requires WebGL 2.
 3. Open **Guide → Walkthrough**. Expand a step for instructions or select **Show on map**. Check it off when you finish. To change the order, use the arrows in **Character → Route**.
 
+To check performance, turn on **Show FPS and renderer** in **Map layers** or in the 2.5D or 3D settings. Pan or turn for a few seconds. The counter shows **— FPS** when the view is still.
+
 Want to avoid spoilers? Turn on **Layers → Fewer spoilers**. The current step can still reveal story details.
 
 ## Web map and Live
@@ -35,7 +37,7 @@ Want to avoid spoilers? Turn on **Layers → Fewer spoilers**. The current step 
 
 ## Install Live
 
-Version **0.22.0** targets the Unity Mono build of Spark in the Dark 0.4. Live is experimental. Tests use simulated game data. In-game checks on Windows and macOS are still pending.
+Version **0.22.1** targets the Unity Mono build of Spark in the Dark 0.4. Live is experimental. Tests use simulated game data. In-game checks on Windows and macOS are still pending.
 
 1. Close the game and install [MelonLoader 0.7.3](https://github.com/LavaGang/MelonLoader/releases/tag/v0.7.3). If you don’t have a matching Live package, [build it from this revision](companion/INSTALL.md#build-from-source). The source ZIP alone does not contain the compiled mod.
 2. Copy `Mods/Dargroth.Live.dll` into MelonLoader’s `Mods` folder. For full 3D scenery, merge the package’s `UserData/DargrothAtlas/World` into the same path under the game installation. Keep other mods and settings.

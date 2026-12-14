@@ -1,3 +1,4 @@
+import { initFrameStats } from './frame-stats.js';
 import { switchLanguage, translate } from './language.js';
 import { initLab } from './lab.js';
 import { initGestures } from './gestures.js';
@@ -47,6 +48,7 @@ $('veil').onchange = () => {
 };
 
 $('language').onclick = switchLanguage;
+initFrameStats(prefix + 'fps');
 initLab();
 initGestures();
 initTracker();

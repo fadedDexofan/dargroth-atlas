@@ -237,7 +237,7 @@ $('guide').onclick = () => {
 $('brief').onclick = $('guide').onclick;
 $('number').onchange = draw;
 
-function numbers() {
+function numbers(controls) {
   atlasState.spots = [];
   if (!$('mapPins').checked || !$('number').checked || $('heightFilter').selectedIndex) return;
   g.save();
@@ -260,6 +260,7 @@ function numbers() {
         Y < 15 ||
         Y > atlasState.height - 15 ||
         (X > atlasState.width - 76 && Y > atlasState.height - 239) ||
+        controls.some(([l, r, t, b]) => X >= l && X <= r && Y >= t && Y <= b) ||
         atlasState.spots.some(([a, b]) => Math.hypot(X - a, Y - b) < 29)) &&
       r < 64
     ) {

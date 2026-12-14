@@ -45,17 +45,17 @@ class Handler(SimpleHTTPRequestHandler):
 
 SCRIPT = """async (frames)=>{
 const c=document.querySelector('#terrain'), tick=()=>new Promise(r=>requestAnimationFrame(r));
-const out={};
+const out={}, startX=c.clientWidth<450?180:450;
 for(const part of ['turn','pan','zoom']){
  const stats=[];
  await tick();
  let prev=performance.now();
  c.setPointerCapture=()=>{};
- c.onpointerdown({pointerId:1,button:0,offsetX:450,offsetY:350});
+ c.onpointerdown({pointerId:1,button:0,offsetX:startX,offsetY:350});
  for(let j=1;j<=frames;j++){
   window.sample=null;
-  if(part==='zoom') c.onwheel({preventDefault(){},deltaY:j<=frames/2?-45:45,offsetX:470,offsetY:310});
-  else c.onpointermove({pointerId:1,buttons:1,shiftKey:part==='pan',offsetX:450+j*7,offsetY:350+j*2});
+  if(part==='zoom') c.onwheel({preventDefault(){},deltaY:j<=frames/2?-45:45,offsetX:startX+20,offsetY:310});
+  else c.onpointermove({pointerId:1,buttons:1,shiftKey:part==='pan',offsetX:startX+j*7,offsetY:350+j*2});
   await tick();
   const now=performance.now();
   if(!window.sample)throw Error('frame not painted');
@@ -132,6 +132,9 @@ def main():
         default='auto',
         help='Force a renderer, allowing software GL only for explicit WebGL runs',
     )
+    parser.add_argument(
+        '--phone', action='store_true', help='390 x 844 touch viewport with a 3x display scale'
+    )
     parser.add_argument('--tiers', default='1234')
     parser.add_argument(
         '--notes', type=int, default=0, help='Place test notes at catalog points per tier'
@@ -156,7 +159,13 @@ def main():
             executable_path=os.getenv('CHROMIUM'),
             args=['--enable-unsafe-swiftshader'] if args.backend == 'webgl2' else [],
         )
-        page = browser.new_page(viewport={'width': 1280, 'height': 800}, service_workers='block')
+        page = browser.new_page(
+            viewport={'width': 390, 'height': 844} if args.phone else {'width': 1280, 'height': 800},
+            is_mobile=args.phone,
+            has_touch=args.phone,
+            device_scale_factor=3 if args.phone else 1,
+            service_workers='block',
+        )
         errors = []
         page.on('pageerror', lambda e: errors.append(str(e)))
         page.goto(f'http://127.0.0.1:{server.server_port}/?lang=ru')

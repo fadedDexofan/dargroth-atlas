@@ -1,3 +1,4 @@
+import { frameControls, recordFrame } from './frame-stats.js';
 import { createFloorCache } from './floor-cache.js';
 import { translate } from './language.js';
 import { atlasState, $, g, enabled, c } from './ui.js';
@@ -207,13 +208,17 @@ function printNames() {
   g.restore();
 }
 
+c.addEventListener('atlas-stats', draw);
+
 function draw() {
   // The full-screen terrain covers the map. Its close handler paints the latest state.
   if ($('relief').open) return;
   if (!atlasState.dirty) {
     atlasState.dirty = true;
-    requestAnimationFrame(() => {
+    requestAnimationFrame((now) => {
       atlasState.dirty = false;
+      if ($('relief').open || $('explorer').open) return;
+      recordFrame(c, 'Canvas 2D', now);
       paint(false);
     });
   }
@@ -291,8 +296,9 @@ function paint(exact = true) {
   paintFloor(r, w, h, meters, exact);
 
   behind();
-  numbers();
-  dots();
+  const controls = exact ? [] : frameControls(c);
+  numbers(controls);
+  dots(controls);
   printNames();
   g.font = 'bold 14px system-ui';
   g.lineWidth = 4;
