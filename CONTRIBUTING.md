@@ -24,6 +24,7 @@ Submit only code you can contribute under the [MIT license](LICENSE). Keep new g
 - Keep changes focused. Use [Conventional Commits](https://www.conventionalcommits.org/), for example `fix(ui): fit both versions on small screens`.
 - Update the affected guides. Keep [the roadmap](docs/ROADMAP.md) focused on open work. Remove completed tasks and record measurements with the relevant checks. Distinguish browser checks and simulated Live sessions from tests in the game.
 - Match the Atlas version in the package, page title, header and Live project. Set the game version to the build used to check the data. Refresh the README badge files with `npm run badges` and update the image descriptions in both languages. Run `npm run badges -- --check`.
+- Add the release at the top of **Map updates** in [index.html](web/index.html) with its date, version and changes players can see. Translate new strings in [ru.json](web/data/v0.4/ru.json). Increment the cache key in [sw.ts](worker/sw.ts) and run `python tests/changelog.py` to verify the upgrade.
 - When the views change, check the six README screenshots in both languages. Start on tier I at the camp and search for chest `205877` in 2.5D and 3D. Check the contents and the version labels before replacing the captures.
 
 ## Website

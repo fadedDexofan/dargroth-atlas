@@ -11,7 +11,7 @@ python -m playwright install chromium
 BROWSER=chromium python tests/smoke.py
 ```
 
-Vitest imports the same JavaScript the browser loads. Rebuild after editing TypeScript, including when using `npm run test:watch`. To run a single file, use `npm test -- tests/wasm.test.mjs`. Run `npm run test:coverage` to see V8 coverage by module. The [thresholds](../vitest.config.ts) cover all first-party files in `web/src/`, including modules with no unit tests. Geometry and marker logic have higher thresholds. Browser journeys and the service worker run separately and do not contribute to this report.
+Vitest imports the same JavaScript the browser loads. In TypeScript tests, import modules with a path such as `#atlas/rooms`. TypeScript resolves it to `src/rooms.ts` and Node loads `web/src/rooms.js`. Rebuild after editing TypeScript, including when using `npm run test:watch`. To run a single file, use `npm test -- tests/wasm.test.mjs`. Run `npm run test:coverage` to see V8 coverage by module. The [thresholds](../vitest.config.ts) cover all first-party files in `web/src/`, including modules with no unit tests. Geometry and marker logic have higher thresholds. Browser journeys and the service worker run separately and do not contribute to this report.
 
 The [smoke test](smoke.py) covers the project URL, offline reload, named runs, plan transfer and private backups. For storage changes, check these three cases.
 
@@ -28,6 +28,7 @@ Run each script as `python tests/<filename>.py`. Use the table to pick a check a
 | Area | Script | What to verify |
 | --- | --- | --- |
 | Mobile layout | [ui_review.py](ui_review.py), [guide_terms.py](guide_terms.py) | Open dialogs, check text at narrow widths, inspect version labels and follow route hints. |
+| Map updates | [changelog.py](changelog.py) | Check upgrades from the old offline cache, one automatic display per version, access through Guide, shared links, language changes and blocked storage. |
 | Map readability | [visual_layout.py](visual_layout.py) | Check both languages for captions covered by controls, ruler contrast and room to scroll through items on short screens. |
 | Walkthrough | [release_view.py](release_view.py) | In both languages, **Show on map** opens the right tier and centres each step within one CSS pixel on both axes. Completion stays unchanged. |
 | Route numbers | [route_order.py](route_order.py) | At 390 × 844 on tier I in Russian, connectors must leave numbers intact. At 460 × 320, check steps 9 and 12 against the toolbar. |

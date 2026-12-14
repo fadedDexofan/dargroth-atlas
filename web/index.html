@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Dargroth Atlas 0.26.1</title>
+    <title>Dargroth Atlas 0.26.2</title>
     <link rel="stylesheet" href="./styles/atlas.css" />
     <link rel="stylesheet" href="./styles/tracker.css" />
     <link rel="stylesheet" href="./styles/library.css" />
@@ -26,12 +26,19 @@
           DARGROTH
           <small>ATLAS</small>
         </div>
-        <span class="versions">
+        <button
+          id="showChanges"
+          class="versions"
+          title="Map updates"
+          aria-label="Map updates"
+          aria-haspopup="dialog"
+          aria-controls="changelog"
+        >
           <span>Map</span>
-          <strong class="atlasVersion">0.26.1</strong>
+          <strong class="atlasVersion">0.26.2</strong>
           <span>Game</span>
           <strong class="gameVersion">0.4.0.2</strong>
-        </span>
+        </button>
       </div>
       <div id="destinations">
         <button id="guide" title="Route" aria-label="Route">
@@ -479,6 +486,47 @@
         <button id="importPlan">Import plan</button>
       </div>
       <input type="file" hidden accept=".json" id="planFile" />
+    </dialog>
+    <dialog id="changelog" aria-labelledby="changesTitle">
+      <form method="dialog">
+        <h2 id="changesTitle">Map updates</h2>
+        <button id="closeChanges" autofocus>Close</button>
+      </form>
+      <article>
+        <h3>Atlas 0.26.2</h3>
+        <time datetime="2026-12-14">14 December 2026</time>
+        <ul>
+          <li>The map now reuses more icons as you pan through rooms with lots of markers.</li>
+          <li>The scale is easier to read in 2D. Room names no longer hide behind the zoom buttons.</li>
+          <li>
+            In 3D, you can scroll through chest contents even on a short screen. Camera controls fit narrow phones.
+          </li>
+          <li>The FPS counter waits for the scene to load before taking its first reading.</li>
+          <li>Select the map version to open these notes again.</li>
+        </ul>
+      </article>
+      <article>
+        <h3>Atlas 0.26.1</h3>
+        <time datetime="2026-12-14">14 December 2026</time>
+        <ul>
+          <li>Search for chest contents using item names in any of the 14 game languages.</li>
+          <li>
+            Chest cards show known items even if the list is incomplete. The card for chest 324458 explains how your
+            character affects the loot.
+          </li>
+          <li>Several items that floated above the floor in 3D now rest on the surface below them.</li>
+        </ul>
+      </article>
+      <article>
+        <h3>Atlas 0.26.0</h3>
+        <time datetime="2026-12-14">14 December 2026</time>
+        <ul>
+          <li>
+            Live can connect to the web map. Install the mod, start the game and open the connection page on the same
+            computer.
+          </li>
+        </ul>
+      </article>
     </dialog>
     <dialog class="library" id="lab">
       <div class="tools">

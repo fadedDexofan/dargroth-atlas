@@ -7,8 +7,11 @@ interface Tags {
   brief: 'button';
   cards: 'div';
   center: 'button';
+  changelog: 'dialog';
+  changesTitle: 'h2';
   classPick: 'select';
   clear: 'button';
+  closeChanges: 'button';
   closeLayers: 'button';
   closeRoute: 'button';
   closeRuns: 'button';
@@ -175,6 +178,7 @@ interface Tags {
   shareInfo: 'p';
   shareUrl: 'input';
   show: 'button';
+  showChanges: 'button';
   showTracker: 'button';
   status: 'b';
   steps: 'div';

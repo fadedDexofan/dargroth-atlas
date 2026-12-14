@@ -72,7 +72,7 @@ The follow-up tests replayed all 87 survivors. Extracting the frame size calcula
 
 ### Scope of the 12 survivors
 
-The Rust sources in the [audit revision](https://github.com/fadedDexofan/dargroth-atlas/tree/dc2ba63/crates) still match the 0.26.1 sources. Check this separately from the counts with `git diff dc2ba63 -- 'crates/**/*.rs'`. The historical run counts these cases as survivors even where the outputs are equivalent. Revisit the bounds if the [scene](../src/scene-index.ts), [marker](../src/interiors.ts) or [software relief](../src/surface.ts) caller changes.
+The Rust sources in the [audit revision](https://github.com/fadedDexofan/dargroth-atlas/tree/dc2ba63/crates) still match the 0.26.2 sources. Check this separately from the counts with `git diff dc2ba63 -- 'crates/**/*.rs'`. The historical run counts these cases as survivors even where the outputs are equivalent. Revisit the bounds if the [scene](../src/scene-index.ts), [marker](../src/interiors.ts) or [software relief](../src/surface.ts) caller changes.
 
 | Location | Count | Why the current caller cannot distinguish the results |
 | --- | ---: | --- |

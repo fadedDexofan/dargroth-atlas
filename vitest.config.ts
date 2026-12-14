@@ -12,10 +12,16 @@ export default defineConfig({
       // Count every first-party module, including UI exercised separately in
       // Playwright. Protect geometry and marker logic with stricter floors.
       thresholds: {
-        statements: 29,
-        branches: 26,
-        functions: 25,
-        lines: 29,
+        statements: 30,
+        branches: 27,
+        functions: 26,
+        lines: 31,
+        'web/src/changelog.js': {
+          statements: 92,
+          branches: 88,
+          functions: 100,
+          lines: 96,
+        },
         'web/src/{containers,foundations,rooms,scene-index,sections,spectator,surface,viewport,walk}.js': {
           statements: 94,
           branches: 88,

@@ -240,6 +240,10 @@ header {
 }
 .versions {
   display: grid;
+  align-content: center;
+  text-align: left;
+  padding: 3px 7px;
+  background-color: #192d30;
   grid-template-columns: auto auto;
   gap: 1px 7px;
   color: var(--sub);
@@ -255,10 +259,10 @@ header {
   font-weight: 600;
   text-align: right;
 }
-.brand div + .versions {
-  border-left: 1px solid var(--hair);
-  padding-left: 12px;
-  margin-left: 4px;
+.versions .atlasVersion {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  text-decoration-color: #87dfc480;
 }
 #lab .versions {
   margin-right: auto;
@@ -715,13 +719,66 @@ footer {
   margin-left: auto;
 }
 #runs,
-#share {
+#share,
+#changelog {
   width: min(500px, 94vw);
   border-radius: 14px;
   border: 1px solid #51635f;
   background: var(--pane);
   padding: 22px;
   color: var(--warm);
+}
+#changelog {
+  width: min(560px, 94vw);
+  max-height: min(740px, 90dvh);
+  padding: 0;
+  overscroll-behavior: contain;
+  line-height: 1.5;
+  --inset: clamp(16px, 4vw, 26px);
+}
+#changelog form {
+  position: sticky;
+  top: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  background: #122125;
+  border-bottom: 1px solid var(--hair);
+  padding: 12px var(--inset);
+}
+#changesTitle {
+  margin: 0;
+  font-size: clamp(20px, 5vw, 25px);
+}
+#changelog article {
+  margin-inline: var(--inset);
+  padding-block: 20px;
+}
+#changelog article + article {
+  border-top: 1px solid var(--hair);
+}
+#changelog h3 {
+  display: inline;
+  margin-right: 12px;
+  color: var(--gold);
+  font-size: 16px;
+  font-weight: 600;
+}
+#changelog time {
+  display: inline-block;
+  color: var(--sub);
+  font-size: 13px;
+}
+#changelog ul {
+  margin: 10px 0 0;
+  padding-left: 18px;
+}
+#changelog li + li {
+  margin-top: 7px;
+}
+#changelog li::marker {
+  color: var(--mint);
 }
 dialog::backdrop {
   background: #030a0dbf;
@@ -1089,8 +1146,11 @@ dialog p {
   }
 }
 @media (min-width: 460px) and (max-width: 559px) and (max-height: 560px) {
-  .brand {
-    display: none;
+  .hero {
+    min-width: 0;
+  }
+  #classPick {
+    width: clamp(76px, 100vw - 360px, 120px);
   }
 }
 
@@ -1098,10 +1158,8 @@ dialog p {
   .brand div {
     display: none;
   }
-  .brand div + .versions {
-    border: 0;
-    padding: 0;
-    margin: 0;
+  .brand .versions {
+    padding-inline: 4px;
   }
 }
 @media (max-width: 420px) {

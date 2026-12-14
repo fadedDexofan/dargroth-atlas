@@ -1,3 +1,4 @@
+import { initChangelog } from './changelog.js';
 import { initFrameStats } from './frame-stats.js';
 import { switchLanguage, translate } from './language.js';
 import { initLab } from './lab.js';
@@ -15,8 +16,6 @@ import { selectClass } from './planner.js';
 import { snapshot, writePlan } from './profiles.js';
 import { initSharing } from './sharing.js';
 
-const versions = document.querySelector('.brand .versions');
-if (versions) $('labClose').before(versions.cloneNode(true));
 $('closeLayers').onclick = () => $('show').click();
 $('closeRoute').onclick = () => $('guide').click();
 document.addEventListener('keydown', (e) => {
@@ -68,6 +67,8 @@ resize();
 window.onresize = resize;
 if (standalone) initRuns(selectClass, snapshot, writePlan);
 startLive();
+// Check for a shared plan before initSharing consumes its URL fragment.
+void initChangelog($('showChanges'), $('changelog'), standalone);
 initSharing();
 // The catalog loads asynchronously. Do not accept clicks before handlers exist.
 const header = document.querySelector('body > header');

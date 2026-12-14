@@ -6,6 +6,8 @@
 
 The header and **Guide** show the Atlas version and the game build used to check the map. Connecting Live leaves these labels unchanged. Check your installed game version separately.
 
+Select the version in either place to open **Map updates**. The web map remembers the last version you saw in this browser. Updates appear once on your next regular visit. Opening a shared plan or connecting through Live takes you straight to the map. If your browser blocks storage, you can still open the notes yourself.
+
 ## Start a run
 
 Choose a class at the top of the map. To play the same class again, open **Runs**, enter a name and choose whether to copy the build without its progress. Select **Create**. The button now shows the name of your run.
@@ -153,7 +155,7 @@ Open **Layers**. The three light filters distinguish sources that start lit, lig
 
 ## Follow a character in Live
 
-Run the game and browser on the same computer. With Live 0.26.1 installed, choose **Layers → Connect to Live** on the website or a local copy of Atlas. Check **Map address** and select **Connect and open the map**. Keep the mod page open while you play in the new tab. Choose **Disconnect** on the mod page to stop sharing.
+Run the game and browser on the same computer. With Live 0.26.2 installed, choose **Layers → Connect to Live** on the website or a local copy of Atlas. Check **Map address** and select **Connect and open the map**. Keep the mod page open while you play in the new tab. Choose **Disconnect** on the mod page to stop sharing.
 
 Before closing the connected tab, save a private backup to keep your notes and trail. A shared plan opens the planner and cannot establish a Live connection. If you installed the offline package, the [offline map](http://127.0.0.1:19747/) connects directly and keeps progress in your browser between sessions.
 
