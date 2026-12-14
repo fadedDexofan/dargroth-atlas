@@ -64,7 +64,19 @@ The [plan filter](../tools/README.md#hidden-navigation-platforms) excludes 592 h
 
 The static scene omits hidden characters and their 95 attachments. The map lowers 202 pickup models whose supporting characters are missing, including five in nested groups on tier I. The [contact builder](../tools/build_contacts.py) records 397 vertex ranges in 112 tiles. Run `uv run --python 3.12 tests/world_contacts.py` to check the gap to the nearest supporting surface in the published geometry. All 202 corrected models are within 2 mm of a surface. The [decoder check](../tests/verify-world.mjs) verified that the horizontal positions stayed fixed across all 714 tiles. The adjustment changes only how the model appears on the map.
 
-Five other items need an in-game comparison. On tier I, check `216250` and `214183`. On tier II, check `265044`, `454801` and `271834`. Their groups also contain scenery, so the presence of a hidden body alone does not tell us what should support each item.
+Five other pickups share groups with scenery and hidden characters. Their transform IDs, parents and local transforms match in the original export and the 0.4.0.2 index. The table shows the smallest vertical gap to a surface in the full-detail Atlas tiles, rounded to the nearest millimetre. X and Z locate the original scene pivot in metres.
+
+| Tier | Transform | Gap (mm) | X | Z |
+| --- | --- | ---: | ---: | ---: |
+| 1 | `216250` | 37 | 167.75 | 165.54 |
+| 1 | `214183` | 563 | 152.56 | 220.59 |
+| 2 | `265044` | 97 | 138.66 | 167.64 |
+| 2 | `454801` | 45 | 144.90 | 78.43 |
+| 2 | `271834` | 32 | 46.45 | 59.99 |
+
+Run `uv run --python 3.12 tests/world_contacts.py WorldContacts.test_documented_gaps` to reproduce the measurements using only the repository. The test decodes nine vertex ranges matched to the exported meshes and excludes each pickup's own triangles when checking surfaces below it. It applies the published adjustments to neighbouring models.
+
+Compare these positions with the game before changing any heights. Start with `214183`, which has the largest gap. For `216250`, use the coordinates because the pickup has no entry in the map's item layer. A character or prop omitted from Atlas may support the object in the game.
 
 ## Lighting
 
