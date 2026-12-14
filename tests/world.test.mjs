@@ -2,7 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { worldRoom } from '../web/src/rooms.js';
 import { createRoomLoader } from '../web/src/room-worker.js';
-import { gzipSync } from 'node:zlib';
+import { readFileSync } from 'node:fs';
+import { gunzipSync, gzipSync } from 'node:zlib';
 import { worldFile } from '../web/src/world.js';
 
 function tile() {
@@ -77,4 +78,37 @@ test('published world uses the project path, with no companion files or credenti
       undefined,
     ]),
   );
+});
+
+test('static scenery excludes gear attached to hidden character rigs', () => {
+  const root = new URL('../web/data/v0.4/world/', import.meta.url);
+  const { tiers } = JSON.parse(readFileSync(new URL('index.json', root)));
+  // Audited 0.4 material slots for ghost gear, player backpack, quiver and bolts.
+  // Check only the former rig locations. Other uses of these materials are valid.
+  const rigSurfaces = new Set([183, 141, 142, 43]);
+  const locations = [
+    ['112,176', '112,192', '128,176', '128,192', '128,208', '48,240', '256,96'],
+    ['32,208', '64,0'],
+    ['48,128', '256,16'],
+    ['112,272', '288,64'],
+  ];
+  for (const [tier, cells] of locations.entries()) {
+    const remaining = new Set(cells);
+    for (const [key, x, z] of tiers[tier]) {
+      if (!remaining.delete([x, z].join())) continue;
+      const bytes = gunzipSync(readFileSync(new URL(key + '.bin', root)));
+      let triangles = 0;
+      worldRoom(
+        bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength),
+        tier + 1,
+        (xyz, indices, kind, { surface, count }) => {
+          assert.ok(!rigSurfaces.has(surface), 'floating gear at ' + [tier + 1, x, z]);
+          triangles += count / 3;
+        },
+      );
+      assert.ok(triangles > 0);
+    }
+
+    assert.equal(remaining.size, 0);
+  }
 });

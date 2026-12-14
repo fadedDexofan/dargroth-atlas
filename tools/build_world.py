@@ -31,6 +31,9 @@ SKIP = re.compile(
     r'^Chest_?\d*Filling|^ChestFill|^CupboardTechnicalLong_Filling|^Decal|^LOD[1-9]|_LOD[1-9]\b|^ShadowCaster',
     re.I,
 )
+# Skinning is omitted from the static world. Rigid children on those rigs
+# (including the inventory copy) must go with it, even outside hand bones.
+RIG_ROOTS = {'GhostStatic_Sith', 'Player', 'InventoryPlayer'}
 PROPS = re.compile(
     'Book|Cup|Vial|Bottle|Candle|Paper|Coin|Feather|Pen_|Utensil|Kolb|Plant|Flask|Ink|Skull|Rubble|Shard|Glass|Fung|Mushroom|Debris|Moss|Food|SpiderEgg|Torch|Lamp|Rope|Cloth|Bone|Skeleton|Surgical',
     re.I,
@@ -87,7 +90,8 @@ def select(src, tier):
     def excluded(t):
         if not t:
             return False
-        return t in houses or bool(SKIP.search(nodes[t][3])) or excluded(nodes[t][1])
+        name = nodes[t][3]
+        return t in houses or name in RIG_ROOTS or bool(SKIP.search(name)) or excluded(nodes[t][1])
 
     for tid, key, mats, basis, first, count, off, skin, owner in scene['renderers']:
         if owner:

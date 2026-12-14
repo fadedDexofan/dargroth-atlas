@@ -204,7 +204,7 @@ node tests/verify-world.mjs "$release"
 python3 "$release/tools/package_live.py" --managed "$MANAGED" --world "$release/World"
 ```
 
-The geometry builder selects active static renderers, omitting skinned meshes, duplicate cabinet parts, helpers and effects. It bakes positions and UVs into 16 m tiles and generates lower detail indices for distant surfaces. Full indices remain available for picking and section cuts. The texture pack uses base maps up to 1024 px and normal/gloss maps up to 512 px. Unsupported custom tile materials use map shading. The packager verifies each referenced blob and excludes stale files. To verify an unpacked archive run `shasum -a 256 -c SHA256.txt` at its root.
+The geometry builder selects active static renderers, omitting skinned meshes, duplicate cabinet parts, helpers and effects. The rig filter also excludes rigid descendants of `GhostStatic_Sith`, `Player` and `InventoryPlayer`. Those attachments can float when their owners are absent. Do not filter by item names or height. Check the 13 affected cells with `node --test tests/world.test.mjs` when updating the scene export or its material IDs. The builder bakes positions and UVs into 16 m tiles and generates lower detail indices for distant surfaces. Full indices remain available for picking and section cuts. The texture pack uses base maps up to 1024 px and normal/gloss maps up to 512 px. Unsupported custom tile materials use map shading. The packager verifies each referenced blob and excludes stale files. To verify an unpacked archive run `shasum -a 256 -c SHA256.txt` at its root.
 
 ## Hidden navigation platforms
 
