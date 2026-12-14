@@ -1,3 +1,4 @@
+import { buildIndex } from './scene-index.js';
 import { bundledModels } from './art.js';
 
 // Only the bundled edition can fetch art from a non-loopback origin.
@@ -156,11 +157,28 @@ export function localBatches(pack: Pack, tier: number, containers: ReadonlySet<n
   return { batches, found, furniture: new Set(pack.furniture.map((m) => m.join())) };
 }
 
+async function unpack(stream: ReadableStream<Uint8Array<ArrayBuffer>>) {
+  const data: unknown = await new Response(stream.pipeThrough(new DecompressionStream('gzip'))).json();
+  if (!validPack(data)) throw Error('Invalid model pack');
+  return data;
+}
+
+// The world renderer loads textures on demand. Only geometry, picking data
+// and texture references need to cross the worker boundary.
+export async function prepareModels(blob: Blob, containers: ReadonlySet<number>, tier: number) {
+  const pack = await unpack(blob.stream());
+  const result = localBatches(pack, tier, containers);
+  const textures = pack.images.map((key, id): [string, string | null | undefined] => [key, pack.details?.[id]]);
+  const batches = result.batches.map((batch) => ({ ...batch, spatial: buildIndex(batch.xyz, batch.indices) }));
+  return { ...result, batches, textures };
+}
+
 export async function localModels(
   tier: number,
   containers: ReadonlySet<number> | null,
   signal: AbortSignal,
   stream = false,
+  prepare: typeof prepareModels = prepareModels,
 ) {
   if (!containers?.size) return null;
   const bundled = bundledModels();
@@ -178,19 +196,17 @@ export async function localModels(
   if (!bundled && (res.status === 204 || res.status === 404)) return null;
   if (!res.ok || !res.body) throw Error('Failed to read local pack');
 
-  const data: unknown = await new Response(res.body.pipeThrough(new DecompressionStream('gzip'))).json();
-  if (signal.aborted) return null;
-  if (!validPack(data)) throw Error('Invalid model pack');
-  const pack = data;
-  const result = localBatches(pack, tier, containers);
-
   const images: Map<number, ImageBitmap> = new Map();
   if (stream && bundled) {
-    const textures = pack.images.map((key, id) => [key, pack.details?.[id]]);
-
-    return { ...result, images, textures };
+    const blob = await res.blob();
+    if (signal.aborted) return null;
+    const result = await prepare(blob, containers, tier);
+    return signal.aborted ? null : { ...result, images };
   }
 
+  const pack = await unpack(res.body);
+  if (signal.aborted) return null;
+  const result = localBatches(pack, tier, containers);
   const pending = [...new Set(result.batches.map((b) => b.texture).filter((n) => n >= 0))];
 
   if (bundled && pack.details) {

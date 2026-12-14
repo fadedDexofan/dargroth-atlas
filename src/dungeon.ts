@@ -599,7 +599,7 @@ export function dungeon(
     }
 
     for (const batch of local.batches) {
-      const mesh = add(batch.xyz, batch.indices, batch.kind);
+      const mesh = add(batch.xyz, batch.indices, batch.kind, null, 'spatial' in batch ? batch.spatial : undefined);
       mesh.geometry.setAttribute('uv', new T.BufferAttribute(batch.st, 2));
       if (local.textures && batch.texture >= 0) mesh.scenery = { surface: -batch.texture - 1 };
       else mesh.localSurface = surfaces.get(batch.texture);
@@ -629,7 +629,7 @@ export function dungeon(
 
     let local;
     try {
-      local = await localModels(tier, modelIds, stop.signal, !!world);
+      local = await localModels(tier, modelIds, stop.signal, !!world, loader.models);
     } catch {
       modelCount = -1;
     }

@@ -1,4 +1,5 @@
 import type { Material } from './rooms.js';
+import { prepareModels } from './local-models.js';
 import { rooms, worldRoom } from './rooms.js';
 import { buildIndex } from './scene-index.js';
 import { sectionCaps } from './sections.js';
@@ -12,10 +13,13 @@ export type Batch = Partial<Material> & {
 };
 type Layer = Parameters<typeof sectionCaps>[0][number] & { id: number };
 type Entry = [id: number, part: Layer | null];
+type ModelRequest = { models: Blob; ids: ReadonlySet<number> };
+type Models = Awaited<ReturnType<typeof prepareModels>>;
+type Result = Batch[] | Models;
 type RequestData =
   | { payload: ArrayBuffer; contacts?: number[][]; layers?: never; cut?: never }
   | { layers: Entry[]; cut: number; payload?: never; contacts?: never };
-type Reply = { id: number; parts: Batch[]; error?: never } | { id: number; error: true; parts?: never };
+type Reply = { id: number; parts: Result; error?: never } | { id: number; error: true; parts?: never };
 type Add = (xyz: Positions, indices: Uint16Array, kind: number, extra?: Material) => void;
 
 async function prepare(payload: ArrayBuffer, tier: number, contacts: number[][] | undefined) {
@@ -50,10 +54,25 @@ function slice(layers: Layer[], cut: number): Batch[] {
 
 if (typeof self !== 'undefined' && typeof document === 'undefined') {
   let retained: Map<number, Layer> = new Map();
-  self.onmessage = async ({
-    data: { id, payload, tier, contacts, layers, cut },
-  }: MessageEvent<RequestData & { id: number; tier: number }>) => {
+  self.onmessage = async ({ data }: MessageEvent<(RequestData | ModelRequest) & { id: number; tier: number }>) => {
+    const { id, tier } = data;
     try {
+      const port = self as Pick<MessagePort, 'postMessage'>;
+      if ('models' in data) {
+        const parts = await prepareModels(data.models, data.ids, tier);
+        const transfers = parts.batches.flatMap((b) => [
+          b.xyz.buffer,
+          b.st.buffer,
+          b.indices.buffer,
+          b.owners.buffer,
+          b.spatial.bounds.buffer,
+          b.spatial.nodes.buffer,
+          b.spatial.faces.buffer,
+        ]);
+        port.postMessage({ id, parts }, transfers);
+        return;
+      }
+      const { layers, cut, payload, contacts } = data;
       let parts;
       if (layers) {
         // Keep only the current neighbourhood. Moving the height slider
@@ -71,32 +90,51 @@ if (typeof self !== 'undefined' && typeof document === 'undefined') {
         for (const attr of [part.xyz, part.indices, ...Object.values(part.spatial)]) transfers.add(attr.buffer);
       }
 
-      (self as Pick<MessagePort, 'postMessage'>).postMessage({ id, parts }, [...transfers]);
+      port.postMessage({ id, parts }, [...transfers]);
     } catch {
       self.postMessage({ id, error: true });
     }
   };
+  // The WASM module uses top-level await. Messages dispatched before the
+  // handler above is registered can otherwise disappear during startup.
+  self.postMessage('ready');
 }
 
 export function createRoomLoader(tier: number, signal: AbortSignal) {
   let worker: Worker | null;
   let next = 0;
+  let startupTimer: ReturnType<typeof setTimeout> | undefined;
+  let started: () => void;
+  const ready = new Promise<void>((resolve) => {
+    started = resolve;
+  });
 
   let retained: Set<number> = new Set();
 
-  const jobs: Map<number, { resolve: (parts: Batch[]) => void; reject: (reason: Error) => void }> = new Map();
+  const jobs: Map<number, { resolve: (parts: Result) => void; reject: (reason: Error) => void }> = new Map();
 
   function close() {
+    clearTimeout(startupTimer);
     worker?.terminate();
     worker = null;
+    started();
     for (const { reject } of jobs.values()) reject(new Error('Room worker stopped'));
     jobs.clear();
   }
 
   try {
+    signal.throwIfAborted();
     worker = new Worker(new URL('./room-worker.js', import.meta.url), { type: 'module' });
+    // A stalled module download may never dispatch an error. Only bound
+    // startup, not decoding of a large room or container pack.
+    startupTimer = setTimeout(close, 15000);
     signal.addEventListener('abort', close, { once: true });
-    worker.onmessage = ({ data: { id, parts, error } }: MessageEvent<Reply>) => {
+    worker.onmessage = ({ data }: MessageEvent<Reply | 'ready'>) => {
+      if (data === 'ready') {
+        clearTimeout(startupTimer);
+        return started();
+      }
+      const { id, parts, error } = data;
       const job = jobs.get(id);
       if (!job) return;
       jobs.delete(id);
@@ -110,7 +148,9 @@ export function createRoomLoader(tier: number, signal: AbortSignal) {
     close();
   }
 
-  async function run(params: RequestData, fallback: () => Batch[] | Promise<Batch[]>): Promise<Batch[]> {
+  async function run(params: RequestData | ModelRequest, fallback: () => Result | Promise<Result>): Promise<Result> {
+    await ready;
+    signal.throwIfAborted();
     if (!worker) return fallback();
     const id = ++next;
     try {
@@ -128,16 +168,27 @@ export function createRoomLoader(tier: number, signal: AbortSignal) {
     }
   }
 
+  async function batches(params: RequestData, fallback: () => Batch[] | Promise<Batch[]>) {
+    const result = await run(params, fallback);
+    if (!Array.isArray(result)) throw Error('Expected room batches');
+    return result;
+  }
+
   return {
+    async models(this: void, blob: Blob, ids: ReadonlySet<number>) {
+      const result = await run({ models: blob, ids }, () => prepareModels(blob, ids, tier));
+      if (Array.isArray(result)) throw Error('Expected container models');
+      return result;
+    },
     decode(payload: ArrayBuffer, contacts?: number[][]) {
-      return run({ payload, contacts }, () => prepare(payload, tier, contacts));
+      return batches({ payload, contacts }, () => prepare(payload, tier, contacts));
     },
 
     section(parts: Layer[], cut: number) {
       const layers: Entry[] = parts.map((p) => [p.id, retained.has(p.id) ? null : p]);
       retained = new Set(parts.map((p) => p.id));
 
-      return run({ layers, cut }, () => slice(parts, cut));
+      return batches({ layers, cut }, () => slice(parts, cut));
     },
   };
 }

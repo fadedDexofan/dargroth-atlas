@@ -136,3 +136,9 @@ In both runs of `python3 bench/live_view.py --check`, the 12 overlay updates cau
 ## Earlier measurements
 
 The [benchmark archive](https://github.com/fadedDexofan/dargroth-atlas/blob/7a982506f2e6d598b08c2be195400d0f67d357c8/docs/PERFORMANCE.md) records the matched renderer runs and device assumptions from 0.16 through 0.26.1. Use the corresponding revision when reproducing a result.
+
+## Container preparation in 0.26.3
+
+Run `python bench/models.py --runs 2 --verify` to load each tier’s model pack in Chromium. Repeat with `--docs /path/to/old/web` on a built checkout of 0.26.2. Compare each tier’s digest across builds. The digest covers the selected models, texture references, UVs, positions, triangle indices, picking IDs and spatial trees. The last run per tier bypasses the worker to check the fallback.
+
+On a shared Linux runner the longest main-thread task in each of the eight original loads ranged from 844 to 2,512 ms. After moving decompression, mesh preparation and the Rust spatial index build into the room worker, Chromium reported no main-thread task of 50 ms or longer in those eight loads. All 672 model IDs and all four digests matched. A zero in `longest` means no task crossed the reporting threshold. The benchmark excludes WebGL upload, texture decoding and drawing. Use the 3D browser probe for full startup and frame times.
