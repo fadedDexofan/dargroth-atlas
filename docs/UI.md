@@ -50,6 +50,6 @@ The desktop logo now matches the version in the page title. The map draws connec
 
 ## Rapid taps in 0.25.1
 
-In 2.5D, closing the inventory for chest 205877 can expand the map by 65 CSS pixels. Before the next paint, the browser stretches the previous frame to fill that space. A second tap at the centre could hit the floor and show “Y 0.00 м”. The picker now converts the tap to the displayed frame’s coordinates for both markers and terrain.
+In 2.5D, closing the inventory for chest 205877 can expand the map by 65 CSS pixels. Before the next paint, the browser stretches the previous frame to fill that space. A second tap at the centre could hit the floor and show “Y 0.00 m”. The picker now converts the tap to the displayed frame’s coordinates for both markers and terrain.
 
 Run `python tests/scene_contents.py` to replay the two taps within one frame. The test checks the height change and the five bolts in the chest, then uses real mouse clicks on both the lid and the marker.
