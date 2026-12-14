@@ -15,6 +15,22 @@ def open_scene(page):
     expect(page.locator('#exCoords')).to_contain_text('Y ')
 
 
+def check_motion(page, key):
+    # The click schedules a camera change. Wait for its frame before measuring
+    # the key press so a new heading or a snap to the floor cannot pass the test.
+    origin = page.locator('#exCoords').evaluate("""async output => {
+        await new Promise(requestAnimationFrame);
+        return output.value.slice(output.value.indexOf('X '));
+    }""")
+    assert origin.startswith('X ') and ' Y ' in origin, origin
+    page.keyboard.down(key)
+    try:
+        expect(page.locator('#exCoords')).not_to_contain_text(origin)
+        expect(page.locator('#exCoords')).to_contain_text('Y ')
+    finally:
+        page.keyboard.up(key)
+
+
 def main():
     errors = []
     with (
@@ -84,10 +100,7 @@ def main():
                     '!document.pointerLockElement && !document.querySelector("#explorer.locked")'
                 )
                 page.click('#exGoal')
-            initial = page.inner_text('#exCoords')
-            page.keyboard.down('w')
-            expect(page.locator('#exCoords')).not_to_have_text(initial)
-            page.keyboard.up('w')
+            check_motion(page, 'w')
             page.click('#exOrbit')
             page.eval_on_selector(
                 '#exScene',
@@ -110,15 +123,9 @@ def main():
             page.click('#exGoal')
             expect(page.locator('#exLamp')).to_be_enabled()
             page.click('#exWalk')
-            initial = page.inner_text('#exCoords')
-            page.keyboard.down('w')
-            expect(page.locator('#exCoords')).not_to_have_text(initial)
-            page.keyboard.up('w')
+            check_motion(page, 'w')
             page.click('#exFly')
-            initial = page.inner_text('#exCoords')
-            page.keyboard.down('e')
-            expect(page.locator('#exCoords')).not_to_have_text(initial)
-            page.keyboard.up('e')
+            check_motion(page, 'e')
             page.click('#exOrbit')
             page.click('#exGoal')
             expect(page.locator('#exOrbit')).to_have_attribute('aria-pressed', 'true')

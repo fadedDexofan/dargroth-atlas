@@ -23,8 +23,15 @@ def main():
         # Keep the real scene, camera, controls and browser focus. Drive only
         # the clock and animation callbacks, avoiding host-dependent GPU latency.
         result = page.evaluate("""async () => {
-          for(let i=0; i<3; i++) await new Promise(requestAnimationFrame);
-          let now=performance.now()+1000, queue=[], id=0;
+          // Queue a redraw as a room upload would. A pending native frame
+          // must run before the test advances its own clock, or schedule()
+          // will coalesce the first key press into a callback we never step.
+          const nativeFrame=window.requestAnimationFrame.bind(window);
+          document.getElementById("exLabels").dispatchEvent(new Event("atlas-stats"));
+          let queue=[], id=0;
+          window.requestAnimationFrame=fn=>{queue.push(fn);return ++id;};
+          await new Promise(nativeFrame);
+          let now=performance.now()+1000;
           const coords=()=>document.getElementById('exCoords').value;
           const altitude=()=>Number(coords().split('Y ')[1]);
           const press=(type, code, repeat=false)=>document.activeElement.dispatchEvent(
@@ -37,7 +44,6 @@ def main():
             for(const fn of batch) fn(now);
           };
           performance.now=()=>now;
-          window.requestAnimationFrame=fn=>{queue.push(fn);return ++id;};
           document.getElementById('exScene').focus();
           const y=altitude();
           press('keydown','KeyE');
