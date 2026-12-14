@@ -1,6 +1,6 @@
 # Atlas calculations for Spark in the Dark 0.4
 
-The [model](docs/src/mechanics.js) uses class presets, item templates and rules recovered from the 0.4 build. The [tests](tests/mechanics.test.mjs) cover the formulas. Results still need comparison with a running game.
+The [model](../web/src/mechanics.js) uses class presets, item templates and rules recovered from the 0.4 build. The [tests](../tests/mechanics.test.mjs) cover the formulas. Results still need comparison with a running game.
 
 ## Character
 
@@ -27,7 +27,7 @@ The chance of avoiding an invasion applies only once the game schedules one. The
 
 ## Story checks
 
-[Story rules](docs/src/story.js) use text IDs from 0.4. Status 1 means acquired and 2 means read.
+[Story rules](../web/src/story.js) use text IDs from 0.4. Status 1 means acquired and 2 means read.
 
 - `Inventory.IsKnownNote` requires reading note 1017. `AygredController.IsDeadBrotherDiaryFound` calls `HasDiaryId(11)`, so any entry in that group suffices.
 - `AvallorController.ReadAboutAvallor` checks for an active blessing first, then `Inventory.HasTotalPoemSerie(3)`. Memory groups 2009, 2012 and 2015 correspond to `StandardReward`, `DoubleReward` and `SpecialReward` respectively. The last includes a ring. Conflicting groups leave the outcome unknown. For Aygred, 2030 and 2033 distinguish peace from a curse. The active effect is checked separately.
@@ -36,7 +36,7 @@ The chance of avoiding an invasion applies only once the game schedules one. The
 
 ## Armor
 
-[Item data](docs/data/v0.4/items.json) contains 110 named armor variants. Names may repeat. IDs refer to objects in build 0.4. The model follows `Armor.GenerateSpecs`, `Generator.ApplyRandomFactor`, `HandItem.GetQualityFactor` and `InitDurability`.
+[Item data](../web/data/v0.4/items.json) contains 110 named armor variants. Names may repeat. IDs refer to objects in build 0.4. The model follows `Armor.GenerateSpecs`, `Generator.ApplyRandomFactor`, `HandItem.GetQualityFactor` and `InitDurability`.
 
 - Let T equal the generation tier minus one. Before random variation, protection is `(10 + 2T)` times 1, 1.7 or 2.4 according to type. Durability starts at 400, 600 or 800 times `(1 + 0.05T)`. Marked rare templates receive a 1.1 multiplier.
 - For a parameter B, the random adjustment ranges from `−round(B)/10` to `(round(B)−1)/10`. Weight and quality then apply. Protection and durability have separate ranges.

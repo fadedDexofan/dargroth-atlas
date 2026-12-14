@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createFloorCache } from '../docs/src/floor-cache.js';
+import { createFloorCache } from '../web/src/floor-cache.js';
 
 const frame = {
   x: 0,

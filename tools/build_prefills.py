@@ -9,7 +9,7 @@ import hashlib
 import json
 from pathlib import Path
 
-DATA = Path(__file__).resolve().parents[1] / 'docs/data/v0.4'
+DATA = Path(__file__).resolve().parents[1] / 'web/data/v0.4'
 ASSEMBLY = '61bb0c529a355f12894f2c51b85a4981018abd20d7b477d4e505b8e798cebfad'
 
 

@@ -62,8 +62,8 @@ def package(dll: Path, output: Path, world: Path | None = None) -> Path:
     entries = {
         'Mods/Dargroth.Live.dll': payload,
         'README.md': (PROJECT.parent / 'INSTALL.md').read_bytes(),
-        'GUIDE.md': (ROOT / 'GUIDE.md').read_bytes(),
-        'MECHANICS.md': (ROOT / 'MECHANICS.md').read_bytes(),
+        'GUIDE.md': (ROOT / 'docs/GUIDE.md').read_bytes(),
+        'MECHANICS.md': (ROOT / 'docs/MECHANICS.md').read_bytes(),
     }
     output.mkdir(parents=True, exist_ok=True)
     dest = output / f'Dargroth-Live-{version}-alpha.zip'

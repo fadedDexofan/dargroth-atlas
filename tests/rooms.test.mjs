@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { rooms } from '../docs/src/rooms.js';
+import { rooms } from '../web/src/rooms.js';
 
 test('ATX2 keeps sub-centimetre float coordinates and the winding of odd-sized batches', () => {
   const p = Buffer.alloc(8 + 56 * 2);

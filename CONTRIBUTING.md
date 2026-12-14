@@ -1,5 +1,17 @@
 # Working on Dargroth Atlas
 
+## Where to work
+
+| Path | Responsibility |
+| --- | --- |
+| [web](web/) | Static site, JS modules, styles, service worker and versioned map data |
+| [crates/atlas-render](crates/atlas-render/) | Marker placement, relief geometry, rasterization, scene queries |
+| [crates/atlas-wasm](crates/atlas-wasm/) | Browser entry points and buffer ownership |
+| [companion](companion/) | Live game integration and loopback server |
+| [docs](docs/) | Player and engineering guides |
+| [tests](tests/) and [bench](bench/) | Integration checks and performance comparisons |
+| [tools](tools/) | Importers, data builders and packaging |
+
 ## Website
 
 Use Python 3.9+ and Node.js 22. No frontend build or npm install is required.
@@ -10,13 +22,17 @@ cd dargroth-atlas
 python3 start.py
 ```
 
-Check [Russian](http://127.0.0.1:8080/?lang=ru) and [English](http://127.0.0.1:8080/). GitHub Pages serves `main/docs` under `/dargroth-atlas/`. Keep URLs relative.
+Check [Russian](http://127.0.0.1:8080/?lang=ru) and [English](http://127.0.0.1:8080/). After the checks pass on `main`, GitHub Actions publishes only `web/` under `/dargroth-atlas/`. Keep URLs relative.
 
-- Start at `docs/src/main.js`. Map rendering uses `map.js`, `markers.js`, `interiors.js`, `relief.js`, `relief-gpu.js` and `surface.js`.
-- The relief mesh comes from `crates/atlas-layout/src/mesh.rs`. Rebuild with `npm run wasm`. Run `python tests/relief_gpu.py` to compare both renderers and exercise context loss under SwiftShader.
-- `catalog.js` loads `docs/data/v0.4/`. Write UI and catalog content in English and update `ru.json` for Russian. [Rebuild scene layers](tools/README.md) only when the underlying data changes.
+- Start at `web/src/main.js`. Map rendering uses `map.js`, `markers.js`, `interiors.js`, `relief.js`, `relief-gpu.js` and `surface.js`.
+- The relief mesh comes from `crates/atlas-render/src/mesh.rs`. Rebuild with `npm run wasm`. Run `python tests/relief_gpu.py` to compare both renderers and exercise context loss under SwiftShader.
+- `catalog.js` loads `web/data/v0.4/`. Write UI and catalog content in English and update `ru.json` for Russian. [Rebuild scene layers](tools/README.md) only when the underlying data changes.
 - `profiles.js` separates shareable plans from private backups. Test the current plan and backup formats. Only the latest release is supported. Do not add compatibility shims or migrations.
-- List new web assets in `docs/sw.js`. Check their content types in `companion/WebAssets.cs` and rebuild Live after UI changes.
+- List new web assets in `web/sw.js`. Check their content types in `companion/WebAssets.cs` and rebuild Live after UI changes.
+
+### Type checking
+
+Use `npm run typecheck` after `npm ci --ignore-scripts`. The strict TypeScript project checks the viewport and frame counter modules with JSDoc and emits no files. Add a module to [tsconfig.json](tsconfig.json) when its inputs and return types are covered. Keep browser imports relative and ending in `.js`. A future move to `.ts` needs one compiled site for the browser tests, Pages and the embedded Live resources.
 
 ## Language and data
 
@@ -53,21 +69,20 @@ For a layout review, run `BROWSER=webkit uv run --with playwright==1.62.0 python
 
 Run `uv run --with playwright==1.62.0 python tests/explorer.py` for the Chromium WebGL journeys. These cover movement on four tiers, a container round trip, offline reopening and touch input. The automated tests use SwiftShader.
 
-The local Three.js subset includes its MIT notice. To regenerate it, run `sh tools/build_three.sh` from the repository root with npm installed. Keep the generated module in Git so the site needs no CDN. When changing room packs, bump the cache version in `docs/sw.js`.
+The local Three.js subset includes its MIT notice. To regenerate it, run `sh tools/build_three.sh` from the repository root with npm installed. Keep the generated module in Git so the site needs no CDN. When changing room packs, bump the cache version in `web/sw.js`.
 
 ## Renderer and companion tests
 
-The checked-in WebAssembly module keeps the site usable from a static server. Rebuild it after changing the Rust placement engine. See [performance measurements](PERFORMANCE.md) for the browser scenarios.
+Install [Task](https://taskfile.dev/) 3.55.0 and rustup. The repository pins the compiler, components and WebAssembly target. Review the [Rust contracts](docs/RUST.md) and [benchmarks](docs/PERFORMANCE.md) before changing the renderer.
 
 ```sh
-rustup toolchain install 1.100.1 --profile minimal --component rustfmt,clippy --target wasm32-unknown-unknown
-cargo +1.100.1 fmt --all --check
-cargo +1.100.1 clippy --locked --all-targets -- -D warnings
-cargo +1.100.1 test --locked
-RUSTUP_TOOLCHAIN=1.100.1 npm run wasm
-git diff --exit-code -- docs/src/layout.wasm
+npm ci --ignore-scripts
+task check
+task all
 dotnet run --project tests/live -c Release
 ```
+
+`task all` rebuilds the WebAssembly module and compares it to the Git index. For an intentional renderer change run `npm run wasm`, review and stage `web/src/layout.wasm` with its sources, then run `task all` again. The browser suite above also runs in CI. Use `task rust:dependencies` after changing Rust dependencies with cargo-shear 1.14.1 and cargo-deny 0.22.3 installed.
 
 The .NET 8 test project uses simulated Unity objects. The game mod still targets .NET Framework 4.7.2.
 
@@ -76,7 +91,7 @@ The .NET 8 test project uses simulated Unity objects. The game mod still targets
 Use the .NET SDK and the Managed directory from your own Unity Mono installation of Spark in the Dark 0.4.
 
 ```sh
-python3 tools/package_live.py --managed "/path/to/sid.app/Contents/Resources/Data/Managed" --world docs/data/v0.4/world
+python3 tools/package_live.py --managed "/path/to/sid.app/Contents/Resources/Data/Managed" --world web/data/v0.4/world
 ```
 
-Build from the checkout you intend to release. The optional `--dll` flag packages a prebuilt binary under the checkout’s version without verifying its contents. Use it only for a verified build of that same revision. Omit `--world docs/data/v0.4/world` for the basic reconstruction. The ZIP in `dist/` includes the DLL, instructions and checksums. Follow the [installation guide](companion/INSTALL.md) to test in game. Keep game binaries, scene exports, logs and saves out of Git.
+Build from the checkout you intend to release. The optional `--dll` flag packages a prebuilt binary under the checkout’s version without verifying its contents. Use it only for a verified build of that same revision. Omit `--world web/data/v0.4/world` for the basic reconstruction. The ZIP in `dist/` includes the DLL, instructions and checksums. Follow the [installation guide](companion/INSTALL.md) to test in game. Keep game binaries, scene exports, logs and saves out of Git.

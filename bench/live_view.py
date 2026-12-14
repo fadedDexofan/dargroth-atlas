@@ -46,7 +46,7 @@ SCRIPT = """async () => {
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--docs', type=Path, default=Path('docs'))
+    parser.add_argument('--docs', type=Path, default=Path('web'))
     parser.add_argument('--check', action='store_true')
     args = parser.parse_args()
     handler = functools.partial(Handler, directory=str(args.docs.resolve()))

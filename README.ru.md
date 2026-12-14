@@ -1,6 +1,6 @@
 [![Dargroth Atlas](.github/images/atlas.svg)](https://fadeddexofan.github.io/dargroth-atlas/?lang=ru)
 
-**[Открыть карту](https://fadeddexofan.github.io/dargroth-atlas/?lang=ru)** · [English](README.md) · [Установить Live](#как-установить-live) · [Руководство на английском](GUIDE.md)
+**[Открыть карту](https://fadeddexofan.github.io/dargroth-atlas/?lang=ru)** · [English](README.md) · [Установить Live](#как-установить-live) · [Руководство на английском](docs/GUIDE.md)
 
 Неофициальная карта четырёх ярусов **Spark in the Dark 0.4**. Здесь можно найти сундук по содержимому, спланировать билд или пройти маршрут из 47 шагов. Карта открывается в браузере на телефоне и компьютере. Игра и регистрация не нужны.
 
@@ -37,7 +37,7 @@
 
 ## Как установить Live
 
-Версия **0.23.0** рассчитана на Spark in the Dark 0.4 под Unity Mono. Мод экспериментальный. Мы проверили его на имитации данных игры. Проверки в самой игре на Windows и macOS ещё предстоят.
+Версия **0.24.0** рассчитана на Spark in the Dark 0.4 под Unity Mono. Мод экспериментальный. Мы проверили его на имитации данных игры. Проверки в самой игре на Windows и macOS ещё предстоят.
 
 1. Закрой игру и установи [MelonLoader 0.7.3](https://github.com/LavaGang/MelonLoader/releases/tag/v0.7.3). Если готового комплекта Live нужной версии у тебя нет, собери его по инструкции ниже. В архиве исходников готовой DLL нет.
 2. Скопируй `Mods/Dargroth.Live.dll` в папку `Mods` у MelonLoader. Для полного окружения в 3D скопируй папку `UserData/DargrothAtlas/World` из комплекта по тому же пути в папке игры. При копировании объедини каталоги, чтобы сохранить другие моды и настройки.
@@ -49,10 +49,10 @@
 Установи Python 3.10 или новее и [.NET SDK](https://dotnet.microsoft.com/download). Для первой сборки нужен доступ к NuGet. Распакуй [исходники](https://github.com/fadedDexofan/dargroth-atlas/archive/refs/heads/main.zip). Открой терминал в папке с файлом `start.py`. В команде укажи путь к папке игры, где лежат `Assembly-CSharp.dll` и `UnityEngine.CoreModule.dll`.
 
 ```sh
-python3 tools/package_live.py --managed "/путь/к/sid.app/Contents/Resources/Data/Managed" --world docs/data/v0.4/world
+python3 tools/package_live.py --managed "/путь/к/sid.app/Contents/Resources/Data/Managed" --world web/data/v0.4/world
 ```
 
-В Windows замени `python3` на `py -3` и укажи путь к папке `Managed` внутри каталога игры с окончанием `_Data`. Если полное окружение не нужно, убери `--world docs/data/v0.4/world`. Распакуй созданный архив из `dist` и переходи к шагу 2.
+В Windows замени `python3` на `py -3` и укажи путь к папке `Managed` внутри каталога игры с окончанием `_Data`. Если полное окружение не нужно, убери `--world web/data/v0.4/world`. Распакуй созданный архив из `dist` и переходи к шагу 2.
 
 </details>
 
@@ -64,4 +64,4 @@ python3 tools/package_live.py --managed "/путь/к/sid.app/Contents/Resources
 
 Браузер хранит прогресс отдельно для каждого адреса. Чтобы открыть карту локально без мода, запусти `python3 start.py` из папки проекта и перейди на [локальный сайт](http://127.0.0.1:8080/?lang=ru).
 
-[Сообщить об ошибке](https://github.com/fadedDexofan/dargroth-atlas/issues) · [Добыча](LOOT.md) · [Расчёты](MECHANICS.md) · [Ограничения](ROADMAP.md) · [Разработка](CONTRIBUTING.md) · [Производительность](PERFORMANCE.md)
+[Сообщить об ошибке](https://github.com/fadedDexofan/dargroth-atlas/issues) · [Добыча](docs/LOOT.md) · [Расчёты](docs/MECHANICS.md) · [Ограничения](docs/ROADMAP.md) · [Разработка](CONTRIBUTING.md) · [Производительность](docs/PERFORMANCE.md)

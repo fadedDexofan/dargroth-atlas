@@ -8,7 +8,7 @@ from xml.etree import ElementTree
 
 from sid_export import num, objects
 
-DATA = Path(__file__).resolve().parents[1] / 'docs/data/v0.4'
+DATA = Path(__file__).resolve().parents[1] / 'web/data/v0.4'
 CODES = {'cn': 'zh', 'cz': 'cs', 'ua': 'uk', 'tur': 'tr'}
 
 

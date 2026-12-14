@@ -3,7 +3,7 @@ import stylistic from '@stylistic/eslint-plugin';
 import globals from 'globals';
 
 export default [
-  { ignores: ['docs/src/three.js'] },
+  { ignores: ['web/src/three.js'] },
   js.configs.recommended,
   {
     plugins: { '@stylistic': stylistic },
@@ -19,10 +19,13 @@ export default [
     },
   },
   {
-    files: ['docs/**/*.js', 'bench/*.js'],
+    files: ['web/**/*.js', 'bench/*.js'],
     languageOptions: { globals: globals.browser },
     rules: { 'no-empty': ['error', { allowEmptyCatch: true }], 'no-duplicate-imports': 'error' },
   },
-  { files: ['docs/sw.js'], languageOptions: { globals: globals.serviceworker } },
-  { files: ['tests/**/*.mjs', 'bench/*.mjs'], languageOptions: { globals: globals.node } },
+  { files: ['web/sw.js'], languageOptions: { globals: globals.serviceworker } },
+  {
+    files: ['tests/**/*.mjs', 'bench/*.mjs', 'tools/check-workspace.mjs'],
+    languageOptions: { globals: globals.node },
+  },
 ];

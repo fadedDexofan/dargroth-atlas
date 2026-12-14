@@ -311,6 +311,7 @@ export function raster(ctx, model, view, cut, walls, furniture = true) {
     ox,
     oy,
   );
+  if (!rampPtr) throw RangeError('Invalid relief frame');
   if (pool.rampPtr !== rampPtr) {
     new Uint32Array(core.memory.buffer, rampPtr, ramp.length).set(ramp);
     pool.rampPtr = rampPtr;
@@ -381,7 +382,7 @@ export function raster(ctx, model, view, cut, walls, furniture = true) {
       model.diagram && kind === 4 ? ramp[2000] : side ? shade(materials[kind], light) : materials[kind];
     const slant =
       kind === 0 ? Math.max(0.72, 1 - 0.24 * Math.abs(ux * (hb - ha) + vx * (hc - ha)) * scale) : 1;
-    core.triangle(
+    const rendered = core.triangle(
       left,
       right,
       top,
@@ -402,9 +403,12 @@ export function raster(ctx, model, view, cut, walls, furniture = true) {
       solid,
       slant,
     );
+    if (rendered === 0) throw RangeError('Invalid relief triangle');
   }
 
-  const pixels = new Uint8ClampedArray(core.memory.buffer, core.finish_frame(), w * h * 4);
+  const colors = core.finish_frame();
+  if (!colors) throw RangeError('Invalid relief shading buffer');
+  const pixels = new Uint8ClampedArray(core.memory.buffer, colors, w * h * 4);
   const depth = new Float32Array(core.memory.buffer, core.depth_buffer(), w * h);
   // ImageData can directly wrap the WASM colour buffer in a browser.
   if (typeof ImageData !== 'undefined') ctx.putImageData(new ImageData(pixels, w, h), 0, 0);

@@ -10,7 +10,7 @@ from pathlib import Path
 import numpy as np
 import shapely as sh
 
-ROOT = Path(__file__).resolve().parents[1] / 'docs/data/v0.4'
+ROOT = Path(__file__).resolve().parents[1] / 'web/data/v0.4'
 
 
 def area(rings):

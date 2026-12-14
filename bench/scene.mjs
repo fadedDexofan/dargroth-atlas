@@ -6,11 +6,11 @@ import { pathToFileURL } from 'node:url';
 import { createHash } from 'node:crypto';
 import assert from 'node:assert/strict';
 
-const docs = pathToFileURL(resolve(process.argv[2] ?? 'docs') + '/');
-const index = await import(new URL('src/scene-index.js', docs));
-const T = await import(new URL('src/three.js', docs));
-const { worldRoom } = await import(new URL('src/rooms.js', docs));
-const file = (name) => readFileSync(new URL('data/v0.4/world/' + name, docs));
+const site = pathToFileURL(resolve(process.argv[2] ?? 'web') + '/');
+const index = await import(new URL('src/scene-index.js', site));
+const T = await import(new URL('src/three.js', site));
+const { worldRoom } = await import(new URL('src/rooms.js', site));
+const file = (name) => readFileSync(new URL('data/v0.4/world/' + name, site));
 const { tiers } = JSON.parse(file('index.json'));
 
 // CPU reference from the 0.22.1 scene loop, without assignment of shaders.

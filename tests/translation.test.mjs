@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 
-const read = (name) => readFileSync(resolve('docs', name), 'utf8');
+const read = (name) => readFileSync(resolve('web', name), 'utf8');
 const dictionary = JSON.parse(read('data/v0.4/ru.json'));
 const routes = JSON.parse(read('data/v0.4/places.json')).routes.flat();
 test('English route text covers every objective, category and hint', () => {
@@ -39,8 +39,8 @@ test('the source document and content catalogs are in English', () => {
 test('Cyrillic text is confined to translations and the Russian README', () => {
   const exceptions = new Set([
     'README.ru.md',
-    'docs/data/v0.4/ru.json',
-    'docs/data/v0.4/item-names.json',
+    'web/data/v0.4/ru.json',
+    'web/data/v0.4/item-names.json',
   ]);
 
   function sources(dir = '.') {
@@ -70,7 +70,7 @@ test('Cyrillic text is confined to translations and the Russian README', () => {
   }
 
   const files = sources();
-  assert.ok(files.includes('docs/index.html'));
+  assert.ok(files.includes('web/index.html'));
   const violations = [];
   for (const path of files) {
     if (exceptions.has(path)) continue;
@@ -82,7 +82,7 @@ test('Cyrillic text is confined to translations and the Russian README', () => {
 
 test('literal UI messages have Russian translations', () => {
   const messages = new Set();
-  for (const file of readdirSync('docs/src').filter(
+  for (const file of readdirSync('web/src').filter(
     (name) => name.endsWith('.js') && name !== 'three.js',
   )) {
     const source = read('src/' + file);

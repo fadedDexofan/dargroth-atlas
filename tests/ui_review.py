@@ -108,7 +108,7 @@ def review(page, url, lang, w, h):
 
 if __name__ == '__main__':
     with (
-        ThreadingHTTPServer(('127.0.0.1', 0), functools.partial(Handler, directory='docs')) as server,
+        ThreadingHTTPServer(('127.0.0.1', 0), functools.partial(Handler, directory='web')) as server,
         sync_playwright() as p,
     ):
         threading.Thread(target=server.serve_forever, daemon=True).start()

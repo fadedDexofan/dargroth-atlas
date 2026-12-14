@@ -2,11 +2,11 @@ import { resolve } from 'node:path';
 import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import assert from 'node:assert/strict';
-import { layoutPoints } from '../docs/src/interiors.js';
+import { layoutPoints } from '../web/src/interiors.js';
 
-const root = resolve('docs');
+const root = resolve('web');
 const reference = process.argv[2]
-  ? pathToFileURL(resolve(process.argv[2], 'docs/src/interiors.js')).href
+  ? pathToFileURL(resolve(process.argv[2], 'web/src/interiors.js')).href
   : '../tests/reference-layout.mjs';
 const { layoutPoints: linear } = await import(reference);
 const { poi } = JSON.parse(readFileSync(resolve(root, 'data/v0.4/places.json')));

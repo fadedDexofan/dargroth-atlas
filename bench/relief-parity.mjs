@@ -4,12 +4,12 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { raster, terrain } from '../docs/src/surface.js';
+import { raster, terrain } from '../web/src/surface.js';
 
 assert(process.argv[2], 'Usage: node bench/relief-parity.mjs <reference checkout>');
-const before = await import(pathToFileURL(resolve(process.argv[2], 'docs/src/surface.js')));
+const before = await import(pathToFileURL(resolve(process.argv[2], 'web/src/surface.js')));
 assert.notEqual(before.raster, raster, 'Choose a different checkout');
-const load = (name) => JSON.parse(readFileSync(`docs/data/v0.4/${name}.json`));
+const load = (name) => JSON.parse(readFileSync(`web/data/v0.4/${name}.json`));
 const rooms = load('interiors');
 const { routes } = load('places');
 

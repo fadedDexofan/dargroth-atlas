@@ -243,7 +243,7 @@ def main():
     dll = root / 'Managed/Assembly-CSharp.dll'
     if not dll.is_file() or hashlib.sha256(dll.read_bytes()).hexdigest() != ASSEMBLY:
         parser.error('Expected the audited Spark 0.4 Mono build. Use --data "/path/to/sid.app"')
-    places = json.loads((ROOT / 'docs/data/v0.4/places.json').read_text())
+    places = json.loads((ROOT / 'web/data/v0.4/places.json').read_text())
     args.out.mkdir(exist_ok=True, parents=True)
     for tier in [args.tier] if args.tier else range(1, 5):
         pack = read_tier(root, tier, places)

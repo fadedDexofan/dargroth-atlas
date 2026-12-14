@@ -89,7 +89,7 @@ def main():
         errors = []
         p.on('pageerror', lambda e: errors.append(str(e)))
         source = (
-            Path('docs/src/relief.js')
+            Path('web/src/relief.js')
             .read_text()
             .replace('createReliefGPU(lost)', 'createReliefGPU(lost,true)')
         )

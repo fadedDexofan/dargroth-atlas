@@ -1,11 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { resolveLocale, translator } from '../docs/src/locales.js';
-import { supplies } from '../docs/src/supplies.js';
-import { itemSearch, normalizeName } from '../docs/src/item-search.js';
+import { resolveLocale, translator } from '../web/src/locales.js';
+import { supplies } from '../web/src/supplies.js';
+import { itemSearch, normalizeName } from '../web/src/item-search.js';
 
-const data = (name) => JSON.parse(readFileSync('docs/data/v0.4/' + name + '.json', 'utf8'));
+const data = (name) => JSON.parse(readFileSync('web/data/v0.4/' + name + '.json', 'utf8'));
 
 test('default language, unsupported requests, regional codes and missing labels', () => {
   for (const request of [null, '', 'en', 'en-GB', 'fr', '../../test', 'constructor'])

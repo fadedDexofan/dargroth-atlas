@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { frameMeter } from '../docs/src/frame-stats.js';
+import { frameMeter } from '../web/src/frame-stats.js';
 
 test('paint rate follows actual timestamps, independent of refresh rate', () => {
   for (const rate of [5, 24, 30, 60, 90, 120, 144]) {

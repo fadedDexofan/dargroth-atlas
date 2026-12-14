@@ -33,11 +33,11 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: rustup toolchain install 1.100.1 --profile minimal --component rustfmt,clippy --target wasm32-unknown-unknown
-      - run: rustup default 1.100.1
-      - run: cargo fmt --all --check && cargo clippy --all-targets --locked -- -D warnings
-      - run: cargo test --locked
-      - run: npm run wasm && git diff --exit-code -- docs/src/layout.wasm
+      - uses: go-task/setup-task@v2
+        with:
+          version: '3.55.0'
+          checksum: '82ed42072d958476ee5da1619366bcc6bff06cc567eb1403e83be3b03a21dd03'
+      - run: task rust:all
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '8.0.x'
@@ -81,3 +81,27 @@ jobs:
           python tests/relief_gpu.py
           python tests/frame_stats.py
           python bench/live_view.py --check
+
+  pages:
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    needs: [quality, engines, site]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    concurrency:
+      group: github-pages
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: web
+      - uses: actions/deploy-pages@v5
+        id: deployment

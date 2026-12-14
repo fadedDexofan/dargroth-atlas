@@ -21,7 +21,7 @@ import atlas_export as export  # noqa: E402
 
 class AtlasExport(unittest.TestCase):
     def test_coordinates(self):
-        data = Path(__file__).resolve().parents[1] / 'docs/data/v0.4/places.json'
+        data = Path(__file__).resolve().parents[1] / 'web/data/v0.4/places.json'
         self.assertEqual(export.ORIGINS, json.loads(data.read_bytes())['origins'])
 
     def test_batch_selection(self):

@@ -1,4 +1,4 @@
-# Dargroth Live 0.23.0
+# Dargroth Live 0.24.0
 
 Live runs a local copy of [Dargroth Atlas](https://fadeddexofan.github.io/dargroth-atlas/) on the computer running **Spark in the Dark 0.4** (Unity Mono). It adds the hero’s position, trail, stats and observations from the current tier. Live is experimental. Tests use simulated data. In-game validation on Windows and macOS is pending.
 
@@ -11,16 +11,16 @@ Install Python 3.10 or later and the [.NET SDK](https://dotnet.microsoft.com/dow
 On macOS, locate `sid.app` and use **Show Package Contents** to find the directory. Substitute the actual path.
 
 ```sh
-python3 tools/package_live.py --managed "/path/to/sid.app/Contents/Resources/Data/Managed" --world docs/data/v0.4/world
+python3 tools/package_live.py --managed "/path/to/sid.app/Contents/Resources/Data/Managed" --world web/data/v0.4/world
 ```
 
 On Windows, find the game folder whose name ends in `_Data`. Replace the example path with its `Managed` subfolder.
 
 ```powershell
-py -3 tools/package_live.py --managed "C:\Games\sid_Data\Managed" --world docs/data/v0.4/world
+py -3 tools/package_live.py --managed "C:\Games\sid_Data\Managed" --world web/data/v0.4/world
 ```
 
-The first build needs access to NuGet. Omit `--world docs/data/v0.4/world` for a smaller package with the basic 3D reconstruction. Extract the ZIP from `dist` before continuing.
+The first build needs access to NuGet. Omit `--world web/data/v0.4/world` for a smaller package with the basic 3D reconstruction. Extract the ZIP from `dist` before continuing.
 
 ## Install the mod
 
@@ -48,7 +48,7 @@ UserData/
 - **Find creatures or loot.** In **Layers**, turn off **Fewer spoilers**. Enable **Live · Living creatures**, **Live · Ground items** or **Live · Container loot**. Give the first scan time to finish. Only the loaded tier supplies observations.
 - **Check the scenery.** On tier I, search for `205877`, open **3D** and check **View and controls** for **Game environment**. The rooms come from the level files. Movable objects, lighting and surfaces may differ in your run.
 
-A creature can move between updates. Its marker does not tell you whether it is hostile. An open lid does not prove a container is empty. **Contents unknown** means the mod could not read the list. A chest can also require a skill before you can take its contents. See [loot coverage](https://github.com/fadedDexofan/dargroth-atlas/blob/main/LOOT.md).
+A creature can move between updates. Its marker does not tell you whether it is hostile. An open lid does not prove a container is empty. **Contents unknown** means the mod could not read the list. A chest can also require a skill before you can take its contents. See [loot coverage](https://github.com/fadedDexofan/dargroth-atlas/blob/main/docs/LOOT.md).
 
 ## Troubleshooting
 

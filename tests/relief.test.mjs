@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFileSync } from 'node:fs';
-import * as surface from '../docs/src/surface.js';
-import * as pins from '../docs/src/interiors.js';
-import * as camera from '../docs/src/spectator.js';
+import * as surface from '../web/src/surface.js';
+import * as pins from '../web/src/interiors.js';
+import * as camera from '../web/src/spectator.js';
 
-const read = (name) => JSON.parse(readFileSync('docs/data/v0.4/' + name + '.json'));
+const read = (name) => JSON.parse(readFileSync('web/data/v0.4/' + name + '.json'));
 const survey = { slopes: {}, clip: {}, tiles: [], deck: [], walls: [], caps: [], stairs: [] };
 const box = [42, 'chest', [1000, 0, 0, 0, 0, 1000, 0, 0, 0, 0, 1000, 0], [[0, 300, 0, 600, 600, 1200]]];
 const view = { X: 50, Y: 50, cos: 1, sin: 0, tilt: 1, rise: 0, stretch: 1, scale: 50, ox: 0, oy: 0 };

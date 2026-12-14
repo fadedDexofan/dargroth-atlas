@@ -37,7 +37,7 @@ def main() -> None:
     parser.add_argument('--port', default=8080, type=int)
     parser.add_argument('--no-browser', action='store_true')
     args = parser.parse_args()
-    root = Path(__file__).resolve().parent / 'docs'
+    root = Path(__file__).resolve().parent / 'web'
     handler = partial(AtlasHandler, directory=str(root))
     try:
         server = ThreadingHTTPServer(('127.0.0.1', args.port), handler)

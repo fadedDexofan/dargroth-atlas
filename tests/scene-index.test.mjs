@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import * as T from '../docs/src/three.js';
+import * as T from '../web/src/three.js';
 
-import { buildIndex, createTracer, clipPlanes, createScene } from '../docs/src/scene-index.js';
+import { buildIndex, createTracer, clipPlanes, createScene } from '../web/src/scene-index.js';
 
 // Independent pre-WASM frustum reference from 0.22.1.
 function inView(planes, bounds, cut) {

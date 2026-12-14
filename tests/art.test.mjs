@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { bundledModels, installArt, pointKeys } from '../docs/src/art.js';
-import { lootPoints } from '../docs/src/map-layers.js';
+import { bundledModels, installArt, pointKeys } from '../web/src/art.js';
+import { lootPoints } from '../web/src/map-layers.js';
 
 test('bundled pack selection is explicit', () => {
   installArt({ models: false });

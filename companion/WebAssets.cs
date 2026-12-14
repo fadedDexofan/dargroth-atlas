@@ -33,6 +33,9 @@ namespace Dargroth
                 path = "/index.html";
             switch (Path.GetExtension(path))
             {
+            case ".txt":
+                mime = "text/plain; charset=utf-8";
+                break;
             case ".wasm":
                 mime = "application/wasm";
                 break;

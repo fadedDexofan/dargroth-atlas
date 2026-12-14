@@ -2,10 +2,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
-import { terrain } from '../docs/src/surface.js';
-import { reliefTile, navigation } from '../docs/src/walk.js';
+import { terrain } from '../web/src/surface.js';
+import { reliefTile, navigation } from '../web/src/walk.js';
 
-const read = (name) => readFileSync(new URL('../docs/data/v0.4/' + name, import.meta.url));
+const read = (name) => readFileSync(new URL('../web/data/v0.4/' + name, import.meta.url));
 const data = (name) => JSON.parse(read(name + '.json'));
 
 test('walk follows slopes, slides at the edge and cannot hop to a stacked floor or across a gap', () => {

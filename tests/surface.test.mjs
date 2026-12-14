@@ -2,11 +2,11 @@ import { createHash } from 'node:crypto';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { terrain, raster } from '../docs/src/surface.js';
+import { terrain, raster } from '../web/src/surface.js';
 
 const read = (name) =>
-  JSON.parse(readFileSync(new URL('../docs/data/v0.4/' + name + '.json', import.meta.url)));
-import { layoutPoints } from '../docs/src/interiors.js';
+  JSON.parse(readFileSync(new URL('../web/data/v0.4/' + name + '.json', import.meta.url)));
+import { layoutPoints } from '../web/src/interiors.js';
 
 const places = read('places');
 const interiors = read('interiors');

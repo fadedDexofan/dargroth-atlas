@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { chamber, containerBatches, remainingFurniture } from '../docs/src/containers.js';
+import { chamber, containerBatches, remainingFurniture } from '../web/src/containers.js';
 
-const data = (name) => JSON.parse(readFileSync('docs/data/v0.4/' + name + '.json', 'utf8'));
+const data = (name) => JSON.parse(readFileSync('web/data/v0.4/' + name + '.json', 'utf8'));
 const { poi } = data('places');
 
 for (const [index, points] of poi.entries()) {
@@ -63,8 +63,8 @@ test('the metal straps on chest 181008 stand proud of the wooden lid', () => {
 });
 
 test('chest 205877 sits on the rendered floor without changing navigation or a second storey', async () => {
-  const { floorPositions } = await import('../docs/src/containers.js');
-  const { terrain } = await import('../docs/src/surface.js');
+  const { floorPositions } = await import('../web/src/containers.js');
+  const { terrain } = await import('../web/src/surface.js');
   const geo = data('geometry-1');
   const model = terrain(geo.data, geo.terrainMask, data('survey-1'));
   const rows = data('containers-1');

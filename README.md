@@ -1,6 +1,6 @@
 [![Dargroth Atlas](.github/images/atlas.svg)](https://fadeddexofan.github.io/dargroth-atlas/?lang=en)
 
-**[Open the map](https://fadeddexofan.github.io/dargroth-atlas/?lang=en)** · [Russian](README.ru.md) · [Install Live](#install-live) · [Player guide](GUIDE.md)
+**[Open the map](https://fadeddexofan.github.io/dargroth-atlas/?lang=en)** · [Russian](README.ru.md) · [Install Live](#install-live) · [Player guide](docs/GUIDE.md)
 
 An unofficial map and run planner for **Spark in the Dark 0.4**. Explore all four tiers, follow a 47-step walkthrough or find a chest by what’s inside. The web map works on a phone or computer without the game or an account.
 
@@ -37,7 +37,7 @@ Want to avoid spoilers? Turn on **Layers → Fewer spoilers**. The current step 
 
 ## Install Live
 
-Version **0.23.0** targets the Unity Mono build of Spark in the Dark 0.4. Live is experimental. Tests use simulated game data. In-game checks on Windows and macOS are still pending.
+Version **0.24.0** targets the Unity Mono build of Spark in the Dark 0.4. Live is experimental. Tests use simulated game data. In-game checks on Windows and macOS are still pending.
 
 1. Close the game and install [MelonLoader 0.7.3](https://github.com/LavaGang/MelonLoader/releases/tag/v0.7.3). If you don’t have a matching Live package, [build it from this revision](companion/INSTALL.md#build-from-source). The source ZIP alone does not contain the compiled mod.
 2. Copy `Mods/Dargroth.Live.dll` into MelonLoader’s `Mods` folder. For full 3D scenery, merge the package’s `UserData/DargrothAtlas/World` into the same path under the game installation. Keep other mods and settings.
@@ -51,4 +51,4 @@ The rooms come from the level files. Doors, props and loot can change between ru
 
 Progress is stored in your browser separately for each address. To run the standalone map locally, run `python3 start.py` in the project folder and open [localhost](http://127.0.0.1:8080/).
 
-[Report a problem](https://github.com/fadedDexofan/dargroth-atlas/issues) · [Loot coverage](LOOT.md) · [Formulas](MECHANICS.md) · [Known limitations](ROADMAP.md) · [Development](CONTRIBUTING.md) · [Performance](PERFORMANCE.md)
+[Report a problem](https://github.com/fadedDexofan/dargroth-atlas/issues) · [Loot coverage](docs/LOOT.md) · [Formulas](docs/MECHANICS.md) · [Known limitations](docs/ROADMAP.md) · [Development](CONTRIBUTING.md) · [Performance](docs/PERFORMANCE.md)

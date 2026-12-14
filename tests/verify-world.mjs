@@ -5,7 +5,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { gunzipSync } from 'node:zlib';
-import { worldRoom } from '../docs/src/rooms.js';
+import { worldRoom } from '../web/src/rooms.js';
 
 const root = process.argv[2];
 if (!root) throw Error('Usage: node tests/verify-world.mjs STAGING_DIRECTORY');

@@ -19,7 +19,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
-DATA = Path(__file__).resolve().parents[1] / 'docs/data/v0.4'
+DATA = Path(__file__).resolve().parents[1] / 'web/data/v0.4'
 
 
 def binary(b):

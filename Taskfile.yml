@@ -1,0 +1,46 @@
+version: '3'
+
+tasks:
+  default:
+    cmds:
+      - task --list
+
+  check:
+    desc: Check web sources, TypeScript, Rust formatting, types and lints
+    cmds:
+      - npm run check
+      - task: rust:check
+
+  all:
+    desc: Check code and run native and browser module tests against a fresh WebAssembly build
+    cmds:
+      - npm run check
+      - task: rust:all
+      - npm test
+
+  rust:check:
+    cmds:
+      - cargo fmt --all --check
+      - cargo check --workspace --locked --all-targets --all-features
+      - cargo clippy --workspace --locked --all-targets --all-features -- -D warnings
+      - cargo clippy --workspace --locked --all-features --target wasm32-unknown-unknown -- -D warnings
+      - node tools/check-workspace.mjs
+
+  rust:all:
+    desc: Verify the Rust workspace and the checked-in WebAssembly binary
+    cmds:
+      - task: rust:check
+      - cargo build --workspace --locked --all-targets --all-features
+      - cargo test --workspace --locked --all-targets --all-features
+      - cargo test --workspace --locked --doc --all-features
+      - cmd: cargo doc --workspace --locked --all-features --no-deps
+        env:
+          RUSTDOCFLAGS: -D warnings
+      - npm run wasm
+      - git diff --exit-code -- web/src/layout.wasm
+
+  rust:dependencies:
+    desc: Check dependency usage, sources, licenses and advisories
+    cmds:
+      - cargo shear
+      - cargo deny --all-features check

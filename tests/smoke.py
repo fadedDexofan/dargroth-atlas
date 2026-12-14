@@ -12,7 +12,7 @@ from urllib.parse import urlsplit
 
 from playwright.sync_api import Page, expect, sync_playwright
 
-ROOT = Path(__file__).resolve().parents[1] / 'docs'
+ROOT = Path(__file__).resolve().parents[1] / 'web'
 RU = json.loads((ROOT / 'data/v0.4/ru.json').read_text())
 NAMES = json.loads((ROOT / 'data/v0.4/item-names.json').read_text())
 PREFIX = '/spark-atlas/'

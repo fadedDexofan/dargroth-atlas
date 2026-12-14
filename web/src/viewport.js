@@ -1,5 +1,10 @@
+/** @typedef {{left: number, top: number, right: number, bottom: number}} Bounds */
+
 // Cull whole rings only. Removing an edge or breaking a compound fill across
 // draw calls would change winding and turn holes into solid floors.
+/**
+ * @param {ArrayLike<number>} points
+ */
 export function ringBounds(points) {
   let left = Infinity,
     top = Infinity,
@@ -17,10 +22,18 @@ export function ringBounds(points) {
   return { left, right, top, bottom };
 }
 
+/**
+ * @param {Bounds} a
+ * @param {Bounds} b
+ */
 export function intersects(a, b) {
   return a.right >= b.left && a.left <= b.right && a.top <= b.bottom && a.bottom >= b.top;
 }
 
+/**
+ * @param {ReadonlyArray<readonly [number, number]>} corners
+ * @param {number} zoom
+ */
 export function windowBounds(corners, zoom) {
   // Cover the largest stroke, translated shadows and screen-space antialiasing.
   const pad = 2 + 4 / zoom;
@@ -35,6 +48,9 @@ export function windowBounds(corners, zoom) {
   };
 }
 
+/**
+ * @param {ReadonlyArray<ArrayLike<number>>} rings
+ */
 export function ringLayer(rings) {
   const entries = rings.map((r) => {
     const path = new Path2D();
@@ -44,9 +60,12 @@ export function ringLayer(rings) {
 
     return { ...ringBounds(r), path };
   });
-  let last, area;
+  /** @type {Path2D | undefined} */
+  let last;
+  /** @type {Bounds} */
+  let area;
 
-  return (view) => {
+  return (/** @type {Bounds} */ view) => {
     if (
       last &&
       area.left <= view.left &&
@@ -69,6 +88,12 @@ export function ringLayer(rings) {
 }
 
 // Reproject one overscanned floor during a gesture. Never use a partial tile.
+/**
+ * @param {{x:number,y:number,zoom:number,width:number,height:number,pad:number}} snapshot
+ * @param {number} x
+ * @param {number} y
+ * @param {number} zoom
+ */
 export function previewTransform(snapshot, x, y, zoom) {
   const { width, height, pad } = snapshot;
   const scale = zoom / snapshot.zoom;

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { localBatches } from '../docs/src/local-models.js';
+import { localBatches } from '../web/src/local-models.js';
 
 const bytes = (a) => Buffer.from(a.buffer).toString('base64');
 const mesh = [

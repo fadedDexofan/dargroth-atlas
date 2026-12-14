@@ -3,7 +3,7 @@
 import { readFileSync } from 'node:fs';
 import { strict as assert } from 'node:assert';
 import { pathToFileURL } from 'node:url';
-import { lightPoint } from '../docs/src/map-layers.js';
+import { lightPoint } from '../web/src/map-layers.js';
 
 function scan(points) {
   return (p, radius, cut, wide, goal, destination, live, waypoint) => {
@@ -24,7 +24,7 @@ function scan(points) {
 }
 
 const read = (name) =>
-  JSON.parse(readFileSync(new URL('../docs/data/v0.4/' + name + '.json', import.meta.url)));
+  JSON.parse(readFileSync(new URL('../web/data/v0.4/' + name + '.json', import.meta.url)));
 const { poi, routes } = read('places');
 const scenes = read('interactions');
 const loot = read('interiors');
@@ -64,7 +64,7 @@ export function cases(tier, select) {
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const { markerQuery } = await import('../docs/src/interactions.js');
+  const { markerQuery } = await import('../web/src/interactions.js');
   const reports = [];
   for (let tier = 0; tier < 4; tier++) {
     const { actual, expected, queries, count } = cases(tier, markerQuery);

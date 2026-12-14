@@ -40,7 +40,7 @@ The `items` coordinates use metres. Entries require SaveableObject, ObjectIntera
 
 ## Lighting
 
-See [light controls and coverage](../LIGHTS.md) for the four-index rebuild and native emitter audit. Use a fresh export for the native lights and container records.
+See [light controls and coverage](../docs/LIGHTS.md) for the four-index rebuild and native emitter audit. Use a fresh export for the native lights and container records.
 
 ## Rooms and furniture
 
@@ -144,7 +144,7 @@ uv run --python 3.12 tools/build_prefills.py --data "$game" --out "$export_dir/p
 python3 tools/import_prefills.py "$export_dir"
 ```
 
-For an existing export containing all five files, run just the second command. Use `--out /tmp/catalog.json` on the importer for a dry run outside the map. The importer verifies assembly digest, level, archive integrity, component ownership, creature components, item keys and slot counts. It reuses exact references only within the same scene. Unknown entries retain their positions as null. The four output maps use scene transform IDs as keys. See [coverage](../LOOT.md#scene-lists). Refresh the offline cache after publishing catalog changes.
+For an existing export containing all five files, run just the second command. Use `--out /tmp/catalog.json` on the importer for a dry run outside the map. The importer verifies assembly digest, level, archive integrity, component ownership, creature components, item keys and slot counts. It reuses exact references only within the same scene. Unknown entries retain their positions as null. The four output maps use scene transform IDs as keys. See [coverage](../docs/LOOT.md#scene-lists). Refresh the offline cache after publishing catalog changes.
 
 ## Local container models
 
@@ -181,8 +181,8 @@ Use the full selective export. The builder checks ZIP sizes, SHA-256 and CRC, jo
 
 ```sh
 release="$(mktemp -d)"
-cp -R docs start.py "$release/"
-uv run --python 3.12 tools/build_art.py "$HOME/Desktop/Atlas-Map" "$release/docs/data/v0.4"
+cp -R web start.py "$release/"
+uv run --python 3.12 tools/build_art.py "$HOME/Desktop/Atlas-Map" "$release/web/data/v0.4"
 python3 "$release/start.py"
 ```
 
@@ -195,8 +195,8 @@ Use the same verified export for both builders. Use a fresh staging directory ou
 ```sh
 release="$(mktemp -d)"
 pack="$HOME/Desktop/Atlas-Map"
-cp -R docs companion tools GUIDE.md MECHANICS.md "$release/"
-uv run --python 3.12 tools/build_art.py "$pack" "$release/docs/data/v0.4"
+cp -R web docs companion tools "$release/"
+uv run --python 3.12 tools/build_art.py "$pack" "$release/web/data/v0.4"
 uv run --python 3.12 tools/build_world.py "$pack" "$release"
 node tests/verify-world.mjs "$release"
 python3 "$release/tools/package_live.py" --managed "$MANAGED" --world "$release/World"

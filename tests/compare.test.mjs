@@ -10,7 +10,7 @@ import {
   markerSummary,
   elevation,
   closestBadge,
-} from '../docs/src/comparison.js';
+} from '../web/src/comparison.js';
 
 test('North is decreasing Z and measurements keep vertical separation', () => {
   const start = [4, 1, 2, 3];
@@ -32,7 +32,7 @@ test('North is decreasing Z and measurements keep vertical separation', () => {
 });
 
 test('Both endpoints fit the relief viewport, including tall shafts and coincident markers', () => {
-  const data = (name) => JSON.parse(readFileSync('docs/data/v0.4/' + name + '.json', 'utf8'));
+  const data = (name) => JSON.parse(readFileSync('web/data/v0.4/' + name + '.json', 'utf8'));
   const poi = data('places').poi,
     lights = data('lights'),
     interiors = data('interiors');

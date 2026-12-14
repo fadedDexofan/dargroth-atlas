@@ -15,7 +15,7 @@ from zipfile import ZipFile
 import numpy as np
 from scipy.spatial.transform import Rotation
 
-DATA = Path(__file__).resolve().parents[1] / 'docs/data/v0.4'
+DATA = Path(__file__).resolve().parents[1] / 'web/data/v0.4'
 PICKUPS = dict(
     Book='Book',
     Coin='Coin',

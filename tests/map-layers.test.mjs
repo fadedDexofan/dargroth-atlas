@@ -8,8 +8,8 @@ import {
   refreshStack,
   layerOrder,
   layerGroups,
-} from '../docs/src/map-layers.js';
-import { lootSource } from '../docs/src/live-loot.js';
+} from '../web/src/map-layers.js';
+import { lootSource } from '../web/src/live-loot.js';
 
 const tr = (value) => value;
 const catalog = new Map([['bandage', { name: 'Bandage', search: 'bandage verband' }]]);
@@ -44,7 +44,7 @@ test('light groups preserve initial state, activation and switch location', () =
 });
 
 test('complete local light catalog is searchable and does not collide with static IDs', () => {
-  const tiers = JSON.parse(readFileSync('docs/data/v0.4/lights.json', 'utf8'));
+  const tiers = JSON.parse(readFileSync('web/data/v0.4/lights.json', 'utf8'));
   assert.equal(tiers.length, 4);
   for (const tier of tiers) {
     const rows = tier.map((r) => lightPoint(r, tr));
@@ -145,8 +145,8 @@ test('a revision preserves selected identity and removes all stale grouped rows'
 });
 
 test('layer controls cover every group and each light action has a translation', () => {
-  const dictionary = JSON.parse(readFileSync('docs/data/v0.4/ru.json', 'utf8'));
-  const data = JSON.parse(readFileSync('docs/data/v0.4/lights.json', 'utf8')).flat();
+  const dictionary = JSON.parse(readFileSync('web/data/v0.4/ru.json', 'utf8'));
+  const data = JSON.parse(readFileSync('web/data/v0.4/lights.json', 'utf8')).flat();
   const localize = (text) => {
     assert.ok(dictionary[text]?.trim(), text);
 
@@ -180,7 +180,7 @@ test('container matching includes exactly two centimetres across signs and all t
 });
 
 test('all scene containers map back to their own IDs after a world-space round trip', () => {
-  const { poi, origins } = JSON.parse(readFileSync('docs/data/v0.4/places.json', 'utf8'));
+  const { poi, origins } = JSON.parse(readFileSync('web/data/v0.4/places.json', 'utf8'));
   for (const [tier, scene] of poi.entries()) {
     const [ox, oz] = origins[tier];
     const fixtures = scene.filter((row) => row[0] === 7);

@@ -5,9 +5,9 @@ import process from 'node:process';
 
 // Keep the input catalog fixed while switching between checkouts of the renderer.
 const { schematic, raster } = await import(
-  pathToFileURL((process.argv[2] ?? '.') + '/docs/src/surface.js')
+  pathToFileURL((process.argv[2] ?? '.') + '/web/src/surface.js')
 );
-const read = (name) => JSON.parse(readFileSync('docs/data/v0.4/' + name + '.json'));
+const read = (name) => JSON.parse(readFileSync('web/data/v0.4/' + name + '.json'));
 let times = [];
 for (let i = 1; i <= 4; i++) {
   const g = read('geometry-' + i),

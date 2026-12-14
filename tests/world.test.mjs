@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { worldRoom } from '../docs/src/rooms.js';
-import { createRoomLoader } from '../docs/src/room-worker.js';
+import { worldRoom } from '../web/src/rooms.js';
+import { createRoomLoader } from '../web/src/room-worker.js';
 import { gzipSync } from 'node:zlib';
-import { worldFile } from '../docs/src/world.js';
+import { worldFile } from '../web/src/world.js';
 
 function tile() {
   const b = new ArrayBuffer(8 + 44 + 40 + 18);
@@ -45,8 +45,8 @@ test('Live world rejects wrong tiers, truncated data and invalid detail indices'
 });
 
 test('published world uses the project path, with no companion files or credentials', async (t) => {
-  const { installArt } = await import('../docs/src/art.js');
-  const { readWorld } = await import('../docs/src/world.js');
+  const { installArt } = await import('../web/src/art.js');
+  const { readWorld } = await import('../web/src/world.js');
   const original = globalThis.location;
   t.after(() => {
     installArt(null);
@@ -69,7 +69,7 @@ test('published world uses the project path, with no companion files or credenti
   assert.ok(world.web);
   await worldFile(world.tiles[0][0]);
   await worldFile(key, undefined, true);
-  const base = new URL('../docs/data/v0.4/', import.meta.url);
+  const base = new URL('../web/data/v0.4/', import.meta.url);
   assert.deepEqual(
     requests,
     ['world/index.json', 'world/' + key + '.bin', 'art/' + key + '.bin'].map((name) => [

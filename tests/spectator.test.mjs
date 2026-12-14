@@ -1,12 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { fitTier, flyDelta, furnitureBatches } from '../docs/src/spectator.js';
-import { reliefTile, beyondRooms } from '../docs/src/walk.js';
-import { terrain } from '../docs/src/surface.js';
+import { fitTier, flyDelta, furnitureBatches } from '../web/src/spectator.js';
+import { reliefTile, beyondRooms } from '../web/src/walk.js';
+import { terrain } from '../web/src/surface.js';
 
 const data = (name) =>
-  JSON.parse(readFileSync(new URL('../docs/data/v0.4/' + name + '.json', import.meta.url)));
+  JSON.parse(readFileSync(new URL('../web/data/v0.4/' + name + '.json', import.meta.url)));
 test('flight follows the view vector with bounded speed even looking straight down', () => {
   for (let i = -12; i <= 12; i++) {
     const pitch = (i * Math.PI) / 24;

@@ -6,11 +6,11 @@ import {
   interactionHint,
   sceneLayers,
   silhouette,
-} from '../docs/src/interactions.js';
-import { lightPoint, isLiveGroup, liveMask, refreshStack } from '../docs/src/map-layers.js';
+} from '../web/src/interactions.js';
+import { lightPoint, isLiveGroup, liveMask, refreshStack } from '../web/src/map-layers.js';
 
 const data = (name) =>
-  JSON.parse(readFileSync(new URL('../docs/data/v0.4/' + name + '.json', import.meta.url)));
+  JSON.parse(readFileSync(new URL('../web/data/v0.4/' + name + '.json', import.meta.url)));
 const scenes = data('interactions');
 const { poi } = data('places');
 const items = data('interiors');

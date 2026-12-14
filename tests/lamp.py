@@ -105,7 +105,7 @@ def main():
     parser.add_argument('--root', type=Path, default=Path(__file__).resolve().parents[1])
     parser.add_argument('--software', action='store_true')
     args = parser.parse_args()
-    handler = functools.partial(Handler, directory=str(args.root / 'docs'))
+    handler = functools.partial(Handler, directory=str(args.root / 'web'))
     with ThreadingHTTPServer(('127.0.0.1', 0), handler) as server, sync_playwright() as pw:
         threading.Thread(target=server.serve_forever, daemon=True).start()
         browser = pw.chromium.launch(

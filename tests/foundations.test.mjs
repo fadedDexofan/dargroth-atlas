@@ -1,12 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { foundations, nestSurface } from '../docs/src/foundations.js';
-import { terrain } from '../docs/src/surface.js';
-import { navigation } from '../docs/src/walk.js';
+import { foundations, nestSurface } from '../web/src/foundations.js';
+import { terrain } from '../web/src/surface.js';
+import { navigation } from '../web/src/walk.js';
 
 const data = (name) =>
-  JSON.parse(readFileSync(new URL('../docs/data/v0.4/' + name + '.json', import.meta.url)));
+  JSON.parse(readFileSync(new URL('../web/data/v0.4/' + name + '.json', import.meta.url)));
 
 function covers(v, x, z) {
   for (let i = 0; i < v.length; i += 9) {

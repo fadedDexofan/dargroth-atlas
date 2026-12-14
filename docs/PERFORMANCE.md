@@ -21,7 +21,7 @@ Use the same copy of the probes in both runs. The browser workload defaults to 1
 - **2D** enables the original 16 groups, furnishings and automatic loot. It finds the busiest 60 × 48 m neighbourhood on each tier, zooms from 4 to 20 pixels per metre and pans. The same centres and inputs apply to both versions. Check group counts before comparing timings. The layout estimate subtracts marker selection and painting from the marker stage. Paint measures synchronous work, including browser stalls. The interval includes waiting for the next animation tick.
 - **3D** opens the same tier twice, moves and turns at speed, then changes camera modes. Cold and warm refer to those two openings in a fresh context. The probe counts WebGL calls, submitted triangles, uploads, skipped ticks and GPU timings where the driver supports queries. Frame is the duration of the explorer callback. It excludes deferred GPU work. Movement uses elapsed time, so paths can diverge when a browser stalls. Compare identical poses with the lamp probe.
 - **Lamp** reads WebGL pixels at X 109.365, Z 243.603, Y 9.328 after four abrupt turns. It compares a moving frame with a settled frame at the same pose and checks that disabling the lamp changes the image. It also checks rapid cut changes and times ten visibility rays. This bypasses input scheduling. It cannot establish motion-to-photon latency.
-- **Extra layers** can be tested with `--extra-layers` on the new build. Use `python3 bench/run.py 2d --live --tiers 1 --headed` for a hero on tier I. Live uses the DLL's own site on loopback, turns both loot filters on, and disables screenshots and traces. It cannot wrap the embedded functions for stage timings. Keep results private. See [Unity timing](companion/TIMING.md) for measuring the mod itself.
+- **Extra layers** can be tested with `--extra-layers` on the new build. Use `python3 bench/run.py 2d --live --tiers 1 --headed` for a hero on tier I. Live uses the DLL's own site on loopback, turns both loot filters on, and disables screenshots and traces. It cannot wrap the embedded functions for stage timings. Keep results private. See [Unity timing](../companion/TIMING.md) for measuring the mod itself.
 - Use `--trace` for a separate diagnostic run. To check a local edition, pass the extracted directory containing docs to `--root`. Browser probes block service workers to avoid stale code. The smoke suite checks actual offline reloads separately.
 
 ## Desktop zoom and camera motion in 0.16.1
@@ -94,7 +94,7 @@ The [baseline](https://github.com/fadedDexofan/dargroth-atlas/actions/runs/49095
 
 ### Private Live environment pack, 0.19.0
 
-Run `node tests/verify-world.mjs "$release"` on the staging tree described in [tools](tools/README.md). This checks all referenced SHA-256 digests, decodes every tile with the browser parser and compares the full triangle totals and material sets to the converter's per-tier records. In the four 0.4 exports, 714 tiles hold 66,604,016 full triangles. A view selects one index range per batch and streams only its neighbourhood.
+Run `node tests/verify-world.mjs "$release"` on the staging tree described in [tools](../tools/README.md). This checks all referenced SHA-256 digests, decodes every tile with the browser parser and compares the full triangle totals and material sets to the converter's per-tier records. In the four 0.4 exports, 714 tiles hold 66,604,016 full triangles. A view selects one index range per batch and streams only its neighbourhood.
 
 For the local comparison, a .NET harness loaded each companion's embedded site and loopback server with no character active. Chromium 156 on Linux used SwiftShader at 740 × 480. In a fresh browser, search for 205877 and measure from selecting 3D until the explorer reports ready. This measures geometry availability. Texture requests can continue afterwards. After settling, call the dungeon draw function at eye `[171.45, 1.55, 204.5]`, pitch −0.38, cut 2.95, torch on, active, no orbit or wide mode. Use yaw −0.48, 0, 0.48 twice and then −0.48. End each timed sample with one synchronous WebGL pixel readback.
 
@@ -125,7 +125,7 @@ scale, cut height, furniture, walls and motion detail. All comparisons passed ag
 git worktree add --detach ../atlas-0191 12386da
 node bench/relief-parity.mjs ../atlas-0191
 python3 bench/relief.py --matrix --docs ../atlas-0191/docs --output bench-results/old
-python3 bench/relief.py --matrix --docs docs --output bench-results/new
+python3 bench/relief.py --matrix --docs web --output bench-results/new
 ```
 
 The matrix enables the static layers and distributes notes among catalog points.
@@ -224,11 +224,11 @@ The desktop here is a shared Linux worker. Results describe these workloads only
 
 ```sh
 python bench/search.py --docs ../baseline/docs
-python bench/search.py --docs docs
+python bench/search.py --docs web
 node bench/raster.mjs ../baseline
 node bench/raster.mjs .
 python bench/relief.py --docs ../baseline/docs --output bench-results/before
-python bench/relief.py --docs docs --output bench-results/after
+python bench/relief.py --docs web --output bench-results/after
 ```
 
 - Search enters `205877` one character at a time on tier I at 390 × 844 in Russian.
@@ -291,8 +291,8 @@ floor data. The repeat measurement takes the median of eight returns to the same
 ```sh
 python bench/relief.py --docs ../baseline/docs --output bench-results/before1
 python bench/reopen.py --docs ../baseline/docs
-python bench/relief.py --docs docs --output bench-results/after1
-python bench/reopen.py --docs docs
+python bench/relief.py --docs web --output bench-results/after1
+python bench/reopen.py --docs web
 ```
 
 The setup timer stops when the open handler finishes. The second timer includes two
@@ -373,7 +373,7 @@ Use the same scripts from this revision with both site directories. The baseline
 
 ```sh
 python bench/relief.py --backend webgl2 --phone --docs ../atlas-before/docs --output bench-results/phone-before
-python bench/relief.py --backend webgl2 --phone --docs docs --output bench-results/phone-after
+python bench/relief.py --backend webgl2 --phone --docs web --output bench-results/phone-after
 python bench/live_view.py --docs ../atlas-before/docs
 python bench/live_view.py --check
 python tests/frame_stats.py
@@ -396,7 +396,7 @@ Run these commands from the new checkout with the same World files in both direc
 
 ```sh
 node bench/scene.mjs ../atlas-before/docs
-node bench/scene.mjs docs
+node bench/scene.mjs web
 node --test tests/scene-index.test.mjs
 python tests/lamp.py --software
 python tests/frame_stats.py

@@ -26,6 +26,7 @@ export function layoutPoints(
   const start = 10 + directions.length;
   const length = start + 3 * rows.length + 2 * reserved.length + 4 * controls.length;
   const ptr = core.prepare(length);
+  if (!ptr) throw RangeError('Marker buffer exceeds available memory');
   const data = new Float64Array(core.memory.buffer, ptr, length);
   data.set([
     width,
@@ -67,6 +68,7 @@ export function layoutPoints(
   }
 
   const count = core.layout(rows.length, reserved.length);
+  if (count < 0) throw RangeError('Invalid marker layout input');
   const placements = new Float64Array(core.memory.buffer, core.output(), count * 6);
   const bins = [];
   for (let i = 0; i < placements.length; i += 6) {

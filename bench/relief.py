@@ -123,7 +123,7 @@ def run_matrix(page, tier, count, output):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--docs', type=Path, default=Path('docs'))
+    parser.add_argument('--docs', type=Path, default=Path('web'))
     parser.add_argument('--output', type=Path, default=Path('bench-results/relief'))
     parser.add_argument('--frames', type=int, default=16)
     parser.add_argument(

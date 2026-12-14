@@ -38,7 +38,7 @@ SCRIPT = """async () => {
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--docs', type=Path, default=Path('docs'))
+    parser.add_argument('--docs', type=Path, default=Path('web'))
     args = parser.parse_args()
     handler = functools.partial(Handler, directory=str(args.docs.resolve()))
     with ThreadingHTTPServer(('127.0.0.1', 0), handler) as server, sync_playwright() as pw:

@@ -1,11 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { lightPoint } from '../docs/src/map-layers.js';
-import { indexInteractions } from '../docs/src/interactions.js';
+import { lightPoint } from '../web/src/map-layers.js';
+import { indexInteractions } from '../web/src/interactions.js';
 
 const data = (name) =>
-  JSON.parse(readFileSync(new URL('../docs/data/v0.4/' + name + '.json', import.meta.url)));
+  JSON.parse(readFileSync(new URL('../web/data/v0.4/' + name + '.json', import.meta.url)));
 const scenes = data('interactions');
 const { poi } = data('places');
 const loot = data('interiors');
@@ -67,7 +67,7 @@ for (const [tier, scene] of scenes.entries()) {
 
 test('Explorer preserves distance, priority, clipping and ties across 2400 camera queries', async () => {
   const { cases } = await import('../bench/candidates.mjs');
-  const { markerQuery } = await import('../docs/src/interactions.js');
+  const { markerQuery } = await import('../web/src/interactions.js');
   for (let tier = 0; tier < 4; tier++) cases(tier, markerQuery);
 
   const p = { x: 0, y: 0, z: 0 };
@@ -80,7 +80,7 @@ test('Explorer preserves distance, priority, clipping and ties across 2400 camer
 });
 
 test('The full-tier query includes enabled points, notes and hero without the local distance limit', async () => {
-  const { markerQuery } = await import('../docs/src/interactions.js');
+  const { markerQuery } = await import('../web/src/interactions.js');
   const p = { x: 0, y: 0, z: 0 };
   for (const [tier, scene] of scenes.entries()) {
     const rows = [

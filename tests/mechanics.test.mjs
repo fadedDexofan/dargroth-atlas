@@ -1,10 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { armorValues, compute, grimoireChance, overload, skillCost } from '../docs/src/mechanics.js';
+import { armorValues, compute, grimoireChance, overload, skillCost } from '../web/src/mechanics.js';
 
 const json = (name) =>
-  JSON.parse(readFileSync(new URL('../docs/data/v0.4/' + name + '.json', import.meta.url)));
+  JSON.parse(readFileSync(new URL('../web/data/v0.4/' + name + '.json', import.meta.url)));
 const { presets } = json('heroes');
 const base = { cargo: 0, floor: 1, location: 2, base: 100, delta: {}, reading: 0 };
 const simulate = (traits = [], changes = {}) =>
@@ -76,7 +76,7 @@ test('stable identity and data integrity', () => {
   }
 });
 
-import { automaticSteps, checkTexts, questFacts, textChecks } from '../docs/src/story.js';
+import { automaticSteps, checkTexts, questFacts, textChecks } from '../web/src/story.js';
 
 test('story links resolve to catalog records in v0.4', () => {
   const archive = new Set(json('collections').archiveRows.map(([id]) => id));

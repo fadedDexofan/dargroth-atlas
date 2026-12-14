@@ -20,7 +20,7 @@ import numpy as np
 import shapely as sh
 from scipy.spatial.transform import Rotation
 
-ROOT = Path(__file__).resolve().parents[1] / 'docs/data/v0.4'
+ROOT = Path(__file__).resolve().parents[1] / 'web/data/v0.4'
 ASSEMBLY = '61bb0c529a355f12894f2c51b85a4981018abd20d7b477d4e505b8e798cebfad'
 WALL = re.compile('wall|column|pillar|shelvf|fence|railings', re.I)
 SKIP = re.compile(

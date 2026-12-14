@@ -62,7 +62,7 @@ PROBE = r"""source => {
 
 
 if __name__ == '__main__':
-    shader = (Path(__file__).resolve().parents[1] / 'docs/src/dungeon.js').read_text()
+    shader = (Path(__file__).resolve().parents[1] / 'web/src/dungeon.js').read_text()
     fragment = shader.split('const fragmentShader = `')[1].split('`;')[0]
     with sync_playwright() as pw:
         browser = pw.chromium.launch(

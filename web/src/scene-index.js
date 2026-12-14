@@ -9,6 +9,7 @@ const builder = createCore();
 
 export function buildIndex(xyz, indices) {
   const base = builder.tree_input(xyz.length + indices.length);
+  if (!base) throw RangeError('Scene mesh exceeds available memory');
   new Float32Array(builder.memory.buffer, base, xyz.length).set(xyz);
   new Uint32Array(builder.memory.buffer, base + xyz.length * 4, indices.length).set(indices);
   const n = builder.tree_build(xyz.length);
@@ -47,6 +48,7 @@ export function createScene() {
     // [min xyz, max xyz, sphere xyz/radius, flags, range, detail, visible].
     // scene_input may grow memory. Bind every view after it returns.
     const ptr = core.scene_input(meshes.length);
+    if (!ptr) throw RangeError('Scene table exceeds available memory');
     const { buffer } = core.memory;
     rows = new Float64Array(buffer, ptr, meshes.length * stride);
     planes = new Float64Array(buffer, core.scene_planes(), 24);
@@ -74,7 +76,7 @@ export function createScene() {
     },
     select(meshes, eye, cut, reach, aerial, original, lid) {
       prepare(meshes);
-      core.scene_select(
+      const selected = core.scene_select(
         eye[0],
         eye[1],
         eye[2],
@@ -84,6 +86,7 @@ export function createScene() {
         original,
         lid ? meshes.indexOf(lid) : -1,
       );
+      if (selected === 0) throw RangeError('Invalid visibility flags');
       near.length = rowIds.length = 0;
       for (let i = 0; i < meshes.length; i++) {
         const m = meshes[i],
@@ -115,7 +118,10 @@ export function createScene() {
       prepare(meshes);
       const { origin: o, direction: d } = ray;
 
-      return ids.subarray(0, core.scene_ray(o.x, o.y, o.z, d.x, d.y, d.z, limit, cut));
+      const count = core.scene_ray(o.x, o.y, o.z, d.x, d.y, d.z, limit, cut);
+      if (count < 0) throw RangeError('Invalid scene table');
+
+      return ids.subarray(0, count);
     },
   };
 }
@@ -199,7 +205,8 @@ export function createTracer(scene = createScene()) {
           blockedBelow,
         );
         count = 0;
-        if (faceIndex < 0) return;
+        if (faceIndex === -1) return;
+        if (faceIndex < 0) throw RangeError('Invalid ray batch');
         if (best && hit[3] === limit && (id > bestId || (id === bestId && faceIndex >= best.faceIndex)))
           return;
         bestId = id;

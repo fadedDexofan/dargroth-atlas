@@ -81,10 +81,10 @@ def main():
     output = args.output
     output.mkdir(parents=True, exist_ok=True)
     for name in STAGES:
-        if name == 'floor.js' and not (args.root / 'docs/src/floor.js').exists():
+        if name == 'floor.js' and not (args.root / 'web/src/floor.js').exists():
             continue
-        instrument((args.root / 'docs/src' / name).read_text(), name)
-    handler = functools.partial(Handler, directory=str(args.root / 'docs'))
+        instrument((args.root / 'web/src' / name).read_text(), name)
+    handler = functools.partial(Handler, directory=str(args.root / 'web'))
     with ThreadingHTTPServer(('127.0.0.1', 0), handler) as server, sync_playwright() as pw:
         threading.Thread(target=server.serve_forever, daemon=True).start()
         browser = pw.chromium.launch(

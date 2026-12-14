@@ -4,8 +4,8 @@ import fs from 'node:fs';
 import assert from 'node:assert/strict';
 import * as old from './reference-layout.mjs';
 
-const current = await import(resolve('docs/src/interiors.js'));
-const file = (name) => JSON.parse(fs.readFileSync(resolve('docs/data/v0.4/' + name + '.json')));
+const current = await import(resolve('web/src/interiors.js'));
+const file = (name) => JSON.parse(fs.readFileSync(resolve('web/data/v0.4/' + name + '.json')));
 const tiers = file('places').poi;
 const items = file('interiors');
 let seed = 312232;

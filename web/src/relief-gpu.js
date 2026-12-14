@@ -183,6 +183,7 @@ function upload(gl, model) {
   const core = createCore();
   const length = diagram.length + faces.length + sections.length * 2;
   const ptr = core.mesh_input(length);
+  if (!ptr) throw RangeError('Relief mesh exceeds available memory');
   const words = new Uint32Array(core.memory.buffer, ptr, length);
   new Float32Array(core.memory.buffer, ptr, diagram.length).set(diagram);
   words.set(faces, diagram.length);
@@ -193,6 +194,7 @@ function upload(gl, model) {
   }
 
   const vertices = core.mesh_vertices(diagram.length, faces.length);
+  if (!vertices) throw RangeError('Invalid relief mesh');
   gl.bufferData(
     gl.ARRAY_BUFFER,
     new Float32Array(core.memory.buffer, vertices, (faces.length / 4) * 21),
@@ -201,6 +203,7 @@ function upload(gl, model) {
   if (gl.getError() !== gl.NO_ERROR) throw Error('Relief mesh upload failed');
   // Copy only the small bounds array out of the temporary WASM instance.
   const ptrBounds = core.mesh_bounds(batchSize);
+  if (!ptrBounds) throw RangeError('Invalid relief batch size');
 
   return new Float32Array(
     core.memory.buffer,

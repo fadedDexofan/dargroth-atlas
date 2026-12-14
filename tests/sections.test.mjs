@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { sectionCaps } from '../docs/src/sections.js';
-import { miniTarget } from '../docs/src/spectator.js';
+import { sectionCaps } from '../web/src/sections.js';
+import { miniTarget } from '../web/src/spectator.js';
 
 function face(x, X, z, angle, kind = 0) {
   const c = Math.cos(angle),

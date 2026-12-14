@@ -100,17 +100,17 @@ def main():
     args = parser.parse_args()
     if args.output.resolve().is_relative_to(REPO) or args.output.exists():
         parser.error('Choose a new folder outside the repository.')
-    shutil.copytree(REPO / 'docs', args.output / 'docs', ignore=shutil.ignore_patterns('rooms-*'))
-    for name in ['GUIDE.md', 'start.py']:
-        shutil.copy(REPO / name, args.output / name)
-    worker = args.output / 'docs/sw.js'
+    shutil.copytree(REPO / 'web', args.output / 'web', ignore=shutil.ignore_patterns('rooms-*'))
+    shutil.copy(REPO / 'docs/GUIDE.md', args.output)
+    shutil.copy(REPO / 'start.py', args.output)
+    worker = args.output / 'web/sw.js'
     worker.write_text(
         worker.read_text().replace(
             "const cacheKey = 'dargroth:'", "const cacheKey = 'dargroth-precise:'"
         )
     )
     for tier in range(1, 5):
-        pack(args.folder, args.output / 'docs/data/v0.4', tier)
+        pack(args.folder, args.output / 'web/data/v0.4', tier)
 
 
 if __name__ == '__main__':

@@ -54,7 +54,7 @@ All of these families share the ordinary list and opening path. The counts below
 - Mounted compartments — 14 / 14.
 - Treasure chests — 13 / 9. Tier II point 324458 also carries an event and a character-dependent selection component. Its selection routine can reduce an existing list. The exported component list alone does not establish when that routine runs. Treat any reading as provisional.
 
-An individual container can have authored contents, generated contents, both, or neither. The original four exports include the component names but **zero serialized Container records** in `links.bin`. They cannot distinguish those cases per object. To inspect authored references, run the [updated exporter](tools/README.md) in a fresh output directory. No geometry pass is needed.
+An individual container can have authored contents, generated contents, both, or neither. The original four exports include the component names but **zero serialized Container records** in `links.bin`. They cannot distinguish those cases per object. To inspect authored references, run the [updated exporter](../tools/README.md) in a fresh output directory. No geometry pass is needed.
 
 ```sh
 uv run --python 3.12 tools/sid_export.py --lite --data "/path/to/sid.app"
@@ -70,7 +70,7 @@ import sys
 from pathlib import Path
 from zipfile import ZipFile
 
-tiers = json.loads(Path("docs/data/v0.4/places.json").read_text())["poi"]
+tiers = json.loads(Path("web/data/v0.4/places.json").read_text())["poi"]
 for tier, rows in enumerate(tiers, 1):
     points = {r[9] for r in rows if r[0] == 7}
     eligible = sum(r[0] == 7 and not r[5] and bool(r[6]) for r in rows)
@@ -99,7 +99,7 @@ PY
 
 ## Scene lists
 
-The [optional extractor](tools/README.md#scene-items) reads the original scene files and item references. The new four indices cover 3,263 Container records and all 745 mapped boxes. The [importer](tools/import_prefills.py) checks component ownership and list length against the typed export. For this assembly the count starts at byte 36, followed at byte 40 by pairs of a 32-bit file index and a 64-bit path ID. Matches are scoped to one scene.
+The [optional extractor](../tools/README.md#scene-items) reads the original scene files and item references. The new four indices cover 3,263 Container records and all 745 mapped boxes. The [importer](../tools/import_prefills.py) checks component ownership and list length against the typed export. For this assembly the count starts at byte 36, followed at byte 40 by pairs of a 32-bit file index and a 64-bit path ID. Matches are scoped to one scene.
 
 | Tier | Mapped boxes | Nonempty lists | Fully named | Named entries | Unidentified entries |
 | --- | ---: | ---: | ---: | ---: | ---: |
@@ -113,7 +113,7 @@ The 56 complete lists supply 85 names. Identical references within the same tier
 
 ## Safe observation and remaining checks
 
-[Live](companion/Loot.cs) samples the current scene's registered objects on Unity's main thread only while the local client requests loot. It reads `Container.Prefabs` and `HandItem.ItemName` directly, keeps inactive contained items and removes carried objects from the loose-item list. It checks usable armor separately on dead characters. A valid list can still contain skill-gated entries. Objects absent from the registry are outside this observation method.
+[Live](../companion/Loot.cs) samples the current scene's registered objects on Unity's main thread only while the local client requests loot. It reads `Container.Prefabs` and `HandItem.ItemName` directly, keeps inactive contained items and removes carried objects from the loose-item list. It checks usable armor separately on dead characters. A valid list can still contain skill-gated entries. Objects absent from the registry are outside this observation method.
 
 A pass can span multiple frames. The client receives a completed snapshot, but a transfer during a pass can take another scan to settle. The short initial delay allows deferred save restoration to run. It cannot prove that an unusually slow load has finished. Runtime instance IDs belong to a loaded scene and differ from exported transform IDs. A unique position match can link a live reading to the static model. Ambiguous readings stay separate.
 

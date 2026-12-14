@@ -5,7 +5,7 @@ import { runInNewContext } from 'node:vm';
 
 test('all resources in the offline install exist inside the project', async () => {
   const scope = 'https://example.org/dargroth-atlas/';
-  const root = new URL('../docs/', import.meta.url);
+  const root = new URL('../web/', import.meta.url);
   const handlers = new Map();
   let installed;
   const cache = {

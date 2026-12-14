@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { makeMatcher, englishTerms } from '../docs/src/terms.js';
+import { makeMatcher, englishTerms } from '../web/src/terms.js';
 
-const read = (name) => JSON.parse(readFileSync('docs/data/v0.4/' + name + '.json', 'utf8'));
+const read = (name) => JSON.parse(readFileSync('web/data/v0.4/' + name + '.json', 'utf8'));
 const ru = read('ru');
 test('longest known phrase wins, punctuation survives and unrelated words are left alone', () => {
   const match = makeMatcher({
