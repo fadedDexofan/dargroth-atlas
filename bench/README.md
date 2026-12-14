@@ -141,4 +141,12 @@ The [benchmark archive](https://github.com/fadedDexofan/dargroth-atlas/blob/7a98
 
 Run `python bench/models.py --runs 2 --verify` to load each tier’s model pack in Chromium. Repeat with `--docs /path/to/old/web` on a built checkout of 0.26.2. Compare each tier’s digest across builds. The digest covers the selected models, texture references, UVs, positions, triangle indices, picking IDs and spatial trees. The last run per tier bypasses the worker to check the fallback.
 
-On a shared Linux runner the longest main-thread task in each of the eight original loads ranged from 844 to 2,512 ms. After moving decompression, mesh preparation and the Rust spatial index build into the room worker, Chromium reported no main-thread task of 50 ms or longer in those eight loads. All 672 model IDs and all four digests matched. A zero in `longest` means no task crossed the reporting threshold. The benchmark excludes WebGL upload, texture decoding and drawing. Use the 3D browser probe for full startup and frame times.
+We ran the probe four times on one shared Linux runner with Chromium 156. The build order was 0.26.2, 0.26.3, 0.26.3, 0.26.2. Each build had 16 measured loads, four per tier. The final 0.26.3 build sends compressed bytes to the room worker. The worker decompresses the pack, prepares the meshes and builds the Rust spatial index. All 672 model IDs and all four digests matched across builds and fallback runs.
+
+| Main-thread work during model preparation | 0.26.2 | 0.26.3 |
+| --- | ---: | ---: |
+| Loads with a task lasting at least 50 ms | 16 of 16 | 1 of 16 |
+| Longest task observed | 1,153 ms | 66 ms |
+| Median elapsed time for a pack, including worker time | 934 ms | 771 ms |
+
+A zero in `longest` means no task crossed the 50 ms reporting threshold. Elapsed time varied by tier and host load. The benchmark excludes WebGL upload, texture decoding and drawing. Use the 3D browser probe for full startup and frame times.
