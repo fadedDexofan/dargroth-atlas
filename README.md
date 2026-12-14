@@ -35,7 +35,7 @@ Want to avoid spoilers? Turn on **Layers → Fewer spoilers**. The current step 
 
 ## Install Live
 
-Version **0.21.0** targets the Unity Mono build of Spark in the Dark 0.4. Live is experimental. Tests use simulated game data. In-game checks on Windows and macOS are still pending.
+Version **0.21.1** targets the Unity Mono build of Spark in the Dark 0.4. Live is experimental. Tests use simulated game data. In-game checks on Windows and macOS are still pending.
 
 1. Close the game and install [MelonLoader 0.7.3](https://github.com/LavaGang/MelonLoader/releases/tag/v0.7.3). If you don’t have a matching Live package, [build it from this revision](companion/INSTALL.md#build-from-source). The source ZIP alone does not contain the compiled mod.
 2. Copy `Mods/Dargroth.Live.dll` into MelonLoader’s `Mods` folder. For full 3D scenery, merge the package’s `UserData/DargrothAtlas/World` into the same path under the game installation. Keep other mods and settings.

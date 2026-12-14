@@ -213,6 +213,23 @@ export function schematic(data, mask, survey, props, containers, backing) {
   return model;
 }
 
+// Catalog arrays are immutable. Retain one drawing, including its backing
+// identity so a successful retry replaces a floor built while offline.
+// Every opening gets a fresh key for the scratch buffers and depth picker.
+export function createSchematicCache() {
+  let previous, geometry;
+
+  return (data, mask, survey, props, containers, backing) => {
+    const sources = [data, mask, survey, props, containers, backing];
+    if (!previous || sources.some((source, i) => source !== previous[i])) {
+      geometry = schematic(data, mask, survey, props, containers ?? [], backing);
+      previous = sources;
+    }
+
+    return { ...geometry };
+  };
+}
+
 function tint(r, g, b, f = 1) {
   return (
     (255 << 24) | (Math.min(255, b * f) << 16) | (Math.min(255, g * f) << 8) | Math.min(255, r * f)
@@ -269,11 +286,15 @@ export function raster(ctx, model, view, cut, walls, furniture = true) {
   const detailScale = view.detailScale ?? scale;
   let pool = buffers.get(model);
   if (!pool) {
-    pool = { core: createCore(), screen: new Float32Array(xyz.length) };
+    pool = {
+      core: createCore(),
+      screen: new Float32Array(xyz.length),
+      outside: new Uint8Array(xyz.length / 3),
+    };
     buffers.set(model, pool);
   }
 
-  const { core, screen } = pool;
+  const { core, screen, outside } = pool;
   const rampPtr = core.begin_frame(
     w,
     h,
@@ -304,6 +325,14 @@ export function raster(ctx, model, view, cut, walls, furniture = true) {
     screen[i] = X + scale * (u * cos - v * sin);
     screen[i + 1] = Y + scale * (t * tilt - height * rise);
     screen[i + 2] = t * rise + height * tilt;
+    // Test the rounded screen coordinates used by the rasterizer. A common
+    // bit rejects a face only when all vertices lie beyond the same plane.
+    outside[i / 3] =
+      (screen[i] < 0) |
+      ((screen[i] >= w) << 1) |
+      ((screen[i + 1] < 0) << 2) |
+      ((screen[i + 1] >= h) << 3) |
+      ((xyz[i + 2] > cut) << 4);
   }
 
   const end = furniture ? faces.length : propStart;
@@ -313,6 +342,7 @@ export function raster(ctx, model, view, cut, walls, furniture = true) {
       continue;
     }
 
+    if (outside[faces[i]] & outside[faces[i + 1]] & outside[faces[i + 2]]) continue;
     const a = 3 * faces[i],
       b = 3 * faces[i + 1],
       c = 3 * faces[i + 2],
@@ -320,20 +350,12 @@ export function raster(ctx, model, view, cut, walls, furniture = true) {
     const ha = xyz[a + 2],
       hb = xyz[b + 2],
       hc = xyz[c + 2];
-    if (Math.min(ha, hb, hc) > cut) continue;
     const ax = screen[a],
       ay = screen[a + 1],
       bx = screen[b],
       by = screen[b + 1],
       cx = screen[c],
       cy = screen[c + 1];
-    if (
-      (ax < 0 && bx < 0 && cx < 0) ||
-      (ay < 0 && by < 0 && cy < 0) ||
-      (ax >= w && bx >= w && cx >= w) ||
-      (ay >= h && by >= h && cy >= h)
-    )
-      continue;
     const left = Math.max(0, Math.ceil(Math.min(ax, bx, cx))),
       right = Math.min(w - 1, Math.floor(Math.max(ax, bx, cx)));
     const top = Math.max(0, Math.ceil(Math.min(ay, by, cy))),

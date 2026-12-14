@@ -22,7 +22,7 @@ import { jumpTo, visible } from './markers.js';
 import { draw, world, fit, focus as centerPlan } from './map.js';
 import { fitTier } from './spectator.js';
 import { finished } from './storage.js';
-import { schematic, raster } from './surface.js';
+import { createSchematicCache, raster } from './surface.js';
 import { layoutScene, paintPoints, reliefHit } from './interiors.js';
 
 function initRelief() {
@@ -34,6 +34,7 @@ function initRelief() {
   const containerId = (row) => (row[0] === 7 ? row[9] : row[10]?.containerId);
   let renderedRows;
   const pointers = new Map();
+  const schematic = createSchematicCache();
   const pairs = $('pair3');
   let paired,
     links = [],
@@ -506,10 +507,18 @@ function initRelief() {
 
   $('more3').onclick = () => select(stack, (index + 1) % stack.length);
 
-  function home() {
+  function resetAngles() {
     yaw = -0.48;
     pitch = 0.87;
     $('cut').value = 10;
+  }
+
+  function home() {
+    resetAngles();
+    showTier();
+  }
+
+  function showTier() {
     fullTier = true;
     frameTier();
     select();
@@ -560,7 +569,7 @@ function initRelief() {
       terrainMask[layer],
       surveys[layer],
       interiors[layer].props,
-      atlasState.veil ? [] : containers[layer],
+      atlasState.veil ? null : containers[layer],
       backing,
     );
     routeY = routes[layer].map(([u, v]) => nearest(u, v));
@@ -571,14 +580,14 @@ function initRelief() {
     $('decor3').checked = $('furniture').checked;
     $('decor3').disabled = atlasState.veil;
     d.showModal();
-    home();
+    resetAngles();
     if (!info.hidden && atlasState.inspected)
       focus(fromRow(atlasState.inspected), Math.max(21, atlasState.zoom));
     else if (!atlasState.fitMode) {
       const [u, v] = world(atlasState.width / 2, atlasState.height / 2);
       yaw = atlasState.angle - 0.38;
       focus({ u, v, h: nearest(u, v) }, atlasState.zoom);
-    }
+    } else showTier();
 
     if (camera) openCamera('plan');
     else if (compareLinks && links.length) {

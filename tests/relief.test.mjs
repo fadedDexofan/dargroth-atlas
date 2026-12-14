@@ -88,3 +88,40 @@ test('orbit camera automatic loot depends on projected metres, including in port
   assert.ok(camera.sceneScale(620, 500) < 6);
   assert.ok(camera.sceneScale(1240, 100) === camera.sceneScale(620, 50));
 });
+
+test('reopening reuses only static geometry, with independent picking and fresh spoiler settings', () => {
+  const open = surface.createSchematicCache();
+  const sources = [[], [], survey, []];
+  const boxes = [box];
+  const base = [];
+  const first = open(...sources, boxes, base);
+  const pick = surface.raster(ctx, first, view, 10, true);
+  const second = open(...sources, boxes, base);
+  assert.equal(second.diagram, first.diagram);
+  assert.equal(second.faces, first.faces);
+  surface.raster(ctx, second, { ...view, ox: 30 }, 10, true);
+  assert.equal(pick.container(50, 50), 42);
+  assert.equal(open(...sources, null, base).frames.size, 0);
+  const visible = open(...sources, boxes, base);
+  assert.equal(visible.frames.size, 1);
+  assert.notEqual(first.diagram, visible.diagram);
+  const support = [-100, 0, 0, 0, 0, 100];
+  assert.ok(open(...sources, boxes, support).faces.length > visible.faces.length);
+});
+
+test('viewport and height clipping preserve a crossing triangle with no vertices in view', () => {
+  const scene = surface.terrain([[100, 1, -400, -400, 400, -400, 0, 400]], [0], survey);
+  for (const [ox, oy] of [
+    [10, 0],
+    [-10, 0],
+    [0, 10],
+    [0, -10],
+  ]) {
+    assert.equal(surface.raster(ctx, scene, { ...view, ox, oy }, 1, true)(50, 50), null);
+  }
+
+  assert.equal(surface.raster(ctx, scene, view, 0.99, true)(50, 50), null);
+  const pick = surface.raster(ctx, scene, view, 1, true);
+  assert.deepEqual(pick(50, 50), [0, 0, 1]);
+  for (const x of [0, 99]) for (const y of [0, 99]) assert.equal(pick(x, y)[2], 1);
+});

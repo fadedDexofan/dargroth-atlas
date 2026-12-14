@@ -279,3 +279,47 @@ The 16.7 ms paint target and a 50% reduction in the p95 frame interval remain op
 Tier III had the highest p95 paint time at 21.1 ms. A separate experiment to speed up
 shading on sloped surfaces gave no consistent benefit. The release retains the 0.20.0
 WebAssembly binary. These measurements do not establish a speedup on mobile hardware.
+
+## Atlas 0.21.1 release checks
+
+Use Chromium and the same machine for both builds. Use `9bb8954` (0.21.0) at
+`../baseline` and run the following pair five times, replacing `1` with the run number.
+The search in the second probe selects tier I chest 205877. Each opening must keep
+the five bolts in the selected chest visible. The first opening includes loading the
+floor data. The repeat measurement takes the median of eight returns to the same chest.
+
+```sh
+python bench/relief.py --docs ../baseline/docs --output bench-results/before1
+python bench/reopen.py --docs ../baseline/docs
+python bench/relief.py --docs docs --output bench-results/after1
+python bench/reopen.py --docs docs
+```
+
+The setup timer stops when the open handler finishes. The second timer includes two
+animation ticks to allow for drawing. Neither timer measures when a physical screen
+lights up. The table uses the median of the five runs on a shared Linux worker at
+390 × 844. The motion probe uses 1280 × 800 and the same four-tier inputs and
+percentile calculation as 0.21.0.
+
+| Time in ms | 0.21.0 | 0.21.1 |
+| --- | ---: | ---: |
+| First opening, setup | 72 | 60 |
+| First opening, including two ticks | 194 | 163 |
+| Repeat opening, setup | 22.1 | 4.2 |
+| Repeat opening, including two ticks | 104.1 | 74.9 |
+| Motion paint, median / p95 | 11.1 / 19.8 | 11.2 / 18.8 |
+| Frame interval, median / p95 | 27.8 / 43.2 | 28.4 / 41.4 |
+| Frame interval p95 by tier, I through IV | 40.2 / 33.5 / 51.3 / 37.7 | 42.6 / 39.5 / 42.9 / 35.4 |
+
+Returning to the chest took less time in all five pairs. The map keeps one tier's
+static geometry in memory. With containers enabled the typed arrays occupy 2.4 to
+3.7 MiB, excluding JavaScript objects. A change of tier, spoiler settings or backing
+data replaces that entry. Each opening still gets separate depth and color buffers.
+
+In motion the median frame interval increased slightly and the p95 results varied by
+tier. Neither the 16.7 ms paint goal nor the 50% interval reduction was reached.
+All 960 per-build marker counts matched. Each tier's ten settled PNGs were identical.
+The four hashes from `node bench/raster.mjs` matched across 64 camera poses, including
+sampled depth and container picks.
+For the additional terrain check, `node bench/relief-parity.mjs ../baseline`
+compared 400 images and 40,000 depth picks. All matched.
