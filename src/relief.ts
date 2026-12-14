@@ -4,7 +4,16 @@ import { frameControls, probeFrame, recordFrame } from './frame-stats.js';
 import { isLiveGroup, refreshStack } from './map-layers.js';
 import { describe } from './art.js';
 import { explore } from './explore.js';
-import { badgeProximity, markerSummary, describeLink, drawPair, pairView, placePair } from './comparison.js';
+import {
+  closestBadge,
+  badgeProximity,
+  markerSummary,
+  describeLink,
+  drawPair,
+  pairView,
+  placePair,
+  placeLabel,
+} from './comparison.js';
 import { outline } from './interactions.js';
 import { translate, compass } from './language.js';
 import { $, atlasState, info, key } from './ui.js';
@@ -27,7 +36,7 @@ import { fitTier } from './spectator.js';
 import { finished } from './storage.js';
 import { createReliefGPU } from './relief-gpu.js';
 import { createSchematicCache, raster } from './surface.js';
-import { layoutScene, paintPoints, reliefHit } from './interiors.js';
+import { type Bin, layoutScene, paintPoints, reliefHit } from './interiors.js';
 
 export type Point = Pin & {
   row?: Row;
@@ -42,7 +51,7 @@ type Badge = Point & { text: string; color: string };
 type Target = { x: number; y: number; items: Point[]; anchor?: Pixel; radius?: number };
 
 // The spiral is identical for all labels and camera poses.
-const offsets = Array.from({ length: 48 }, (_, i): Pixel => {
+const offsets = Array.from({ length: 128 }, (_, i): Pixel => {
   const r = 32 + Math.floor(i / 10) * 16;
   return [Math.cos(i * 2.4) * r, Math.sin(i * 2.4) * r];
 });
@@ -324,53 +333,86 @@ function initRelief() {
 
     let highlight: Target | undefined;
 
+    let bins: Bin<Row>[] = [];
+    type Label = { u: number; v: number; target: Target; badge: Badge; active: boolean };
+    const labels: Label[] = [],
+      notes: Label[] = [];
+    // Resolve all personal notes against their world anchors, not displaced
+    // glyphs. Never let a route step or a game object absorb a note.
     function badge(p: Badge, active: boolean) {
       const [x, y] = project(p.u, p.v, p.h);
       if (p.h > cut || x < 0 || x > w || y < 0 || y > h) return;
-      let a = x,
-        b = y;
-      for (const offset of offsets) {
-        if (a > 15 && b > 15 && a < w - 15 && b < h - 15 && !blocked(a, b) && !nearBadge(a, b, 31)) break;
-        a = x + offset[0];
-        b = y + offset[1];
-      }
-
-      if (blocked(a, b) || a < 14 || a > w - 14 || b < 14 || b > h - 14) return;
-      if (a !== x || b !== y) {
-        ctx.beginPath();
-        const dist = Math.hypot(x - a, y - b);
-        const span = nearBadge(x, y, 15) ? Math.max(0, 1 - 16 / dist) : 1;
-        line([a, b], [a + (x - a) * span, b + (y - b) * span]);
-        ctx.strokeStyle = '#182329';
-        ctx.lineWidth = 3;
-        ctx.stroke();
-        ctx.strokeStyle = '#f2d299';
-        ctx.lineWidth = 1;
-        ctx.stroke();
-      }
-
-      ctx.fillStyle = active ? p.color : '#13292e';
-      ctx.strokeStyle = active ? '#122126' : p.color;
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.arc(a, b, active ? 14 : 12, 0, 7);
-      ctx.fill();
-      ctx.stroke();
-      ctx.font = 'bold 12px system-ui';
-      ctx.fillStyle = active ? '#112327' : p.color;
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(p.text, a, b + 0.5);
-      const badgeTarget = { x: a, y: b, items: [p] };
-      targets.push(badgeTarget);
-      if (
+      const selected =
         selection &&
         ((p.step != null && selection.step === p.step) ||
           (p.hero && selection.hero) ||
-          (p.note && selection.note && p.u === selection.u && p.v === selection.v))
-      )
-        highlight = badgeTarget;
+          (p.note && selection.note && p.u === selection.u && p.v === selection.v && p.title === selection.title));
+      let group = p.note ? closestBadge(notes, x, y, 31) : undefined;
+      let a = x,
+        b = y;
+      for (let i = 0; !group; i++) {
+        if (a > 15 && b > 15 && a < w - 15 && b < h - 15 && !blocked(a, b) && !nearBadge(a, b, 31)) break;
+        if (p.note && i === 48) group = closestBadge(notes, x, y, 96);
+        if (i === offsets.length) {
+          // In a narrow view the spiral can miss a gap at the edge.
+          [a, b] = placeLabel(x, y, w, h, controls, reserved, 15, 31);
+          if (blocked(a, b) || a < 15 || b < 15 || a > w - 15 || b > h - 15 || nearBadge(a, b, 31)) {
+            if (p.note) group = closestBadge(notes, x, y, Infinity);
+            if (!group) return;
+          }
+          break;
+        }
+        a = x + offsets[i][0];
+        b = y + offsets[i][1];
+      }
+      if (group) {
+        group.target.items.push(p);
+        if (selected) highlight = group.target;
+        return;
+      }
+      if (a !== x || b !== y) {
+        const dist = Math.hypot(x - a, y - b);
+        const span = nearBadge(x, y, 15) ? Math.max(0, 1 - 16 / dist) : 1;
+        line([a, b], [a + (x - a) * span, b + (y - b) * span]);
+      }
+      const target = { x: a, y: b, items: [p] };
+      const label = { u: x, v: y, target, badge: p, active };
+      labels.push(label);
+      if (p.note) notes.push(label);
+      if (selected) highlight = target;
+      targets.push(target);
       reserved.push([a, b]);
+    }
+
+    function paintMarkers() {
+      paintPoints(ctx, bins, groups);
+      ctx.font = 'bold 12px system-ui';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.lineWidth = 2;
+      for (const {
+        target: { x, y, items },
+        badge: p,
+        active,
+      } of labels) {
+        ctx.fillStyle = active ? p.color : '#13292e';
+        ctx.strokeStyle = active ? '#122126' : p.color;
+        ctx.beginPath();
+        ctx.arc(x, y, active ? 14 : 12, 0, 7);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = active ? '#112327' : p.color;
+        if (items.length > 1) {
+          // Keep the personal marker symbol distinct from enemy and loot counts.
+          ctx.fillText(String(items.length), x, y + 0.5, 21);
+          ctx.beginPath();
+          ctx.arc(x + 9, y - 9, 5, 0, 7);
+          ctx.fillStyle = '#13292e';
+          ctx.fill();
+          ctx.fillStyle = p.color;
+          ctx.fillText('✦', x + 9, y - 9);
+        } else ctx.fillText(p.text, x, y + 0.5);
+      }
     }
 
     if (!atlasState.veil && selection?.row && selection.h <= cut) {
@@ -382,6 +424,8 @@ function initRelief() {
       }
     }
 
+    // Stroke all leaders beneath every glyph, including the numbered steps.
+    ctx.beginPath();
     if ($('points3').checked) {
       if ($('number').checked && !$('heightFilter').selectedIndex) {
         const order = routes[layer]
@@ -415,8 +459,7 @@ function initRelief() {
         return frame && frame.y <= cut ? project(frame.x, frame.z, frame.y) : project(u, v, y);
       };
 
-      const bins = layoutScene(rows, anchor, w, h, reserved, scale, controls);
-      paintPoints(ctx, bins, groups);
+      bins = layoutScene(rows, anchor, w, h, reserved, scale, controls);
       for (const b of bins) {
         const items = b.rows.map(fromRow);
 
@@ -459,9 +502,18 @@ function initRelief() {
         },
         true,
       );
+    ctx.strokeStyle = '#182329';
+    ctx.lineWidth = 3;
+    ctx.stroke();
+    ctx.strokeStyle = '#f2d299';
+    ctx.lineWidth = 1;
+    ctx.stroke();
     if (selection && paired && pairLabels) {
-      drawPair(ctx, selection, paired, project, targets, pairLabels);
-    } else if (selection && selection.h <= cut) {
+      drawPair(ctx, selection, paired, project, targets, pairLabels, paintMarkers);
+      return;
+    }
+    paintMarkers();
+    if (selection && selection.h <= cut) {
       const [x, y] = highlight ? [highlight.x, highlight.y] : project(selection.u, selection.v, selection.h);
       ctx.beginPath();
       ctx.arc(x, y, 17, 0, Math.PI * 2);

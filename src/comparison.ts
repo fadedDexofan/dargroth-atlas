@@ -155,6 +155,7 @@ export function drawPair(
   project: (x: number, z: number, height: number) => Pixel,
   targets: { x: number; y: number; items: Pin[]; radius?: number }[],
   labels: Pixel[],
+  paintMarkers?: () => void,
 ) {
   const ends = [a, b].map((p) => project(p.u, p.v, p.h));
   connection(ctx, ends[0], ends[1]);
@@ -162,6 +163,7 @@ export function drawPair(
     if (x !== ends[i][0] || y !== ends[i][1]) connection(ctx, ends[i], [x, y]);
   }
 
+  paintMarkers?.();
   ctx.save();
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
