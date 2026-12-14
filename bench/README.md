@@ -251,3 +251,16 @@ With Chromium 156 and the 0.26.3 scene files, the two builds gave identical resu
 | World matrix updates on static meshes in the measured frames | 26,936 | 0 |
 
 The 16 remaining vertices belong to the four full-screen quads. The room worker still calculates bounding spheres. If it is unavailable the page does that work. Use the separate frame-time benchmark to evaluate smoothness on a desktop GPU.
+
+## Map search
+
+Build each revision separately. Run `python bench/search.py --all-tiers --docs web` against each build. This opens **Search → All tiers** in Chromium at 1440 × 900 with the Russian interface. It types `205877`, deletes one digit at a time, then restores and clears the full query. The script checks counts for all 15 states, including the 5,247 initial results and the single matching chest. Omit `--all-tiers` to run the tier I typing test at 390 × 844.
+
+| Median after one warm-up, five runs | 0.26.10 | 0.26.11 |
+| --- | ---: | ---: |
+| Type six digits across four tiers | 85.0 ms | 46.9 ms |
+| Remove six digits with Backspace | 285.6 ms | 94.8 ms |
+| Clear the whole query | 123.9 ms | 28.6 ms |
+| Type six digits on tier I | 25.8 ms | 17.4 ms |
+
+These cloud measurements include synchronous layout. They exclude opening the dialog, time between inputs, painting and network traffic. Timings vary with host load. In an earlier baseline run the same clear took 81.1 ms. The dialog retains static rows it has already built until it closes, up to the full catalog. Live rows are rebuilt on updates. See [the browser journey](../tests/search_journey.py) for exact IDs, tier changes, focus and a simulated Live refresh.

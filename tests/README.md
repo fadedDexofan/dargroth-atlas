@@ -30,7 +30,7 @@ Run each script as `python tests/<filename>.py`. Use the table to pick a check a
 | Area | Script | What to verify |
 | --- | --- | --- |
 | Mobile layout | [ui_review.py](ui_review.py), [guide_terms.py](guide_terms.py) | Open dialogs, check text at narrow widths, inspect version labels and follow route hints. |
-| Search | [search_journey.py](search_journey.py) | Find chest 205877 by touch and keyboard. Check its contents across all views and the action above a simulated phone keyboard. Mark entries in Collections, open a note on the map and check where focus returns. |
+| Search | [search_journey.py](search_journey.py) | Find chest 205877 by touch and keyboard. Paste an exact ID, expand to all tiers and clear the query. Check that matching rows survive edits and the count stays correct after a Live refresh. Check its contents across all views and the action above a simulated phone keyboard. Mark entries in Collections, open a note on the map and check where focus returns. |
 | Help | [help.py](help.py) | Open help from the map, Guide and both 3D settings panels. Check keyboard focus, the selected topic, header layout and the offline indicator in both languages. |
 | Dialogs | [dialog_tabs.py](dialog_tabs.py) | Switch tabs by keyboard and touch. Check focus, selected state and panel IDs. Check all five attribute names at 320, 568, 850 and 1280 px, follow a pinned stat back to its card, unpin it and switch grimoire outcomes. Check that editing a skill preserves its selector and that rejected writes leave the previous values in place. |
 | Items | [item_journey.py](item_journey.py) | Check armor names and icons, button alignment, card reuse during filtering, inventory changes and list updates. |
@@ -51,6 +51,16 @@ Run each script as `python tests/<filename>.py`. Use the table to pick a check a
 For a manual container check, search for `205877` on tier I. Switch to **2.5D**, close the inventory and tap the lid again as the map expands. The picker must use the frame still on screen. A floor height in place of the inventory indicates a missed tap. Expect one grindstone and five bolts in the scene data. Live contents can differ.
 
 For relief filtering, look beneath the stairs near step 14 on tier I. A creature helper at X 168, Z 245.6, Y −11.95 m should be hidden. The lower room near X 88, Z 218 and the tower floor near X 247, Z 198 should remain. Compare the lower plan, tilted relief and 3D mini-map. [Platform tests](platforms.test.ts) also check picking and ground queries.
+
+## Review a map interaction
+
+Start with a player goal, such as finding a chest on an unknown tier. Test the whole trip from the map to the result and back. Try an empty result, an ambiguous query and a single match. Repeat with the keyboard and with touch, in English and Russian.
+
+- At 320 px wide, check the longest visible label and the action beside it. Repeat above the phone keyboard. Make sure the action is fully visible and receives the tap.
+- Match the result symbol to its map marker. Read the text without relying on color. Check where focus lands when a list updates or a dialog closes.
+- Compare screenshots at the same size. Time input and clearing separately with the [search benchmark](../bench/README.md#map-search).
+
+For more review examples, see [Web Interface Guidelines](https://github.com/vercel-labs/web-interface-guidelines/blob/main/command.md) and [Impeccable](https://github.com/pbakaus/impeccable).
 
 ## Compare screenshots
 

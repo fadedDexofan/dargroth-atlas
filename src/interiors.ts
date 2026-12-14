@@ -226,6 +226,12 @@ function glyphFor(group: number, kind: string, name: string) {
   return null;
 }
 
+export function markerPath([group, , , , , , , kind, name]: Row) {
+  const glyph = glyphFor(group, kind, name);
+
+  return glyph ? glyphs[glyph] : null;
+}
+
 function drawGlyph(
   g: Context,
   color: string,

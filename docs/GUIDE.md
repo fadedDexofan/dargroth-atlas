@@ -28,7 +28,7 @@ In instructions, italic text highlights books and notes. Other highlighted words
 
 ## Find an item or a passage
 
-1. Select the magnifying glass or press `/`. Search by name, ID or Unity object name. If there is one match, press **Enter** to open it on the map. Search starts on the current tier. Choose **All tiers** to widen it. Turn off **Layers → Fewer spoilers** to reveal hidden items.
+1. Select the magnifying glass or press `/`. Search by name, ID or Unity object name. Enter `#205877` to match the full ID. Without `#`, a partial number works too. If there is one match, press **Enter** to open it on the map. Search starts on the current tier. Choose **All tiers** to widen it. If the only matches are on other tiers, **Search all tiers** keeps your text and type filter. Turn off **Layers → Fewer spoilers** to reveal hidden items.
 2. Choose **Show on map** and zoom in. Dotted outlines indicate possible locations. A number next to a dot groups nearby markers. Use the arrows on the card to move between them.
 3. Select **3D**. If you selected a container, the camera aims at the chest or compartment. Click its body or the pin above it to open the card. A drawer and the door next to it can have separate cards. The models show where to look. Contents and availability depend on the run.
 4. Select **2.5D** at the top of the map or 3D viewer to see the room in relief. Drag to rotate and scroll to zoom. Hold Shift or toggle the four-arrow button to pan. On a phone, use two fingers to pan and zoom.
@@ -40,13 +40,13 @@ On tier IV, search for `548531` to find the rope near the lift in the Great Libr
 
 ## Find containers by contents
 
-Open **Map search → Containers with scene items**. Search across **All tiers** or stay on one tier. Item names in the game's translations and internal item keys work. Search for `ring_teralixor` to find tier III box 328587. At tier I point 205877 the scene lists one grindstone and five bolts. Switch to **2.5D** or **3D** to see the same list. **Fewer spoilers** hides the filter and contents.
+Open **Map search → Scene items**. Search across **All tiers** or stay on one tier. Item names in the game's translations and internal item keys work. Search for `ring_teralixor` to find tier III box 328587. At tier I point 205877 the scene lists one grindstone and five bolts. Switch to **2.5D** or **3D** to see the same list. **Fewer spoilers** hides the filter and contents.
 
 **Scene items** lists the starting loot in the level files. A count such as ×5 means five of the same item. For example, search for `item_coin` across all tiers to find 16 containers. The contents can change during play. A container without a list may still have loot.
 
 **Possible loot** appears on tier II chest `324458`. Search for **Silent Punisher** to find it. The level lists nine items. The game can narrow the selection based on your character.
 
-In Live, **Containers with scene items** still searches the level files. Use **Live · Container loot** to search the latest game data. When the mod can match the container, its reading takes priority in the card. **Empty** means the mod found no items. **Contents unknown** means it could not read the list.
+In Live, **Scene items** still searches the level files. Use **Live · Container loot** to search the latest game data. When the mod can match the container, its reading takes priority in the card. **Empty** means the mod found no items. **Contents unknown** means it could not read the list.
 
 ## Read the relief diagram
 

@@ -1,3 +1,4 @@
+import { markerPath } from './interiors.js';
 import { initTabs } from './tabs.js';
 import type { Profile } from './storage.js';
 import type { Destination, Row } from './catalog.js';
@@ -13,21 +14,46 @@ import { isLiveGroup, groundItems, containerLoot, liveCreatures, layerOrder } fr
 import { jumpTo } from './markers.js';
 import { element as make, options } from './controls.js';
 
+// Reuse the map artwork and localized letters. The adjacent name and
+// metadata already describe the marker to assistive technology.
+function resultMarker(point: Row) {
+  const [, color, symbol] = groups[point[0]];
+  const path = markerPath(point);
+  const icon = document.createElement('span');
+  icon.className = 'resultMarker';
+  icon.ariaHidden = 'true';
+  icon.style.color = color;
+  if (point[5]) icon.style.borderStyle = 'dashed';
+  if (path) {
+    const ns = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(ns, 'svg');
+    svg.setAttribute('viewBox', '-10 -10 20 20');
+    const shape = document.createElementNS(ns, 'path');
+    shape.setAttribute('d', path);
+    svg.append(shape);
+    icon.append(svg);
+  } else icon.textContent = symbol;
+
+  return icon;
+}
+
 function initLibrary() {
   const box = $('library'),
     search = $('term'),
     type = $('kind'),
     filter = $('which'),
     list = $('libRows');
-  // Reuse only static results from the last query in this dialog. Live rows
-  // can change in place, and a later visit may use different spoiler settings.
-  let staticResults: Map<Row, HTMLElement> = new Map();
-
+  // Backspace and clear can restore thousands of rows. Keep them only for
+  // this visit, independent of how many static rows are currently visible.
+  const staticResults = new Map<Row, HTMLElement>();
+  let staticShown = 0;
+  let previousSearch: { query: string; kind: string; tier: string } | undefined;
   const indexes: WeakMap<Row, string>[] = [new WeakMap(), new WeakMap()];
 
   function searchText(point: Row) {
     const searchable = indexes[atlasState.veil ? 1 : 0];
-    const cached = searchable.get(point);
+    const live = isLiveGroup(point[0]);
+    const cached = live ? undefined : searchable.get(point);
     if (cached !== undefined) return cached;
     const [j, , , , title, , , kind, object, id, meta] = point;
     const text = norm(
@@ -42,7 +68,7 @@ function initLibrary() {
         atlasState.veil ? null : meta?.search,
       ].join(' '),
     );
-    searchable.set(point, text);
+    if (!live) searchable.set(point, text);
 
     return text;
   }
@@ -160,7 +186,17 @@ function initLibrary() {
     const query = norm(search.value.trim()),
       k = type.value,
       f = filter.value;
-    if (refreshLoot) {
+    // Extending a substring query can only remove static results. Leave
+    // the survivors in place. Exact IDs can gain matches as the user types.
+    const narrow =
+      !journal &&
+      !refreshLoot &&
+      previousSearch?.kind === k &&
+      previousSearch.tier === f &&
+      !query.startsWith('#') &&
+      !previousSearch.query.startsWith('#') &&
+      query.includes(previousSearch.query);
+    if (refreshLoot || narrow) {
       // Keep static search results and keyboard focus during Live updates.
       for (const row of list.querySelectorAll(
         `article[data-group="${groundItems}"], article[data-group="${containerLoot}"], article[data-group="${liveCreatures}"], article:not([data-group])`,
@@ -221,31 +257,47 @@ function initLibrary() {
       $('libHint').textContent =
         k === 'scene'
           ? translate('These items come from the level files. The loot in your run may differ.')
-          : isLiveGroup(+k) && !enabled.has(+k)
-            ? translate('Enable this Live layer in Map layers to search it.')
-            : initialHint;
+          : initialHint;
       const liveRows = document.createDocumentFragment();
-      const previous = staticResults;
-      if (!refreshLoot) staticResults = new Map();
+      if (!refreshLoot) {
+        staticShown = 0;
+        previousSearch = { query, kind: k, tier: f };
+      }
+      const identifier = query.startsWith('#') ? query.slice(1).trim() : '';
+      const matches = (point: Row) =>
+        !query || (identifier ? String(point[9]).toLowerCase() === identifier : searchText(point).includes(query));
+      const included = (point: Row) => {
+        const group = point[0];
+        if (k === 'scene') return group === 7 && !!point[10]?.hint && !atlasState.veil;
+
+        return (k === '' || group === +k) && groupAvailable(group, atlasState.veil);
+      };
       let total = 0,
         chunk;
       for (const [n, tier] of poi.entries()) {
         if (f !== '' && n !== +f) continue;
         for (const point of tier) {
           const j = point[0];
-          if (k === 'scene' ? j !== 7 || !point[10]?.hint || atlasState.veil : k !== '' && j !== +k) continue;
-          if (!groupAvailable(j, atlasState.veil)) continue;
+          if (!included(point)) continue;
           total++;
           if (refreshLoot && !isLiveGroup(j)) continue;
-          if (query && !searchText(point).includes(query)) continue;
+          if (narrow && !isLiveGroup(j)) {
+            const result = staticResults.get(point);
+            if (result?.isConnected) {
+              if (matches(point)) staticShown++;
+              else result.remove();
+            }
+            continue;
+          }
+          if (!matches(point)) continue;
           // The browser can defer layout of distant groups without removing
           // searchable text, keyboard targets or variable-height translations.
           let parent: HTMLElement | DocumentFragment = liveRows;
           if (!isLiveGroup(j)) {
             if (!chunk || chunk.childElementCount === 32) chunk = make(list, 'div', '', 'mapResults');
-            const match = previous.get(point);
+            staticShown++;
+            const match = staticResults.get(point);
             if (match) {
-              staticResults.set(point, match);
               chunk.append(match);
               continue;
             }
@@ -254,12 +306,13 @@ function initLibrary() {
           }
 
           const [, u, v, h, title, chance, active, , , id, meta] = point;
-          const row = make(parent, 'article', ''),
-            cell = make(row, 'div', '');
+          const row = make(parent, 'article', '');
+          row.append(resultMarker(point));
+          const cell = make(row, 'div', '');
           const height = elevation(h, translate);
           row.dataset.group = String(j);
           if (!isLiveGroup(j)) staticResults.set(point, row);
-          make(cell, 'b', title).style.color = groups[j][1];
+          make(cell, 'b', title);
           make(
             cell,
             'small',
@@ -274,7 +327,7 @@ function initLibrary() {
               (!active ? ' · ' + translate('May be absent') : chance ? ' · ' + translate('Possible location') : ''),
           );
           if (!atlasState.veil && (j === 7 || j === containerLoot) && meta?.hint)
-            describe(make(cell, 'small', ''), '', contents(meta, j === containerLoot), true);
+            describe(make(row, 'span', '', 'resultStock'), '', contents(meta, j === containerLoot), true);
           const action = translate('Show on map');
           const locate = make(row, 'button', action);
           locate.ariaLabel = action + ' · ' + title + ' · ' + translate('Tier ') + (n + 1) + ' · #' + id;
@@ -283,19 +336,51 @@ function initLibrary() {
         }
       }
 
-      const shown = staticResults.size + liveRows.childElementCount;
+      if (narrow) {
+        for (const batch of list.querySelectorAll<HTMLElement>('.mapResults')) {
+          if (!batch.childElementCount) batch.remove();
+          else batch.style.containIntrinsicBlockSize = batch.childElementCount * 69 + 'px';
+        }
+      }
+      const shown = staticShown + liveRows.childElementCount;
       list.prepend(liveRows);
       // Avoid announcing the same result count after every Live refresh.
       const count = translate('Showing ') + shown + translate(' of ') + total;
       if (summary.textContent !== count) summary.textContent = count;
+      if (
+        !shown &&
+        f !== '' &&
+        poi.some((tier, n) => n !== +f && tier.some((point) => included(point) && matches(point)))
+      ) {
+        const empty = make(list, 'article', '', 'searchEmpty');
+        make(empty, 'b', translate('No matches on this tier.'));
+        const expand = make(empty, 'button', translate('Search all tiers'), 'expandSearch');
+        expand.dataset.entry = 'expandSearch';
+        expand.onclick = () => {
+          filter.value = '';
+          show();
+          search.focus();
+        };
+      }
     }
 
-    if (!list.childElementCount) make(list, 'article', translate('No matches. Try a different filter.'));
+    if (!list.childElementCount) {
+      const disabled = !journal && isLiveGroup(+k) && !enabled.has(+k);
+      make(
+        list,
+        'article',
+        disabled
+          ? translate('Enable this Live layer in Map layers to search it.')
+          : translate('No matches. Try a different filter.'),
+      );
+    }
   }
 
   function openLib(view: boolean) {
     staticResults.clear();
+    previousSearch = undefined;
     journal = view;
+    box.classList.toggle('mapSearch', !view);
     search.value = '';
     manualFound = read('archive', {});
     last = '';
@@ -303,7 +388,7 @@ function initLibrary() {
     $('libHint').textContent = view
       ? (standalone ? translate('Select the status to change it. ') : translate('Statuses come from inventory. ')) +
         translate('Some entries appear at random.')
-      : translate('Choose All tiers to search the entire map.');
+      : translate('Use # before a number for an exact match. Press Enter to open a single result.');
     options(
       type,
       view
@@ -317,7 +402,7 @@ function initLibrary() {
           ]
         : [
             ['', translate('All types')],
-            ...(atlasState.veil ? [] : ([['scene', translate('Containers with scene items')]] as const)),
+            ...(atlasState.veil ? [] : ([['scene', translate('Scene items')]] as const)),
             ...layerOrder.filter((j) => groupAvailable(j, atlasState.veil)).map((j) => [j, groups[j][0]] as const),
           ],
     );
@@ -339,6 +424,7 @@ function initLibrary() {
   box.addEventListener('close', () => {
     if (box.open || journal) return;
     staticResults.clear();
+    previousSearch = undefined;
     list.replaceChildren();
     search.value = '';
   });
