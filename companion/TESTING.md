@@ -21,7 +21,7 @@ The same command checks that the DLL can serve the connection page on its own. T
 
 **Chromium** intercepts requests in two separate tests.
 
-- `sessions.py` follows two heroes across four tiers, interrupts the connection, reconnects and returns to the menu. Each hero keeps a separate trail. Private notes belong in backups. Shared plans exclude notes and hero IDs. Live container contents must stay out of plans, backups and browser storage.
+- `sessions.py` follows two heroes across four tiers, interrupts the connection, reconnects and returns to the menu. Each hero keeps a separate trail. The 2D card updates the distance when the hero or a creature moves. Coordinate details stay open and retain keyboard focus. The distance disappears on a different tier or after a disconnect. Private notes belong in backups. Shared plans exclude notes and hero IDs. Live container contents must stay out of plans, backups and browser storage.
 - `web_session.py` connects the same simulated mod to GitHub Pages and two local maps, including one in a subdirectory. It checks the address before launch, requires a click to connect and verifies that only the selected tab and origin can receive updates. It checks loot, tier changes, disconnecting and closing the tab. Connected maps keep trails in session storage.
 
 ## What to verify in the game

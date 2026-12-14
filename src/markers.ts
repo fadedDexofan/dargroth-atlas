@@ -3,9 +3,9 @@ import type { Row } from './map-layers.js';
 import { decorate, pointKeys, describe } from './art.js';
 import { isLiveGroup, layerOrder, groundItems, containerLoot, liveCreatures, refreshStack } from './map-layers.js';
 import { linkButtons, sceneLayers, layerSets, outline } from './interactions.js';
-import { closestBadge, connection } from './comparison.js';
+import { closestBadge, connection, describeLink } from './comparison.js';
 import { translate, compass } from './language.js';
-import { panel, $, info, enabled, atlasState, cycle, g, dist, rr } from './ui.js';
+import { panel, $, info, enabled, standalone, atlasState, cycle, g, dist, rr } from './ui.js';
 import { draw, build, focus, project } from './map.js';
 import { routeUI } from './route.js';
 import { layoutPoints, paintPoints } from './interiors.js';
@@ -288,6 +288,27 @@ function dots(controls: number[][]) {
   paintPoints(g, atlasState.bins, groups);
 }
 
+let fromHero: HTMLDivElement | undefined;
+
+function updateHeroRange() {
+  if (!fromHero || info.hidden) return;
+  const { live, inspected: row, tier } = atlasState;
+  const text =
+    live && row && live.tier === tier + 1
+      ? translate('From hero') +
+        ' · ' +
+        describeLink([null, live.point[0], live.point[1], live.y], row, translate, compass)
+      : '';
+  if (fromHero.textContent !== text) fromHero.textContent = text;
+  if (fromHero.hidden !== !text) fromHero.hidden = !text;
+}
+
+if (!standalone) window.addEventListener('atlas-position', updateHeroRange);
+
+function coordinateText([, u, v, h, , , , kind, name, id]: Row) {
+  return 'X ' + u + ' · Z ' + v + ' · Y ' + h + translate(' m') + ' · #' + id + ' · ' + kind + ' · ' + name;
+}
+
 function pick(preferred?: Row[9], group?: number) {
   const { pressPoint } = atlasState;
   if (!pressPoint || (!$('mapPins').checked && !preferred)) return;
@@ -305,10 +326,11 @@ function pick(preferred?: Row[9], group?: number) {
   let index = 0;
 
   let lastStock: string | undefined;
+  let coordinates: HTMLDivElement;
 
   function card() {
     const row = hits[index];
-    const [j, u, v, h, title, , , kind, name, id] = row;
+    const [j, , , , title] = row;
     atlasState.inspected = row;
     info.replaceChildren();
 
@@ -321,9 +343,10 @@ function pick(preferred?: Row[9], group?: number) {
       return el;
     }
 
-    const close = make(info, 'button', '×');
+    const close = make(info, 'button', '', 'dismiss');
     close.id = 'close';
-    close.ariaLabel = translate('Close');
+    close.title = translate('Close');
+    close.ariaLabel = close.title;
     close.onclick = () => {
       info.hidden = true;
       draw();
@@ -334,6 +357,11 @@ function pick(preferred?: Row[9], group?: number) {
     const { hint, flag, stock } = pointInfo(atlasState.tier, row, atlasState.veil);
     lastStock = JSON.stringify(stock);
     if (!atlasState.veil) decorate(heading, pointKeys(row));
+    if (!standalone) {
+      fromHero = make(info, 'div', '', 'pointFlag fromHero');
+      fromHero.title = translate('Straight-line distance and height difference');
+      updateHeroRange();
+    }
     if (flag) make(info, 'div', flag, 'pointFlag');
     if (hint || stock) describe(make(info, 'p', '', 'pointHint'), hint, stock);
     const links = linkedPoints(atlasState.tier, row, atlasState.veil);
@@ -362,6 +390,7 @@ function pick(preferred?: Row[9], group?: number) {
     const zoom = make(bar, 'button', '+');
     zoom.ariaLabel = zoom.title = translate('Zoom in');
     zoom.onclick = () => {
+      const [, u, v] = hits[index];
       atlasState.fitMode = 0;
       atlasState.zoom = Math.min(160, Math.max(24, atlasState.zoom * 2));
       focus(u, v, atlasState.width / 2, (atlasState.height - info.offsetHeight) / 2);
@@ -372,11 +401,7 @@ function pick(preferred?: Row[9], group?: number) {
     open.onclick = () => $('reliefBtn').click();
     const details = make(info, 'details', '');
     make(details, 'summary', translate('Coordinates and ID'));
-    make(
-      details,
-      'div',
-      'X ' + u + ' · Z ' + v + ' · Y ' + h + translate(' m') + ' · #' + id + ' · ' + kind + ' · ' + name,
-    );
+    coordinates = make(details, 'div', coordinateText(row));
     info.scrollTop = 0;
     draw();
   }
@@ -406,6 +431,14 @@ function pick(preferred?: Row[9], group?: number) {
         (before === after || JSON.stringify(before) === JSON.stringify(after))
       )
         return;
+      // A creature can move on each snapshot. Keep focus and the open details in place.
+      if (!changed && after[0] === liveCreatures && before[8] === after[8] && before[4] === after[4]) {
+        coordinates.textContent = coordinateText(after);
+        updateHeroRange();
+
+        return;
+      }
+
       const expanded = info.querySelector('details')?.open;
       const scroll = info.scrollTop;
       card();

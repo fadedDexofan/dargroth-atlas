@@ -77,6 +77,7 @@ async function picker(t: TestContext) {
     'markers',
     `
     export const selected = new Error('stop before rendering the selection card');
+    export const standalone = true;
     export const panel = { classList: { add() {} } }, info = { replaceChildren() {throw selected;} };
     export const $ = () => ({ checked: true }), enabled = new Set([1,10]);
     export const atlasState = { tier: 0, zoom: 5, pressPoint: [0,0], bins: [] };

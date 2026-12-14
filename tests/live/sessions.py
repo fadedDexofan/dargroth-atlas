@@ -104,6 +104,16 @@ def exercise(page: Page, root: Path) -> None:
     boxes.locator('button').click()
     info = page.locator('#info')
     expect(info).to_contain_text(SECRET)
+    bearing = info.locator('.fromHero')
+    expect(bearing).to_have_text('From hero · E · 24.5 m')
+    summary = info.locator('details summary')
+    summary.click()
+    summary.focus()
+    state.update(y=-4.75)
+    expect(bearing).to_have_text('From hero · E · 24.7 m · ↑ 3.0 m')
+    expect(summary).to_be_focused()
+    assert info.locator('details').evaluate('el => el.open')
+    state.update(y=-1.75)
 
     # Keep the same revision when the tier or hero changes. A revision alone is not an identity.
     state.update(tier=3, x=-17.25, z=3.5)
@@ -125,6 +135,14 @@ def exercise(page: Page, root: Path) -> None:
     actors.locator('button').click()
     expect(info).to_contain_text('Live · Alive')
     expect(info.locator('details')).to_contain_text('#creature-73')
+    summary.click()
+    summary.focus()
+    observations = [[73, 15.25, -1.5, 3.5, 'SpiderController']]
+    revision += 1
+    expect(bearing).to_have_text('From hero · E · 5.0 m · ↓ 4.0 m')
+    expect(info.locator('details')).to_contain_text('Y -1.5 m')
+    expect(summary).to_be_focused()
+    assert info.locator('details').evaluate('el => el.open')
     online = False
     expect(status).to_have_text('Game disconnected')
     expect(info).to_be_hidden()
@@ -147,10 +165,23 @@ def exercise(page: Page, root: Path) -> None:
     expect(actors.locator('button')).to_have_text('2')
     assert 'creature-73' not in page.evaluate('JSON.stringify(localStorage)')
 
+    # Keep a static marker open while the hero moves to a different tier and back.
+    page.click('#show')
+    page.locator('#autoTier').uncheck()
+    page.locator('#groups [data-group="22"] button').click()
+    expect(bearing).to_be_visible()
+    state.update(tier=3)
+    expect(bearing).to_be_hidden()
+    expect(info).to_be_visible()
+    state.update(tier=2)
+    expect(bearing).to_be_visible()
+
     # A malformed coordinate cannot keep a previous position or observations on the map.
     state.update(y=None)
     expect(status).to_have_text('Game disconnected')
     expect(status).to_have_attribute('title', '')
+    expect(info).to_be_visible()
+    expect(bearing).to_be_hidden()
     for group in (actors, boxes, floor):
         expect(group.locator('button')).to_have_text('0')
     state.update(y=0)
