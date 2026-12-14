@@ -72,6 +72,19 @@ def main():
             check_bar(page, '#relief', '2.5D', '#terrain')
             page.click('#explore3')
             expect(page.locator('#explorer')).to_be_visible()
+            # A queued close event from the previous dialog must not tear down the next view.
+            page.evaluate("""async () => {
+              const dialog = document.getElementById('explorer');
+              const closed = new Promise(resolve => dialog.addEventListener('close', resolve, {once:true}));
+              document.getElementById('exExit').click();
+              document.getElementById('explore3').click();
+              await closed;
+              await new Promise(resolve => setTimeout(resolve, 0));
+              if (!dialog.open) throw Error('Failed to reopen the camera');
+              document.getElementById('exExit').click();
+              if (dialog.open) throw Error('Reopened camera lost its controls');
+            }""")
+            page.click('#explore3')
             check_bar(page, '#explorer', '3D', '#exScene')
             expect(page.locator('#exFit')).to_have_count(0)
             page.click('#exPlan')

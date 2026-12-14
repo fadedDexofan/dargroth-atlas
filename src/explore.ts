@@ -117,6 +117,10 @@ function minimap(
   };
 }
 
+// The same dialog and canvases are reused across tiers. A native close
+// event can arrive after another camera has already opened.
+let releaseCamera: (() => void) | undefined;
+
 export async function explore(
   tier: number,
   model: Terrain,
@@ -124,6 +128,7 @@ export async function explore(
   heights: number[],
   back: (point: MapPoint, view?: View) => void,
 ) {
+  releaseCamera?.();
   const d = $('explorer'),
     canvas = $('exScene'),
     labels = $('exLabels'),
@@ -1062,6 +1067,7 @@ export async function explore(
 
   function exit(view?: View) {
     d.close();
+    release();
     const p = focusPoint || position(foot);
     if (!$('relief').open) return;
     if (
@@ -1111,7 +1117,9 @@ export async function explore(
 
     schedule();
   });
-  on(d, 'close', () => {
+  function release() {
+    if (ctrl.signal.aborted) return;
+    releaseCamera = undefined;
     unlock();
     d.classList.remove('locked');
     ctrl.abort();
@@ -1119,6 +1127,10 @@ export async function explore(
     observer.disconnect();
     world?.dispose();
     canvas.width = labels.width = 1;
+  }
+  releaseCamera = release;
+  on(d, 'close', () => {
+    if (!d.open) release();
   });
   on(canvas, 'webglcontextlost', (e) => {
     e.preventDefault();
