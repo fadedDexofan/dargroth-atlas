@@ -8,7 +8,7 @@ using MelonLoader;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
-[assembly:MelonInfo(typeof(Dargroth.Atlas), "Dargroth Live Atlas", "0.26.12", "Dargroth Atlas")]
+[assembly:MelonInfo(typeof(Dargroth.Atlas), "Dargroth Live Atlas", "0.26.13", "Dargroth Atlas")]
 [assembly:MelonGame("Stellar Fish", "Spark in the Dark")]
 namespace Dargroth
 {
