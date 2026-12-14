@@ -30,16 +30,16 @@ Run each script as `python tests/<filename>.py`. Use the table to pick a check a
 | Area | Script | What to verify |
 | --- | --- | --- |
 | Mobile layout | [ui_review.py](ui_review.py), [guide_terms.py](guide_terms.py) | Open dialogs, check text at narrow widths, inspect version labels and follow route hints. |
-| Search | [search_journey.py](search_journey.py) | Find chest 205877 by touch and keyboard. Check its contents across all views and the action above a simulated phone keyboard. |
+| Search | [search_journey.py](search_journey.py) | Find chest 205877 by touch and keyboard. Check its contents across all views and the action above a simulated phone keyboard. Mark entries in Collections, open a note on the map and check where focus returns. |
 | Help | [help.py](help.py) | Open help from the map, Guide and both 3D settings panels. Check keyboard focus, the selected topic, header layout and the offline indicator in both languages. |
-| Dialogs | [dialog_tabs.py](dialog_tabs.py) | Switch tabs by keyboard and touch. Check focus, selected state and panel IDs. |
+| Dialogs | [dialog_tabs.py](dialog_tabs.py) | Switch tabs by keyboard and touch. Check focus, selected state and panel IDs. Check all five attribute names at 320, 568, 850 and 1280 px, follow a pinned stat back to its card and switch grimoire outcomes. |
 | Items | [item_journey.py](item_journey.py) | Check armor names and icons, button alignment, card reuse during filtering, inventory changes and list updates. |
 | Runs | [runs_journey.py](runs_journey.py) | Rename and switch runs. Simulate failed writes and verify that the active run survives. |
 | Map updates | [changelog.py](changelog.py) | Check upgrades from the old offline cache, one automatic display per version, access through Guide, shared links, language changes and blocked storage. Check scrolling, close buttons, focus, nested dialogs and backdrop clicks with and without native support. |
 | Map readability | [visual_layout.py](visual_layout.py) | Check both languages for captions covered by controls, ruler contrast and room to scroll through items on short screens. |
 | Walkthrough | [walkthrough.py](walkthrough.py), [release_view.py](release_view.py) | Open all 47 steps with a desktop keyboard and on a narrow touch screen. Check the instructions and keyboard focus after marking a step. In both languages, **Show on map** centres the intended step within one CSS pixel without changing progress. |
 | Route numbers | [route_order.py](route_order.py) | At 390 × 844 on tier I in Russian, connectors must leave numbers intact. At 460 × 320, check steps 9 and 12 against the toolbar. |
-| 3D startup | [room_worker.py](room_worker.py), [model benchmark](../bench/models.py) | Delay WASM startup, cancel a queued job and compare container geometry and picking with the main-thread fallback. |
+| 3D startup | [room_worker.py](room_worker.py), [model benchmark](../bench/models.py) | Delay WASM startup, cancel a queued job and compare container geometry and picking with the main-thread fallback. Stall three room requests and jump away. Check that the destination loads, missing rooms still report an error and returning starts fresh requests. |
 | Changing views | [view_switch.py](view_switch.py), [compare_view.py](compare_view.py) | Switch from the plan, an inspected point and a comparison. Check the selected point after returning. |
 | Markers | [layers_view.py](layers_view.py), [interaction_view.py](interaction_view.py) | Pick a marker in a cluster, follow a hidden door and return. |
 | Containers | [scene_contents.py](scene_contents.py), [release_view.py](release_view.py) | Search for every scene item in all 14 game languages, check quantities, toggle spoilers and repeat a tap during a resize. |
