@@ -16,6 +16,7 @@ type Counter = Trait | Skill;
 function initTracker() {
   const d = $('tracker'),
     grid = $('cards'),
+    bar = $('pins'),
     tabNames = [
       translate('Traits'),
       translate('Grimoires'),
@@ -114,6 +115,44 @@ function initTracker() {
     return element(parent, tag, text == null ? '' : clean(text), cls);
   }
 
+  const warning = el(d, 'div', '', 'trackerError');
+  warning.setAttribute('role', 'alert');
+  warning.hidden = true;
+  grid.before(warning);
+  function reportSave(saved: boolean) {
+    warning.hidden = saved;
+    warning.textContent = saved
+      ? ''
+      : translate('Could not save this change. Check your browser storage settings or free up space.');
+    return saved;
+  }
+
+  let opener: { button: HTMLButtonElement; index: number } | undefined;
+  d.addEventListener('close', () => {
+    if (d.open) return;
+    warning.hidden = true;
+    // A surviving opener gets focus back from the native dialog. When it
+    // was unpinned, keep the keyboard on the next available map control.
+    if (opener && !opener.button.isConnected) {
+      const next = bar.children[opener.index] ?? bar.lastElementChild;
+      (next instanceof HTMLButtonElement ? next : $('showTracker')).focus();
+    }
+    opener = undefined;
+  });
+
+  function mapPin(page: number, key: string) {
+    const button = document.createElement('button');
+    button.dataset.target = key;
+    button.onclick = () => {
+      opener = { button, index: Array.from(bar.children).indexOf(button) };
+      openPage(page);
+      const target = grid.querySelector<HTMLButtonElement>('[data-pin="' + CSS.escape(key) + '"]');
+      target?.focus({ preventScroll: true });
+      target?.closest('article')?.scrollIntoView({ block: 'center' });
+    };
+    return button;
+  }
+
   function paint(force = false) {
     const p = standalone ? atlasState.manual : atlasState.live?.progress,
       hash = JSON.stringify([
@@ -133,10 +172,12 @@ function initTracker() {
       if (!Array.isArray(pins)) pins = [];
     }
 
-    const bar = $('pins'),
-      top = $('trackerTitle'),
+    const top = $('trackerTitle'),
       hint = $('explain');
-    bar.replaceChildren();
+    // Keep the actual buttons across updates. Removing the focused button
+    // resets keyboard focus and can scroll the strip back to the start.
+    const previous = new Map(Array.from(bar.querySelectorAll('button'), (b) => [b.dataset.target, b]));
+    const visiblePins: HTMLButtonElement[] = [];
     const old = grid.scrollTop,
       focused = document.activeElement,
       outcome = focused?.getAttribute('data-outcome'),
@@ -145,7 +186,9 @@ function initTracker() {
     grid.replaceChildren();
     grid.classList.toggle('order', tab === 6);
     grid.classList.toggle('attributes', tab === 3);
+    grid.classList.toggle('skills', tab === 2);
     if (!p) {
+      bar.replaceChildren();
       top.textContent = translate('Hero journal');
       hint.textContent = atlasState.live
         ? translate('No progress data. Check your mod version and the Progress entries in Latest.log.')
@@ -173,16 +216,14 @@ function initTracker() {
       row: Counter | null = null,
       badge = '',
       negative = false,
+      pinValue = val,
     ) {
       if (pins.includes(key)) {
-        const b = el(bar, 'button', title + '  ' + val + (badge ? ' · ' + badge : ''));
-        b.dataset.target = key;
-        b.onclick = () => {
-          openPage(page);
-          const target = Array.from(grid.querySelectorAll('button')).find((e) => e.dataset.pin === key);
-          target?.focus({ preventScroll: true });
-          target?.closest('article')?.scrollIntoView({ block: 'center' });
-        };
+        const b = previous.get(key) ?? mapPin(page, key);
+        previous.delete(key);
+        const text = clean(title + '  ' + pinValue + (badge ? ' · ' + badge : ''));
+        if (b.textContent !== text) b.textContent = text;
+        visiblePins.push(b);
       }
 
       if (!d.open || page !== tab) return;
@@ -194,8 +235,8 @@ function initTracker() {
       pin.ariaLabel = pin.title;
       pin.setAttribute('aria-pressed', String(pins.includes(key)));
       pin.onclick = () => {
-        pins = pins.includes(key) ? pins.filter((k) => k !== key) : [...pins, key];
-        save('pins', pins);
+        const next = pins.includes(key) ? pins.filter((k) => k !== key) : [...pins, key];
+        if (!reportSave(save('pins', next))) return;
         paint(true);
         resize();
       };
@@ -275,7 +316,7 @@ function initTracker() {
             button.dataset.move = n + '-' + j;
             button.ariaLabel = (delta < 0 ? translate('Move up') : translate('Move down')) + ' · ' + (ix + 1);
             button.onclick = () => {
-              swapPlan(n, ix, delta);
+              if (!reportSave(swapPlan(n, ix, delta))) return;
               const buttons = [...grid.querySelectorAll('[data-move="' + n + '-' + j + '"]')].filter(
                 (b) => b instanceof HTMLButtonElement,
               );
@@ -338,8 +379,8 @@ function initTracker() {
                 ? translate('Choose up to three traits.')
                 : translate('You can’t combine Nerves of Steel and Marked by Darkness.'),
             );
+          if (!reportSave(save('goals', next))) return;
           atlasState.goals = next;
-          save('goals', atlasState.goals);
           paint(true);
           const pick = grid
             .querySelector('[data-pin="t/' + t.id + '"]')
@@ -358,9 +399,13 @@ function initTracker() {
           input.max = String(goal);
           input.value = String(t.value ?? '');
           input.onchange = () => {
-            t.value = Math.min(goal, Math.max(0, Math.trunc(+input.value || 0)));
-            input.value = String(t.value);
-            save(`count-${t.id}`, t.value);
+            const value = Math.min(goal, Math.max(0, Math.trunc(+input.value || 0)));
+            if (!reportSave(save(`count-${t.id}`, value))) {
+              input.value = String(t.value ?? '');
+              return;
+            }
+            t.value = value;
+            input.value = String(value);
             const count = tile.querySelector('.count');
             if (count) count.textContent = ratio(t);
             const meter = tile.querySelector('.meter div');
@@ -411,9 +456,10 @@ function initTracker() {
         pick.ariaLabel = pick.textContent + ' · ' + t.name;
         pick.setAttribute('aria-pressed', String(chosen));
         pick.onclick = () => {
-          atlasState.bookWishes = atlasState.bookWishes.filter((x) => x !== b.success && x !== b.failure);
-          if (!chosen) atlasState.bookWishes.push(t.id);
-          save('wishes', atlasState.bookWishes);
+          const next = atlasState.bookWishes.filter((x) => x !== b.success && x !== b.failure);
+          if (!chosen) next.push(t.id);
+          if (!reportSave(save('wishes', next))) return;
+          atlasState.bookWishes = next;
           paint(true);
         };
       }
@@ -425,33 +471,44 @@ function initTracker() {
     }
 
     for (const t of p.skills) {
-      const goal = atlasState.targets[t.id],
-        detail = goal ? (t.level >= goal ? translate('✓ Target met') : translate('Target · Lv. ') + goal) : '';
-      const tile = card(
-        2,
-        's/' + t.id,
-        t.name,
-        (t.perk ? translate('Perk') : translate('Lv. ') + t.level) +
-          ((t.goal ?? 0) > 0 ? ' · ' + ratio(t) : '') +
-          (goal ? ' → ' + goal : ''),
-        detail,
-        t,
-      );
-      if (tile && !t.perk) {
-        const field = el(tile, 'label', translate('Goal  '), 'accent'),
-          sel = el(field, 'select');
-        sel.dataset.skill = t.id;
-        sel.setAttribute('aria-label', translate('Goal  ').trim() + ' · ' + t.name);
-        el(sel, 'option', translate('No target')).value = '';
-        for (let l = 1; l <= 10; l++) el(sel, 'option', translate('Lv. ') + l).value = String(l);
-        sel.value = String(goal || '');
-        sel.onchange = () => {
-          if (sel.value) atlasState.targets[t.id] = +sel.value;
-          else delete atlasState.targets[t.id];
-          save('targets', atlasState.targets);
-          paint(true);
-        };
+      const key = 's/' + t.id;
+      const level =
+        (t.perk ? translate('Perk') : translate('Lv. ') + t.level) + ((t.goal ?? 0) > 0 ? ' · ' + ratio(t) : '');
+      const goal = t.perk ? undefined : atlasState.targets[t.id];
+      const pinValue = (target?: number) => level + (target ? ' → ' + target : '');
+      const tile = card(2, key, t.name, level, '', t, '', false, pinValue(goal));
+      if (!tile || t.perk) continue;
+
+      const sel = el(tile, 'select');
+      sel.dataset.skill = t.id;
+      sel.ariaLabel = translate('Goal  ').trim() + ' · ' + t.name;
+      el(sel, 'option', translate('No target')).value = '';
+      for (let l = 1; l <= 10; l++) {
+        const mark = t.level >= l ? '✓ ' : '';
+        el(sel, 'option', mark + translate('Target · Lv. ') + l).value = String(l);
       }
+      sel.value = String(goal || '');
+      function showGoal() {
+        const met = !!sel.value && t.level >= +sel.value;
+        sel.classList.toggle('met', met);
+        sel.title = met ? translate('✓ Target met') : '';
+        sel.ariaDescription = sel.title;
+      }
+      showGoal();
+      sel.onchange = () => {
+        const next = { ...atlasState.targets };
+        if (sel.value) next[t.id] = +sel.value;
+        else delete next[t.id];
+        if (!reportSave(save('targets', next))) {
+          sel.value = String(atlasState.targets[t.id] || '');
+          return;
+        }
+        atlasState.targets = next;
+        const target = next[t.id];
+        showGoal();
+        const pinned = bar.querySelector('[data-target="' + CSS.escape(key) + '"]');
+        if (pinned) pinned.textContent = clean(t.name + '  ' + pinValue(target));
+      };
     }
 
     for (const t of p.specs)
@@ -473,6 +530,12 @@ function initTracker() {
           el(entry, 'button', translate('Show on map'), 'bookMap').onclick = () => visit(tier, stage, d);
         }
       }
+
+    for (const oldButton of previous.values()) oldButton.remove();
+    visiblePins.forEach((button, index) => {
+      const current = bar.children.item(index);
+      if (current !== button) bar.insertBefore(button, current);
+    });
 
     if (d.open && !grid.childElementCount) el(grid, 'article', translate('No entries yet'));
     if (outcome)
@@ -497,6 +560,7 @@ function initTracker() {
   }
 
   function openPage(n: number) {
+    warning.hidden = true;
     tab = n;
     if (!d.open) d.showModal();
     selectTab(n);

@@ -333,3 +333,60 @@
     grid-template-rows: subgrid;
   }
 }
+
+#tracker .trackerError {
+  color: #ffb69e;
+  font-size: 14px;
+}
+#cards.skills {
+  grid-template-columns: repeat(auto-fit, minmax(min(385px, 100%), 1fr));
+  gap: 8px;
+}
+#cards.skills article {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 8px;
+  padding: 10px;
+}
+#cards.skills .row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  row-gap: 2px;
+}
+#cards.skills [data-pin] {
+  grid-row: span 2;
+}
+#cards.skills .count {
+  grid-column: 2;
+  margin: 0;
+  text-align: left;
+  font-weight: 500;
+  font-size: 13px;
+}
+#cards.skills select.met {
+  color: var(--mint);
+  border-color: var(--selected-edge);
+}
+#cards.skills option {
+  color: var(--warm);
+}
+#cards.skills .meter {
+  grid-column: 1 / -1;
+  margin: 8px 0 0;
+}
+@media (max-width: 380px) {
+  #cards.skills article:has(select) {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    row-gap: 4px;
+  }
+  #cards.skills article:has(select) .row {
+    display: contents;
+  }
+  #cards.skills article:has(select) .row > b:not(.count) {
+    grid-column: 2 / -1;
+  }
+  #cards.skills select {
+    grid-column: 3;
+  }
+}

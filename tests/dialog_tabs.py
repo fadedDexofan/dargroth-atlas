@@ -101,10 +101,107 @@ def check_character(page, width):
     page.keyboard.press('Escape')
 
 
+def check_pins(page):
+    page.click('#showTracker')
+    page.locator('#tabsLive button').nth(3).click()
+    for i in range(3):
+        page.locator('#cards [data-pin]').nth(i).click()
+    page.keyboard.press('Escape')
+    page.reload()
+    pins = page.locator('#pins button')
+    expect(pins).to_have_count(3)
+    for index, remove in [(1, False), (1, True), (1, True), (0, True)]:
+        pin = pins.nth(index)
+        pin.focus()
+        key = pin.get_attribute('data-target')
+        page.keyboard.press('Enter')
+        expect(page.locator(f'#cards [data-pin="{key}"]')).to_be_focused()
+        if remove:
+            page.keyboard.press('Space')
+        page.keyboard.press('Escape')
+        target = (
+            pins.nth(min(index, pins.count() - 1)) if pins.count() else page.locator('#showTracker')
+        )
+        expect(target).to_be_focused(timeout=1500)
+    page.click('#showTracker')
+    page.evaluate(r"""() => {
+        const save = Storage.prototype.setItem;
+        Storage.prototype.setItem = function(key, value) {
+            if (/\.(pins|wishes|goals|count-hardy|targets|order)$/.test(key)) throw new DOMException('Quota', 'QuotaExceededError');
+            save.call(this, key, value);
+        };
+    }""")
+    star = page.locator('#cards [data-pin]').first
+    star.click()
+    expect(star).to_have_attribute('aria-pressed', 'false')
+    expect(page.locator('#tracker [role=alert]')).to_be_visible(timeout=1500)
+    # A rejected write must not look like a saved build or change the map.
+    tabs = page.locator('#tabsLive button')
+    tabs.nth(1).click()
+    choice = page.locator('#cards .pick').first
+    choice.click()
+    expect(choice).to_have_attribute('aria-pressed', 'false', timeout=1000)
+    tabs.first.click()
+    trait = page.locator('#cards .pick').first
+    trait.click()
+    expect(trait).to_have_attribute('aria-pressed', 'false')
+    counter = page.locator('#cards input').first
+    counter.fill('3')
+    counter.blur()
+    expect(counter).to_have_value('0')
+    tabs.nth(2).click()
+    target = page.locator('#cards select').first
+    target.select_option(value='4')
+    expect(target).to_have_value('')
+    tabs.nth(6).click()
+    step = page.locator('#cards .routeMap').first
+    before = step.get_attribute('data-location')
+    page.locator('#cards article').first.locator('[data-move]').last.click()
+    expect(step).to_have_attribute('data-location', before)
+    page.keyboard.press('Escape')
+    page.reload()
+    expect(pins).to_have_count(0)
+
+
+def check_skills(page):
+    page.click('#showTracker')
+    page.locator('#tabsLive button').nth(2).click()
+    cards = page.locator('#cards article')
+    expect(cards).to_have_count(14)
+    expect(cards.locator('select')).to_have_count(13)
+    first = cards.first
+    target = first.locator('select')
+    height = first.bounding_box()['height']
+    target.focus()
+    handle = target.element_handle()
+    for level in ('10', '1', '2', ''):
+        target.select_option(value=level)
+        expect(target).to_have_value(level)
+        expect(target).to_be_focused()
+        assert handle.evaluate('e=>e.isConnected'), 'Changing one goal replaced the entire grid'
+        assert abs(first.bounding_box()['height'] - height) < 1
+    first.locator('[data-pin]').click()
+    target.select_option(value='6')
+    expect(page.locator('#pins button')).to_contain_text('→ 6')
+    page.keyboard.press('Escape')
+    page.reload()
+    page.locator('#pins button').click()
+    expect(target).to_have_value('6')
+    for w in (320, 390, 768, 1280):
+        page.set_viewport_size({'width': w, 'height': 800})
+        assert cards.evaluate_all("""els=>els.every(el=>
+            el.scrollWidth<=el.clientWidth+1 && [...el.querySelectorAll('button, select')].every(c=>
+              c.offsetHeight>=40 && c.getBoundingClientRect().right<=el.getBoundingClientRect().right))""")
+    first.locator('[data-pin]').click()
+    page.keyboard.press('Escape')
+
+
 def check(browser, url, lang):
     page = browser.new_page(has_touch=True, service_workers='block')
     page.set_default_timeout(6000)
     page.goto(url + '?lang=' + lang)
+    check_pins(page)
+    check_skills(page)
     page.click('#showTracker')
     page.locator('#tabsLive button').nth(2).click()
     target = page.locator('#cards select').first

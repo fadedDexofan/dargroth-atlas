@@ -71,15 +71,19 @@ function startPlanner() {
 }
 
 function swapPlan(n: number, j: number, delta: number) {
-  if (!atlasState.plan) return;
-  const row = atlasState.plan[n],
+  if (!atlasState.plan) return false;
+  const next = atlasState.plan.slice();
+  const row = next[n].slice(),
     old = atlasState.plan[atlasState.tier][atlasState.step];
   [row[j], row[j + delta]] = [row[j + delta], row[j]];
-  save('order', atlasState.plan);
+  next[n] = row;
+  if (!save('order', next)) return false;
+  atlasState.plan = next;
   routes[n] = row.map((q) => originalRoutes[n][q]);
   atlasState.step = atlasState.plan[atlasState.tier].indexOf(old);
   routeUI();
   atlasState.renderProgress(true);
+  return true;
 }
 
 export { applyPlan, startPlanner, switchHero, selectClass, swapPlan };

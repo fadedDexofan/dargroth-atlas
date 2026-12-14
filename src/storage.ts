@@ -131,8 +131,10 @@ function read<K extends keyof Profile>(k: K, def: Profile[K]): Profile[K] {
 function save<K extends keyof Profile>(k: K, v: Profile[K]) {
   try {
     profileStorage().setItem(slot(k), JSON.stringify(v));
+    return true;
   } catch {
     atlasState.storageAvailable = false;
+    return false;
   }
 }
 
