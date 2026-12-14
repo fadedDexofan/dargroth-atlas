@@ -46,11 +46,19 @@ def check_header(page, lang):
         (1280, 760),
     ]:
         page.set_viewport_size(dict(width=w, height=h))
-        assert page.locator('header').evaluate("""header => [...header.querySelectorAll('select, button')].every(e => {
-            const r=e.getBoundingClientRect();
-            return r.width>=32 && r.left>=0 && r.right<=innerWidth+.1 &&
-              e.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));
-        })"""), (w, h, lang)
+        # Let the map react to each resize before sampling the header.
+        assert page.locator('header').evaluate(
+            """async (header, size) => {
+            await new Promise(requestAnimationFrame);
+            if (innerWidth !== size[0] || innerHeight !== size[1]) return false;
+            return [...header.querySelectorAll('select, button')].every(e => {
+                const r=e.getBoundingClientRect();
+                return r.width>=32 && r.left>=0 && r.right<=innerWidth+.1 &&
+                  e.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));
+            });
+        }""",
+            [w, h],
+        ), (w, h, lang)
 
 
 def check(browser, url, lang):
@@ -113,7 +121,13 @@ if __name__ == '__main__':
         threading.Thread(target=server.serve_forever, daemon=True).start()
         browser = pw.chromium.launch(
             executable_path=os.getenv('CHROMIUM'),
-            args=['--enable-unsafe-swiftshader', '--use-angle=swiftshader'],
+            # Match visual_layout.py. Keep the 2D resize loop off SwiftShader
+            # while still exercising the real WebGL camera and help controls.
+            args=[
+                '--enable-unsafe-swiftshader',
+                '--use-angle=swiftshader',
+                '--disable-accelerated-2d-canvas',
+            ],
         )
         for lang in ['en', 'ru']:
             check(browser, f'http://127.0.0.1:{server.server_port}{PREFIX}', lang)
