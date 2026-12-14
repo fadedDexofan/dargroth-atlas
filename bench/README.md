@@ -25,6 +25,48 @@ Choose a row for a quick check. The Node commands measure CPU work in isolation.
 
 Use one copy of the probes for both builds. Pass a checkout containing `web/` to `run.py --root` or the site directory itself to `relief.py --docs`. Choose a fresh output directory for each run. The browser probes block service workers to avoid stale code. The smoke suite checks offline reloads separately. Reserve `run.py --trace` for a separate diagnostic run.
 
+### Full tier IV with 500 notes
+
+Build Atlas 0.26.12 (`eb3720d`) and the candidate in separate worktrees. Use the candidate's probes for both. Set `BASE` to the old checkout. The Python probes take the path to each site's web directory. The parity check takes the checkout root.
+
+```sh
+python bench/overview.py "$BASE/web" web --output bench-results/paired
+python bench/overview.py "$BASE/web" web --output bench-results/repeat
+python bench/relief_targets.py --docs "$BASE/web" --output bench-results/old
+python bench/relief_targets.py --docs web --output bench-results/new
+node bench/relief-parity.mjs "$BASE"
+```
+
+The baseline target check should fail. Keep the JSON and screenshots for both builds. The files pair by language, viewport width and tier. Compare the full `points` lists, then check that every original note in `names` is still present. The script clicks or taps the largest group. It then calls the pointer handlers for every group and checks each title and the return to the first note.
+
+The timing probe opens all static layers, places 500 notes at evenly spaced catalog entries and starts each gesture at **Full tier**. It records the opening render separately, warms up with eight frames per gesture and alternates build order across five pairs. Each pair must reproduce the same camera coordinates, scale and angles on each of 32 frames per gesture. The table pools 160 samples per build and gesture, using nearest ranks 80 and 152. Paint measures the render callback. The interval includes browser and graphics work between callbacks. For a desktop run, add `--headed`, check the reported renderer and record the display refresh rate.
+
+The previous 120-input trace could pan off the map or keep scrolling at a zoom limit and then fail because an unchanged camera produced no new frame. The revised trace reverses direction every 16 inputs for long room traces and every eight for the full tier. The overview test also drives both limits, checks that pushing past them schedules no extra draw, then requires an immediate response in reverse. Short route traces are unchanged. Compare long traces only with the same probe.
+
+Measured with headless Chromium 156.0.8078.79 and SwiftShader on Linux, four virtual CPU cores (Xeon Platinum 8573C), 1280 × 800. The desktop GPU target remains unverified. The first five pairs of 0.26.12 and 0.26.13 produced the following results in milliseconds.
+
+| Gesture | Paint p50 | Paint p95 | Interval p50 | Interval p95 |
+| --- | ---: | ---: | ---: | ---: |
+| Pan | 6.3 → 3.3 | 11.9 → 12.8 | 58.3 → 37.6 | 92.9 → 120.5 |
+| Rotate | 9.9 → 4.5 | 21.3 → 11.0 | 61.8 → 37.7 | 87.3 → 54.6 |
+| Zoom | 20.9 → 6.2 | 61.8 → 26.9 | 79.1 → 48.7 | 119.2 → 104.4 |
+
+Median opening paint fell from 220.9 to 121.5 ms. The pan regression in the tail came from a single slow run. The candidate's five pan p95 values were 6.8, 4.2, 4.8, 6.2 and 27.2 ms. All five are included.
+
+A second series of five pairs gave pan, rotation and zoom paint p95 values of 12.9 → 7.7, 22.5 → 7.5 and 58.1 → 24.5 ms. The slowest pan did not recur. Across **all ten pairs**, the median opening paint fell from 220.0 to 133.4 ms. The table below uses ranks 160 and 304 of 320 samples per gesture and build. To reproduce it, concatenate each gesture’s `samples` arrays from both runs of `overview.py` for the same build. Sort column 0 for paint and column 2 for intervals. Camera traces and the renderer matched across the two series.
+
+| Gesture | Paint p50 | Paint p95 | Interval p50 | Interval p95 |
+| --- | ---: | ---: | ---: | ---: |
+| Pan | 6.4 → 3.2 | 12.5 → 11.4 | 59.4 → 37.4 | 105.6 → 98.6 |
+| Rotate | 9.7 → 4.4 | 21.5 → 9.4 | 63.0 → 37.7 | 96.1 → 54.5 |
+| Zoom | 20.6 → 6.0 | 58.3 → 25.0 | 78.8 → 47.4 | 120.6 → 93.0 |
+
+Rotation and zoom met the goal of halving p95 paint time. Pan missed it in both series. None of the three gestures reached a 16.7 ms p95 interval on SwiftShader. The separate WebGL 2 matrix (0, 100 and 500 notes) and long tier IV trace matched 1,440 and 360 camera samples respectively. They ran alongside other checks, so their timings are excluded.
+
+Each marker sheet holds 144 symbols. Preparing a batch before copying it to the map avoids alternating writes and reads on the same canvas. After this change all 16 interface captures matched the build with only the new marker layout. The terrain comparison matched 400 images and 40,000 picks.
+
+The full-tier overlay check covered 16 views across four tiers, English and Russian, 1280 × 800 desktop and 390 × 844 touch. The ordered game and route targets matched across all 1,474 appearances. In the old build 18 marker centres picked another target. Phones also lost 440 note appearances at the edges. The new build retained all 500 notes in each view and had no wrong centre hits. Personal notes now share a counter where their symbols would collide. All leaders are painted before the symbols. These counts include the same locations in multiple views.
+
 ### Check crowded 2.5D views
 
 Run the same probe against each build. Set `BASE` to the checkout where you built `502a298` (0.26.7).

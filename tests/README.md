@@ -37,6 +37,11 @@ Run each script as `python tests/<filename>.py`. Use the table to pick a check a
 | Items | [item_journey.py](item_journey.py) | Check armor names and icons, button alignment, card reuse during filtering, inventory changes and list updates. |
 | Runs | [runs_journey.py](runs_journey.py) | Rename and switch runs. Simulate failed writes and verify that the active run survives. |
 | Map updates | [changelog.py](changelog.py) | Check upgrades from the old offline cache, one automatic display per version, access through Guide, shared links, language changes and blocked storage. Check scrolling, close buttons, focus, nested dialogs and backdrop clicks with and without native support. |
+| 2D marker positions | [markers_views.py](markers_views.py) | Move route numbers and items under the ruler or the add-marker hint. Verify mouse and touch hits, group membership and the return from PNG export. |
+| Crowded relief | [relief_targets.py](../bench/relief_targets.py) | Run `python bench/relief_targets.py --output <new-directory>` for the four tiers in English and Russian. Check counts, draw order, tap targets and cycling through every note group. |
+| Items | [item_layout.py](item_layout.py) | Check grid columns, long names, actions and keyboard return from the calculator. |
+| 3D route numbers | [scene_leaders.py](scene_leaders.py) | Place a simulated Live hero on the first step and check that neither line covers the other symbol. Set `SCENE_SHOTS` to keep the images. |
+| Orbit close-ups | [orbit_distance.py](orbit_distance.py) | Check distance and exposure in four scenes with mouse and touch input. Set `ORBIT_CAPTURES` to keep the images. |
 | Map readability | [visual_layout.py](visual_layout.py) | Check both languages for captions covered by controls, ruler contrast and room to scroll through items on short screens. |
 | Walkthrough | [walkthrough.py](walkthrough.py), [release_view.py](release_view.py) | Open all 47 steps with a desktop keyboard and on a narrow touch screen. Check the instructions and keyboard focus after marking a step. In both languages, **Show on map** centres the intended step within one CSS pixel without changing progress. |
 | Route numbers | [route_order.py](route_order.py) | At 390 × 844 on tier I in Russian, connectors must leave numbers intact. At 460 × 320, check steps 9 and 12 against the toolbar. |

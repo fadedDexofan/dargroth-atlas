@@ -2,7 +2,7 @@
 
 ## Now
 
-- **Smooth out the desktop map.** [Measure](../bench/README.md) sustained pans, turns and zooms on all four tiers with hardware acceleration. Target a p95 frame interval of 16.7 ms on a 60 Hz display. Compare short and sustained gestures on tier IV, which gave mixed results in the [2.5D comparison](../bench/README.md#compare-25d-geometry-and-item-searches). Check the full-tier view with 500 personal markers as well as the default route view. Include trackpad gestures that reverse direction at the zoom limits. Time the first frame with personal markers separately from movement. For 3D, measure how long the destination takes to appear after a jump on a slow connection with other rooms still loading. On phones, check touch accuracy and readability in both orientations.
+- **Smooth out the desktop map.** [Measure](../bench/README.md) sustained pans, turns and zooms on all four tiers with hardware acceleration. Target a p95 frame interval of 16.7 ms on a 60 Hz display. Profile slow pans with 500 personal notes. Aim for half the p95 paint time of 0.26.12. Repeat the [tier IV comparison](../bench/README.md#full-tier-iv-with-500-notes) on a hardware GPU. Check the default route and full tier with a real trackpad, including reversals at each zoom limit. Record the first frame separately. For 3D, measure how long the destination takes to appear after a jump on a slow connection with other rooms still loading. On phones, check touch accuracy and readability in both orientations.
 
 ## Next
 
