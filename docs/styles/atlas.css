@@ -932,7 +932,7 @@ dialog p {
     min-width: 36px;
   }
 }
-@media (max-height: 560px) and (min-width: 530px) and (max-width: 849px) {
+@media (max-height: 560px) and (min-width: 460px) and (max-width: 849px) {
   header {
     height: 44px;
   }
@@ -980,7 +980,7 @@ dialog p {
     width: 38%;
   }
 }
-@media (max-height: 560px) and (min-width: 530px) and (max-width: 849px) {
+@media (max-height: 560px) and (min-width: 460px) and (max-width: 849px) {
   .brand {
     margin: 0;
   }
@@ -1030,7 +1030,7 @@ dialog p {
     display: none;
   }
 }
-@media (max-height: 560px) and (min-width: 530px) and (max-width: 849px) {
+@media (max-height: 560px) and (min-width: 460px) and (max-width: 849px) {
   #destinations {
     position: static;
     flex: 1;

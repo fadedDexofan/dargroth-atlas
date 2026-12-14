@@ -1,13 +1,3 @@
-#explore3 {
-  color: var(--gold);
-  gap: 6px;
-  background: #3a3327;
-  border-color: #756046;
-}
-#explore3 svg {
-  width: 17px;
-  height: 17px;
-}
 #explorer {
   width: 100vw;
   max-width: 100vw;
@@ -54,12 +44,8 @@
   background: #132125;
   z-index: 1;
 }
-header.exBar {
-  border-bottom: 1px solid var(--hair);
-  padding-top: max(8px, env(safe-area-inset-top));
-}
 .exModes {
-  margin: auto;
+  margin-right: auto;
   gap: 2px;
   background: #0c161a;
   border-radius: 9px;
@@ -104,23 +90,13 @@ header.exBar {
 }
 #exTools,
 #exStatus,
-#exCard,
-#explorer #exMini,
-#explorer #exGoal {
+#exCard {
   position: absolute;
   box-sizing: border-box;
   background: #101c20ed;
   box-shadow: 0 5px 20px #050a0e50;
   border: 1px solid #597074;
   border-radius: 12px;
-}
-#explorer #exGoal {
-  left: var(--exGap);
-  top: var(--exGap);
-  max-width: min(47%, 360px);
-  color: var(--gold);
-  background: #171c1de0;
-  border-color: #756046;
 }
 #exGoal svg {
   flex-shrink: 0;
@@ -130,15 +106,6 @@ header.exBar {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-}
-#explorer #exMini {
-  top: var(--exGap);
-  right: var(--exGap);
-  width: 130px;
-  height: 130px;
-  padding: 0;
-  border-radius: 50%;
-  overflow: hidden;
 }
 #exMini canvas {
   width: 100%;
@@ -258,75 +225,15 @@ footer.exBar {
     --exGap: 8px;
     --exSize: 40px;
   }
-  #exTip,
-  #exExit span {
-    display: none;
-  }
-  #explorer #exMini {
-    width: 92px;
-    height: 92px;
-  }
-  #explorer .exModes button {
-    min-width: 0;
-    padding: 0 8px;
-  }
-  #explorer header button {
-    padding: 0 6px;
-  }
-  .exBar {
-    gap: 4px;
-    padding-left: max(5px, env(safe-area-inset-left));
-    padding-right: max(5px, env(safe-area-inset-right));
-  }
   #exName {
     font-size: 14px;
   }
-  #explorer #exGoal {
-    max-width: calc(100% - 124px);
-  }
-}
-@media (max-width: 400px) {
-  #explorer .exModes button {
-    font-size: 12px;
-    padding: 0 5px;
-  }
-  #explorer {
-    --exSize: 37px;
-  }
-  #explore3 svg {
-    display: none;
-  }
-  #relief .scenePreset button {
-    padding: 0 7px;
-    font-size: 12px;
-  }
 }
 @media (max-height: 430px) {
-  #explorer #exMini {
-    width: 74px;
-    height: 74px;
-  }
   #exPad {
     width: 86px;
     height: 86px;
   }
-}
-.exActions {
-  position: absolute;
-  left: var(--exGap);
-  top: calc(var(--exGap) + var(--exSize) + 6px);
-  display: flex;
-  gap: 6px;
-}
-#exGoal[hidden] + .exActions {
-  top: var(--exGap);
-}
-#explorer .exActions button {
-  background: #101c20e8;
-  border-color: #597074;
-  border-radius: 10px;
-  font-size: 13px;
-  padding: 0 8px;
 }
 #explorer.locked .exView::after {
   content: '';
@@ -349,31 +256,6 @@ footer.exBar {
 @media (max-width: 840px) {
   #exTip {
     display: none;
-  }
-}
-
-#explorer.fitted #exPad,
-#explorer.fitted #exLift {
-  display: none;
-}
-#explorer.fitted #exFit {
-  border-color: var(--gold);
-  color: var(--gold);
-}
-
-#explorer #exMini,
-#explorer.fitted #exScene {
-  cursor: crosshair;
-}
-#explorer #exPlan {
-  color: var(--mint);
-}
-@media (max-width: 360px) {
-  #explorer #exFit svg {
-    display: none;
-  }
-  #explorer .exActions button {
-    padding: 0 6px;
   }
 }
 
@@ -411,8 +293,383 @@ footer.exBar {
     max-height: calc(100% - 2 * var(--exGap) - 82px);
     padding: 8px;
   }
-  #explorer .exView:has(#exCard:not([hidden])) #exMini {
-    width: 74px;
-    height: 74px;
+}
+
+/* Keep map navigation and camera controls outside the projected canvas. */
+.viewSwitch,
+.cameraBar,
+.viewRow,
+.cameraRow,
+.exActions,
+.reliefTools {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.viewSwitch {
+  flex: none;
+  padding: 2px;
+  gap: 2px;
+  background: #0b171b;
+  border: 1px solid #385056;
+  border-radius: 11px;
+}
+:is(main, #relief, #explorer) .viewSwitch button {
+  padding: 0 10px;
+  min-width: 46px;
+  min-height: 36px;
+  height: 36px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  font:
+    600 13px system-ui,
+    sans-serif;
+  background: transparent;
+  color: var(--sub);
+}
+:is(main, #relief, #explorer) .viewSwitch button[aria-current] {
+  background: #22403f;
+  color: #a6f0d8;
+  border-color: #48756b;
+  opacity: 1;
+  cursor: default;
+}
+@media (hover: hover) {
+  :is(main, #relief, #explorer) .viewSwitch button:enabled:hover {
+    background: #223438;
+    color: var(--warm);
+  }
+}
+.mapTools #tier {
+  min-width: 0;
+  flex: 1;
+  max-width: 320px;
+}
+.mapTools .toolset {
+  margin-left: auto;
+}
+@media (max-width: 459px), (max-width: 540px) and (min-height: 561px) {
+  .mapTools {
+    flex-wrap: wrap;
+    gap: 5px;
+    padding: 5px 8px;
+  }
+  .mapTools .toolset {
+    flex: 1 0 100%;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .mapTools .toolset button {
+    font-size: 12px;
+    gap: 5px;
+  }
+  .mapTools .toolset span {
+    display: inline;
+    margin: 0;
+  }
+  .mapTools .toolset svg {
+    width: 16px;
+  }
+}
+/* Leave room for pinned progress and Live readouts on short phones. */
+@media (max-width: 540px) and (max-height: 625px) {
+  body:is(:has(#pins:not(:empty)), :not(.planning)) .mapTools {
+    flex-wrap: nowrap;
+    gap: 4px;
+    padding-inline: 5px;
+  }
+  body:is(:has(#pins:not(:empty)), :not(.planning)) .mapTools .toolset {
+    flex: none;
+    display: flex;
+  }
+  body:is(:has(#pins:not(:empty)), :not(.planning)) .toolset span {
+    display: none;
+  }
+  body:is(:has(#pins:not(:empty)), :not(.planning)) .mapTools #tier {
+    padding-left: 4px;
+    padding-right: 19px;
+    background-position: right 2px center;
+  }
+}
+.cameraBar {
+  flex: none;
+  padding: max(6px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right)) 6px
+    max(10px, env(safe-area-inset-left));
+  background: #132125;
+  border-bottom: 1px solid var(--hair);
+  gap: 12px;
+}
+.cameraRow {
+  gap: 8px;
+}
+.viewRow {
+  flex: 1;
+  gap: 12px;
+}
+#explorer #exGoal {
+  color: var(--gold);
+  min-width: 0;
+  background: transparent;
+  border-color: transparent;
+  padding: 0 5px;
+}
+#exGoal strong {
+  white-space: nowrap;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+#explorer #exMini {
+  flex: none;
+  width: 60px;
+  height: 60px;
+  padding: 0;
+  border-radius: 50%;
+  overflow: hidden;
+  cursor: crosshair;
+  border-color: #57716e;
+}
+.exActions {
+  flex-wrap: wrap;
+  margin: 8px 0;
+}
+#explorer .exActions button {
+  flex: 1 1 auto;
+}
+#exSpeed strong {
+  color: var(--gold);
+}
+#explorer .exModes button {
+  min-width: 65px;
+  padding: 0 9px;
+}
+.sceneTop,
+.reliefTools {
+  flex: none;
+}
+.sceneTop .scenePreset,
+.sceneTop .sceneRail {
+  position: static;
+  flex-direction: row;
+  display: flex;
+  padding: 1px;
+  box-shadow: none;
+}
+.sceneTop .sceneRail button + button {
+  border-color: transparent;
+}
+.sceneTop .sceneRail button[aria-pressed='true'] {
+  border-color: #4c716c;
+}
+#scenePanel {
+  right: var(--rail);
+  max-height: calc(100% - 20px);
+}
+@media (max-width: 1050px) {
+  .sceneTop {
+    flex-wrap: wrap;
+    padding: 6px max(8px, env(safe-area-inset-right)) 6px max(8px, env(safe-area-inset-left));
+    gap: 5px;
+  }
+  .sceneTop .reliefTools {
+    flex: 1 0 100%;
+    justify-content: space-between;
+  }
+  .sceneTop .sceneHead b {
+    font-size: 16px;
+  }
+}
+@media (max-width: 849px) {
+  .cameraBar {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 78px;
+    gap: 4px 8px;
+    padding-inline: max(8px, env(safe-area-inset-left)) max(8px, env(safe-area-inset-right));
+  }
+  .viewRow,
+  .cameraRow {
+    gap: 5px;
+    justify-content: space-between;
+  }
+  .cameraRow {
+    grid-row: 2;
+  }
+  #explorer #exMini {
+    grid-column: 2;
+    grid-row: 1/3;
+    width: 78px;
+    height: 78px;
+  }
+  #explorer .cameraRow button {
+    padding: 0 6px;
+  }
+  #explorer .exModes button {
+    min-width: 0;
+    font-size: 12px;
+  }
+  #explorer #exGoal {
+    font-size: 12px;
+  }
+  .sceneTop .sceneHead small {
+    display: none;
+  }
+  #scenePanel {
+    right: 6px;
+    top: 6px;
+  }
+}
+@media (min-width: 370px) and (max-width: 520px) {
+  #explorer #exGoal {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    column-gap: 6px;
+    row-gap: 0;
+    text-align: left;
+    justify-items: start;
+    line-height: 1.15;
+    padding: 2px;
+  }
+  #exGoal svg {
+    grid-row: 1 / 3;
+  }
+  #exGoal span {
+    max-width: 100%;
+  }
+}
+@media (max-width: 369px) {
+  #explorer #exGoal span {
+    display: none;
+  }
+}
+@media (max-width: 520px) {
+  .sceneTop .sceneHead {
+    display: none;
+  }
+  .sceneTop #goal3 {
+    margin-left: auto;
+  }
+  .sceneTop .reliefTools {
+    --rail: 38px;
+  }
+  .sceneTop .reliefTools button {
+    min-height: var(--rail);
+  }
+  .sceneTop .scenePreset button {
+    padding: 0 7px;
+  }
+}
+@media (max-width: 389px) {
+  #explorer {
+    --exSize: 36px;
+  }
+  .cameraBar {
+    grid-template-columns: minmax(0, 1fr) 66px;
+    gap: 4px;
+  }
+  #explorer #exMini {
+    width: 66px;
+    height: 66px;
+  }
+  :is(main, #relief, #explorer) .viewSwitch button {
+    min-width: 40px;
+    padding: 0 6px;
+  }
+  #explorer .exModes button {
+    padding: 0 4px;
+    font-size: 11px;
+  }
+  #explorer #exGoal {
+    padding: 0 2px;
+    gap: 3px;
+  }
+  .sceneTop .reliefTools {
+    --rail: 34px;
+  }
+  .sceneTop .scenePreset button {
+    font-size: 12px;
+    padding: 0 5px;
+  }
+}
+@media (max-height: 480px) {
+  .sceneTop {
+    --rail: 34px;
+  }
+  .sceneTop button {
+    min-height: var(--rail);
+  }
+  .sceneTop .sceneHead {
+    display: none;
+  }
+  .sceneTop #goal3 {
+    margin-left: auto;
+  }
+  .sceneTop {
+    padding-block: 3px;
+  }
+  .cameraBar {
+    padding-block: 3px;
+  }
+  #explorer {
+    --exSize: 34px;
+  }
+}
+@media (min-width: 680px) and (max-height: 480px) {
+  .sceneTop .reliefTools {
+    flex: 0 1 auto;
+  }
+  .sceneTop .scenePreset button {
+    padding: 0 8px;
+  }
+  .cameraBar {
+    display: flex;
+    gap: 6px;
+  }
+  #explorer #exMini {
+    width: 48px;
+    height: 48px;
+  }
+}
+/* Fit the comparison picker between the map switch and the two view tools. */
+@media (min-width: 460px) and (max-width: 679px) and (max-height: 480px) {
+  #relief[open] {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto auto;
+    grid-template-rows: 48px auto minmax(0, 1fr) auto;
+    background: #142327;
+  }
+  #relief .sceneTop {
+    display: contents;
+  }
+  #relief .viewSwitch {
+    margin: auto 8px;
+  }
+  #relief #pairBar {
+    grid-area: 1 / 2;
+    padding: 0;
+    border: 0;
+    background: none;
+    gap: 4px;
+  }
+  #relief #goal3,
+  #relief #settings3 {
+    margin: auto 6px;
+    padding: 4px;
+  }
+  #relief #goal3 {
+    grid-area: 1 / 3;
+  }
+  #relief #settings3 {
+    grid-area: 1 / 4;
+  }
+  #relief .sceneTop button span {
+    display: none;
+  }
+  #relief .reliefTools {
+    grid-area: 2 / 1 / 3 / -1;
+    padding: 2px 8px 4px;
+  }
+  #sceneFrame,
+  #relief .readout {
+    grid-column: 1 / -1;
   }
 }

@@ -34,8 +34,10 @@ markers enabled, tap a container icon, its visible line or the exposed part of
 the corresponding model. With a group selected, use the counter to cycle
 through its items. Tapping empty terrain still gives the coordinates.
 
-**Full tier** in the camera uses the same floor and wall data to frame the
-tier without loading every room. With **Show items on zoom**, item markers
+Use the same switch in each view to move between **2D** (plan), **2.5D**
+(relief) and **3D** (camera). Select a marker to keep it in focus when
+switching. Use the comparison button on a linked object to see both points.
+**Full tier** fits the plan or relief to the screen. With **Show items on zoom**, item markers
 appear as the scale reaches six screen pixels per metre at the focus distance.
 Explicit layer choices still apply at any distance.
 
@@ -72,8 +74,8 @@ Enable **Live · Living creatures** with the companion to see current observatio
 
 Open **3D** from the map or an object card. With the whole tier in view, the camera starts near your current objective.
 
-- **Fly** passes through walls. Press **L** for mouse look and **Esc** to release the cursor. Move with **WASD**, rise or descend with **E/Q** and hold **Shift** to accelerate. Select **1×** to change speed. On a phone, move with the joystick and drag with another finger to look around.
-- Click the floor or the mini-map to move the camera. For a distant room, select **Full tier** and click the room. Your character stays put.
+- **Fly** passes through walls. Press **L** for mouse look and **Esc** to release the cursor. Move with **WASD**, rise or descend with **E/Q** and hold **Shift** to accelerate. Change **Flight speed** in **View and controls**. On a phone, move with the joystick and drag with another finger to look around.
+- Click the floor or the mini-map to move the camera. For a distant room, select it in **2D** or **2.5D** and switch to **3D**. Your character stays put.
 - In **Orbit**, drag to rotate and scroll or pinch to zoom. Pan with the right mouse button, two fingers or WASD.
 - **Walk** starts on the nearest reachable surface and follows the navigation mesh.
 - Select a pin to open its card. The objective button takes you to the current step. **2D** returns to the plan. In Live, use the hero button in **View and controls** to find your character.

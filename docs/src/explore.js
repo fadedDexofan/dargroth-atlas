@@ -17,10 +17,9 @@ import {
 import { isLiveGroup, containerLoot, liveCreatures } from './map-layers.js';
 import { attachGeometry, linkButtons, markerQuery, outline } from './interactions.js';
 import { layoutScene, paintPoints } from './interiors.js';
-import { visible, jumpTo, detailZoom } from './markers.js';
-import { go } from './route.js';
+import { visible, detailZoom } from './markers.js';
 import { finished } from './storage.js';
-import { fitTier, sceneScale, flyDelta, miniTarget, miniSpan } from './spectator.js';
+import { sceneScale, flyDelta, miniTarget, miniSpan } from './spectator.js';
 import { navigation } from './walk.js';
 
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
@@ -129,13 +128,11 @@ export async function explore(tier, model, start, heights, back) {
     pitch,
     mode = 'Fly',
     focusPoint,
-    fitting = false,
     speedFactor = 1,
     zoom = 11;
   let stickX = 0,
     stickZ = 0,
     lift = 0,
-    returnMode = null,
     autoFace = true,
     targets = [],
     findView = false,
@@ -231,7 +228,6 @@ export async function explore(tier, model, start, heights, back) {
       points.push(point);
     }
 
-    // Full-tier mode includes the same catalog as the map, including notes.
     query = markerQuery(points);
   }
 
@@ -360,10 +356,8 @@ export async function explore(tier, model, start, heights, back) {
   }
 
   function setMode(next) {
-    returnMode = null;
     if (mode !== next) {
       reset();
-      fitting = false;
       if (next === 'Walk') {
         const p = focusPoint || position(foot);
         foot = nav.snap(p.x, p.z, p.y);
@@ -395,8 +389,6 @@ export async function explore(tier, model, start, heights, back) {
   }
 
   function visit(p) {
-    returnMode = null;
-    fitting = false;
     focusPoint = p;
     findView = !!p.frame && mode !== 'Walk' && !$('exOriginal').checked;
     const at = aim(p);
@@ -416,38 +408,10 @@ export async function explore(tier, model, start, heights, back) {
     schedule();
   }
 
-  function fit() {
-    const prior = returnMode || mode;
-    setMode('Orbit');
-    returnMode = prior;
-    focusPoint = null;
-    fitting = true;
-    yaw = 0;
-    $('exSlice').checked = false;
-    $('exHeight').disabled = true;
-    refit();
-  }
-
-  function setWide(wide) {
-    $('exLamp').disabled = wide;
-    $('exOriginal').disabled = wide;
-  }
-
-  function refit() {
-    if (fitting && canvas.clientHeight) {
-      ({ foot, zoom, pitch } = fitTier(model, canvas.clientWidth / canvas.clientHeight));
-      // Update controls with the camera even while the first wide frame is queued.
-      setWide(zoom > 43);
-    }
-
-    schedule();
-  }
-
   function dolly(delta, event) {
-    fitting = false;
     focusPoint = null;
     if (mode === 'Orbit') {
-      const next = clamp(zoom * Math.exp(delta), 3, 1800);
+      const next = clamp(zoom * Math.exp(delta), 3, 30);
       if (event && world) {
         const box = canvas.getBoundingClientRect();
         const at = world.pick(
@@ -471,13 +435,6 @@ export async function explore(tier, model, start, heights, back) {
       );
       foot = foot.map((n, i) => n + v[i]);
     }
-  }
-
-  function toMap(p) {
-    d.close();
-    $('relief').close();
-    if (p.step != null && atlasState.tier === tier) go(p.step);
-    else jumpTo(tier, p.x, p.z, p.group, p.id);
   }
 
   function setPile(items, index) {
@@ -546,7 +503,6 @@ export async function explore(tier, model, start, heights, back) {
     const turn = k('ArrowRight') - k('ArrowLeft'),
       tilt = k('ArrowUp') - k('ArrowDown');
     if (!(side || forward || rise || turn || tilt)) return false;
-    fitting = false;
     focusPoint = null;
     autoFace = false;
     card.hidden = true;
@@ -600,13 +556,13 @@ export async function explore(tier, model, start, heights, back) {
     if (move(dt)) schedule(true);
 
     const orbit = mode === 'Orbit';
-    zoom = clamp(zoom, focusPoint?.frame ? 1.4 : 3, 1800);
+    zoom = clamp(zoom, focusPoint?.frame ? 1.4 : 3, 30);
     pitch = orbit ? clamp(pitch, -1.54, -0.16) : clamp(pitch, -1.51, 1.51);
     if (mode !== 'Walk') {
       const margin = mode === 'Fly' ? Math.max(32, foot[1]) : 32;
       foot[0] = clamp(foot[0], -margin, 348 + margin);
       foot[2] = clamp(foot[2], -margin, 373 + margin);
-      foot[1] = clamp(foot[1], -35, 1800);
+      foot[1] = clamp(foot[1], -35, 30);
     }
 
     const [x, y, z] = foot;
@@ -617,21 +573,14 @@ export async function explore(tier, model, start, heights, back) {
           z + Math.cos(yaw) * zoom * Math.cos(pitch),
         ]
       : [x, y + 1.53, z];
-    const wide = orbit ? zoom > 43 : mode === 'Fly' && eye[1] > 34;
     const aerial = mode === 'Fly' && eye[1] > 4;
     const cut = $('exSlice').checked
       ? +$('exHeight').value
-      : wide
-        ? 70
-        : orbit
-          ? y + 2.15
-          : aerial && pitch < -0.25
-            ? Math.max(2.8, Math.min(eye[1] - 0.4, (focusPoint?.y ?? 0) + 2.8))
-            : 70;
-    d.classList.toggle('fitted', fitting);
-    if (fitting) $('exTip').textContent = tr('Select a room to go there');
-    else if (!d.classList.contains('locked')) $('exTip').textContent = tip();
-    setWide(wide);
+      : orbit
+        ? y + 2.15
+        : aerial && pitch < -0.25
+          ? Math.max(2.8, Math.min(eye[1] - 0.4, (focusPoint?.y ?? 0) + 2.8))
+          : 70;
     $('exLevel').value = $('exSlice').checked ? metres(cut) : '';
     world.draw(
       eye,
@@ -641,7 +590,6 @@ export async function explore(tier, model, start, heights, back) {
       $('exLamp').getAttribute('aria-pressed') === 'true',
       orbit,
       now < movingUntil,
-      wide,
       aerial,
     );
     // Resolve the initial view once, after the room has streamed in. An
@@ -676,18 +624,14 @@ export async function explore(tier, model, start, heights, back) {
     const live = hero(),
       p = position(foot);
     $('exHero').hidden = !live;
-    $('exName').textContent = wide
-      ? tierName
-      : world.simplified(x, z)
-        ? tr('Simplified geometry')
-        : tierName;
+    $('exName').textContent = world.simplified(x, z) ? tr('Simplified geometry') : tierName;
     $('exCoords').value = [
       compass[((Math.round((yaw * 4) / Math.PI) % 8) + 8) % 8],
       'X ' + x.toFixed(1),
       'Z ' + z.toFixed(1),
       'Y ' + (mode === 'Fly' ? eye[1] : y).toFixed(1),
     ].join('  ');
-    $('exGoal').querySelector('span').textContent = goal.title + ' · ' + metres(distance(goal, p));
+    $('exGoal').querySelector('strong').textContent = metres(distance(goal, p));
     const pins = $('exPins').checked;
     mini(p, yaw, pins ? (live ? [live, ...steps] : steps) : []);
     const w = canvas.clientWidth,
@@ -703,8 +647,7 @@ export async function explore(tier, model, start, heights, back) {
     targets = [];
     shapes = [];
     if (!pins && !live) return;
-    const showDetail =
-      !wide || sceneScale(h, orbit ? zoom : eye[1] / Math.max(0.1, -Math.sin(pitch))) >= detailZoom;
+    const showDetail = !orbit || sceneScale(h, zoom) >= detailZoom;
     if (detailed !== showDetail) {
       detailed = showDetail;
       refreshPoints();
@@ -732,7 +675,7 @@ export async function explore(tier, model, start, heights, back) {
     // Match the detailed scene's 120 m far plane. The projection below
     // clips the sides of the camera view before any visibility rays.
     const use = pins
-      ? query(p, orbit ? zoom * 1.65 : 120, cut, wide, goal, destination, live, waypoint)
+      ? query(p, orbit ? zoom * 1.65 : 120, cut, false, goal, destination, live, waypoint)
       : [live];
     const original = $('exOriginal').checked;
     const bounds = canvas.getBoundingClientRect();
@@ -765,10 +708,9 @@ export async function explore(tier, model, start, heights, back) {
             );
       if (!q) continue;
       const [x, center] = q;
-      const y =
-        frame && !wide
-          ? Math.max(16, (world.project(frame.x, frame.top, frame.z)?.[1] ?? center) - 21)
-          : center;
+      const y = frame
+        ? Math.max(16, (world.project(frame.x, frame.top, frame.z)?.[1] ?? center) - 21)
+        : center;
 
       const highlighted = focused(a);
       if (
@@ -780,7 +722,6 @@ export async function explore(tier, model, start, heights, back) {
         continue;
       const shape =
         a.boxes &&
-        !wide &&
         !frame &&
         (highlighted || mode === 'Walk' || (distance(p, a) < 18 && world.clear(eye, a)))
           ? outline(g, a, world.project, highlighted)
@@ -796,12 +737,12 @@ export async function explore(tier, model, start, heights, back) {
       const [u, v] = placeLabel(x, y, w, h, controls, placed, 18, 32);
       placed.push([u, v]);
       targets.push({ u, v, a });
-      if ((frame && !wide) || x !== u || y !== v) {
+      if (frame || x !== u || y !== v) {
         g.beginPath();
         g.strokeStyle = a.color;
         g.lineWidth = 1.4;
         g.moveTo(u, v);
-        g.lineTo(x, frame && !wide ? y + 21 : y);
+        g.lineTo(x, frame ? y + 21 : y);
         g.stroke();
       }
 
@@ -831,25 +772,19 @@ export async function explore(tier, model, start, heights, back) {
     paintPoints(g, bins, styles);
   }
 
-  // Visiting from the full map returns to the mode used before framing it.
   // The selected destination never writes to Live or changes route progress.
   function teleport(p, fromMini = false) {
-    const overview = mode === 'Orbit' && zoom > 43;
     const previousYaw = yaw;
     // A visible ledge can have another floor far below it.
     const ground = nav.ground(p.x, p.z, p.y, fromMini ? Infinity : 1.5);
     const target = { ...p, y: ground ?? p.y };
-    if (overview) {
-      if (returnMode) setMode(returnMode);
-      visit(target);
-    } else if (mode === 'Walk') {
+    if (mode === 'Walk') {
       visit(target);
       yaw = previousYaw;
       autoFace = false;
     } else if (mode === 'Orbit') {
       foot = [p.x, target.y, p.z];
       focusPoint = target;
-      fitting = false;
     } else if (fromMini || pitch > -0.32 || foot[1] - target.y < 2) {
       foot = [p.x, fromMini ? foot[1] : target.y, p.z];
       focusPoint = null;
@@ -878,7 +813,6 @@ export async function explore(tier, model, start, heights, back) {
       )
     )?.a;
     if (marker) {
-      if (mode === 'Orbit' && zoom > 43) teleport(marker);
       select(marker, hitLabel?.items);
 
       return;
@@ -969,7 +903,6 @@ export async function explore(tier, model, start, heights, back) {
       dy = e.clientY - a.y;
     if (!a.drag && Math.hypot(dx, dy) < 4) return;
     a.drag = true;
-    fitting = false;
     focusPoint = null;
     autoFace = false;
     const b = [...touches.values()].find((t) => a !== t);
@@ -1037,11 +970,13 @@ export async function explore(tier, model, start, heights, back) {
     });
   }
 
-  click('exFit', fit);
-  click('exLock', lock);
+  click('exLock', () => {
+    options(false);
+    lock();
+  });
   click('exSpeed', () => {
     speedFactor = speedFactor === 1 ? 3 : speedFactor === 3 ? 0.35 : 1;
-    $('exSpeed').textContent = speedFactor + '×';
+    $('exSpeed').querySelector('strong').textContent = speedFactor + '×';
     canvas.focus();
   });
   click('exOptions', () => options(tools.hidden));
@@ -1070,7 +1005,7 @@ export async function explore(tier, model, start, heights, back) {
   });
   click('exMini', (e) => {
     if (!e.detail) {
-      fit();
+      canvas.focus();
 
       return;
     }
@@ -1079,23 +1014,27 @@ export async function explore(tier, model, start, heights, back) {
     const target = miniTarget(foot, (e.clientX - left) / width, (e.clientY - top) / height);
     if (target) teleport(target, true);
   });
-  click('exPlan', () => toMap(position(foot)));
-  click('exMap', () => toMap(position(foot)));
+  click('exPlan', () => exit('plan'));
   click('exVisit', () => visit(selected));
-  click('exLocate', () => toMap(selected));
+  click('exLocate', () => exit('plan'));
   click('exDismiss', () => options(false));
   click('exGoal', () => visit(goal));
   click('exHome', () => visit(origin));
   click('exHero', () => visit(hero() || goal));
   for (const m of ['Walk', 'Fly', 'Orbit']) click('ex' + m, () => setMode(m));
 
-  function exit() {
+  function exit(view) {
     d.close();
     const p = focusPoint || position(foot);
     if (!$('relief').open) return;
-    if (!card.hidden && selected?.row && $('exPins').checked && activeRows.has(selected.row)) {
-      const { x, y, z, row, group, title, id } = selected;
-      back({ u: x, v: z, h: y, row, group, title, id });
+    if (
+      !card.hidden &&
+      selected &&
+      ($('exPins').checked || view === 'plan') &&
+      (!selected.row || activeRows.has(selected.row) || (allowWaypoint && !isLiveGroup(selected.group)))
+    ) {
+      const { x, y, z, row, group, title, id, step, note, hero } = selected;
+      back({ u: x, v: z, h: y, row, group, title, id, step, note, hero }, view);
 
       return;
     }
@@ -1107,10 +1046,11 @@ export async function explore(tier, model, start, heights, back) {
         $('exPins').checked
         ? start
         : { u: p.x, h: nav.snap(p.x, p.z, p.y)[1], v: p.z },
+      view,
     );
   }
 
-  click('exExit', exit);
+  click('exExit', () => exit('relief'));
   on(d, 'cancel', (e) => {
     e.preventDefault();
     if (document.pointerLockElement === canvas) {
@@ -1122,7 +1062,7 @@ export async function explore(tier, model, start, heights, back) {
     if (!tools.hidden || !card.hidden) options(false);
     else exit();
   });
-  const observer = new ResizeObserver(refit);
+  const observer = new ResizeObserver(() => schedule());
   observer.observe(canvas);
   on(window, 'atlas-position', () => {
     if (!card.hidden && selected) {
@@ -1135,7 +1075,7 @@ export async function explore(tier, model, start, heights, back) {
   });
   on(d, 'close', () => {
     unlock();
-    d.classList.remove('locked', 'fitted');
+    d.classList.remove('locked');
     ctrl.abort();
     cancelAnimationFrame(pending);
     observer.disconnect();
@@ -1157,9 +1097,12 @@ export async function explore(tier, model, start, heights, back) {
   const tierName = $('tier').selectedOptions[0].textContent;
   $('exName').textContent = tierName;
   $('exGoal').hidden = !showGoal;
+  $('exGoal').querySelector('span').textContent = goal.title;
+  $('exGoal').title = tr('Go to current objective') + ' · ' + goal.title;
+  $('exGoal').setAttribute('aria-label', $('exGoal').title);
   showStatus('loading');
   d.showModal();
-  $('exSpeed').textContent = '1×';
+  $('exSpeed').querySelector('strong').textContent = '1×';
   setMode('Fly');
   visit(origin);
   if (start?.row && !atlasState.veil) {

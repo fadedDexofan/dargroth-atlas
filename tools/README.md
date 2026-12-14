@@ -72,7 +72,7 @@ python3 "$HOME/Desktop/Atlas-Precise/start.py" --port 8130
 
 Use a new directory outside this repository and keep the result private. ATX2 tiles cover 32 m and store float32 coordinates in metres. After resolving transforms and static batches, the builder keeps every face of selected surfaces. The website uses compact ATX1 tiles.
 
-The activity and object filters in `build_explorer.py` still apply. Runtime spawns, animations, textures and game materials are excluded. Select **View and controls → Game meshes only** to hide backing surfaces, reconstructed furniture, container panels and section caps. Raise the manual cutoff above the room to inspect it without clipping. **Full tier** displays an overview.
+The activity and object filters in `build_explorer.py` still apply. Runtime spawns, animations, textures and game materials are excluded. Select **View and controls → Game meshes only** to hide backing surfaces, reconstructed furniture, container panels and section caps. Raise the manual cutoff above the room to inspect it without clipping. **Full tier** fits the plan or relief to the screen.
 
 After changing contours or stairs, run `uv run --python 3.12 tools/build_foundations.py`. The `backing-N.json` layer fills wall gaps and bounded cavities. It has no effect on navigation.
 

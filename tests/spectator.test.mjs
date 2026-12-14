@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { fitTier, flyDelta, fov, furnitureBatches } from '../docs/src/spectator.js';
+import { fitTier, flyDelta, furnitureBatches } from '../docs/src/spectator.js';
 import { reliefTile, beyondRooms } from '../docs/src/walk.js';
 import { terrain } from '../docs/src/surface.js';
 
@@ -22,22 +22,33 @@ for (const n of [1, 2, 3, 4]) {
   test('tier ' + n + ' fits every navigation vertex on mobile and desktop', () => {
     const src = data('geometry-' + n),
       m = terrain(src.data, src.terrainMask, data('survey-' + n));
-    for (const aspect of [320 / 500, 430 / 820, 1920 / 960]) {
-      const {
-        foot: [cx, , cz],
-        zoom,
-        pitch,
-      } = fitTier(m, aspect);
-      assert.ok(zoom > 43 && zoom < 1800);
-      const sin = Math.sin(pitch),
-        cos = Math.cos(pitch);
-      for (let j = 0; j < m.floorCount; j += 3) {
-        const x = m.xyz[j] - cx,
-          y = m.xyz[j + 2] - 0.7 + zoom * sin,
-          z = m.xyz[j + 1] - cz - zoom * cos;
-        const size = (y * sin - z * cos) * Math.tan((fov * Math.PI) / 360);
-        if (!(Math.abs(x) < size * aspect && Math.abs(y * cos + z * sin) < size))
-          assert.fail('clipped vertex ' + j / 3);
+    for (const [width, height] of [
+      [320, 500],
+      [430, 820],
+      [1920, 960],
+      [480, 180],
+    ]) {
+      for (const [yaw, pitch] of [
+        [0, Math.PI / 2],
+        [-0.48, 0.8],
+        [1.1, 0.3],
+      ]) {
+        const stretch = 1.5;
+        const rows = [[22, 125, 335, -29.5]];
+        const { ox, oy, scale } = fitTier(m, { width, height, yaw, pitch, stretch, cut: 10, rows });
+        assert.ok(Number.isFinite(scale) && scale > 0);
+
+        function check(x, z, y) {
+          const dx = (x - ox) * Math.cos(yaw) - (z - oy) * Math.sin(yaw);
+          const dy =
+            ((x - ox) * Math.sin(yaw) + (z - oy) * Math.cos(yaw)) * Math.sin(pitch) -
+            y * stretch * Math.cos(pitch);
+          if (Math.abs(dx * scale) > width / 2 - 31 || Math.abs(dy * scale) > height / 2 - 19)
+            assert.fail('clipped point ' + [x, z, y]);
+        }
+
+        for (let j = 0; j < m.floorCount; j += 3) check(m.xyz[j], m.xyz[j + 1], m.xyz[j + 2]);
+        check(...rows[0].slice(1));
       }
     }
   });

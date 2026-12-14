@@ -1,6 +1,6 @@
 # Dargroth Live
 
-Experimental companion for Spark in the Dark 0.4 (Unity Mono). Tested with simulated data only. Only the latest matching site and companion are supported. [Build the 0.19.4 candidate from this checkout](../CONTRIBUTING.md).
+Experimental companion for Spark in the Dark 0.4 (Unity Mono). Tested with simulated data only. Only the latest matching site and companion are supported. [Build the 0.19.5 candidate from this checkout](../CONTRIBUTING.md).
 
 1. Close the game. Install [MelonLoader 0.7.3](https://github.com/LavaGang/MelonLoader/releases/tag/v0.7.3) if needed.
 2. Replace `Mods/Dargroth.Live.dll` with the included DLL. If the archive contains `UserData`, copy its `DargrothAtlas/World` folder into MelonLoader’s `UserData/DargrothAtlas/`. Create missing directories. Keep other mods and settings. On macOS, merge folders in Finder or copy their contents individually.
@@ -10,7 +10,7 @@ Experimental companion for Spark in the Dark 0.4 (Unity Mono). Tested with simul
 
 The private environment build includes the original container models and icons in the DLL. No further export or import is needed. Search Tier I for `205877`, open 3D and check **View and controls** for **Game environment**. If it is missing, verify that `UserData/DargrothAtlas/World/index.json` and the adjacent `.bin` files are in the same folder. Reopen 3D after copying the files. Without the pack, Live uses the existing map geometry.
 
-The companion streams nearby static scenery to the browser on demand. The full-tier overview uses simplified geometry. Some Unity shaders have no exported base texture and use map shading. Movable objects can differ from the scene export. Creature and loot observations come from the running game and are controlled separately in **Layers**.
+The companion streams nearby static scenery to the browser on demand. Use **2D** or **2.5D** to see the whole tier, then select a destination and switch to **3D**. Some Unity shaders have no exported base texture and use map shading. Movable objects can differ from the scene export. Creature and loot observations come from the running game and are controlled separately in **Layers**.
 
 If the map won’t load, check port 19747 and look for `Dargroth` in `MelonLoader/Latest.log`. Other programs on this computer can read the local state. Keep it private. To uninstall, close the game and remove only the mod DLL and its `UserData/DargrothAtlas/World` folder.
 

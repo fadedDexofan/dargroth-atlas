@@ -18,8 +18,8 @@ import {
   interactionIndex,
 } from './catalog.js';
 import { jumpTo, visible } from './markers.js';
-import { draw, world } from './map.js';
-import { go as goStep } from './route.js';
+import { draw, world, fit, focus as centerPlan } from './map.js';
+import { fitTier } from './spectator.js';
 import { finished } from './storage.js';
 import { schematic, raster } from './surface.js';
 import { layoutScene, paintPoints, reliefHit } from './interiors.js';
@@ -187,7 +187,7 @@ function initRelief() {
     targets = [];
     renderedRows = null;
 
-    const controls = [...d.querySelectorAll('.scenePreset,.sceneRail,#scale3,#pitch3')].map((el) => [
+    const controls = [...d.querySelectorAll('#scale3,#pitch3')].map((el) => [
       el.offsetLeft - 14,
       el.offsetLeft + el.offsetWidth + 14,
       el.offsetTop - 14,
@@ -501,45 +501,15 @@ function initRelief() {
 
   function frameTier() {
     if (!fullTier || !model || !d.open) return;
-    const cos = Math.cos(yaw),
-      sin = Math.sin(yaw);
-    let l = Infinity,
-      t = Infinity,
-      r = -Infinity,
-      b = -Infinity;
-    const { xyz, floorCount } = model;
-    for (let i = 0; i < floorCount; i += 3) {
-      const u = xyz[i] * cos - xyz[i + 1] * sin,
-        v = xyz[i] * sin + xyz[i + 1] * cos;
-      l = Math.min(l, u);
-      r = Math.max(r, u);
-      t = Math.min(t, v);
-      b = Math.max(b, v);
-    }
-
-    // Transform height using the same tilt and exaggeration as project().
-    // A marker in a deep shaft can extend well past the floor footprint.
-    const vertical = +$('stretch').value / Math.tan(pitch);
-    const cut = +$('cut').value;
-    if ($('points3').checked) {
-      for (const [, x, z, y] of visible(0, layer)) {
-        if (y > cut) continue;
-        const u = x * cos - z * sin,
-          v = x * sin + z * cos - y * vertical;
-        l = Math.min(l, u);
-        r = Math.max(r, u);
-        t = Math.min(t, v);
-        b = Math.max(b, v);
-      }
-    }
-
-    ox = ((l + r) * cos + (t + b) * sin) / 2;
-    oy = ((t + b) * cos - (l + r) * sin) / 2;
-    scale = Math.min(
-      (canvas.clientWidth - 64) / (r - l),
-      (canvas.clientHeight - 40) / ((b - t) * Math.sin(pitch) + 18),
-    );
-    scale = Math.max(0.25, scale);
+    ({ ox, oy, scale } = fitTier(model, {
+      yaw,
+      pitch,
+      stretch: +$('stretch').value,
+      cut: +$('cut').value,
+      width: canvas.clientWidth,
+      height: canvas.clientHeight,
+      rows: $('points3').checked ? visible(0, layer) : [],
+    }));
   }
 
   function focus(point, zoom) {
@@ -561,12 +531,12 @@ function initRelief() {
   $('closeSettings3').onclick = () => settings(false);
   $('settings3').onclick = () => settings($('scenePanel').hidden);
 
-  async function openRelief(camera) {
+  async function openRelief(camera, compareLinks = false) {
     const tier = atlasState.tier;
     const backing = await loadBacking(tier);
     if (tier !== atlasState.tier || d.open) return;
     layer = tier;
-    $('reliefTitle').textContent = translate('3D map · Tier ') + (layer + 1);
+    $('reliefTitle').textContent = translate('Relief · Tier ') + (layer + 1);
     $('sceneName').textContent = $('tier').selectedOptions[0].textContent.split(' · ').pop();
     noteHeights = new WeakMap();
     model = schematic(
@@ -594,8 +564,8 @@ function initRelief() {
       focus({ u, v, h: nearest(u, v) }, atlasState.zoom);
     }
 
-    if (camera) $('explore3').click();
-    else if (links.length) {
+    if (camera) openCamera('plan');
+    else if (compareLinks && links.length) {
       pairs.value = '0';
       compare();
     }
@@ -603,6 +573,7 @@ function initRelief() {
 
   $('reliefBtn').onclick = () => openRelief(true);
   $('openRelief').onclick = () => openRelief(false);
+  window.addEventListener('atlas-compare', () => openRelief(false, true));
 
   $('goal3').onclick = () => {
     const j = atlasState.step,
@@ -611,18 +582,21 @@ function initRelief() {
     focus({ u, v, h: routeY[j], title, step: j }, Math.max(14, Math.min(30, canvas.clientWidth / 30)));
   };
 
-  $('explore3').onclick = () => {
+  $('explore3').onclick = () => openCamera('relief');
+
+  function openCamera(origin) {
     settings(false);
-    const start = selection || (scale > 6 ? { u: ox, v: oy, h: nearest(ox, oy) } : null);
-    explore(layer, model, start, routeY, (point) => {
+    const start = selection || (!fullTier ? { u: ox, v: oy, h: nearest(ox, oy) } : null);
+    explore(layer, model, start, routeY, (point, view = origin) => {
       if (isLiveGroup(point.group)) {
         const current = visible(10, layer).find((row) => row[9] === point.id);
         point = current ? fromRow(current) : { u: point.u, v: point.v, h: point.h };
       }
 
-      focus(point, Math.max(14, scale));
+      if (view === 'plan') showPlan(point);
+      else focus(point, Math.max(14, scale));
     });
-  };
+  }
 
   $('home3').onclick = home;
   $('iso3').onclick = () => {
@@ -652,12 +626,33 @@ function initRelief() {
     $('move3').setAttribute('aria-pressed', String(move));
   };
 
-  $('reliefClose').onclick = () => d.close();
-  d.oncancel = (e) => {
-    if (!$('scenePanel').hidden) {
-      e.preventDefault();
-      settings(false);
+  // All switches use the selected object first, then the current view centre.
+  // Switching alone must not change the route step, filter or layer choices.
+  function showPlan(point) {
+    d.close();
+    if (point?.row) {
+      jumpTo(layer, point.u, point.v, point.group, point.id, true);
+
+      return;
     }
+
+    info.hidden = true;
+    if (!point && fullTier) {
+      fit(true);
+
+      return;
+    }
+
+    atlasState.fitMode = 0;
+    atlasState.zoom = point ? Math.max(14, scale) : scale;
+    centerPlan(point?.u ?? ox, point?.v ?? oy);
+  }
+
+  $('reliefClose').onclick = () => showPlan(selection);
+  d.oncancel = (e) => {
+    e.preventDefault();
+    if (!$('scenePanel').hidden) settings(false);
+    else showPlan(selection);
   };
 
   d.onclose = () => {
@@ -678,9 +673,7 @@ function initRelief() {
 
   function go() {
     if (!selection) return;
-    d.close();
-    if (selection.step != null && layer === atlasState.tier) goStep(selection.step);
-    else jumpTo(layer, selection.u, selection.v, selection.group, selection.id);
+    showPlan(selection);
   }
 
   $('locate3').onclick = go;

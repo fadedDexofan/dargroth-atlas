@@ -18,36 +18,34 @@ export function sceneScale(height, distance) {
   return height / (2 * Math.tan((fov * Math.PI) / 360) * distance);
 }
 
-export function fitTier({ xyz, floorCount }, aspect) {
-  const pitch = -1.14;
-  let left = Infinity,
-    top = Infinity,
-    right = -Infinity,
-    bottom = -Infinity;
-  for (let i = 0; i < floorCount; i += 3) {
-    left = Math.min(left, xyz[i]);
-    right = Math.max(right, xyz[i]);
-    top = Math.min(top, xyz[i + 1]);
-    bottom = Math.max(bottom, xyz[i + 1]);
+// Orthographic relief uses the same height projection for terrain and pins.
+export function fitTier(model, { width, height, yaw, pitch, stretch, rows, cut }) {
+  const cos = Math.cos(yaw),
+    sin = Math.sin(yaw);
+  const vertical = stretch / Math.tan(pitch);
+  let l = Infinity,
+    r = -Infinity,
+    t = Infinity,
+    b = -Infinity;
+
+  function include(x, z, y) {
+    const u = x * cos - z * sin,
+      v = x * sin + z * cos - y * vertical;
+    l = Math.min(l, u);
+    r = Math.max(r, u);
+    t = Math.min(t, v);
+    b = Math.max(b, v);
   }
 
-  const x = (left + right) / 2,
-    z = (top + bottom) / 2;
-  const slope = Math.tan((fov * Math.PI) / 360);
-  let zoom = 1;
-  // Account for perspective on the near edge and reserve space for the HUD.
-  for (let i = 0; i < floorCount; i += 3) {
-    const dz = z - xyz[i + 1],
-      dy = xyz[i + 2] - 0.7;
-    const depth = dz * Math.cos(pitch) + dy * Math.sin(pitch);
-    const height = dy * Math.cos(pitch) - dz * Math.sin(pitch);
-    zoom = Math.max(
-      zoom,
-      Math.max(Math.abs(xyz[i] - x) / (aspect * 0.91), Math.abs(height) / 0.79) / slope - depth,
-    );
-  }
+  const xyz = model.diagram ?? model.xyz;
+  for (let i = 0; i < model.floorCount; i += 3) include(xyz[i], xyz[i + 1], xyz[i + 2]);
+  for (const [, x, z, y] of rows) if (y <= cut) include(x, z, y);
 
-  return { foot: [x, 0, z], pitch, zoom };
+  return {
+    ox: ((l + r) * cos + (t + b) * sin) / 2,
+    oy: ((t + b) * cos - (l + r) * sin) / 2,
+    scale: Math.min((width - 64) / (r - l), (height - 40) / ((b - t) * Math.sin(pitch) + 18)),
+  };
 }
 
 // Assemble collision-derived proxies in spatial batches for frustum culling.

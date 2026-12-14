@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Dargroth Atlas 0.19.4</title>
+    <title>Dargroth Atlas 0.19.5</title>
     <link rel="stylesheet" href="./styles/atlas.css" />
     <link rel="stylesheet" href="./styles/tracker.css" />
     <link rel="stylesheet" href="./styles/library.css" />
@@ -24,7 +24,7 @@
         </svg>
         <div>
           DARGROTH
-          <small>ATLAS　/　0.18</small>
+          <small>ATLAS　/　0.19</small>
         </div>
       </div>
       <div id="destinations">
@@ -115,6 +115,11 @@
       </section>
       <main>
         <div class="mapTools">
+          <div class="viewSwitch" role="group" aria-label="Map view">
+            <button aria-current="page" disabled title="Map">2D</button>
+            <button id="openRelief" title="Relief">2.5D</button>
+            <button id="reliefBtn" title="Free camera in 3D">3D</button>
+          </div>
           <select id="tier" aria-label="Tier">
             <option>1 · Gates of Dargroth</option>
             <option>2 · Guard Quarters</option>
@@ -140,12 +145,6 @@
               </svg>
               <span>Marker</span>
             </button>
-            <button id="reliefBtn" title="Free camera in 3D" aria-label="Free camera in 3D">
-              <svg aria-hidden="true" viewBox="0 0 24 24">
-                <path d="M12 2 2 8v9l10 5 10-5V8ZM2 8l10 5 10-5M12 13v9" />
-              </svg>
-              <span>3D</span>
-            </button>
           </div>
         </div>
         <div class="surface">
@@ -165,11 +164,7 @@
                 <path d="M9 4H4v5m11-5h5v5M4 15v5h5m6 0h5v-5" />
               </svg>
             </button>
-            <button id="openRelief" title="Relief" aria-label="Relief">
-              <svg aria-hidden="true" viewBox="0 0 24 24">
-                <path d="m2 8 10-5 10 5-10 5zM2 12l10 5 10-5M2 16l10 5 10-5" />
-              </svg>
-            </button>
+
             <button id="rotate" title="Rotate 45°" aria-label="Rotate 45°">
               <svg aria-hidden="true" viewBox="0 0 24 24">
                 <path d="M19 8a8 8 0 1 0 1 7M20 3v6h-6" />
@@ -291,6 +286,11 @@
     </dialog>
     <dialog id="relief" class="library" aria-labelledby="reliefTitle">
       <div class="sceneTop">
+        <div class="viewSwitch" role="group" aria-label="Map view">
+          <button id="reliefClose" title="Map">2D</button>
+          <button aria-current="page" disabled title="Relief">2.5D</button>
+          <button id="explore3" title="Free camera in 3D">3D</button>
+        </div>
         <div class="sceneHead">
           <small id="reliefTitle"></small>
           <b id="sceneName"></b>
@@ -307,45 +307,39 @@
           </svg>
           <span>View</span>
         </button>
-        <button id="reliefClose" aria-label="Close" title="Close">
-          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 5l14 14M19 5 5 19" /></svg>
-        </button>
+
+        <div class="reliefTools">
+          <div class="scenePreset">
+            <button id="iso3" aria-pressed="true">Angled</button>
+            <button id="top3" aria-pressed="false">Top</button>
+          </div>
+          <div class="sceneRail">
+            <button id="north3" aria-label="Reset rotation" title="Reset rotation">
+              <svg aria-hidden="true" viewBox="0 0 24 24">
+                <path d="M12 2 4 21l8-5 8 5zM12 2v14" />
+              </svg>
+            </button>
+            <button id="move3" aria-label="Pan" title="Pan">
+              <svg aria-hidden="true" viewBox="0 0 24 24">
+                <path d="M12 2v20M2 12h20M8 6l4-4 4 4M8 18l4 4 4-4M6 8l-4 4 4 4M18 8l4 4-4 4" />
+              </svg>
+            </button>
+            <button id="plus3" aria-label="Zoom in" title="Zoom in">
+              <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 12h14M12 5v14" /></svg>
+            </button>
+            <button id="minus3" aria-label="Zoom out" title="Zoom out">
+              <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 12h14" /></svg>
+            </button>
+            <button id="home3" aria-label="Full tier" title="Full tier">
+              <svg aria-hidden="true" viewBox="0 0 24 24">
+                <path d="M9 4H4v5m11-5h5v5M4 15v5h5m6 0h5v-5" />
+              </svg>
+            </button>
+          </div>
+        </div>
       </div>
       <div id="sceneFrame">
-        <canvas id="terrain" tabindex="0" aria-label="3D map"></canvas>
-        <div class="scenePreset">
-          <button id="iso3" aria-pressed="true">Angled</button>
-          <button id="top3" aria-pressed="false">Top</button>
-          <button id="explore3" title="Free camera in 3D">
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M12 2 3 21l9-5 9 5-9-19ZM12 3v13" />
-            </svg>
-            Camera
-          </button>
-        </div>
-        <div class="sceneRail">
-          <button id="north3" aria-label="Reset rotation" title="Reset rotation">
-            <svg aria-hidden="true" viewBox="0 0 24 24">
-              <path d="M12 2 4 21l8-5 8 5zM12 2v14" />
-            </svg>
-          </button>
-          <button id="move3" aria-label="Pan" title="Pan">
-            <svg aria-hidden="true" viewBox="0 0 24 24">
-              <path d="M12 2v20M2 12h20M8 6l4-4 4 4M8 18l4 4 4-4M6 8l-4 4 4 4M18 8l4 4-4 4" />
-            </svg>
-          </button>
-          <button id="plus3" aria-label="Zoom in" title="Zoom in">
-            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 12h14M12 5v14" /></svg>
-          </button>
-          <button id="minus3" aria-label="Zoom out" title="Zoom out">
-            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 12h14" /></svg>
-          </button>
-          <button id="home3" aria-label="Full tier" title="Full tier">
-            <svg aria-hidden="true" viewBox="0 0 24 24">
-              <path d="M9 4H4v5m11-5h5v5M4 15v5h5m6 0h5v-5" />
-            </svg>
-          </button>
-        </div>
+        <canvas id="terrain" tabindex="0" aria-label="Relief"></canvas>
         <div id="scenePanel" hidden>
           <div class="line">
             <b>Terrain settings</b>
@@ -485,61 +479,47 @@
     </dialog>
     <dialog class="library" id="lab">
       <div class="tools">
-        <b>Dargroth · 0.19.4</b>
+        <b>Dargroth · 0.19.5</b>
         <button id="labClose">Close</button>
       </div>
       <div id="labTabs"></div>
       <div id="labBody"></div>
     </dialog>
     <dialog id="explorer" aria-label="Free camera in 3D">
-      <header class="exBar">
-        <button id="exExit" aria-label="Back to relief" title="Back to relief">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 5l-7 7 7 7" /></svg>
-          <span>Relief</span>
-        </button>
-        <div class="exModes">
-          <button id="exFly">Fly</button>
-          <button id="exOrbit">Orbit</button>
-          <button id="exWalk">Walk</button>
-        </div>
-        <button id="exLamp" aria-label="Lantern" title="Lantern" aria-pressed="true">
-          <svg viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M7 8h10l2 11H5L7 8ZM9 8V5a3 3 0 0 1 6 0v3M5 22h14M12 12v3" />
-          </svg>
-        </button>
-        <button
-          id="exOptions"
-          aria-label="View and controls"
-          title="View and controls"
-          aria-expanded="false"
-        >
-          <svg viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M3 7h4m4 0h10M3 17h10m4 0h4M7 5v4h4V5zM13 15v4h4v-4z" />
-          </svg>
-        </button>
-      </header>
-      <div class="exView">
-        <canvas id="exScene" tabindex="0" aria-label="Free camera in 3D"></canvas>
-        <canvas id="exLabels" aria-hidden="true"></canvas>
-        <button id="exGoal" title="Go to current objective">
-          <svg viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M12 2v5M12 17v5M2 12h5M17 12h5M20 12a8 8 0 1 1-16 0 8 8 0 1 1 16 0" />
-          </svg>
-          <span></span>
-        </button>
-        <div class="exActions">
-          <button id="exPlan" title="Back to map" aria-label="Back to map">2D</button>
-          <button id="exFit" title="Select a room to go there">
+      <div class="cameraBar">
+        <div class="viewRow">
+          <div class="viewSwitch" role="group" aria-label="Map view">
+            <button id="exPlan" title="Map">2D</button>
+            <button id="exExit" title="Relief">2.5D</button>
+            <button aria-current="page" disabled title="Free camera in 3D">3D</button>
+          </div>
+          <button id="exGoal" title="Go to current objective">
             <svg viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5" />
+              <path d="M12 2v5M12 17v5M2 12h5M17 12h5M20 12a8 8 0 1 1-16 0 8 8 0 1 1 16 0" />
             </svg>
-            Full tier
+            <span></span>
+            <strong></strong>
           </button>
-          <button id="exSpeed" title="Flight speed" aria-label="Flight speed">1×</button>
-          <button id="exLock" title="Capture mouse (L)" aria-label="Capture mouse (L)">
+        </div>
+        <div class="cameraRow">
+          <div class="exModes">
+            <button id="exFly">Fly</button>
+            <button id="exOrbit">Orbit</button>
+            <button id="exWalk">Walk</button>
+          </div>
+          <button id="exLamp" aria-label="Lantern" title="Lantern" aria-pressed="true">
             <svg viewBox="0 0 24 24" aria-hidden="true">
-              <rect x="5" y="2" width="14" height="20" rx="7" />
-              <path d="M12 6v4" />
+              <path d="M7 8h10l2 11H5L7 8ZM9 8V5a3 3 0 0 1 6 0v3M5 22h14M12 12v3" />
+            </svg>
+          </button>
+          <button
+            id="exOptions"
+            aria-label="View and controls"
+            title="View and controls"
+            aria-expanded="false"
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M3 7h4m4 0h10M3 17h10m4 0h4M7 5v4h4V5zM13 15v4h4v-4z" />
             </svg>
           </button>
         </div>
@@ -550,6 +530,10 @@
         >
           <canvas width="276" height="276"></canvas>
         </button>
+      </div>
+      <div class="exView">
+        <canvas id="exScene" tabindex="0" aria-label="Free camera in 3D"></canvas>
+        <canvas id="exLabels" aria-hidden="true"></canvas>
         <div id="exStatus" role="status"></div>
         <div id="exPad" aria-label="Movement"><i></i></div>
         <div id="exLift" hidden>
@@ -565,6 +549,19 @@
             <b>View and controls</b>
             <button id="exHide" aria-label="Close">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M6 18 18 6" /></svg>
+            </button>
+          </div>
+          <div class="exActions">
+            <button id="exSpeed" title="Flight speed" aria-label="Flight speed">
+              <span>Flight speed</span>
+              <strong>1×</strong>
+            </button>
+            <button id="exLock" title="Capture mouse (L)" aria-label="Capture mouse (L)">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <rect x="5" y="2" width="14" height="20" rx="7" />
+                <path d="M12 6v4" />
+              </svg>
+              Capture mouse (L)
             </button>
           </div>
           <label>
@@ -622,7 +619,10 @@
             value="3"
             aria-label="Height cutoff"
           />
-          <p>Tap the floor or the mini-map to move. To go farther, tap Full tier and choose a room.</p>
+          <p>
+            Tap the floor or the mini-map to move. For a distant room, select it in 2D or 2.5D and
+            switch to 3D.
+          </p>
           <p>
             Move with WASD or the joystick. Drag to look around. In flight, E and Q change height. Hold
             Shift to speed up. L captures the mouse and Esc releases it.
@@ -631,7 +631,6 @@
           <div class="exLine">
             <button id="exHome">Back to start</button>
             <button id="exHero" hidden>Center hero</button>
-            <button id="exMap">Open map</button>
           </div>
         </div>
         <div id="exCard" hidden>

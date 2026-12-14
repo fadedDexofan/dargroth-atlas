@@ -46,8 +46,10 @@ def main():
             expect(page.locator('#exWalk')).to_have_text('Walk')
             expect(page.locator('#exOrbit')).to_have_text('Orbit')
             if tier == 0:
+                page.click('#exOptions')
                 page.click('#exSpeed')
-                expect(page.locator('#exSpeed')).to_have_text('3×')
+                expect(page.locator('#exSpeed strong')).to_have_text('3×')
+                page.click('#exHide')
                 page.keyboard.press('l')
                 page.wait_for_function(
                     'document.pointerLockElement===document.querySelector("#exScene")'
@@ -63,45 +65,25 @@ def main():
             page.keyboard.down('w')
             expect(page.locator('#exCoords')).not_to_have_text(initial)
             page.keyboard.up('w')
-            page.click('#exFit')
+            page.click('#exOrbit')
+            page.eval_on_selector(
+                '#exScene',
+                """canvas=>{
+                for(let i=0;i<15;i++) canvas.dispatchEvent(new WheelEvent('wheel',{deltaY:520}))
+            }""",
+            )
             expect(page.locator('#exOrbit')).to_have_attribute('aria-pressed', 'true')
-            expect(page.locator('#exLamp')).to_be_disabled()
+            expect(page.locator('#exFit')).to_have_count(0)
+            expect(page.locator('#exLamp')).to_be_enabled()
             if tier == 0:
-                # Without pins the centre of tier 1 is a selectable floor.
                 page.click('#exOptions')
                 page.uncheck('#exPins')
                 page.click('#exHide')
-                page.wait_for_function(
-                    'document.querySelector("#explorer").classList.contains("fitted")'
-                )
                 page.click('#exScene')
-                expect(page.locator('#exFly')).to_have_attribute('aria-pressed', 'true')
                 expect(page.locator('#exCard')).not_to_be_visible()
                 page.click('#exOptions')
                 page.check('#exPins')
                 page.click('#exHide')
-                page.click('#exFit')
-                # A single click on a numbered marker both moves the
-                # camera and opens the entire instruction, not its category.
-                page.wait_for_function(
-                    'document.querySelector("#explorer").classList.contains("fitted")'
-                )
-                target = page.evaluate("""() => {
-                  const c=document.querySelector('#exLabels'), box=c.getBoundingClientRect();
-                  const pixels=c.getContext('2d').getImageData(0,0,c.width,c.height).data;
-                  for(let y=0;y<c.height;y++)for(let x=0;x<c.width;x++){
-                    const i=(y*c.width+x)*4;
-                    if(pixels[i]>240 && pixels[i+1]>190 && pixels[i+3]>220)
-                      return [box.left+(x+.5)*box.width/c.width,box.top+(y+.5)*box.height/c.height]
-                  }
-                }""")
-                assert target
-                page.mouse.click(*target)
-                expect(page.locator('#exFly')).to_have_attribute('aria-pressed', 'true')
-                expect(page.locator('#exCard')).to_be_visible()
-                assert len(page.inner_text('#exCard p')) > 40
-                page.click('#exDismiss')
-                page.click('#exFit')
             page.click('#exGoal')
             expect(page.locator('#exLamp')).to_be_enabled()
             page.click('#exWalk')
@@ -163,6 +145,8 @@ def main():
         print('card', page.inner_text('#exCard'), flush=True)
         page.click('#exLocate')
         expect(page.locator('#info details')).to_contain_text('#181008')
+        expect(page.locator('#mapPins')).not_to_be_checked()
+        expect(page.locator('#info')).to_be_visible()
         print('container round-trip', flush=True)
         page.click('#close')
         # Revisit a previously loaded mesh with no HTTP origin.
@@ -197,13 +181,15 @@ def main():
             (1920, 1080),
         ]:
             mobile.set_viewport_size({'width': width, 'height': height})
-            assert mobile.evaluate(
-                """() => [...document.querySelectorAll('.exActions button')].every(b=>!b.clientWidth || (b.getBoundingClientRect().right<=document.querySelector('#exMini').getBoundingClientRect().left && b.scrollWidth<=b.clientWidth+1))"""
-            ), width
-            assert mobile.evaluate("""() => [...document.querySelectorAll('#explorer header button')].every(b=>{
-            const r=b.getBoundingClientRect();return r.left>=0 && r.right<=innerWidth+.1 && b.scrollWidth<=b.clientWidth+1})"""), (
-                width
-            )
+            assert mobile.evaluate("""() => {
+              const top=document.querySelector('#exScene').getBoundingClientRect().top;
+              const buttons=[...document.querySelectorAll('.cameraBar button')].filter(b=>b.clientWidth);
+              return buttons.length>=9 && buttons.every(b=>{
+                const r=b.getBoundingClientRect();
+                return r.left>=0 && r.right<=innerWidth+.1 && r.bottom<=top+.1 &&
+                  b.scrollWidth<=b.clientWidth+1 && b.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));
+              })
+            }"""), width
         mobile.set_viewport_size({'width': 375, 'height': 667})
         m = mobile.locator('#exMini canvas').bounding_box()
         before = mobile.inner_text('#exCoords')

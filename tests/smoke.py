@@ -99,7 +99,12 @@ def test_control_layout(browser, engine: str, url: str) -> None:
         for width, height in [(320, 568), (390, 844), (844, 390), (1024, 768), (1440, 900), (430, 727)]:
             page.set_viewport_size({'width': width, 'height': height})
             controls('#classPick, #runButton, #language', 3)
-            controls('#tier, .toolset', 2)
+            stacked = width < 460 or (width <= 540 and height > 560)
+            controls('#tier, .toolset', 2, same_row=not stacked)
+            if stacked:
+                tier = page.locator('#tier').bounding_box()
+                tools = page.locator('.toolset').bounding_box()
+                assert tools['y'] >= tier['y'] + tier['height']
             header = page.locator('header').first.bounding_box()
             assert header['height'] <= (54 if width >= 850 else 50)
             map_top = page.locator('#map').bounding_box()['y']

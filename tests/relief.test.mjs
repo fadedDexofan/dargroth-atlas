@@ -83,7 +83,7 @@ test('relief hits prefer the closest visible icon, then its leader, without stea
   assert.equal(pins.reliefHit([a, b], 102, 85), undefined);
 });
 
-test('wide camera automatic loot depends on projected metres, including in portrait', () => {
+test('orbit camera automatic loot depends on projected metres, including in portrait', () => {
   assert.ok(camera.sceneScale(620, 50) > 6);
   assert.ok(camera.sceneScale(620, 500) < 6);
   assert.ok(camera.sceneScale(1240, 100) === camera.sceneScale(620, 50));

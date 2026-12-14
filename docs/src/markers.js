@@ -357,7 +357,7 @@ function pick(preferred, group) {
       );
     if (links.length) {
       const compare = make(info, 'button', translate('Compare in relief'), 'comparePair');
-      compare.onclick = () => $('openRelief').click();
+      compare.onclick = () => window.dispatchEvent(new Event('atlas-compare'));
     }
 
     const bar = make(info, 'div', '', 'objectsBar');
@@ -467,14 +467,15 @@ function spotlight() {
   g.restore();
 }
 
-function jumpTo(n, u, v, group, id) {
-  if (group != null) showPins(true);
+function jumpTo(n, u, v, group, id, preserveView = false) {
+  if (group != null && !preserveView) showPins(true);
   info.hidden = true;
   $('follow').checked = false;
   atlasState.tier = n;
   $('tier').selectedIndex = n;
-  $('heightFilter').selectedIndex = 0;
+  if (!preserveView) $('heightFilter').selectedIndex = 0;
   if (
+    !preserveView &&
     group != null &&
     !(
       [7, 15].includes(group) &&
@@ -490,9 +491,9 @@ function jumpTo(n, u, v, group, id) {
   panel.classList.add('hide');
   atlasState.beacon = [atlasState.tier, u, v];
   build();
-  atlasState.angle = 0;
+  if (!preserveView) atlasState.angle = 0;
   atlasState.fitMode = 0;
-  atlasState.zoom = 14;
+  atlasState.zoom = preserveView ? Math.max(atlasState.zoom, 14) : 14;
   focus(u, v);
   if (group != null) {
     atlasState.pressPoint = project(u, v);

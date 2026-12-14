@@ -154,7 +154,7 @@ async function runBench(mode, tier, runs, frames, extra, live) {
   }
 
   if (gl) {
-    for (const name of ['exFly', 'exFit', 'exHome']) {
+    for (const name of ['exFly', 'exOrbit', 'exHome']) {
       id(name).click();
       await tick();
     }

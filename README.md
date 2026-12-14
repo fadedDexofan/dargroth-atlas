@@ -6,7 +6,7 @@ An unofficial map of all four tiers in **Spark in the Dark 0.4**. Pick a class, 
 
 **Live with 3D scenery** uses a separate private pack for the four tiers. Follow the [installation instructions](companion/INSTALL.md) to copy both the DLL and `UserData/DargrothAtlas/World`. Open [Live](http://127.0.0.1:19747/?lang=en) after loading your character. The game supplies player, creature and loot updates. Nearby scenery comes from the static scene export.
 
-**[Web map 0.19.4](https://fadeddexofan.github.io/dargroth-atlas/)** opens without installation. Choose **Relief** for the projected view or **3D** for textured scenery. The browser requests nearby scenery and visible textures as you explore. Search tier I for `181506` and choose **Compare in relief** to see both ends of a link, straight-line distance and elevation change. **Relief** opens directly without WebGL.
+**[Web map 0.19.5](https://fadeddexofan.github.io/dargroth-atlas/)** opens without installation. Choose **Relief** for the projected view or **3D** for textured scenery. The browser requests nearby scenery and visible textures as you explore. Search tier I for `181506` and choose **Compare in relief** to see both ends of a link, straight-line distance and elevation change. **Relief** opens directly without WebGL.
 
 Use **Layers → Creature locations** and **Creature call zones** offline. With the matching companion and **Fewer spoilers** off, enable **Live · Living creatures** and **Live · Container loot**. Positions can change between samples. Disposition toward the hero is unknown.
 
@@ -30,7 +30,7 @@ Open a chest or cabinet from search and choose **3D** to inspect it. Select the 
 
 To trace a hidden passage, look up `181506` on tier I, open **3D** and click the purple wall outline. **Opens together** takes you to the paired door. In **View and controls**, enable **Creatures and call zones** for possible encounter locations. These come from the scene before the run. [How to follow mechanisms and keys](GUIDE.md#trace-an-interaction).
 
-**3D** opens a free camera over the selected location or current objective. Press **L** for mouse look, **Esc** to release. Fly with **WASD**, rise or descend with **E/Q** and hold **Shift** to accelerate. On a phone, move with the joystick and drag to look around. Click the floor or mini-map to move the camera. For a distant room, choose **Full tier** and click the room. **2D** returns to the plan. WebGL 2 is required. Rooms are cached as you visit them.
+**3D** opens a free camera over the selected location or current objective. Press **L** for mouse look, **Esc** to release. Fly with **WASD**, rise or descend with **E/Q** and hold **Shift** to accelerate. On a phone, move with the joystick and drag to look around. Click the floor or mini-map to move the camera. For a distant room, select it in **2D** (plan) or **2.5D** (relief) and switch to **3D**. The same three buttons switch views everywhere. Flight speed is in **View and controls**. WebGL 2 is required. Rooms are cached as you visit them.
 
 - **Layers → Fewer spoilers** hides upcoming steps. The current hint can still reveal story details.
 - **Share → Copy link** copies a link to your build and route. To transfer progress and notes, use **Guide → My builds → Download backup**. Keep that file private.

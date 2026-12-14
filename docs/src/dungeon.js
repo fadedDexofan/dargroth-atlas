@@ -293,60 +293,6 @@ export function dungeon(canvas, tier, terrain, invalidate, status, ground, conta
     return mesh;
   }
 
-  // At tier scale draw the surveyed walls and floor without loading every room.
-  const overview = new T.ShaderMaterial({
-    uniforms: { cut: u.cut },
-    side: T.DoubleSide,
-    vertexShader,
-    fragmentShader: `
-    varying vec3 pos;
-    varying float mat;
-    uniform float cut;
-    void main(){
-      if(pos.y>cut+.0001)discard;
-      // The two projections use the same paper, stone and elevation bands.
-      // Shared cap vertices interpolate kind across a wall. Classify the
-      // face by its normal, not by a threshold half way up the wall.
-      vec3 n=normalize(cross(dFdx(pos),dFdy(pos)));
-      vec3 ink=vec3(.91,.85,.70);
-      if(mat>1.5 && mat<3.5) {
-        ink=abs(n.y)>.7 ? vec3(.51,.62,.62)
-          : vec3(.20,.30,.32)*(.72+.28*abs(n.z));
-      } else if(mat>.5 && mat<1.5) ink=vec3(.84,.60,.35);
-      else {
-        if(pos.y< -1.6) ink=vec3(.45,.79,.83);
-        if(pos.y>1.6) ink=vec3(.98,.67,.33);
-        ink*=clamp(1.+pos.y*.036,.52,1.1);
-      }
-      gl_FragColor=vec4(ink,1.);
-    }`,
-  });
-  const plan = [];
-
-  function buildPlan() {
-    const { faces, propStart } = terrain;
-    const xyz = terrain.diagram ?? terrain.xyz;
-    const v = new Float32Array(terrain.propVertex ?? xyz.length);
-    const kinds = new Float32Array(v.length / 3);
-    const idx = new Uint32Array((propStart / 4) * 3);
-    for (let j = 0; j < propStart; j += 4) {
-      const k = faces[j + 3];
-      for (let a = 0; a < 3; a++) {
-        const id = faces[j + a],
-          i = id * 3;
-        idx[(j / 4) * 3 + a] = id;
-        kinds[id] = k;
-        v[i] = xyz[i];
-        v[i + 1] = k === 2 || k === 3 ? xyz[i + 2] * 2.7 : xyz[i + 2];
-        v[i + 2] = xyz[i + 1];
-      }
-    }
-
-    add(v, idx, 0, plan, null, null);
-    plan[0].material = overview;
-    plan[0].geometry.setAttribute('kind', new T.BufferAttribute(kinds, 1));
-  }
-
   let precise = false,
     sourceOnly = false;
   const solids = [];
@@ -761,18 +707,6 @@ export function dungeon(canvas, tier, terrain, invalidate, status, ground, conta
     pump();
   }
 
-  let planHeight = 2.97;
-
-  function trimPlan(height) {
-    const top = Math.min(2.97, Math.max(0, height));
-    if (planHeight === top) return;
-    const g = plan[0].geometry;
-    const { position, kind } = g.attributes;
-    for (let i = 0; i < kind.count; i++) if (kind.array[i] === 3) position.array[3 * i + 1] = top;
-    position.needsUpdate = true;
-    planHeight = top;
-  }
-
   let lid,
     lastCut,
     sectionKey = '',
@@ -857,7 +791,7 @@ export function dungeon(canvas, tier, terrain, invalidate, status, ground, conta
   let previousShadow;
   const pose = new T.Matrix4();
 
-  function draw(eye, yaw, pitch, cut, torch, orbit, active, wide = false, aerial = false) {
+  function draw(eye, yaw, pitch, cut, torch, orbit, active, aerial = false) {
     const w = canvas.clientWidth,
       h = canvas.clientHeight;
     if (!w || !h) return;
@@ -873,14 +807,14 @@ export function dungeon(canvas, tier, terrain, invalidate, status, ground, conta
     }
 
     if (world) {
-      const view = [...eye, yaw, pitch, cut, torch, orbit, wide, aerial, sourceOnly, w, h, W, H].join();
+      const view = [...eye, yaw, pitch, cut, torch, orbit, aerial, sourceOnly, w, h, W, H].join();
       if (!world.web && view === lastView && !pendingUploads.length) return;
       lastView = view;
       if (skins?.missing) status('missing');
     }
 
-    camera.near = wide ? 0.65 : 0.045;
-    camera.far = wide ? 2600 : 120;
+    camera.near = 0.045;
+    camera.far = 120;
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
     camera.position.set(...eye);
@@ -899,21 +833,6 @@ export function dungeon(canvas, tier, terrain, invalidate, status, ground, conta
     u.cut.value = cut;
     u.reach.value = reach;
     requestedSection = undefined;
-    // Direct-to-screen rendering encodes the clear colour as sRGB.
-    if (wide) {
-      scene.background.setRGB(0.005, 0.012, 0.017);
-      if (!plan.length) buildPlan();
-      trimPlan(cut);
-      lastKey = '';
-      wanted = [];
-      if (tiles.length) pump();
-      for (const m of scene.children) m.visible = m.material === overview;
-      renderer.setRenderTarget(null);
-      renderer.render(scene, camera);
-
-      return;
-    }
-
     scene.background.setRGB(0.063, 0.11, 0.136);
     lamp.set(-0.36, 0.29, -0.28).applyQuaternion(camera.quaternion).add(camera.position);
     u.light.value = torch ? (orbit || aerial ? 31 : 4.1) : 0;
@@ -928,7 +847,6 @@ export function dungeon(canvas, tier, terrain, invalidate, status, ground, conta
       m.visible =
         m !== lid &&
         (!(sourceOnly || world) || !m.derived) &&
-        m.material !== overview &&
         s.center.distanceTo(camera.position) < s.radius + reach &&
         s.center.y - s.radius < cut;
       if (m.visible) {
@@ -1042,7 +960,6 @@ export function dungeon(canvas, tier, terrain, invalidate, status, ground, conta
 
     surfaces.clear();
     skins?.dispose();
-    overview.dispose();
     material.dispose();
     quad.geometry.dispose();
     quad.material.dispose();
