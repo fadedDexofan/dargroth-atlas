@@ -165,8 +165,10 @@ async function unpack(stream: ReadableStream<Uint8Array<ArrayBuffer>>) {
 
 // The world renderer loads textures on demand. Only geometry, picking data
 // and texture references need to cross the worker boundary.
-export async function prepareModels(blob: Blob, containers: ReadonlySet<number>, tier: number) {
-  const pack = await unpack(blob.stream());
+export async function prepareModels(bytes: ArrayBuffer, containers: ReadonlySet<number>, tier: number) {
+  const body = new Response(bytes).body;
+  if (!body) throw Error('Missing model data');
+  const pack = await unpack(body);
   const result = localBatches(pack, tier, containers);
   const textures = pack.images.map((key, id): [string, string | null | undefined] => [key, pack.details?.[id]]);
   const batches = result.batches.map((batch) => ({ ...batch, spatial: buildIndex(batch.xyz, batch.indices) }));
@@ -198,9 +200,11 @@ export async function localModels(
 
   const images: Map<number, ImageBitmap> = new Map();
   if (stream && bundled) {
-    const blob = await res.blob();
+    // Use the same compressed byte path as room tiles. Reading a Blob as
+    // a stream can create an additional blob: request in WebKit.
+    const bytes = await res.arrayBuffer();
     if (signal.aborted) return null;
-    const result = await prepare(blob, containers, tier);
+    const result = await prepare(bytes, containers, tier);
     return signal.aborted ? null : { ...result, images };
   }
 

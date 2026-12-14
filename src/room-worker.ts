@@ -13,7 +13,7 @@ export type Batch = Partial<Material> & {
 };
 type Layer = Parameters<typeof sectionCaps>[0][number] & { id: number };
 type Entry = [id: number, part: Layer | null];
-type ModelRequest = { models: Blob; ids: ReadonlySet<number> };
+type ModelRequest = { models: ArrayBuffer; ids: ReadonlySet<number> };
 type Models = Awaited<ReturnType<typeof prepareModels>>;
 type Result = Batch[] | Models;
 type RequestData =
@@ -175,8 +175,8 @@ export function createRoomLoader(tier: number, signal: AbortSignal) {
   }
 
   return {
-    async models(this: void, blob: Blob, ids: ReadonlySet<number>) {
-      const result = await run({ models: blob, ids }, () => prepareModels(blob, ids, tier));
+    async models(this: void, bytes: ArrayBuffer, ids: ReadonlySet<number>) {
+      const result = await run({ models: bytes, ids }, () => prepareModels(bytes, ids, tier));
       if (Array.isArray(result)) throw Error('Expected container models');
       return result;
     },

@@ -61,21 +61,17 @@ test('closing the view releases jobs before and after worker startup', async () 
 
 test('a failed worker replays the same compressed model pack on the main thread', async () => {
   const { loader, worker, stop } = setup();
-  const blob = new Blob([
-    new Uint8Array(
-      gzipSync(
-        JSON.stringify({ version: 1, tier: 1, meshes: [], images: ['base'], instances: [], furniture: [[1, 2]] }),
-      ),
-    ),
-  ]);
-  const job = loader.models(blob, new Set([1]));
+  const bytes = new Uint8Array(
+    gzipSync(JSON.stringify({ version: 1, tier: 1, meshes: [], images: ['base'], instances: [], furniture: [[1, 2]] })),
+  ).buffer;
+  const job = loader.models(bytes, new Set([1]));
   worker.reply('ready');
   await Promise.resolve();
   worker.onerror?.();
   const result = await job;
   assert.ok(result.furniture.has('1,2'));
   assert.deepEqual(result.textures, [['base', undefined]]);
-  await assert.rejects(loader.models(new Blob(['broken']), new Set([1])));
+  await assert.rejects(loader.models(new TextEncoder().encode('broken').buffer, new Set([1])));
   stop.abort();
 });
 

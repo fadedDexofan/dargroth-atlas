@@ -79,7 +79,11 @@ test('streamed container packs distinguish a missing body from an empty selectio
   const ids = new Set([13]);
   await assert.rejects(localModels(1, ids, signal, true));
   body = new Uint8Array(gzipSync(JSON.stringify(pack)));
-  const result = await localModels(1, ids, signal, true);
+  const { prepareModels } = await import('#atlas/local-models');
+  const result = await localModels(1, ids, signal, true, (bytes, selected, tier) => {
+    assert.ok(bytes instanceof ArrayBuffer, 'Send compressed bytes to the worker without a Blob URL');
+    return prepareModels(bytes, selected, tier);
+  });
   assert.ok(result && 'textures' in result);
   assert.deepEqual(result.textures, [['texture', undefined]]);
   assert.deepEqual([...result.found], [13]);

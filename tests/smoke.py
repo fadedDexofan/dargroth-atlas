@@ -316,7 +316,12 @@ def test_site(page: Page, url: str, server: ProjectServer) -> str:
     }
     assert payload['class'] == 'Hunter' and payload['order'][0][0] == 1
     assert payload['goals'] == ['sharp_eye']
-    assert all(r.startswith(url) and not r.endswith('/state') for r in requested)
+    unexpected = [
+        urlsplit(r)._replace(query='', fragment='').geturl()
+        for r in requested
+        if not r.startswith(url) or urlsplit(r).path.endswith('/state')
+    ]
+    assert not unexpected, unexpected
     server.offline = True
     page.reload()
     expect(page.locator('#classPick')).to_have_value('Hunter')
