@@ -11,7 +11,20 @@
 
 Plan a run across all four tiers, follow the 47-step walkthrough or find a chest by its contents. Open the map on your phone or computer. You don’t need an account or a copy of the game.
 
-**Atlas 0.25.2** · **Game 0.4.0.2**
+<p align="center">
+  <a href="https://fadeddexofan.github.io/dargroth-atlas/?lang=en"><img src=".github/images/badges/atlas.svg" alt="Atlas 0.25.2"></a>
+  <a href="docs/ROADMAP.md"><img src=".github/images/badges/game.svg" alt="Game 0.4.0.2"></a>
+  <a href="LICENSE"><img src=".github/images/badges/code.svg" alt="Code MIT"></a>
+</p>
+
+<p align="center">
+  <a href="docs/RUST.md"><img src=".github/images/badges/rust.svg" alt="Rust 1.100.1"></a>
+  <a href="crates/atlas-wasm"><img src=".github/images/badges/wasm.svg" alt="WebAssembly"></a>
+  <a href="web/src"><img src=".github/images/badges/js.svg" alt="JavaScript"></a>
+  <a href="docs/PERFORMANCE.md"><img src=".github/images/badges/webgl.svg" alt="WebGL 2"></a>
+  <a href="companion"><img src=".github/images/badges/live.svg" alt="C# net472"></a>
+  <a href="https://github.com/LavaGang/MelonLoader/releases/tag/v0.7.3"><img src=".github/images/badges/loader.svg" alt="MelonLoader 0.7.3"></a>
+</p>
 
 <p>
   <a href=".github/images/map-en.png"><img src=".github/images/map-en.png" width="49%" alt="Tier I floor plan with the route from the Crimson Swords camp"></a>

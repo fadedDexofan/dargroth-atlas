@@ -11,7 +11,20 @@
 
 Спланируй забег по четырём ярусам, пройди маршрут из 47 шагов или найди сундук по содержимому. Карта работает на телефоне и компьютере. Устанавливать игру и регистрироваться не нужно.
 
-**Карта 0.25.2** · **Игра 0.4.0.2**
+<p align="center">
+  <a href="https://fadeddexofan.github.io/dargroth-atlas/?lang=ru"><img src=".github/images/badges/atlas.svg" alt="Atlas 0.25.2"></a>
+  <a href="docs/ROADMAP.md"><img src=".github/images/badges/game.svg" alt="Игра 0.4.0.2"></a>
+  <a href="LICENSE"><img src=".github/images/badges/code.svg" alt="Код MIT"></a>
+</p>
+
+<p align="center">
+  <a href="docs/RUST.md"><img src=".github/images/badges/rust.svg" alt="Rust 1.100.1"></a>
+  <a href="crates/atlas-wasm"><img src=".github/images/badges/wasm.svg" alt="WebAssembly"></a>
+  <a href="web/src"><img src=".github/images/badges/js.svg" alt="JavaScript"></a>
+  <a href="docs/PERFORMANCE.md"><img src=".github/images/badges/webgl.svg" alt="WebGL 2"></a>
+  <a href="companion"><img src=".github/images/badges/live.svg" alt="C# net472"></a>
+  <a href="https://github.com/LavaGang/MelonLoader/releases/tag/v0.7.3"><img src=".github/images/badges/loader.svg" alt="MelonLoader 0.7.3"></a>
+</p>
 
 <p>
   <a href=".github/images/map-ru.png"><img src=".github/images/map-ru.png" width="49%" alt="План первого яруса и маршрут от лагеря Багровых Мечей"></a>

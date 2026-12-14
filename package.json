@@ -4,6 +4,7 @@
   "version": "0.25.2",
   "type": "module",
   "scripts": {
+    "badges": "node tools/readme-badges.mjs",
     "test": "node --test tests/*.test.mjs",
     "lint": "eslint web tests bench tools/*.mjs eslint.config.js",
     "format": "prettier --write web tests/*.mjs bench/*.js bench/*.mjs tools/*.mjs eslint.config.js package.json",
@@ -19,9 +20,11 @@
   "devDependencies": {
     "@eslint/js": "^10.0.1",
     "@stylistic/eslint-plugin": "^5.10.0",
+    "badge-maker": "6.0.0",
     "eslint": "^10.17.0",
     "globals": "^17.15.0",
     "prettier": "^3.10.2",
+    "simple-icons": "16.41.0",
     "typescript": "7.0.2"
   }
 }
