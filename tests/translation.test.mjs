@@ -36,7 +36,7 @@ test('the source document and content catalogs are in English', () => {
   }
 });
 
-test('Cyrillic text is confined to translations and the Russian README', () => {
+test('Cyrillic text is confined to translations, the Russian README and its language link', () => {
   const exceptions = new Set([
     'README.ru.md',
     'web/data/v0.4/ru.json',
@@ -74,7 +74,13 @@ test('Cyrillic text is confined to translations and the Russian README', () => {
   const violations = [];
   for (const path of files) {
     if (exceptions.has(path)) continue;
-    if (/\p{Script=Cyrillic}/u.test(readFileSync(path, 'utf8'))) violations.push(path);
+    let source = readFileSync(path, 'utf8');
+    if (path === 'README.md')
+      source = source.replace(
+        '<a href="README.ru.md">\u0420\u0443\u0441\u0441\u043a\u0438\u0439</a>',
+        '',
+      );
+    if (/\p{Script=Cyrillic}/u.test(source)) violations.push(path);
   }
 
   assert.deepEqual(violations, []);
@@ -104,4 +110,21 @@ test('The Beacon lifts nearby curses without promising a clean tier', () => {
   assert.match(hint, /Three-Headed One/);
   assert.match(hint, /seal the books/);
   assert.ok(dictionary[hint]);
+});
+
+test('all five Hall of Heroes plates use the same localized names as their legends', () => {
+  const books = JSON.parse(read('data/v0.4/collections.json')).archiveRows.filter(
+    (row) => row[2] === 'Legends of the Shi Warriors',
+  );
+  const plates = JSON.parse(read('data/v0.4/places.json')).poi[1].filter((row) =>
+    row[4].startsWith('Plate · '),
+  );
+  assert.equal(books.length, 5);
+  assert.equal(plates.length, 5);
+  for (const [, title] of books) {
+    const hero = title.split(':')[0];
+    const plate = plates.find((row) => row[4] === 'Plate · ' + hero);
+    assert.ok(plate, title);
+    assert.equal(dictionary[plate[4]].split(' · ')[1], dictionary[title].split(':')[0], plate[4]);
+  }
 });

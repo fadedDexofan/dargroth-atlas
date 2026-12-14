@@ -1,21 +1,29 @@
-# Live session checks
+# Check a Live session
 
-Run these from the repository root with .NET 8, Node 22, Python, Playwright and Chromium. Use the [development setup](../CONTRIBUTING.md) to install the browser. No game files or saves are used by these checks.
+These tests simulate a game session. They need no game installation or saves. Run them from the repository root with .NET SDK 8, Node 22, Python and [Playwright with Chromium](../CONTRIBUTING.md#checks).
 
 ```sh
 dotnet run --project tests/live -c Release
 node --test tests/live-session.test.mjs tests/map-layers.test.mjs
 python tests/live/sessions.py
+python tests/live/web_session.py
 ```
 
-## What the checks exercise
+Set `CHROMIUM` to use a specific browser executable. To test the offline map from another checkout, run `python tests/live/sessions.py --web /path/to/checkout/web`.
 
-- The .NET fixture runs the production loot sampler and serializer against managed stand-ins. It reuses object IDs across tiers, scenes, player objects, two heroes and a reload of the same hero. It checks the delay before restored items appear, revision changes, a temporary loss of inventory and a return from the menu. It moves an actor and renames a stored item after collection but before serialization to check that the snapshot stays intact.
-- The Node tests exercise the browser polling code with delayed and failed requests. An old response must stay discarded after a tier switch, reload or disconnect. The tests check the eight combinations of ground items, containers and creatures, including negative heights and the spoiler switch.
-- The Chromium test serves a simulated Live session through Playwright request interception. It visits all four tiers across two heroes, interrupts the state request, reconnects and returns to the menu. It decodes the share link, reads the private backup and checks browser storage. The private note belongs in the backup. The public plan must exclude it and the hero ID. The observed container contents must stay out of all three. Each hero keeps a separate trail.
+## What each test checks
 
-For a second checkout, pass `--web /path/to/checkout/web` to the Chromium test. Set `CHROMIUM` to choose a local browser executable.
+**.NET** runs the mod’s loot sampler and serializer against simulated Unity objects. It reuses object IDs across tiers, scenes, two heroes, a replacement player object and a reload of the same hero. It checks the delay while a save loads, revision changes, missing inventory and a return from the menu. Moving a creature or renaming an item after a scan must leave the recorded snapshot intact.
 
-## What still requires the game
+The same command checks that the DLL can serve the connection page on its own. Temporary map files exercise manifest and file checks. On non-Windows systems the test also checks that symbolic links to files and directories are rejected.
 
-The browser fixture bypasses the HTTP listener. It cannot establish that MelonLoader starts the mod, that Unity restores a container at the simulated time or that Cartography supplies the right passages. Follow [the installation guide](../companion/INSTALL.md) and [in-game checks](ROADMAP.md) on Windows and macOS. Use [callback timing](../companion/TIMING.md) for performance measurements.
+**Node** delays and drops responses to check that a late reply cannot restore loot from a previous tier or session. It covers the eight combinations of ground items, containers and creatures, along with negative heights and the spoiler switch.
+
+**Chromium** intercepts requests in two separate tests.
+
+- `sessions.py` follows two heroes across four tiers, interrupts the connection, reconnects and returns to the menu. Each hero keeps a separate trail. Private notes belong in backups. Shared plans exclude notes and hero IDs. Live container contents must stay out of plans, backups and browser storage.
+- `web_session.py` connects the same simulated mod to GitHub Pages and two local maps, including one in a subdirectory. It checks the address before launch, requires a click to connect and verifies that only the selected tab and origin can receive updates. It checks loot, tier changes, disconnecting and closing the tab. Connected maps keep trails in session storage.
+
+## What to verify in the game
+
+Playwright supplies the HTTP responses. Check the actual listener and the map files with the [installed mod](../companion/INSTALL.md#connect-a-map). On Windows and macOS, confirm that MelonLoader starts Live, compare restored contents against the game and check passage links with and without Cartography. See the [in-game checklist](ROADMAP.md) and [update timing procedure](../companion/TIMING.md).

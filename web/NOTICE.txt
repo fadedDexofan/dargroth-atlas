@@ -9,7 +9,8 @@ or third-party components.
 Spark in the Dark is a game by Stellar Fish. All rights in its content
 remain with the respective rights holders. The map uses game-derived data,
 including level layouts, meshes, textures, icons, names and text. This
-includes material in web/data/, the embedded site and the Live World folder.
+includes material in web/data/, the mod’s translation files and the optional
+Map and World folders.
 Atlas grants no permission to extract or redistribute those materials.
 This is an independent fan project. No endorsement is implied.
 

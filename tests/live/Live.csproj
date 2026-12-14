@@ -6,5 +6,7 @@
   <ItemGroup>
     <Compile Include="../../companion/Loot.cs" Link="Loot.cs"/>
     <Compile Include="../../companion/LootSnapshot.cs" Link="LootSnapshot.cs"/>
+    <Compile Include="../../companion/WebAssets.cs" Link="WebAssets.cs"/>
+    <EmbeddedResource Include="../../web/connect.html" LogicalName="site/connect.html" />
   </ItemGroup>
 </Project>

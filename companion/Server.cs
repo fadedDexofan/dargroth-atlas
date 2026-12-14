@@ -63,8 +63,7 @@ namespace Dargroth
                 response.StatusCode = 403;
                 return;
             }
-            string file = Path.Combine(world, name);
-            if (!File.Exists(file))
+            if (!WebAssets.RegularFile(Path.GetDirectoryName(world), "World/" + name, out var file))
             {
                 response.StatusCode = index ? 204 : 404;
                 return;
@@ -131,8 +130,8 @@ namespace Dargroth
                             return;
                         }
                         var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
-                        var path = Path.Combine(home, ".dargroth-atlas", "v0.4", name);
-                        if (home.Length == 0 || !File.Exists(path))
+                        if (home.Length == 0 ||
+                            !WebAssets.RegularFile(home, ".dargroth-atlas/v0.4/" + name, out var path))
                         {
                             r.StatusCode = 204;
                             return;

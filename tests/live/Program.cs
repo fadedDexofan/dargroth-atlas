@@ -8,6 +8,7 @@ using HandItems;
 using Management;
 using UnityEngine;
 
+AssetChecks.Run();
 var registry = SaveGameManager.Instance.RegisteredObjects;
 var player = new MainChar(new Inventory([]));
 var hero = new BestHero(1);

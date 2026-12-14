@@ -15,7 +15,69 @@ ROOT = Path(__file__).resolve().parents[1]
 PROJECT = ROOT / 'companion' / 'Dargroth.Live.csproj'
 
 
-def build(managed: Path, web_only: bool = False) -> Path:
+WEB = ROOT / 'web'
+# Launcher resources are served by the DLL in both modes.
+LAUNCHER = frozenset(
+    {
+        'connect.html',
+        'NOTICE.txt',
+        'icon.svg',
+        'src/connect.js',
+        'src/bridge.js',
+        'src/language.js',
+        'src/locales.js',
+        'data/v0.4/ru.json',
+    }
+)
+MAP_FILE = re.compile(
+    r'index\.html|src/[a-z0-9_-]+\.(?:js|wasm)|styles/[a-z0-9_-]+\.css|'
+    r'data/v0\.4/(?:[a-z0-9_-]+\.json|rooms-[1-4]--?\d+--?\d+\.bin|art/(?:[a-f0-9]{64}|containers-[1-4])\.bin)'
+)
+
+
+def read_resource(root: Path, name: str) -> bytes:
+    path = root / name
+    if path.resolve() != root.resolve() / name or path.is_symlink() or root.is_symlink():
+        raise ValueError('Linked resource: ' + name)
+    return path.read_bytes()
+
+
+def map_manifest() -> bytes:
+    names = sorted(
+        path.relative_to(WEB).as_posix()
+        for directory in ('', 'src', 'styles', 'data/v0.4', 'data/v0.4/art')
+        for path in (WEB / directory).iterdir()
+        if MAP_FILE.fullmatch(path.relative_to(WEB).as_posix())
+    )
+    if 'index.html' not in names or 'src/main.js' not in names:
+        raise ValueError('Incomplete map')
+    return ''.join(
+        f'{sha256(read_resource(WEB, name)).hexdigest()}  {name}\n'
+        for name in names
+        if name not in LAUNCHER
+    ).encode('ascii')
+
+
+def add_map(archive: ZipFile, dll: bytes) -> str:
+    prefix = 'UserData/DargrothAtlas/Map/'
+    manifest = map_manifest()
+    digest = sha256(manifest).hexdigest()
+    # The assembly contains the manifest digest as a UTF-16 string. Reject stale prebuilt DLLs.
+    if digest.encode('utf-16le') not in dll:
+        raise ValueError('Rebuild the DLL with --managed for this map')
+    archive.writestr(prefix + 'manifest.sha256', manifest)
+    checksums = [f'{digest}  {prefix}manifest.sha256\n']
+    for line in manifest.decode('ascii').splitlines():
+        expected, name = line.split('  ', 1)
+        data = read_resource(WEB, name)
+        if sha256(data).hexdigest() != expected:
+            raise ValueError('Map changed during packaging: ' + name)
+        archive.writestr(prefix + name, data)
+        checksums.append(f'{expected}  {prefix}{name}\n')
+    return ''.join(checksums)
+
+
+def build(managed: Path) -> Path:
     for filename in ('Assembly-CSharp.dll', 'UnityEngine.CoreModule.dll'):
         if not (managed / filename).is_file():
             raise FileNotFoundError(managed / filename)
@@ -28,7 +90,7 @@ def build(managed: Path, web_only: bool = False) -> Path:
             '-c',
             'Release',
             f'-p:GameManaged={managed.resolve()}',
-            f'-p:WebOnly={str(web_only).lower()}',
+            f'-p:MapDigest={sha256(map_manifest()).hexdigest()}',
         ],
         check=True,
     )
@@ -37,7 +99,7 @@ def build(managed: Path, web_only: bool = False) -> Path:
 
 def add_world(archive: ZipFile, world: Path) -> str:
     prefix = 'UserData/DargrothAtlas/World/'
-    raw = (world / 'index.json').read_bytes()
+    raw = read_resource(world, 'index.json')
     manifest = json.loads(raw)
     tiers = manifest['tiers']
     if manifest['version'] != 1 or len(tiers) != 4 or not all(tiers):
@@ -55,7 +117,7 @@ def add_world(archive: ZipFile, world: Path) -> str:
         if not re.fullmatch('[0-9a-f]{64}', key):
             raise ValueError('Invalid asset ID')
         name = key + '.bin'
-        blob = (world / name).read_bytes()
+        blob = read_resource(world, name)
         if sha256(blob).hexdigest() != key:
             raise ValueError('Corrupt world file ' + name)
         archive.writestr(prefix + name, blob, compress_type=ZIP_STORED)
@@ -63,9 +125,7 @@ def add_world(archive: ZipFile, world: Path) -> str:
     return ''.join(checksums)
 
 
-def package(dll: Path, output: Path, world: Path | None = None, *, web_only: bool = False) -> Path:
-    if web_only and world:
-        raise ValueError('The web edition loads its scenery from Pages')
+def package(dll: Path, output: Path, world: Path | None = None) -> Path:
     version = ElementTree.parse(PROJECT).findtext('.//Version')
     if not version or dll.name != 'Dargroth.Live.dll':
         raise ValueError('Check version and DLL filename')
@@ -79,13 +139,14 @@ def package(dll: Path, output: Path, world: Path | None = None, *, web_only: boo
         'MECHANICS.md': (ROOT / 'docs/MECHANICS.md').read_bytes(),
     }
     output.mkdir(parents=True, exist_ok=True)
-    suffix = '-web' if web_only else ''
+    suffix = '-offline' if world else ''
     dest = output / f'Dargroth-Live-{version}-alpha{suffix}.zip'
     with ZipFile(dest, 'w', compression=ZIP_DEFLATED, compresslevel=9) as archive:
         for name, content in entries.items():
             archive.writestr(name, content)
         checksums = ''.join(f'{sha256(data).hexdigest()}  {name}\n' for name, data in entries.items())
         if world:
+            checksums += add_map(archive, payload)
             checksums += add_world(archive, world)
         archive.writestr('SHA256.txt', checksums)
     return dest
@@ -97,16 +158,10 @@ def main() -> None:
     source.add_argument('--managed', type=Path, help='Build using the game Managed folder')
     source.add_argument('--dll', type=Path, help='Package a prebuilt Dargroth.Live.dll')
     parser.add_argument('--output', type=Path, default=ROOT / 'dist')
-    mode = parser.add_mutually_exclusive_group()
-    mode.add_argument(
-        '--web-only', action='store_true', help='Build only the connector for the online map'
-    )
-    mode.add_argument('--world', type=Path, help='World directory from build_world.py')
+    parser.add_argument('--world', type=Path, help='Bundle the offline map and World directory')
     args = parser.parse_args()
-    if args.web_only and args.dll:
-        parser.error('--web-only needs --managed to build the connector')
-    dll = args.dll or build(args.managed, args.web_only)
-    print(package(dll, args.output, args.world, web_only=args.web_only))
+    dll = args.dll or build(args.managed)
+    print(package(dll, args.output, args.world))
 
 
 if __name__ == '__main__':

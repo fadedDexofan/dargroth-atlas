@@ -8,7 +8,7 @@ using MelonLoader;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
-[assembly:MelonInfo(typeof(Dargroth.Atlas), "Dargroth Live Atlas", "0.26.0", "Dargroth Atlas")]
+[assembly:MelonInfo(typeof(Dargroth.Atlas), "Dargroth Live Atlas", "0.26.1", "Dargroth Atlas")]
 [assembly:MelonGame("Stellar Fish", "Spark in the Dark")]
 namespace Dargroth
 {
@@ -31,9 +31,10 @@ namespace Dargroth
         {
             try
             {
-                string world = System.IO.Path.Combine(MelonLoader.Utils.MelonEnvironment.UserDataDirectory,
-                                                      "DargrothAtlas", "World");
-                server = new Server(new WebAssets(typeof(Atlas).Assembly), world);
+                string atlas = System.IO.Path.Combine(MelonLoader.Utils.MelonEnvironment.UserDataDirectory,
+                                                      "DargrothAtlas");
+                server = new Server(new WebAssets(typeof(Atlas).Assembly, atlas),
+                                    System.IO.Path.Combine(atlas, "World"));
                 LoggerInstance.Msg("Open " + Server.Url);
             }
             catch (Exception e)

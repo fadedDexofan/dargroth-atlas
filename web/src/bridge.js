@@ -1,25 +1,54 @@
-// A user opens the official map from the mod's local consent page. Only this
+// A user opens a chosen map from the mod's local consent page. Only this
 // window pair gets a MessagePort. The mod's HTTP endpoints stay same-origin.
 export const local = 'http://127.0.0.1:19747';
 
 export const site = 'https://fadeddexofan.github.io/dargroth-atlas/';
 
-export const hosted = new URL('../', import.meta.url).href === site;
+// Check the literal authority before URL parsing normalizes aliases such as 127.1.
+/** @param {string} raw */
+export function mapAddress(raw) {
+  if (raw === site) return site;
+  if (!/^http:\/\/(?:127\.0\.0\.1|localhost):[1-9]\d{3,4}(?:\/[^?#\\\s]*)?$/.test(raw)) return null;
+  try {
+    const url = new URL(raw);
+    if (Number(url.port) < 1024 || url.port === '19747') return null;
+    if (url.pathname.endsWith('/index.html')) return new URL('.', url).href;
+
+    return url.href.endsWith('/') ? url.href : url.href + '/';
+  } catch {
+    return null;
+  }
+}
+
+export const mapRoot = new URL('../', import.meta.url).href;
+
+export const hosted = !!mapAddress(mapRoot);
+
+/** @param {string} lang */
+export function connectUrl(lang) {
+  const url = new URL('/connect.html', local);
+  url.searchParams.set('lang', lang);
+  if (hosted && mapRoot !== site) url.searchParams.set('map', mapRoot);
+
+  return url.href;
+}
 
 export const webLive = hosted && new URLSearchParams(location.search).get('live') === '1';
 
 export const handshake = 'dargroth-live-1';
 
+/** @type {MessagePort | null} */
 let port;
 
 export let ended = false;
 let nextId = 0;
+/** @type {Map<number, {finish: (data:unknown)=>void, cancel:()=>void}>} */
 const pending = new Map();
 
 function close() {
+  for (const { cancel } of pending.values()) cancel();
   port?.close();
   port = null;
-  for (const { cancel } of pending.values()) cancel();
 }
 
 export function endSession() {
@@ -51,6 +80,12 @@ function open() {
   window.opener.postMessage(handshake, local, [channel.port2]);
 }
 
+/**
+ * @param {'state'|'loot'} kind
+ * @param {number} mask
+ * @param {AbortSignal} signal
+ * @returns {Promise<unknown>}
+ */
 export async function readLive(kind, mask, signal) {
   if (!webLive) {
     if (location.origin !== local) throw Error('Live is disabled');
@@ -65,10 +100,14 @@ export async function readLive(kind, mask, signal) {
   }
 
   if (ended) throw Error('Disconnected');
+  if (signal.aborted) throw Error('Live unavailable');
   if (!port) open();
+  const channel = port;
+  if (!channel) throw Error('Missing Live port');
   const id = ++nextId;
 
   return new Promise((resolve, reject) => {
+    /** @param {unknown} payload */
     const finish = (payload) => {
       pending.delete(id);
       signal.removeEventListener('abort', cancel);
@@ -76,15 +115,19 @@ export async function readLive(kind, mask, signal) {
       else resolve(payload);
     };
 
-    const cancel = () => finish(null);
-    if (signal.aborted) return cancel();
+    const cancel = () => {
+      channel.postMessage({ kind: 'cancel', id });
+      finish(null);
+    };
+
     pending.set(id, { finish, cancel });
     signal.addEventListener('abort', cancel, { once: true });
-    port.postMessage({ id, kind, mask });
+    channel.postMessage({ id, kind, mask });
   });
 }
 
 // The remote tab never supplies a URL, headers or arbitrary query strings.
+/** @param {string} kind @param {number} mask */
 export function endpoint(kind, mask) {
   if (kind === 'loot') return './loot';
   if (kind !== 'state' || !Number.isInteger(mask) || mask < 0 || mask > 7)

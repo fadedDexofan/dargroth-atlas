@@ -3,7 +3,7 @@
     <TargetFramework>net472</TargetFramework>
     <LangVersion>latest</LangVersion>
     <Deterministic>true</Deterministic>
-    <Version>0.26.0</Version>
+    <Version>0.26.1</Version>
     <AssemblyName>Dargroth.Live</AssemblyName>
   </PropertyGroup>
   <ItemGroup>
@@ -11,12 +11,17 @@
     <PackageReference Include="LavaGang.MelonLoader" Version="0.7.3" ExcludeAssets="runtime"/>
     <Reference Include="Assembly-CSharp"><HintPath>$(GameManaged)/Assembly-CSharp.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="UnityEngine.CoreModule"><HintPath>$(GameManaged)/UnityEngine.CoreModule.dll</HintPath><Private>false</Private></Reference>
-    <AtlasFiles Condition="'$(WebOnly)' != 'true'" Include="../web/**/*" Exclude="../web/data/v0.4/world/**/*;../web/.nojekyll;../web/sw.js"/>
-    <!-- The lightweight mod serves only the connection prompt and its dependencies. -->
-    <AtlasFiles Condition="'$(WebOnly)' == 'true'" Include="../web/**/connect.html;../web/**/icon.svg;../web/**/NOTICE.txt;../web/**/connect.js;../web/**/bridge.js;../web/**/locales.js;../web/**/language.js;../web/**/ru.json"/>
+    <AtlasFiles Include="../web/**/connect.html;../web/**/icon.svg;../web/**/NOTICE.txt;../web/**/connect.js;../web/**/bridge.js;../web/**/locales.js;../web/**/language.js;../web/**/ru.json"/>
     <EmbeddedResource Include="@(AtlasFiles)">
       <LogicalName>site/%(RecursiveDir)%(Filename)%(Extension)</LogicalName>
       <WithCulture>false</WithCulture>
     </EmbeddedResource>
   </ItemGroup>
+  <Target Name="MapSignature" BeforeTargets="CoreCompile">
+    <WriteLinesToFile File="$(IntermediateOutputPath)MapSignature.g.cs" Overwrite="true" WriteOnlyWhenDifferent="true"
+      Lines="namespace Dargroth { internal static class MapSignature { public const string Digest = &quot;$(MapDigest)&quot;%3B } }"/>
+    <ItemGroup>
+      <Compile Include="$(IntermediateOutputPath)MapSignature.g.cs" />
+    </ItemGroup>
+  </Target>
 </Project>

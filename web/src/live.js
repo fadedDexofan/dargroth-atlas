@@ -1,4 +1,4 @@
-import { ended, endSession, hosted, local, readLive, site, webLive } from './bridge.js';
+import { ended, endSession, hosted, connectUrl, readLive, mapRoot, webLive } from './bridge.js';
 import { translate } from './language.js';
 import { liveMask } from './map-layers.js';
 import { lootSource } from './live-loot.js';
@@ -283,8 +283,9 @@ function startLive() {
   if (hosted) {
     const connect = $('connectLive');
     connect.hidden = false;
-    connect.href =
-      (webLive ? site : local + '/connect.html') + '?lang=' + document.documentElement.lang;
+    connect.href = webLive
+      ? mapRoot + '?lang=' + document.documentElement.lang
+      : connectUrl(document.documentElement.lang);
     if (webLive) {
       connect.textContent = translate('Return to planner');
       connect.onclick = endSession;

@@ -1,4 +1,4 @@
-import { webLive } from './bridge.js';
+import { webLive, connectUrl } from './bridge.js';
 import { translate } from './language.js';
 import { snapshot, usePlan as apply } from './profiles.js';
 import { planClass, $, standalone } from './ui.js';
@@ -59,7 +59,7 @@ export function initSharing() {
       'plan=' + btoa(JSON.stringify(plan)).replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, '');
     $('shareUrl').value = url.href;
     $('toLive').hidden = !standalone;
-    $('toLive').href = 'http://127.0.0.1:19747/' + url.search + url.hash;
+    $('toLive').href = connectUrl(document.documentElement.lang) + url.hash;
     $('shareInfo').textContent = shareHint();
     dialog.showModal();
     $('shareUrl').select();

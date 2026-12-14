@@ -1,0 +1,124 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { registerHooks } from 'node:module';
+import test from 'node:test';
+
+// Run both production endpoints of the channel. Only the browser windows,
+// translations and the slow HTTP listener are substitutes.
+test(
+  'a Live timeout aborts just that HTTP request and a closing map releases the rest',
+  { timeout: 5000 },
+  async (t) => {
+    const local = new URL('http://127.0.0.1:19747/connect.html');
+    const site = new URL('https://fadeddexofan.github.io/dargroth-atlas/?live=1&lang=en');
+    const remote = new URL('src/bridge.js', site);
+    const hooks = registerHooks({
+      load(url, context, next) {
+        if (url === remote.href)
+          return {
+            shortCircuit: true,
+            format: 'module',
+            source: readFileSync('web/src/bridge.js', 'utf8'),
+          };
+        if (url === new URL('../web/src/language.js', import.meta.url).href)
+          return {
+            shortCircuit: true,
+            format: 'module',
+            source: "export const locale = 'en', translate = (s) => s, switchLanguage = () => {};",
+          };
+
+        return next(url, context);
+      },
+    });
+    const prompt = new EventTarget(),
+      map = new EventTarget();
+    prompt.top = prompt;
+    map.top = map;
+    map.opener = prompt;
+    prompt.open = () => map;
+    prompt.postMessage = (data, origin, ports) => {
+      assert.equal(origin, local.origin);
+      prompt.dispatchEvent(
+        Object.assign(new Event('message'), { data, origin: site.origin, ports, source: map }),
+      );
+    };
+
+    const controls = new Map();
+    const previous = Object.getOwnPropertyDescriptors(globalThis);
+    t.after(async () => {
+      map.dispatchEvent(new Event('pagehide'));
+      prompt.dispatchEvent(new Event('pagehide'));
+      // Flush close messages before restoring the browser globals, even on failure.
+      await new Promise((resolve) => setImmediate(() => setImmediate(resolve)));
+      hooks.deregister();
+      for (const key of ['location', 'window', 'document']) {
+        if (previous[key]) Object.defineProperty(globalThis, key, previous[key]);
+        else delete globalThis[key];
+      }
+    });
+    globalThis.window = prompt;
+    globalThis.location = local;
+    globalThis.document = {
+      getElementById(key) {
+        if (!controls.has(key)) controls.set(key, new EventTarget());
+
+        return controls.get(key);
+      },
+    };
+    await import('../web/src/connect.js');
+    controls.get('launchWeb').onclick();
+    globalThis.window = map;
+    globalThis.location = site;
+    const { readLive } = await import(remote.href);
+
+    let next = Promise.withResolvers();
+    t.mock.method(globalThis, 'fetch', (path, { signal }) => {
+      const result = Promise.withResolvers();
+      signal.addEventListener('abort', () => result.reject(signal.reason), { once: true });
+      next.resolve({ path, signal, finish: (data) => result.resolve({ ok: true, json: () => data }) });
+
+      return result.promise;
+    });
+
+    async function request(kind) {
+      next = Promise.withResolvers();
+      const controller = new AbortController();
+      const reply = readLive(kind, 0, controller.signal);
+      const http = await next.promise;
+      assert.equal(http.path, './' + kind);
+
+      return { controller, reply, ...http };
+    }
+
+    for (const kind of ['state', 'loot']) {
+      const slow = await request(kind);
+      const other = await request(kind === 'state' ? 'loot' : 'state');
+      const rejected = assert.rejects(slow.reply, /Live unavailable/);
+      setTimeout(() => slow.controller.abort(), 1);
+      await rejected;
+      // MessagePort is FIFO. A subsequent fetch proves the cancellation
+      // message, if sent, has already reached the local tab.
+      const retry = await request(kind);
+      assert.equal(other.signal.aborted, false);
+      other.finish(2);
+      retry.finish(3);
+      assert.deepEqual(await Promise.all([other.reply, retry.reply]), [2, 3]);
+      assert.equal(slow.signal.aborted, true, kind + ' remained in flight');
+    }
+
+    const pending = await request('state');
+    const released = new Promise((resolve) => pending.signal.addEventListener('abort', resolve));
+    map.dispatchEvent(new Event('pagehide'));
+    await assert.rejects(pending.reply, /Live unavailable/);
+    await released;
+
+    // A restored page gets a new port. Disconnect from the mod while both
+    // requests are pending, then reject further polling without reconnecting.
+    const state = await request('state');
+    const loot = await request('loot');
+    controls.get('stopWeb').onclick();
+    await Promise.all([state, loot].map(({ reply }) => assert.rejects(reply, /Live unavailable/)));
+    assert.ok(state.signal.aborted && loot.signal.aborted);
+    await assert.rejects(readLive('state', 0, new AbortController().signal), /Disconnected/);
+  },
+);

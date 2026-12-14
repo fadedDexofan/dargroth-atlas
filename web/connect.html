@@ -25,7 +25,8 @@
         box-sizing: border-box;
       }
       main {
-        max-width: 29rem;
+        width: min(100%, 29rem);
+        min-width: 0;
       }
       header {
         display: flex;
@@ -57,6 +58,18 @@
         color: #87dfc4;
         min-height: 3em;
       }
+      input {
+        display: block;
+        width: 100%;
+        margin: 4px 0;
+        box-sizing: border-box;
+        background: #16252a;
+        color: inherit;
+        font: inherit;
+        padding: 10px;
+        border: 1px solid #506768;
+        border-radius: 8px;
+      }
       small {
         color: #aec0bd;
         overflow-wrap: anywhere;
@@ -70,10 +83,20 @@
         <h1>Dargroth Live</h1>
         <button id="language">RU</button>
       </header>
-      <small>https://fadeddexofan.github.io/dargroth-atlas/</small>
+      <label for="mapAddress">Map address</label>
+      <input
+        id="mapAddress"
+        type="url"
+        aria-describedby="mapHelp"
+        autocomplete="off"
+        spellcheck="false"
+      />
+      <small id="mapHelp">
+        Use the official map or your own local copy. Only connect to a map you trust.
+      </small>
       <p>
-        Open the web map in a new tab and let it read your hero’s position, stats and progress. Creature
-        and loot data depend on the layers you enable.
+        Open the map in a new tab and let it read your hero’s position, stats and progress. Creature and
+        loot data depend on the layers you enable.
       </p>
       <p>
         The tabs exchange data on this computer. Keep this tab open. Closing it stops the connection.
