@@ -317,32 +317,46 @@ export function paintPoints(g: Context, bins: Bin<Marker>[], groups: string[][])
   }
 
   const { ctx, ratio, size, cells } = sheetFor(g);
-  for (const { u, v, rows } of bins) {
-    const [j, , , , , possible, , kind, name] = rows[0];
-    const [, color, symbol] = groups[j];
-    const id = glyphFor(j, kind ?? '', name ?? '');
-    const key = [j, color, rows.length > 1 ? rows.length : id || symbol, !!possible].join('/');
-    let cell = cells.get(key);
-    if (cell === undefined) {
-      if (cells.size === columns * columns) {
-        const oldest = cells.entries().next().value;
-        if (!oldest) throw Error('Missing marker cell');
-        cells.delete(oldest[0]);
-        cell = oldest[1];
-        ctx.resetTransform();
-        ctx.clearRect(cell[0], cell[1], size, size);
-      } else {
-        cell = [(cells.size % columns) * size, Math.floor(cells.size / columns) * size];
-      }
-      const [dx, dy] = cell;
+  // Prepare each batch before sampling the sheet. Alternating writes and
+  // drawImage forces the browser to snapshot the same canvas repeatedly.
+  // Move hits to the back so no pending slot can be recycled within a batch.
+  const capacity = columns * columns;
+  const pending: Pixel[] = [];
+  for (let start = 0; start < bins.length; start += capacity) {
+    const end = Math.min(start + capacity, bins.length);
+    pending.length = 0;
+    for (let i = start; i < end; i++) {
+      const { rows } = bins[i];
+      const [j, , , , , possible, , kind, name] = rows[0];
+      const [, color, symbol] = groups[j];
+      const id = glyphFor(j, kind ?? '', name ?? '');
+      const key = [j, color, rows.length > 1 ? rows.length : id || symbol, !!possible].join('/');
+      let cell = cells.get(key);
+      if (cell === undefined) {
+        if (cells.size === capacity) {
+          const oldest = cells.entries().next().value;
+          if (!oldest) throw Error('Missing marker cell');
+          cells.delete(oldest[0]);
+          cell = oldest[1];
+          ctx.resetTransform();
+          ctx.clearRect(cell[0], cell[1], size, size);
+        } else {
+          cell = [(cells.size % columns) * size, Math.floor(cells.size / columns) * size];
+        }
+        const [dx, dy] = cell;
+        ctx.setTransform(ratio, 0, 0, ratio, dx + size / 2, dy + size / 2);
+        drawGlyph(ctx, color, symbol, id, possible, rows.length);
+      } else cells.delete(key);
       cells.set(key, cell);
-      ctx.setTransform(ratio, 0, 0, ratio, dx + size / 2, dy + size / 2);
-      drawGlyph(ctx, color, symbol, id, possible, rows.length);
+      pending.push(cell);
     }
-
-    const left = Math.round(u * ratio) - size / 2,
-      top = Math.round(v * ratio) - size / 2;
-    g.drawImage(ctx.canvas, cell[0], cell[1], size, size, left / ratio, top / ratio, size / ratio, size / ratio);
+    for (let i = start; i < end; i++) {
+      const { u, v } = bins[i];
+      const cell = pending[i - start];
+      const left = Math.round(u * ratio) - size / 2,
+        top = Math.round(v * ratio) - size / 2;
+      g.drawImage(ctx.canvas, cell[0], cell[1], size, size, left / ratio, top / ratio, size / ratio, size / ratio);
+    }
   }
 
   g.restore();

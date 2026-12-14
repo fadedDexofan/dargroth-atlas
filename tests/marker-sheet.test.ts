@@ -7,7 +7,9 @@ import { paintPoints, type Bin, type Marker } from '#atlas/interiors';
 function canvas() {
   let ratio = 1;
   const result: string[] = [];
-  let draws = 0;
+  let draws = 0,
+    snapshots = 0,
+    dirty = false;
   const sizes: number[] = [];
   vi.stubGlobal('document', {
     createElement() {
@@ -38,6 +40,7 @@ function canvas() {
               assert.ok(!pixels.has(cell), 'clear the old glyph before reusing its cell');
               pixels.set(cell, text);
               draws++;
+              dirty = true;
             },
           };
         },
@@ -50,6 +53,8 @@ function canvas() {
     save() {},
     restore() {},
     drawImage(source: { pixels: Map<string, string> }, x: number, y: number, size: number) {
+      if (dirty) snapshots++;
+      dirty = false;
       const text = source.pixels.get(x + size / 2 + '/' + (y + size / 2));
       assert.ok(text);
       result.push(text);
@@ -59,6 +64,7 @@ function canvas() {
   return {
     sizes,
     draws: () => draws,
+    snapshots: () => snapshots,
     paint(counts: number[], scale = 1) {
       ratio = scale;
       result.length = 0;
@@ -97,4 +103,14 @@ test('recycled cells preserve draw order and density changes refresh the sheet',
   sheet.paint([333], 1.5);
   assert.equal(sheet.draws(), previous + 1);
   assert.ok(sheet.sizes.at(-1)! > sheet.sizes[0]);
+});
+
+test('a new cluster count cannot force a sheet snapshot for every icon', () => {
+  const sheet = canvas();
+  const counts = Array.from({ length: 144 }, (_, i) => i + 1);
+  sheet.paint(counts);
+  assert.equal(sheet.snapshots(), 1);
+  // The oldest slot is still required while subsequent misses evict other cells.
+  sheet.paint([1, ...counts.slice(1).map((n) => n + 144), 1]);
+  assert.equal(sheet.snapshots(), 2);
 });
