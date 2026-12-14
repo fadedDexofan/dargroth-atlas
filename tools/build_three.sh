@@ -4,7 +4,7 @@ set -eu
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 npm install --prefix "$tmp" --no-audit --no-fund three@0.180.0 esbuild@0.25.11
-echo 'export {WebGLRenderer,Scene,PerspectiveCamera,BufferGeometry,BufferAttribute,Float32BufferAttribute,Mesh,ShaderMaterial,DoubleSide,Vector3,Raycaster,Color,WebGLRenderTarget,DepthTexture,Vector2,OrthographicCamera,PlaneGeometry,MeshDepthMaterial,Matrix4,Texture,RepeatWrapping} from "three";' > "$tmp/index.js"
+echo 'export {WebGLRenderer,Scene,PerspectiveCamera,BufferGeometry,BufferAttribute,Float32BufferAttribute,Mesh,ShaderMaterial,DoubleSide,Vector3,Raycaster,Color,WebGLRenderTarget,DepthTexture,Vector2,OrthographicCamera,PlaneGeometry,MeshDepthMaterial,Matrix4,Sphere,Texture,RepeatWrapping} from "three";' > "$tmp/index.js"
 "$tmp/node_modules/.bin/esbuild" "$tmp/index.js" --bundle --minify --format=esm --outfile=web/src/three.js --banner:js="/*! Three.js r180
 $(cat "$tmp/node_modules/three/LICENSE")
 */"

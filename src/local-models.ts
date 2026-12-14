@@ -1,4 +1,4 @@
-import { buildIndex } from './scene-index.js';
+import { buildIndex, meshSphere } from './scene-index.js';
 import { bundledModels } from './art.js';
 
 // Only the bundled edition can fetch art from a non-loopback origin.
@@ -171,7 +171,11 @@ export async function prepareModels(bytes: ArrayBuffer, containers: ReadonlySet<
   const pack = await unpack(body);
   const result = localBatches(pack, tier, containers);
   const textures = pack.images.map((key, id): [string, string | null | undefined] => [key, pack.details?.[id]]);
-  const batches = result.batches.map((batch) => ({ ...batch, spatial: buildIndex(batch.xyz, batch.indices) }));
+  const batches = result.batches.map((batch) => ({
+    ...batch,
+    spatial: buildIndex(batch.xyz, batch.indices),
+    sphere: meshSphere(batch.xyz),
+  }));
   return { ...result, batches, textures };
 }
 

@@ -15,6 +15,7 @@ export {
   Raycaster,
   RepeatWrapping,
   Scene,
+  Sphere,
   ShaderMaterial,
   Texture,
   Vector2,

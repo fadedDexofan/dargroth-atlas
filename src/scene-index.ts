@@ -1,8 +1,8 @@
 import type { Material } from './rooms.js';
-import type { Matrix4 as Matrix, Mesh, BufferGeometry, ShaderMaterial } from './three.js';
+import type { Matrix4 as Matrix, Mesh, ShaderMaterial } from './three.js';
 // Scene positions are baked world coordinates. Keep face order in the draw
 // buffer: container picking and the wall slicer use its triangle numbers.
-import { Vector3 } from './three.js';
+import { Vector3, BufferAttribute, BufferGeometry } from './three.js';
 import { createCore } from './core.js';
 
 // One scratch instance per worker. Copy the finished arrays before transferring
@@ -23,6 +23,19 @@ export function buildIndex(xyz: ArrayLike<number>, indices: ArrayLike<number>) {
     nodes: new Uint32Array(buffer, builder.tree_nodes(), n * 3).slice(),
     faces: new Uint32Array(buffer, builder.tree_faces(), indices.length / 3).slice(),
   };
+}
+
+// The sphere used for LOD, clipping and cuts includes every vertex, even
+// unused ones. The picking tree only covers full-detail indexed triangles.
+// Send plain numbers because structured cloning drops Three.js prototypes.
+export function meshSphere(xyz: Float32Array | Int16Array): [number, number, number, number] {
+  const geometry = new BufferGeometry();
+  geometry.setAttribute('position', new BufferAttribute(xyz, 3));
+  geometry.computeBoundingSphere();
+  const sphere = geometry.boundingSphere;
+  if (!sphere) throw Error('Missing mesh bounds');
+  const { x, y, z } = sphere.center;
+  return [x, y, z, sphere.radius];
 }
 
 type Ray = { origin: Vector3; direction: Vector3 };

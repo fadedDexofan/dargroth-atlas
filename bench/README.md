@@ -150,3 +150,23 @@ We ran the probe four times on one shared Linux runner with Chromium 156. The bu
 | Median elapsed time for a pack, including worker time | 934 ms | 771 ms |
 
 A zero in `longest` means no task crossed the 50 ms reporting threshold. Elapsed time varied by tier and host load. The benchmark excludes WebGL upload, texture decoding and drawing. Use the 3D browser probe for full startup and frame times.
+
+## 3D room bounds in 0.26.4
+
+Run both builds with the same browser, GPU and data directory. Use a built 0.26.3 checkout for the first command. The scene data also changed in 0.26.4, so point both copies of `web/data` at the same version before comparing the renderer.
+
+```sh
+python bench/scenery.py --docs /path/to/old/web > /tmp/atlas-before.jsonl
+python bench/scenery.py --compare /tmp/atlas-before.jsonl
+```
+
+The probe opens the scene at the first listed container on each tier, turns the camera in both directions and returns to its starting angle. It skips rasterizing intermediate loading frames, then draws the scene and shadows at 320 × 200. Each of the 16 frames yields a pixel digest and a digest of 63 ray queries, including misses. A difference fails the comparison. Browser versions, graphics drivers and texture changes can affect the pixel digest.
+
+With Chromium 156 and the 0.26.3 scene files, the two builds gave identical results for all 16 frames and 1,008 queries. These totals count calls in the page, excluding worker threads.
+
+| Work across four tiers | 0.26.3 | 0.26.4 |
+| --- | ---: | ---: |
+| Vertices passed to Three.js bounding sphere calculations, including loading | 10,193,417 | 16 |
+| World matrix updates on static meshes in the measured frames | 26,936 | 0 |
+
+The 16 remaining vertices belong to the four full-screen quads. The room worker still calculates bounding spheres. If it is unavailable the page does that work. Use the separate frame-time benchmark to evaluate smoothness on a desktop GPU.

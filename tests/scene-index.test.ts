@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import * as T from '#atlas/three';
 import type { RoomMesh, Caster } from '#atlas/scene-index';
 
-import { buildIndex, createTracer, clipPlanes, createScene } from '#atlas/scene-index';
+import { buildIndex, createTracer, clipPlanes, createScene, meshSphere } from '#atlas/scene-index';
 
 // Independent pre-WASM frustum reference from 0.22.1.
 function inView(planes: Float64Array, bounds: Float32Array, cut: number) {
@@ -176,4 +176,15 @@ test('coplanar faces keep the first owner across batch boundaries and early box 
 test('a broken tile cannot poison the next worker index', () => {
   assert.throws(() => buildIndex(new Float32Array(3), new Uint32Array([0, 1, 2])), /Invalid scene triangle/);
   assert.equal(fixture(5, 4).spatial.faces.length, 4);
+});
+
+test('worker spheres retain unused vertices and round-trip through structured clone', () => {
+  for (const Coord of [Int16Array, Float32Array]) {
+    const xyz = new Coord([-4, 1, 3, 2, 5, 1, 0, 1, 2, 18, -7, 9]);
+    const [x, y, z, radius] = structuredClone(meshSphere(xyz));
+    const sphere = new T.Sphere(new T.Vector3(x, y, z), radius);
+    assert.deepEqual(sphere.center.toArray(), [7, -1, 5]);
+    assert.equal(sphere.radius, Math.sqrt(173));
+    assert.equal(sphere.containsPoint(new T.Vector3(0, 1, 2)), true);
+  }
 });

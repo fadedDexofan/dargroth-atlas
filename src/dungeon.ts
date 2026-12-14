@@ -267,6 +267,9 @@ export function dungeon(
   // Only add() populates this scene. It assigns an index and computes bounds for every mesh.
   const scene = new T.Scene() as RoomScene,
     camera = new T.PerspectiveCamera(fov, 1, 0.045, 120);
+  // All room and container vertices are baked in world space. The meshes
+  // stay at identity, including during shadow passes and section changes.
+  scene.matrixWorldAutoUpdate = false;
   scene.background = new T.Color(0.063, 0.11, 0.136);
   const spatialScene = createScene();
   const trace = createTracer(spatialScene);
@@ -339,12 +342,14 @@ export function dungeon(
     kind: number,
     owner?: RoomMesh[] | null,
     spatial: Batch['spatial'] | null = buildIndex(xyz, index),
+    sphere?: Batch['sphere'],
   ) {
     const g = new T.BufferGeometry();
     g.setAttribute('position', new T.BufferAttribute(xyz, 3));
     g.setAttribute('kind', new T.BufferAttribute(new Uint8Array(xyz.length / 3).fill(kind), 1));
     g.setIndex(new T.BufferAttribute(index, 1));
-    g.computeBoundingSphere();
+    if (sphere) g.boundingSphere = new T.Sphere(new T.Vector3(sphere[0], sphere[1], sphere[2]), sphere[3]);
+    else g.computeBoundingSphere();
     const mesh = new T.Mesh(g, material) as RoomMesh;
     mesh.spatial = spatial;
     scene.add(mesh);
@@ -506,7 +511,7 @@ export function dungeon(
       while (entry.index < batches.length && count < limit) {
         const batch = batches[entry.index++];
         const { xyz, indices, kind, spatial } = batch;
-        const mesh = add(xyz, indices, batch.st && kind === 11 ? 13 : kind, tile.meshes, spatial);
+        const mesh = add(xyz, indices, batch.st && kind === 11 ? 13 : kind, tile.meshes, spatial, batch.sphere);
         // worldRoom always supplies a complete material together with UVs.
         if (batch.st) {
           mesh.geometry.setAttribute('uv', new T.BufferAttribute(batch.st, 2));
@@ -599,7 +604,14 @@ export function dungeon(
     }
 
     for (const batch of local.batches) {
-      const mesh = add(batch.xyz, batch.indices, batch.kind, null, 'spatial' in batch ? batch.spatial : undefined);
+      const mesh = add(
+        batch.xyz,
+        batch.indices,
+        batch.kind,
+        null,
+        'spatial' in batch ? batch.spatial : undefined,
+        'sphere' in batch ? batch.sphere : undefined,
+      );
       mesh.geometry.setAttribute('uv', new T.BufferAttribute(batch.st, 2));
       if (local.textures && batch.texture >= 0) mesh.scenery = { surface: -batch.texture - 1 };
       else mesh.localSurface = surfaces.get(batch.texture);

@@ -1,7 +1,7 @@
 import type { Material } from './rooms.js';
 import { prepareModels } from './local-models.js';
 import { rooms, worldRoom } from './rooms.js';
-import { buildIndex } from './scene-index.js';
+import { buildIndex, meshSphere } from './scene-index.js';
 import { sectionCaps } from './sections.js';
 
 type Positions = Float32Array | Int16Array;
@@ -10,6 +10,7 @@ export type Batch = Partial<Material> & {
   indices: Uint16Array | Uint32Array;
   kind: number;
   spatial: ReturnType<typeof buildIndex>;
+  sphere?: ReturnType<typeof meshSphere>;
 };
 type Layer = Parameters<typeof sectionCaps>[0][number] & { id: number };
 type Entry = [id: number, part: Layer | null];
@@ -38,7 +39,7 @@ async function prepare(payload: ArrayBuffer, tier: number, contacts: number[][] 
     tier,
     (xyz, indices, kind, extra) => {
       const full = extra ? indices.subarray(0, extra.count) : indices;
-      parts.push({ xyz, indices, kind, ...extra, spatial: buildIndex(xyz, full) });
+      parts.push({ xyz, indices, kind, ...extra, spatial: buildIndex(xyz, full), sphere: meshSphere(xyz) });
     },
     contacts,
   );
