@@ -1,5 +1,12 @@
 # Dargroth Atlas roadmap
 
+## Atlas and Live 0.26.0
+
+- **Map geometry.** The filter excludes 592 helper polygons from the raw plan across tiers I–IV (158, 124, 182, 128). Of those, 132 were still in the relief and navigation masks (123, 2, 7, 0). Checks cover the strip below the tier I stairs and two real lower floors. [Rebuild the filter](../tools/README.md#hidden-navigation-platforms). Compare the remaining lower rooms against a running game before classifying more surfaces.
+- **3D scenery.** Removed 95 attachments belonging to hidden characters across 13 cells. The tier I hall at X 124, Z 197 was checked in Chromium before and after the fix. All remaining batches in the 13 cells match the previous geometry byte for byte. Check real pickups near omitted bodies at X 168.49, Z 209.80 and X 117.05, Z 233.38 in the game. Their scene coordinates are preserved.
+- **Web Live.** The lightweight DLL serves a local connection prompt. The map loads scenery from Pages. [Browser checks](../tests/live/web_session.py) cover explicit connection, isolation from an unpaired tab, a tier change, loot and disconnection. The local HTTP server was tested with a simulated hero. Verify the published map with a real character on Windows and macOS, including tab suspension and restarting the game.
+- **Documentation.** Both READMEs group the version badges under the logo and list technologies in Development. Six screenshots show the current interface. Recheck the screenshots when controls or map views change.
+
 ## Atlas and Live 0.25.2
 
 - **Verified locally.** Both versions appear in the map header and Guide. Chromium loaded the updated cache offline. The Live build embeds the same 243 site files. The private package passed all 1,173 checksum checks. Hero movement and disconnects were simulated.

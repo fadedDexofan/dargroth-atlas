@@ -1,7 +1,7 @@
 [![Dargroth Atlas](.github/images/atlas.svg)](https://fadeddexofan.github.io/dargroth-atlas/?lang=en)
 
 <p align="center">
-  <a href="https://fadeddexofan.github.io/dargroth-atlas/?lang=en"><img src=".github/images/badges/atlas.svg" alt="Atlas 0.25.2"></a>
+  <a href="https://fadeddexofan.github.io/dargroth-atlas/?lang=en"><img src=".github/images/badges/atlas.svg" alt="Atlas 0.26.0"></a>
   <a href="docs/ROADMAP.md"><img src=".github/images/badges/game.svg" alt="Game 0.4.0.2"></a>
   <a href="LICENSE"><img src=".github/images/badges/code.svg" alt="Code MIT"></a>
 </p>
@@ -36,11 +36,11 @@ Want to avoid spoilers? Turn on **Layers → Fewer spoilers**. The current step 
 
 **The web map** lets you compare routes, plan a build, keep notes and track collections. Search accepts item names in 14 game languages. Eight Hungarian names are missing from the game files. Use English for those items.
 
-**Dargroth Live** is an optional MelonLoader mod. It reads the loaded character and serves a private copy of the map on the same computer. The public website cannot follow your game.
+**Dargroth Live** is an optional MelonLoader mod. The web edition needs just the mod DLL on the computer running the game. The browser loads the map and 3D scenery from GitHub Pages. The mod and map exchange game data directly between browser tabs.
 
-| What you want to see | Web map | Local map with Live |
+| What you want to see | Map without Live | Map with Live |
 | --- | --- | --- |
-| Rooms and passages | 2D, 2.5D and textured 3D | Same views. Full 3D scenery needs the World folder |
+| Rooms and passages | 2D, 2.5D and textured 3D | The same views, with your hero on the map |
 | Route and progress | Order the steps and mark them yourself | Follow the hero and their trail. The game can confirm 15 of 47 steps |
 | Creatures | Possible starting locations and call zones | Also shows recently observed living creatures on the loaded tier |
 | Loot | 745 containers, including 76 with starting item lists | Also shows loose items and readable container contents |
@@ -50,13 +50,14 @@ Want to avoid spoilers? Turn on **Layers → Fewer spoilers**. The current step 
 
 ## Install Live
 
-Version **0.25.2** targets the Unity Mono build of Spark in the Dark 0.4.0.2. Live is experimental. Tests use simulated game data. In-game checks on Windows and macOS are still pending.
+Version **0.26.0** targets the Unity Mono build of Spark in the Dark 0.4.0.2. Live is experimental. Tests use simulated game data. In-game checks on Windows and macOS are still pending.
 
 1. Close the game and install [MelonLoader 0.7.3](https://github.com/LavaGang/MelonLoader/releases/tag/v0.7.3). If you don’t have a matching Live package, [build it from this revision](companion/INSTALL.md#build-from-source). The source ZIP alone does not contain the compiled mod.
-2. Copy `Mods/Dargroth.Live.dll` into MelonLoader’s `Mods` folder. For full 3D scenery, merge the package’s `UserData/DargrothAtlas/World` into the same path under the game installation. Keep other mods and settings.
-3. Start the game, load a character and [open the local map](http://127.0.0.1:19747/?lang=en). Check the hero and tier at the top. In **Layers**, turn off **Fewer spoilers** and choose the Live layers you want.
+2. Copy `Dargroth.Live.dll` from the web package into the game’s `Mods` folder.
+3. Load your character and open the [web map](https://fadeddexofan.github.io/dargroth-atlas/?lang=en) on that computer. Choose **Layers → Connect to Live**. On the [local prompt](http://127.0.0.1:19747/connect.html?lang=en), select **Connect and open the map**.
+4. Keep the prompt open. The new tab shows your hero and tier. Choose the Live layers you want. **Fewer spoilers** hides creature and loot observations.
 
-**Update** with the game closed. Replace only the Live DLL and its matching World folder. **Uninstall** by removing those two entries. [Installation and troubleshooting](companion/INSTALL.md)
+Choose **Disconnect** in the first tab to stop updates. Save a private backup before closing the web Live tab if you want to keep notes or trails. [Local edition, updates and troubleshooting](companion/INSTALL.md)
 
 ## What the map can tell you
 

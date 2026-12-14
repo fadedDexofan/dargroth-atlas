@@ -59,3 +59,9 @@ Run `python tests/scene_contents.py` to replay the two taps within one frame. Th
 At 320 CSS pixels, DejaVu Sans pushed the language button almost two pixels past the right edge in Chromium. Firefox and WebKit also failed the bounds check. The compass now disappears at widths up to 420 pixels. The two labels remain visible. In short landscape windows 460–559 pixels wide, the navigation buttons need the full row, so both versions are in Guide.
 
 Run `python tests/guide_terms.py` with Chromium for both languages and a wider font, then `python tests/smoke.py` with each browser. The first checks the version numbers and header width. The second checks the actual button bounds, height and alignment.
+
+## Filtering the relief in 0.26.0
+
+At a shallow angle on tier I, the strip beneath the stairs near step 14 used to look connected to the descent. The strip at X 168, Z 245.6, Y −11.95 m belongs to a creature helper. The lower room near X 88, Z 218 and the tower floor near X 247, Z 198 have real floors. Use these three landmarks to compare the lower plan, tilted relief and 3D minimap. The [platform tests](../tests/platforms.test.mjs) also check depth picking and ground queries.
+
+The web map offers **Connect to Live** in **Layers**. Only the local page can open a connected map. The version labels refer to the map and the audited game build. A direct link to the connected view without that page cannot read game state.

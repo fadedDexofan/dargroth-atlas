@@ -12,7 +12,7 @@ npm run typecheck
 node --test tests/{compare,containers,locales,map-layers,mechanics,world,world-stream}.test.mjs
 ```
 
-[The inventory](../tools/web-inventory.mjs) lists dependencies and named exports per module. It follows static local imports, re-exports, literal dynamic imports and literal JS worker URLs. Computed paths, DOM events and the service worker cache are outside this graph. The bundled Three.js file counts as a dependency only.
+[The inventory](../tools/web-inventory.mjs) lists dependencies and named exports per module. Both the map (`main.js`) and the Live connection prompt (`connect.js`) are entry points. It follows static local imports, re-exports, literal dynamic imports and literal JS worker URLs. Computed paths, DOM events and the service worker cache are outside this graph. The bundled Three.js file counts as a dependency only.
 
 The 0.24.0 baseline (`27802f6`) has 58 application modules in `web/src`, 255 named exports and 223 distinct directed dependencies. Splitting route label placement and drawing raised the export count to 256. All modules are reachable. Eight modules depend on each other through one or more paths. They are `live`, `map`, `markers`, `planner`, `profiles`, `route`, `runs` and `storage`. Before changing ownership in this group, check hero changes, selected markers and profile persistence with `python tests/smoke.py` and `python tests/shared_points.py`.
 

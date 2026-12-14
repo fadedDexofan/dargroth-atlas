@@ -99,7 +99,9 @@ The .NET 8 test project uses simulated Unity objects. The game mod still targets
 
 ## Build Live
 
-Use the .NET SDK and the Managed directory from your own Unity Mono installation of Spark in the Dark 0.4.
+For the web connector, run `python3 tools/package_live.py --managed "/path/to/sid.app/Contents/Resources/Data/Managed" --web-only`. Check that the DLL serves the prompt, that the public map loads its own scenery and that only the authorized tab receives updates. Run `python tests/live/web_session.py` for the simulated browser flow. Keep the HTTP endpoint checks intact.
+
+For the self-contained build, use the .NET SDK and the Managed directory from your own Unity Mono installation of Spark in the Dark 0.4.
 
 ```sh
 python3 tools/package_live.py --managed "/path/to/sid.app/Contents/Resources/Data/Managed" --world web/data/v0.4/world

@@ -38,6 +38,8 @@ In Live, **Containers with scene items** still searches the level files. Use **L
 
 ## Read the relief diagram
 
+Blue surfaces are below the main floor. The diagram omits hidden platforms used to position creatures. The room beneath the storehouse and the lower tower floor remain visible. A gap in the diagram does not establish that the character can jump or fall through it.
+
 The 2.5D view adds height to the floor plan. It uses WebGL 2 when the browser
 offers hardware acceleration. If acceleration is unavailable or the graphics
 context is lost, the map switches to software rendering. The controls stay the same.
@@ -141,9 +143,13 @@ Open **Layers**. The three light filters distinguish sources that start lit, lig
 
 ## Follow a character in Live
 
+Run the game and the browser on the same computer. With Live 0.26.0 or later, open **Layers → Connect to Live** on the website. Confirm **Connect and open the map** on the local page. Leave it open and play with the map in the new tab. To stop sharing, use **Disconnect** on the local page. Opening the website alone grants no access.
+
+The connected web tab keeps the hero’s notes and trail in session storage. Save a private backup before closing it. A shared plan opens the ordinary planner and cannot establish a Live connection. The full local edition keeps progress in its own browser storage.
+
 **Layers → Live · Living creatures** shows the last positions observed in the active scene. **Creature locations** and **Creature call zones** remain independent. A creature can move, disappear or be absent from the registry. The sampler does not determine hostility. Turn off all Live layers or use **Fewer spoilers** to stop scene requests.
 
-Open the local map served by the mod and choose **Layers → Live · Ground items** or **Live · Container loot**. Search for an item to find it in the loaded scene. Select a container to check the quantities. A closed box can already contain items. An unreadable inventory differs from a known empty one. The registry may omit objects and some items require a skill or an event.
+In the connected web tab or local map, choose **Layers → Live · Ground items** or **Live · Container loot**. Search for an item to find it in the loaded scene. Select a container to check the quantities. A closed box can already contain items. An unreadable inventory differs from a known empty one. The registry may omit objects and some items require a skill or an event.
 
 Each filter controls what you see. While either loot layer is on, the companion reads both sets of objects to distinguish loose items from stored ones. Turn both off or enable **Fewer spoilers** to stop requesting inventories. The map clears these results when you switch heroes or disconnect. Loot stays out of links and backups.
 
