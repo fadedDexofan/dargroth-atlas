@@ -171,7 +171,8 @@ export async function explore(
     autoFace = true,
     targets: Target[] = [],
     findView = false,
-    ready = false;
+    ready = false,
+    failed = false;
   const nav = navigation(model),
     mini = minimap(model, tier);
   const objectives = routes[tier].map(([x, z, title, , hint], step) => ({
@@ -318,7 +319,7 @@ export async function explore(
   }
 
   function showStatus(phase: 'ready' | 'loading' | 'missing' | 'unsupported' | 'error') {
-    if (ctrl.signal.aborted) return;
+    if (ctrl.signal.aborted || failed) return;
     note.hidden = phase === 'ready';
     // The last upload can finish inside draw(), after the heading check.
     if (phase === 'ready' && d.dataset.state !== phase && autoFace && mode === 'Walk') schedule();
@@ -333,6 +334,14 @@ export async function explore(
             : phase === 'unsupported'
               ? tr('3D requires WebGL 2 and gzip support. You can still use 2.5D.')
               : tr('Could not load the scene. Check your connection and try again.');
+    if (phase === 'unsupported' || phase === 'error') {
+      // Late room uploads cannot restore a failed renderer. Reopening the
+      // camera creates a fresh session and retries with the same selection.
+      failed = true;
+      reset();
+      unlock();
+      if (d.contains(document.activeElement)) $('exExit').focus({ preventScroll: true });
+    }
   }
 
   function schedule(moving = false) {
@@ -350,7 +359,8 @@ export async function explore(
     if (open) {
       unlock();
       reset();
-    } else canvas.focus();
+    } else if (failed) $('exExit').focus();
+    else canvas.focus();
   }
 
   function unlock() {
@@ -592,7 +602,7 @@ export async function explore(
 
   function frame(now: number) {
     pending = 0;
-    if (!world || !d.open) return;
+    if (failed || !world || !d.open) return;
     if (autoFace && ready && d.dataset.state === 'ready' && mode === 'Walk') {
       yaw = world.face([foot[0], foot[1] + 1.53, foot[2]], yaw);
       autoFace = false;
@@ -902,7 +912,7 @@ export async function explore(
   on(window, 'blur', reset);
   on(document, 'visibilitychange', reset);
   on(d, 'keydown', (e) => {
-    if ((e.target as HTMLElement).matches('input') || e.altKey || e.metaKey || e.ctrlKey) return;
+    if (failed || (e.target as HTMLElement).matches('input') || e.altKey || e.metaKey || e.ctrlKey) return;
     if (e.code === 'KeyL' && !e.repeat) {
       void lock();
 

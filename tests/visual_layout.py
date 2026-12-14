@@ -79,6 +79,42 @@ def check_ruler(page, ruler, lang, errors):
         errors.append((lang, ruler, 'contrast', contrast))
 
 
+def check_fallback(page, lang, errors):
+    # Exercise the real fallback through the modal, without disabling the
+    # independent renderer for 2.5D. Keep the chest selected across views.
+    page.click('#exExit')
+    page.evaluate("""() => {
+      const canvas = document.querySelector('#exScene');
+      canvas.getContext = () => null;
+    }""")
+    page.click('#explore3')
+    page.wait_for_selector('#explorer[data-state="unsupported"]')
+    for w, h in [(480, 320), (320, 320), (844, 390), (320, 568), (1280, 760)]:
+        page.set_viewport_size({'width': w, 'height': h})
+        issues = page.locator('#exStatus').evaluate("""status=>{
+            const rect = id => document.querySelector(id).getBoundingClientRect();
+            const s = status.getBoundingClientRect(), card = rect('#exCard');
+            const issues=[];
+            if(!s.width || s.left<0 || s.right>innerWidth || s.top < 0 || s.bottom>innerHeight ||
+               (s.right > card.left && s.left < card.right && s.bottom > card.top && s.top < card.bottom))
+                issues.push('3D message obscured');
+            if(rect('#exMini').width || rect('#exVisit').width || rect('.cameraRow').width)
+                issues.push('unavailable controls');
+            for (const id of ['#exPlan','#exExit','#exLocate']) {
+              const b = rect(id);
+              if(!document.querySelector(id).contains(document.elementFromPoint(b.x+b.width/2,b.y+b.height/2)))
+                 issues.push(id);
+            }
+            return issues;
+        }""")
+        if issues:
+            errors.append((lang, w, h, issues))
+    page.click('#exExit')
+    page.wait_for_selector('#read3 .inventory')
+    page.click('#reliefClose')
+    assert '#205877' in page.locator('#info details').text_content()
+
+
 def review(page, url, lang, errors):
     page.goto(url + '?lang=' + lang)
     page.locator('#steps button').first.wait_for(state='attached')
@@ -128,6 +164,8 @@ def review(page, url, lang, errors):
         issues = page.locator('#exCard').evaluate(CARD)
         if issues:
             errors.append((lang, w, h, issues))
+
+    check_fallback(page, lang, errors)
 
 
 def main():
