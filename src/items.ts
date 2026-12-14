@@ -10,7 +10,18 @@ import { equipment, itemContainers } from './catalog.js';
 import { armorValues } from './mechanics.js';
 import { read, save } from './storage.js';
 import { emptyConfig } from './config.js';
-import { element, click, field, range, armorDetails, armorLabel, options, visit, visitPoint } from './controls.js';
+import {
+  element,
+  click,
+  saveFeedback,
+  field,
+  range,
+  armorDetails,
+  armorLabel,
+  options,
+  visit,
+  visitPoint,
+} from './controls.js';
 
 // Live updates replace the cards too. Prefer the same action, then the next
 // enabled one in the list when a removal or "Missing only" hides the row.
@@ -55,6 +66,7 @@ export function gearPage(root: HTMLElement, { openPage }: Actions) {
     return;
   }
 
+  const report = saveFeedback(root);
   const head = element(root, 'div', '', 'labRow itemFilters');
   const count = element(head, 'h3', '', 'itemCount');
   count.setAttribute('aria-live', 'polite');
@@ -108,8 +120,9 @@ export function gearPage(root: HTMLElement, { openPage }: Actions) {
       box.disabled = !!(held || studied);
       box.dataset.gear = item.id;
       box.onchange = () => {
-        save('collected', box.checked ? [...collected, item.id] : collected.filter((x) => x !== item.id));
-        render();
+        const next = box.checked ? [...collected, item.id] : collected.filter((x) => x !== item.id);
+        if (report(save('collected', next))) render();
+        else box.checked = !box.checked;
       };
 
       const text = element(title, 'div');
@@ -135,11 +148,15 @@ export function gearPage(root: HTMLElement, { openPage }: Actions) {
         );
       if (source === 'list') {
         const remove = click(row, translate('Remove'), () => {
-          save(
-            'gear',
-            wanted.filter((x) => x !== item.id),
-          );
-          render();
+          if (
+            report(
+              save(
+                'gear',
+                wanted.filter((x) => x !== item.id),
+              ),
+            )
+          )
+            render();
         });
         identify(remove, name).dataset.remove = item.id;
       }
@@ -162,6 +179,7 @@ function inventorySignature() {
 }
 
 export function indexPage(root: HTMLElement, { openPage }: Actions) {
+  const report = saveFeedback(root);
   const head = element(root, 'div', '', 'labRow itemFilters');
   const search = field(head, translate('Search '));
   search.type = 'search';
@@ -266,8 +284,8 @@ export function indexPage(root: HTMLElement, { openPage }: Actions) {
       if (planning) {
         const action = click(actions, '', () => {
           const ids: string[] = read('gear', []);
-          save('gear', ids.includes(t.id) ? ids.filter((id) => id !== t.id) : [...ids, t.id]);
-          update(read('gear', []).includes(t.id));
+          const added = !ids.includes(t.id);
+          if (report(save('gear', added ? [...ids, t.id] : ids.filter((id) => id !== t.id)))) update(added);
         });
         action.dataset.want = t.id;
 
@@ -285,8 +303,7 @@ export function indexPage(root: HTMLElement, { openPage }: Actions) {
       if ('kind' in t && planning)
         identify(
           click(actions, translate('Calculate'), () => {
-            save('config', { ...read('config', emptyConfig()), armor: t.id });
-            openPage(0);
+            if (report(save('config', { ...read('config', emptyConfig()), armor: t.id }))) openPage(0);
           }),
           name,
         );

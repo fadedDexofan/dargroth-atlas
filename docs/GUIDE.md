@@ -135,7 +135,11 @@ Open **Skills** to set a target level next to a skill. A check mark in the menu 
 
 If **Character** reports a storage error, your last change did not take effect. Allow the browser to store site data or free up space, then try again. Back up your runs before clearing site data.
 
-In the [calculator](MECHANICS.md) under **Guide**, choose armor, its generation tier and the rest of your load. Set the tier for darkness separately. Save the build, adjust the inputs and choose the saved build under **Compare with**. Higher overload and faster darkness accumulation are penalties.
+Open **Guide → Calculator**. Pick the armor and the tier where you found it. Enter the weight of everything else under **Other weight**. The [calculator](MECHANICS.md) includes armor weight automatically.
+
+On a phone, expand **Character and run settings** to change base health, the tier for Darkness, difficulty or bonuses. Select **Show results** to jump to the comparison.
+
+Select **Save build**, adjust the inputs and pick the saved build under **Compare with**. The armor table appears when either build has armor. A signed number beside a stat shows how much it changed. Higher overload and faster Darkness gain are penalties. **Never** means Darkness won’t reach 80% under the selected conditions.
 
 Search **Items** with the in-game name in any of 14 languages. Use English for the eight missing Hungarian names. If names repeat, compare weight and protection. The outline of a breastplate stands in for a missing armor icon. Select **Add to list** on an item card, then open the **Item list** tab in **Guide**. It includes marked items, armor used in the calculator and selected grimoires. Select **Missing only** to hide the ones you have.
 

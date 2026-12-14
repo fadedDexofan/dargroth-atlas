@@ -217,7 +217,6 @@
   "Armor piece": "Доспех",
   "Armor repair": "Ремонт брони",
   "Armor workshop": "Мастерская брони",
-  "Armor · defense / initial durability": "Броня · защита / начальная прочность",
   "Armory": "Оружейный склад",
   "Arrival from": "Сюда ведёт",
   "Artifact": "Артефакт",
@@ -271,7 +270,7 @@
   "Bandages": "Бинты",
   "Barracks": "Казармы",
   "Base ": "База ",
-  "Base health": "База здоровья",
+  "Base health": "Базовое здоровье",
   "Base health ": "Базовое здоровье ",
   "Battery socket": "Гнездо батареи",
   "Battle rage": "Ярость сражений",
@@ -1003,7 +1002,7 @@
   "Order": "Орден",
   "Order altar": "Алтарь Ордена",
   "Other light sources": "Прочие источники света",
-  "Other weight": "Остальной вес",
+  "Other weight": "Вес без доспеха",
   "Overload": "Перегрузка",
   "Owned": "Получена",
   "Paladin": "Паладин",
@@ -1420,7 +1419,7 @@
   "Tier ": "Ярус ",
   "Tier complete": "Ярус пройден",
   "Tier for darkness calculation": "Ярус для расчёта тьмы",
-  "Tier found": "Ярус получения",
+  "Tier found": "Ярус находки",
   "Time for Revenge": "Время мести",
   "Time of Death": "Время смерти",
   "Time to 80% darkness, s": "До 80% тьмы, с",
@@ -1922,5 +1921,15 @@
       "бронёй",
       "радиус обзора"
     ]
-  }
+  },
+  "Defense": "Защита",
+  "Initial durability": "Начальная прочность",
+  "Never": "Никогда",
+  "Equipment": "Снаряжение",
+  "Character and run settings": "Персонаж и условия забега",
+  "Show results": "К результатам",
+  "Saved builds": "Сохранённые билды",
+  "Save a build to compare it with your next one in Calculator.": "Сохрани первый билд, чтобы сравнивать с ним другие варианты во вкладке «Расчёт».",
+  "Backups": "Резервные копии",
+  "Build stats": "Показатели билда"
 }

@@ -44,40 +44,195 @@
 }
 .buildGrid {
   display: grid;
-  grid-template-columns: 280px 1fr;
-  gap: 18px;
+  grid-template-columns: minmax(240px, 28%) minmax(0, 1fr);
+  gap: 20px;
   margin-top: 12px;
 }
-.settings {
+#lab .buildTools label {
+  flex: 1 1 260px;
+  margin-inline: 12px;
+}
+#lab .buildTools select {
+  width: min(65%, 300px);
+}
+#lab .buildTools h3 {
+  overflow-wrap: anywhere;
+}
+.backups {
+  margin-top: 22px;
+  padding-top: 4px;
+  border-top: 1px solid var(--hair);
+}
+.backups p {
+  max-width: 72ch;
+}
+#lab .savedBuild button {
+  margin: 0;
+}
+#lab .savedBuild .grow {
+  flex-basis: min(100%, 260px);
+  min-width: 0;
+}
+@media (max-width: 540px) {
+  #lab .backups button,
+  #lab .savedBuild button {
+    flex: 1 1 auto;
+  }
+  #lab .savedBuild .grow {
+    flex-basis: 100%;
+  }
+}
+.saveWarning:not(:empty) {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  background: var(--ink);
+  padding: 10px 14px;
+  margin-bottom: 10px;
+  border-left: 3px solid #ffa689;
+  color: #ffc4b0;
+}
+.settings,
+.extraSettings {
   display: flex;
   flex-direction: column;
   gap: var(--control-gap);
+  min-width: 0;
 }
-.settings label {
-  justify-content: space-between;
-}
-.settings label:first-child {
+#lab .settings label {
   display: grid;
-  grid-template-columns: 1fr;
+  grid-template-columns: minmax(0, 1fr) 104px;
+  align-items: center;
 }
-.settings select {
-  max-width: 100%;
+#lab .settings > label:first-child {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 4px;
+}
+#lab .settings :is(select, input[type='number']) {
   width: 100%;
+  max-width: 100%;
+  font-variant-numeric: tabular-nums;
 }
-.settings label:not(:first-child) select {
-  width: 125px;
+#lab .settings input[type='checkbox'] {
+  justify-self: end;
 }
-.metricsGrid,
-.itemGrid {
+.advanced {
+  margin-top: 6px;
+  border-top: 1px solid var(--hair);
+}
+.advanced summary {
+  padding: 12px 0;
+  font-weight: 600;
+  font-size: 14px;
+}
+#labBody .extraSettings h4 {
+  margin: 10px 0 2px;
+}
+.toResults {
+  display: none;
+}
+.armorComparison {
+  table-layout: fixed;
+  width: 100%;
+  border-spacing: 0;
+  overflow-wrap: anywhere;
+  text-align: left;
+  font-variant-numeric: tabular-nums;
+}
+.armorComparison[hidden] + p {
+  display: none;
+}
+.metricsGrid:focus-visible,
+.armorComparison:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: -2px;
+}
+.armorComparison th,
+.armorComparison td {
+  padding: 7px 8px;
+  text-align: right;
+  border-bottom: 1px solid var(--hair);
+  font-weight: 400;
+}
+.armorComparison th:first-child {
+  width: 42%;
+  text-align: left;
+}
+.armorComparison small,
+.armorComparison thead {
+  color: var(--sub);
+  font-size: 13px;
+}
+.armorComparison small {
+  display: block;
+}
+.armorComparison tbody tr:first-child {
+  background: var(--card-fill);
+}
+.armorComparison tbody tr:first-child td {
+  color: var(--mint);
+  font-weight: 600;
+}
+#labBody .calcResult p.faint {
+  margin: 9px 0 16px;
+}
+.metricsGrid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
-  gap: 8px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 18px;
+}
+#labBody .metricsGrid h4 {
+  margin: 0;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--card-edge);
+}
+.metricsGrid .stat {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0 8px;
+  padding: 6px 0;
+  border-bottom: 1px solid #2b3e42;
+  font-variant-numeric: tabular-nums;
+}
+.stat small {
+  flex-basis: 100%;
+  font-size: 13px;
+  color: var(--sub);
+}
+.stat b {
+  font-size: 18px;
+  font-weight: 550;
+  color: var(--mint);
+}
+.stat span {
+  font-size: 13px;
+  color: var(--gold);
+  background: #352f26;
+  border-radius: 4px;
+  padding: 0 5px;
+}
+.stat span:empty {
+  display: none;
+}
+@container calculator (max-width: 575px) {
+  .metricsGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .stat small {
+    flex: 1 1 45%;
+  }
+  .stat b {
+    font-size: 16px;
+  }
+}
+.calcResult {
+  container: calculator / inline-size;
 }
 .itemGrid {
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 245px), 1fr));
   margin-top: 14px;
 }
-.stat,
 .subCard {
   line-height: 1.55;
 }
@@ -90,17 +245,6 @@
 .itemGrid .subCard {
   margin: 0;
 }
-.stat span {
-  font-size: 13px;
-  color: #edc586;
-  margin-left: 8px;
-}
-.stat b {
-  font-size: 22px;
-  font-weight: 500;
-  color: #a5efd8;
-}
-.stat small,
 .subCard small {
   display: block;
 }
@@ -125,11 +269,21 @@
   .labRow label {
     max-width: 100%;
   }
-  .settings label:first-child {
-    grid-template-columns: minmax(0, 1fr);
+  #lab .buildTools label {
+    margin: 0;
   }
-  .settings {
-    min-width: 0;
+  .toResults {
+    display: inline-flex;
+    color: var(--mint);
+  }
+  .advanced {
+    border-block: 1px solid var(--hair);
+  }
+  .extraSettings {
+    padding-bottom: 10px;
+  }
+  .buildGrid {
+    gap: 12px;
   }
   #lab .primary {
     margin-left: 0;
@@ -195,15 +349,25 @@
     max-height: 16dvh;
     overflow: auto;
   }
-  #lab .settings label {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
+  #lab .buildTools select {
+    width: auto;
   }
-  #lab .settings label:first-child {
-    grid-template-columns: minmax(0, 1fr);
+  #lab .settings input[type='number'] {
+    font-size: 16px;
   }
-  #lab .settings label:first-child select {
-    max-width: 100%;
+  .armorComparison th,
+  .armorComparison td {
+    padding: 7px 4px;
+    font-size: 13px;
+  }
+  .armorComparison th:first-child {
+    width: 36%;
+  }
+  .armorComparison thead th {
+    vertical-align: bottom;
+  }
+  .armorComparison small {
+    font-size: 12px;
   }
 }
 .gearList .subCard {
@@ -351,10 +515,10 @@
   font-size: 14px;
 }
 
-#labBody > .labRow:first-child {
+#labBody > .labRow:is(:first-child, .buildTools, .itemFilters) {
   margin-bottom: 12px;
 }
-#labBody > .labRow:first-child h3 {
+#labBody > .labRow:is(:first-child, .buildTools, .itemFilters) h3 {
   margin: 0;
 }
 #lab .itemFilters {

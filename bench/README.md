@@ -264,3 +264,9 @@ Build each revision separately. Run `python bench/search.py --all-tiers --docs w
 | Type six digits on tier I | 25.8 ms | 17.4 ms |
 
 These cloud measurements include synchronous layout. They exclude opening the dialog, time between inputs, painting and network traffic. Timings vary with host load. In an earlier baseline run the same clear took 81.1 ms. The dialog retains static rows it has already built until it closes, up to the full catalog. Live rows are rebuilt on updates. See [the browser journey](../tests/search_journey.py) for exact IDs, tier changes, focus and a simulated Live refresh.
+
+## Calculator
+
+Build 0.26.11 and the current revision in separate directories. Run `python bench/calculator.py path/to/old/web web`. At 1366 × 768 the test picks the same armor in both English catalogs, enters and clears two weights over 12 edits, forces layout and compares all 15 displayed values and differences after each edit.
+
+In Chromium on the cloud CPU, the median for the 12 edits fell from 33.8 to 16.2 ms over seven runs after warm-up. A DOM observer counted 700 element insertions in the original panel and zero in the updated one. The comparison excludes initial loading, painting and the gaps between input events.

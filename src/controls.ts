@@ -19,6 +19,17 @@ export const element = <Tag extends keyof HTMLElementTagNameMap>(
   return el;
 };
 
+export function saveFeedback(parent: HTMLElement) {
+  const warning = element(parent, 'div', '', 'saveWarning');
+  warning.setAttribute('role', 'alert');
+  return (saved: boolean) => {
+    warning.textContent = saved
+      ? ''
+      : translate('Could not save this change. Check your browser storage settings or free up space.');
+    return saved;
+  };
+}
+
 export const click = (node: HTMLElement, label: string, action: () => void, cls = '') => {
   const b = element(node, 'button', label, cls);
   b.onclick = action;

@@ -225,7 +225,7 @@ dialog [aria-selected='true'][role='tab'] {
     text-decoration: underline 3px;
   }
 }
-:is(.stat, .subCard, #cards article) {
+:is(.subCard, #cards article) {
   background: var(--card-fill);
   border: 1px solid var(--card-edge);
   border-radius: 10px;
