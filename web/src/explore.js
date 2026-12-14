@@ -361,7 +361,9 @@ export async function explore(tier, model, start, heights, back) {
       reset();
       if (next === 'Walk') {
         const p = focusPoint || position(foot);
-        foot = nav.snap(p.x, p.z, p.y);
+        const floor = nav.snap(p.x, p.z, p.y);
+        if (!floor) return;
+        foot = floor;
         pitch = -0.12;
         yaw = nav.heading(foot);
         autoFace = true;
@@ -390,12 +392,14 @@ export async function explore(tier, model, start, heights, back) {
   }
 
   function visit(p) {
+    const floor = mode === 'Walk' ? nav.snap(p.x, p.z, p.y) : null;
+    if (mode === 'Walk' && !floor) return;
     focusPoint = p;
     findView = !!p.frame && mode !== 'Walk' && !$('exOriginal').checked;
     const at = aim(p);
     zoom = p.frame?.range ?? 11;
     pitch = mode === 'Walk' ? -0.12 : p.frame ? -0.57 : -0.88;
-    foot = mode === 'Walk' ? nav.snap(p.x, p.z, p.y) : [at.x, at.y, at.z];
+    foot = floor ?? [at.x, at.y, at.z];
     yaw = mode === 'Walk' ? nav.heading(foot) : (p.frame?.yaw ?? 0.32);
     if (mode === 'Fly') {
       const offset = flyDelta(yaw, pitch, 0, -1, 0, zoom);
@@ -1061,7 +1065,7 @@ export async function explore(tier, model, start, heights, back) {
         (allowWaypoint || !start.row || activeRows.has(start.row)) &&
         $('exPins').checked
         ? start
-        : { u: p.x, h: nav.snap(p.x, p.z, p.y)[1], v: p.z },
+        : { u: p.x, h: nav.snap(p.x, p.z, p.y)?.[1] ?? p.y, v: p.z },
       view,
     );
   }
@@ -1120,6 +1124,7 @@ export async function explore(tier, model, start, heights, back) {
   showStatus('loading');
   d.showModal();
   $('exSpeed').querySelector('strong').textContent = '1×';
+  $('exWalk').disabled = !nav.walkable;
   setMode('Fly');
   visit(origin);
   if (start?.row && !atlasState.veil) {

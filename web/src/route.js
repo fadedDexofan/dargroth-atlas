@@ -237,13 +237,10 @@ $('guide').onclick = () => {
 $('brief').onclick = $('guide').onclick;
 $('number').onchange = draw;
 
-function numbers(controls) {
+function placeSteps(controls) {
   atlasState.spots = [];
   if (!$('mapPins').checked || !$('number').checked || $('heightFilter').selectedIndex) return;
   g.save();
-  g.textAlign = 'center';
-  g.textBaseline = 'middle';
-  g.font = 'bold 12px system-ui';
   let steps = routes[atlasState.tier];
   for (let j of steps
     .map((v, j) => j)
@@ -283,6 +280,20 @@ function numbers(controls) {
     }
 
     atlasState.spots.push([X, Y, j]);
+  }
+
+  g.restore();
+}
+
+// Route leaders and point leaders can cross an earlier badge. Paint the
+// numbered disks only after both layouts have drawn their connections.
+function paintSteps() {
+  if (!atlasState.spots.length) return;
+  g.save();
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  g.font = 'bold 12px system-ui';
+  for (const [X, Y, j] of atlasState.spots) {
     g.beginPath();
     if (j === atlasState.step) {
       g.arc(X, Y, 17, 0, 7);
@@ -365,4 +376,4 @@ export function storyHint(id) {
   return text;
 }
 
-export { go, numbers, routeHit, routeUI, beforeStep, heroMilestones };
+export { go, placeSteps, paintSteps, routeHit, routeUI, beforeStep, heroMilestones };

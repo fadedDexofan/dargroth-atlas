@@ -1,0 +1,43 @@
+# UI review
+
+## Reproduce the screenshots
+
+Use the same Chromium executable, fonts, OS and Playwright version for both checkouts. Run from the candidate checkout. Point the first command at the reference site's directory. Keep captures outside the repository.
+
+```sh
+python tests/visual_matrix.py /tmp/atlas-before --web ../atlas-before/web
+python tests/visual_matrix.py /tmp/atlas-after --compare /tmp/atlas-before
+BROWSER=chromium python tests/ui_review.py > /tmp/atlas-ui.jsonl
+```
+
+The visual matrix covers four tiers in English and Russian. Each tier opens in 2D, switches to the full 2.5D relief, enters 3D near the current objective and returns to the plan. The two viewports are 390 × 844 with touch enabled and 1280 × 800 with a mouse. Each run produces 48 full-window PNGs and a `matrix.json` report.
+
+The test waits for the floor worker's detailed frame, the software relief or the loaded room, then requires two consecutive screenshots to match. It checks the current view label, toolbar positions, overlapping controls, hit targets at their centres, canvas bounds and text overflow. A raw PNG difference triggers a second comparison with the reference version label restored. Both original images and hashes remain available. Any additional difference needs investigation.
+
+For an independent count of changed pixels in an existing pair of capture directories, use ImageMagick 7. The output contains `changes.json` and red difference masks. This pass compares raw PNGs, including any version text.
+
+```sh
+python tests/visual_matrix.py /tmp/atlas-after --compare /tmp/atlas-before --diff /tmp/atlas-delta
+```
+
+## Findings in 0.24.0
+
+The reference commit `27802f6` shows 0.23 in the desktop logo while its page title reads 0.24.0. The reference capture command writes the full set before reporting this mismatch. The tier I overview at 390 × 844 also shows connector lines crossing the numbers for steps 1 and 3. Inspect `ru-390-1-2D.png` at the centre and lower left of the map. DOM bounds checks cannot catch marks drawn inside a canvas. Run `python tests/route_order.py` to check the pixels beneath each route number after the map finishes drawing.
+
+At 390 × 844 all four initial Russian camera views leave the controls and mini-map above the scene. Long objective names end in an ellipsis. The full text is in the objective button’s accessible name. The first objective on tier III appears over a foreground wall. Its marker does not establish line of sight to the objective. Check how easy it is to identify the right room on a phone.
+
+The separate Chromium review of this commit sampled 22 interface states in two languages at seven sizes, from 320 × 568 to 1920 × 1080. None of the 308 records reported page overflow or clipped controls. The only Cyrillic string the probe found in English was the language switcher's native label.
+
+## Other journeys
+
+| Journey | Check |
+| --- | --- |
+| Layers, route, runs, sharing, guide, character, collections, search, camera and relief settings | `tests/ui_review.py` |
+| Switch modes from the plan, an inspected point or a comparison | `tests/view_switch.py`, `tests/compare_view.py` |
+| Pick a marker from a cluster, follow a hidden door and return | `tests/layers_view.py`, `tests/interaction_view.py` |
+| Find a container by contents, check quantities, hide spoilers | `tests/scene_contents.py`, `tests/release_view.py` |
+| Open a route hint, inspect diary requirements | `tests/guide_terms.py` |
+| Walk, fly, orbit, move by mini-map, revisit offline | `tests/explorer.py` |
+| Read FPS during motion and at rest, exercise graphics fallback | `tests/frame_stats.py`, `tests/relief_gpu.py` |
+
+The journey list identifies separate checks. A successful screenshot comparison covers only the default poses. It cannot establish that a landmark matches the game, that an input gesture feels natural or that a phone can sustain a given frame rate. In particular, the touch viewport uses Chromium with SwiftShader. Check safe areas, browser chrome, text scaling and landscape controls on a physical device.

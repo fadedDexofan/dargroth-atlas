@@ -6,7 +6,7 @@ import { bounds, contours, data, outlines, plans, surveys, interiors } from './c
 import { createFloor, renderFloor } from './floor.js';
 import { sync, dots, spotlight } from './markers.js';
 import { behind, avatar } from './live.js';
-import { numbers } from './route.js';
+import { placeSteps, paintSteps } from './route.js';
 
 function project(u, v) {
   return [
@@ -302,9 +302,10 @@ function paint(exact = true) {
 
   behind();
   const controls = exact ? [] : frameControls(c);
-  numbers(controls);
+  placeSteps(controls);
   dots(controls);
   printNames();
+  paintSteps();
   g.font = 'bold 14px system-ui';
   g.lineWidth = 4;
   g.strokeStyle = '#10191d';
