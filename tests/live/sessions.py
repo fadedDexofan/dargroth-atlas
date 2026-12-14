@@ -40,8 +40,11 @@ def exercise(page: Page, root: Path) -> None:
     errors = []
     online = True
     revision = 1
+    loot = creatures = False
+    observations = [[73, -7, 2, 21, 'SpiderController']]
 
     def serve(route: Route) -> None:
+        nonlocal loot, creatures
         state_url = urlsplit(route.request.url)
         path = state_url.path.lstrip('/') or 'index.html'
         if path == 'state':
@@ -49,18 +52,20 @@ def exercise(page: Page, root: Path) -> None:
                 route.abort('connectionfailed')
                 return
             state['frame'] += 1
-            opted_in = parse_qs(state_url.query).get('loot') == ['1']
-            route.fulfill(json={**state, 'lootRev': revision if opted_in else None})
+            query = parse_qs(state_url.query)
+            loot = query.get('loot') == ['1']
+            creatures = query.get('creatures') == ['1']
+            route.fulfill(json={**state, 'lootRev': revision if loot or creatures else None})
         elif path == 'loot':
             route.fulfill(
                 json={
                     'id': state['id'],
                     'tier': state['tier'],
                     'rev': revision,
-                    'hasLoot': True,
-                    'items': [],
-                    'containers': [[850124, 12.25, -1.75, 14.5, False, [SECRET]]],
-                    'creatures': None,
+                    'hasLoot': loot,
+                    'items': [[44, 10, -2, 15, 'bandage']] if loot else [],
+                    'containers': [[850124, 12.25, -1.75, 14.5, False, [SECRET]]] if loot else [],
+                    'creatures': observations if creatures else None,
                 }
             )
         else:
@@ -109,8 +114,22 @@ def exercise(page: Page, root: Path) -> None:
     state.update(id=HERO + 1, tier=4, x=12.25, y=2.5)
     expect(status).to_contain_text(str(HERO + 1))
     expect(boxes.locator('button')).to_have_text('1')
+    page.click('#show')
+    actors = page.locator('#groups [data-group="24"]')
+    floor = page.locator('#groups [data-group="19"]')
+    floor.locator('input').check()
+    expect(floor.locator('button')).to_have_text('1')
+    actors.locator('input').check()
+    expect(actors.locator('button')).to_have_text('1')
+    expect(boxes.locator('button')).to_have_text('1')
+    actors.locator('button').click()
+    expect(info).to_contain_text('Live · Alive')
+    expect(info.locator('details')).to_contain_text('#creature-73')
     online = False
     expect(status).to_have_text('Game disconnected')
+    expect(info).to_be_hidden()
+    expect(floor.locator('button')).to_have_text('0')
+    expect(actors.locator('button')).to_have_text('0')
     expect(status).to_have_attribute('title', '')
     expect(boxes.locator('button')).to_have_text('0')
     trails = page.evaluate(
@@ -120,11 +139,28 @@ def exercise(page: Page, root: Path) -> None:
     assert [[point[0] for point in trail] for trail in trails] == [[1, 3], [4]], trails
     online = True
     revision += 1
+    observations = [[74, -7, -2, 21, 'SpiderController'], [75, -4, 0, 22, 'SpiderController']]
     state.update(id=HERO, tier=2)
     expect(status).to_contain_text(str(HERO))
     expect(boxes.locator('button')).to_have_text('1')
+    expect(floor.locator('button')).to_have_text('1')
+    expect(actors.locator('button')).to_have_text('2')
+    assert 'creature-73' not in page.evaluate('JSON.stringify(localStorage)')
+
+    # A malformed coordinate cannot keep a previous position or observations on the map.
+    state.update(y=None)
+    expect(status).to_have_text('Game disconnected')
+    expect(status).to_have_attribute('title', '')
+    for group in (actors, boxes, floor):
+        expect(group.locator('button')).to_have_text('0')
+    state.update(y=0)
+    expect(status).to_have_attribute('title', 'X 12.25   Y 0   Z 3.5')
+    expect(actors.locator('button')).to_have_text('2')
+    expect(boxes.locator('button')).to_have_text('1')
     state.update(live=False)
     expect(status).to_have_text('Waiting for hero')
+    expect(actors.locator('button')).to_have_text('0')
+    expect(floor.locator('button')).to_have_text('0')
     expect(boxes.locator('button')).to_have_text('0')
     assert SECRET not in page.evaluate('JSON.stringify(localStorage)')
     assert not errors, errors

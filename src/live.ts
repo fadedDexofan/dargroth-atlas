@@ -144,7 +144,7 @@ function update(s: State) {
     !Number.isInteger(s.id) ||
     !Number.isInteger(s.tier) ||
     !origins[s.tier - 1] ||
-    ![s.x, s.z, s.dx, s.dz, s.frame].every(Number.isFinite)
+    ![s.x, s.y, s.z, s.dx, s.dz, s.frame].every(Number.isFinite)
   )
     throw Error('Invalid position');
   if (atlasState.lastFrame !== s.frame || atlasState.profile !== String(s.id)) {

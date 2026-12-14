@@ -52,10 +52,10 @@ export function lootSource(
   request: (signal: AbortSignal) => Promise<unknown>,
   publish: (data: Snapshot | null, mask: number) => void,
 ): (state: Hero | null, mask: number) => Promise<void> {
-  let pending: { key: string | null; mask: number; controller: AbortController } | null | undefined,
-    current: { key: string | null; data: Snapshot } | null | undefined,
-    loadedMask = 0,
-    retryAt = 0;
+  let pending: { key: string; mask: number; controller: AbortController } | null = null;
+  let current: { key: string; data: Snapshot } | null = null;
+  let retry: { key: string; mask: number; until: number } | null = null;
+  let loadedMask = 0;
 
   function clear() {
     if (current) publish(null, 0);
@@ -71,9 +71,9 @@ export function lootSource(
       pending = null;
     }
 
-    if (!available) {
+    if (!state || key === null) {
       clear();
-      retryAt = 0;
+      retry = null;
 
       return;
     }
@@ -90,21 +90,23 @@ export function lootSource(
     // Discard stale data immediately on a hero/tier change. An update to the
     // same run replaces the previous snapshot atomically after validation.
     if (current && (state.id !== current.data.id || state.tier !== current.data.tier || mask !== loadedMask)) clear();
-    if (pending || Date.now() < retryAt) return;
+    // A failed scan must not delay a different hero, tier, revision or set of layers.
+    if (pending || (retry?.key === key && retry.mask === mask && Date.now() < retry.until)) return;
+    retry = null;
     const task = { key, mask, controller: new AbortController() };
     pending = task;
     const timer = setTimeout(() => task.controller.abort(), 2500);
     try {
       const data = await request(task.controller.signal);
       if (pending !== task) return;
-      if (!matches(data, state, mask)) throw Error('Invalid loot snapshot');
+      if (task.controller.signal.aborted || !matches(data, state, mask)) throw Error('Invalid loot snapshot');
       current = { key, data };
       loadedMask = mask;
       publish(data, mask);
     } catch {
       if (pending === task) {
         clear();
-        retryAt = Date.now() + 750;
+        retry = { key, mask, until: Date.now() + 750 };
       }
     } finally {
       clearTimeout(timer);

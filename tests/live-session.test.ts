@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { test } from 'vitest';
+import { test, vi } from 'vitest';
 import { lootSource, type Snapshot } from '#atlas/live-loot';
 import { lootPoints, liveMask } from '#atlas/map-layers';
 
@@ -91,4 +91,97 @@ test('a failed request clears the last frame and reconnecting can load the same 
   next = snapshot;
   await poll(hero, 7);
   assert.deepEqual(updates, [snapshot, null, snapshot]);
+});
+
+test('only a repeated request for the failed snapshot needs to wait for retry', async (t) => {
+  vi.useFakeTimers();
+  t.onTestFinished(() => {
+    vi.useRealTimers();
+  });
+  for (const [next, mask] of [
+    [{ ...hero, id: 8 }, 7],
+    [{ ...hero, tier: 2 }, 7],
+    [{ ...hero, lootRev: 6 }, 7],
+    [hero, 4],
+  ] as const) {
+    const recovered = { ...snapshot, id: next.id, tier: next.tier, rev: next.lootRev };
+    let calls = 0;
+    const updates: (Snapshot | null)[] = [];
+    const poll = lootSource(
+      async () => (++calls === 1 ? null : recovered),
+      (frame) => updates.push(frame),
+    );
+    await poll(hero, 7);
+    await poll(hero, 7);
+    assert.equal(calls, 1);
+    await poll(next, mask);
+    assert.deepEqual(updates, [recovered], JSON.stringify([next, mask]));
+  }
+});
+
+test('a delayed response cannot restore observations after the abort deadline', async (t) => {
+  vi.useFakeTimers();
+  t.onTestFinished(() => {
+    vi.useRealTimers();
+  });
+  let calls = 0;
+  const updates: (Snapshot | null)[] = [];
+  const poll = lootSource(
+    async (signal) => {
+      if (++calls === 1) return snapshot;
+      if (calls === 2) {
+        await new Promise<void>((resolve) => signal.addEventListener('abort', () => resolve()));
+      }
+      return { ...snapshot, rev: 6 };
+    },
+    (frame) => updates.push(frame),
+  );
+  await poll(hero, 7);
+  const next = { ...hero, lootRev: 6 };
+  const slow = poll(next, 7);
+  await vi.advanceTimersByTimeAsync(2500);
+  await slow;
+  assert.deepEqual(updates, [snapshot, null]);
+  await vi.advanceTimersByTimeAsync(749);
+  await poll(next, 7);
+  assert.equal(calls, 2);
+  await vi.advanceTimersByTimeAsync(1);
+  await poll(next, 7);
+  assert.deepEqual(updates.at(-1), { ...snapshot, rev: 6 });
+});
+
+test('switching to creatures and reconnecting drops a delayed mixed snapshot even with reused IDs', async () => {
+  const requests: { signal: AbortSignal; resolve: (value: Snapshot) => void }[] = [];
+  const updates: [number, string[]][] = [];
+  const poll = lootSource(
+    (signal) => new Promise((resolve) => requests.push({ signal, resolve })),
+    (value, mask) => {
+      const rows = value ? lootPoints(value, [-10, 30], [], new Map(), (name) => name, mask) : [];
+      updates.push([mask, rows.map((row) => String(row[9]))]);
+    },
+  );
+  const active = poll(hero, 7);
+  requests[0].resolve(snapshot);
+  await active;
+  assert.deepEqual(updates.at(-1), [7, ['creature-13', 'item-11', 'container-12']]);
+
+  const next = { ...hero, lootRev: 6 };
+  const delayed = poll(next, 7);
+  const creatures = poll(next, 4);
+  assert.ok(requests[1].signal.aborted);
+  assert.deepEqual(updates.at(-1), [0, []]);
+  requests[2].resolve({ ...snapshot, rev: 6, hasLoot: false, items: [], containers: [] });
+  await creatures;
+  assert.deepEqual(updates.at(-1), [4, ['creature-13']]);
+
+  await poll(null, 4);
+  assert.deepEqual(updates.at(-1), [0, []]);
+  const reconnect = poll(next, 7);
+  requests[3].resolve({ ...snapshot, rev: 6, creatures: [], items: [] });
+  await reconnect;
+  assert.deepEqual(updates.at(-1), [7, ['container-12']]);
+  requests[1].resolve({ ...snapshot, rev: 6 });
+  await delayed;
+  assert.equal(updates.length, 5);
+  assert.equal(requests.length, 4);
 });
