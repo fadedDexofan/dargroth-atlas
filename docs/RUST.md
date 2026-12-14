@@ -48,3 +48,21 @@ The task checks that each function has matching mutations. Inspect `mutants.out/
 ## Full audit
 
 [Renderer audit](../.github/workflows/audit.yml) runs the entire locked workspace inventory across six disjoint shards on changes to the Rust workspace. Each shard preserves its candidate list, outcomes and survivors. Rerun from the Actions tab or locally with `cargo mutants --workspace --all-features --jobs 2`. The reports distinguish survivors from compile errors and timeouts. A complete inventory does not establish correctness. Review each survivor against the contract, add a test when it changes observable behavior, and record equivalent or unresolved cases. The focused mutation suite remains a required check before publication.
+
+### Reading the 0.25.0 audit
+
+The native suite on `27802f6` caught 147 of 1,009 mutations. Another 742 survived and 120 could not compile. [The first six-shard run](https://github.com/fadedDexofan/dargroth-atlas/actions/runs/49224720229) on `e4f551f` caught 802 with 87 survivors and 120 compile failures. Neither run timed out. The next tests replayed those 87 cases. Extracting the frame size calculation added two more cases to the inventory while leaving the release WASM byte-identical. Reproduce the count with `cargo mutants --workspace --all-features --list | wc -l`.
+
+For a surviving mutation, check the assumptions below before treating it as equivalent. These arguments are limited to the production caller and the named operation.
+
+| Location | Changed behavior and bounds |
+| --- | --- |
+| `Grid::first` | Reassigning an equal candidate index cannot change the earliest eligible group. The index identifies a single point in a valid grid. |
+| `Scene::intersect` | If the insertion position equals the current end, the extra right rotation acts on one element. It preserves the entire candidate order. |
+| `in_view` | A zero plane coefficient may select either bound of the box on that axis. With finite bounds both products are numerically zero. The visibility comparison against −0.001 is unchanged, including for negative zero. |
+| `shade` | For the caller's finite multipliers in [0, 1], every channel fits in eight bits. The alpha mask and three shifted channels have no overlapping set bits, so XOR and OR return the same word. |
+| `Frame::triangle` | For a span of exactly 24, `Triangle::span` gives a first offset of zero. Adding zero times a finite gradient preserves numeric coverage. This says nothing about bitwise identity of signed zero for arbitrary floating-point inputs. |
+| `Frame::finish` | With an opaque palette and factor exactly one, applying the shader again returns the same bytes. Pixels without a finite depth skip the shader. This argument excludes non-opaque external palettes. |
+| `layout` and `scene_ray` | The two fallback signs on failed length conversion cannot be observed in wasm32. A vector fits in at most 2,147,483,647 bytes. A 48-byte placement limits the length to 44,739,242 and the candidate vector of four-byte IDs limits its count to 536,870,911. Both fit in an i32. The bound does not apply to a 64-bit host. |
+
+The adapter tests call the exported functions directly. They compare returned buffer addresses with the owners and inspect data through safe references. The browser tests independently read WASM memory. The frame size test checks the last legal pixel count and the next one without allocating a two-gigabyte buffer.

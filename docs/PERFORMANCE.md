@@ -451,3 +451,39 @@ python bench/summarize.py /tmp/frames.jsonl
 The browser job repeats the last two commands for every tier. It uses Chromium at 390 × 844, software Canvas and SwiftShader, with all marker groups requested. Each pair starts with a new context. The two load times include page navigation and waiting for the route buttons. The second is a reload with the HTTP cache available. Service workers are blocked to keep each renderer on its own revision.
 
 The test sends 26 wheel events per view, discards two warmups and checks that the camera changes. It measures intervals between synchronous draw callbacks and the delay from synthetic input to the end of the draw callback. The 3D counter excludes skipped draws. Neither timing measures display presentation. Entry includes the Playwright click and the wait for a visible canvas or the ready state. The report gives median percentiles across five runs and totals over 16.67 and 33.33 ms. Heap is the largest sampled JS heap across those runs. It excludes textures, GPU memory and native browser allocations. Use a physical device for Safari, touch latency and battery measurements.
+
+## 0.25.0 results
+
+[Renderer audit on e4f551f](https://github.com/fadedDexofan/dargroth-atlas/actions/runs/49224720229) ran all three geometry benchmarks on the same runner, with five rounds per version. The scene digest and the four hashes of software pixels and picks matched in every round. Times below use medians of run medians in milliseconds.
+
+| Operation | 0.23.0 | 0.24.0 | 0.25.0 |
+| --- | ---: | ---: | ---: |
+| Index, tiers I–IV | 118.080 / 48.928 / 155.579 / 140.907 | 92.549 / 38.564 / 120.915 / 110.861 | 92.524 / 38.573 / 120.829 / 110.869 |
+| 32 views, tiers I–IV | 0.627 / 0.170 / 0.626 / 0.560 | 0.599 / 0.166 / 0.590 / 0.537 | 0.604 / 0.166 / 0.593 / 0.533 |
+| 256 rays, tiers I–IV | 5.600 / 5.033 / 6.261 / 9.478 | 5.798 / 5.115 / 6.433 / 9.638 | 5.657 / 4.944 / 6.100 / 9.377 |
+| Software raster p50 / p95 / p99 | 7.443 / 12.840 / 15.044 | 7.618 / 12.881 / 15.070 | 7.185 / 11.878 / 14.158 |
+
+The software renderer uses WASM nearest rounding for distance to the nearest stone joint. Both tie choices are exactly half a block away. The ray picker rejects by floor footprint before the clipped vertical span. The median ray batch improved on all four tiers against 0.24.0. The tier I median was still 0.057 ms slower than 0.23.0. Tier IV ray p99 increased from 10.675 to 13.347 ms compared with 0.24.0. With only 21 timed batches per run, p99 is the maximum.
+
+### Browser results
+
+The four journey jobs alternated 0.24.0 and 0.25.0 on the same runner within each tier. Each version has 120 samples per row. Times are p50 / p95 / p99 in milliseconds. The last column counts 0.25.0 samples above 16.67 and 33.33 ms.
+
+| Tier | View | 0.24.0 interval | 0.25.0 interval | 0.25.0 input | Over budget |
+| --- | --- | ---: | ---: | ---: | ---: |
+| 1 | 2D | 16 / 21.7 / 75.7 | 16 / 21.4 / 78.4 | 15.9 / 21.4 / 78.3 | 55 / 5 |
+| 1 | 2.5D | 27 / 42.2 / 54 | 28.2 / 44.1 / 48.3 | 28.1 / 43.9 / 48.3 | 115 / 33 |
+| 1 | 3D | 21 / 866.2 / 1411.7 | 25.1 / 958.2 / 1140.1 | 25 / 958.1 / 1139.6 | 88 / 40 |
+| 2 | 2D | 16.3 / 20.6 / 77.7 | 16.2 / 22.3 / 80.4 | 16.2 / 22.2 / 80.3 | 52 / 5 |
+| 2 | 2.5D | 35.2 / 46.5 / 48.6 | 36.4 / 48.1 / 49 | 36.3 / 47.9 / 48.9 | 120 / 75 |
+| 2 | 3D | 24.8 / 706.7 / 714.3 | 19.1 / 523.6 / 711.1 | 19 / 523.6 / 711 | 82 / 38 |
+| 3 | 2D | 16 / 20.7 / 59.2 | 15.2 / 63.7 / 93.5 | 15.2 / 63.6 / 93.5 | 51 / 9 |
+| 3 | 2.5D | 26 / 34.2 / 37.3 | 25.4 / 37.9 / 41.1 | 25.3 / 37.8 / 41 | 120 / 17 |
+| 3 | 3D | 18.3 / 629.6 / 826.6 | 18.8 / 840.4 / 884.7 | 18.8 / 840.3 / 884.5 | 84 / 45 |
+| 4 | 2D | 16.1 / 19.7 / 76.5 | 16.2 / 19.8 / 79 | 16.1 / 19.8 / 79 | 48 / 5 |
+| 4 | 2.5D | 37.2 / 54.9 / 59.3 | 36.7 / 53.2 / 62.5 | 36.7 / 53.1 / 62.4 | 120 / 80 |
+| 4 | 3D | 64.2 / 1626.9 / 2151.3 | 42.1 / 1536 / 1605.2 | 42.1 / 1535.9 / 1605.1 | 107 / 71 |
+
+The 0.25.0 first load took 273–329 ms per tier and the reload 175–213 ms. Median 3D entry took 3.21–4.44 seconds. The highest sampled JS heap across tiers went from 46.09 to 43.08 MiB in 2D, 76.32 to 76.19 MiB in software relief, and 394.96 to 391.25 MiB in 3D. The 30% memory reduction and 2× CPU targets remain open. These samples cannot establish 60 FPS on a phone.
+
+The camera jobs also measured pans and mode changes with five 24-frame runs per tier, all extra layers enabled. These jobs ran on separate runners, so compare the paired journey jobs for changes across versions. The 0.25.0 camera paths had median intervals of 16.6–16.7 ms in 2D and 47.6–76.3 ms in 3D under SwiftShader.
