@@ -1,6 +1,11 @@
 [![Dargroth Atlas](.github/images/atlas.svg)](https://fadeddexofan.github.io/dargroth-atlas/?lang=ru)
 
-**[Открыть карту](https://fadeddexofan.github.io/dargroth-atlas/?lang=ru)** · [English](README.md) · [Установить Live](#как-установить-live) · [Руководство на английском](docs/GUIDE.md)
+<div align="center">
+  <a href="https://fadeddexofan.github.io/dargroth-atlas/?lang=ru"><strong>Открыть карту</strong></a> ·
+  <a href="README.md">English</a> ·
+  <a href="#как-установить-live">Установить Live</a> ·
+  <a href="docs/GUIDE.md">Руководство на английском</a>
+</div>
 
 Неофициальная карта четырёх ярусов **Spark in the Dark 0.4**. Здесь можно найти сундук по содержимому, спланировать билд или пройти маршрут из 47 шагов. Карта открывается в браузере на телефоне и компьютере. Игра и регистрация не нужны.
 
@@ -37,7 +42,7 @@
 
 ## Как установить Live
 
-Версия **0.24.0** рассчитана на Spark in the Dark 0.4 под Unity Mono. Мод экспериментальный. Мы проверили его на имитации данных игры. Проверки в самой игре на Windows и macOS ещё предстоят.
+Версия **0.25.0** рассчитана на Spark in the Dark 0.4 под Unity Mono. Мод экспериментальный. Мы проверили его на имитации данных игры. Проверки в самой игре на Windows и macOS ещё предстоят.
 
 1. Закрой игру и установи [MelonLoader 0.7.3](https://github.com/LavaGang/MelonLoader/releases/tag/v0.7.3). Если готового комплекта Live нужной версии у тебя нет, собери его по инструкции ниже. В архиве исходников готовой DLL нет.
 2. Скопируй `Mods/Dargroth.Live.dll` в папку `Mods` у MelonLoader. Для полного окружения в 3D скопируй папку `UserData/DargrothAtlas/World` из комплекта по тому же пути в папке игры. При копировании объедини каталоги, чтобы сохранить другие моды и настройки.
