@@ -276,8 +276,8 @@ export function indexPage(root: HTMLElement, { openPage }: Actions) {
           'small',
           t.armor.map((x) => [translate('Light'), translate('Medium'), translate('Heavy')][x - 10]).join(' / '),
         );
-      } else {
-        emphasize(element(stats, 'div', t.text || t.id));
+      } else if (t.text) {
+        emphasize(element(stats, 'div', t.text));
       }
       if ('cost' in t) continue;
       const actions = element(card, 'div', '', 'itemActions');

@@ -230,13 +230,13 @@
   container: calculator / inline-size;
 }
 .itemGrid {
+  display: grid;
+  gap: 10px;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 245px), 1fr));
   margin-top: 14px;
 }
 .subCard {
   line-height: 1.55;
-}
-.subCard {
   margin: 8px 0;
 }
 .subCard button {
@@ -592,6 +592,9 @@
   font-size: 13px;
   font-variant-numeric: tabular-nums;
 }
+.itemStats:empty {
+  display: none;
+}
 .itemGrid .subCard small {
   color: var(--sub);
 }
@@ -647,8 +650,11 @@
     grid-column: 2;
     grid-row: 1;
   }
-  .gearList .grow {
+  #lab .gearList .grow {
     flex-basis: 100%;
+  }
+  .gearList .labRow button {
+    flex: 1 1 auto;
   }
 }
 @media (max-height: 400px) {
