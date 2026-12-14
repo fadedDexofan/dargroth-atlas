@@ -462,7 +462,8 @@ export async function explore(
   function dolly(delta: number, event?: WheelEvent) {
     focusPoint = null;
     if (mode === 'Orbit') {
-      const next = clamp(zoom * Math.exp(delta), 3, 30);
+      // Keep a container close-up until the user zooms back out to the room.
+      const next = clamp(zoom * Math.exp(delta), zoom < 3 ? 1.4 : 3, 30);
       if (event && world) {
         const box = canvas.getBoundingClientRect();
         const at = world.pick(
@@ -594,7 +595,7 @@ export async function explore(
     else {
       foot[0] += dx;
       foot[2] += dz;
-      zoom *= Math.exp(-rise * dt * 1.5);
+      if (rise) dolly(-rise * dt * 1.5);
     }
 
     return true;
@@ -612,7 +613,8 @@ export async function explore(
     else motionTime = null;
 
     const orbit = mode === 'Orbit';
-    zoom = clamp(zoom, focusPoint?.frame ? 1.4 : 3, 30);
+    // Releasing the waypoint during a drag must not change the camera distance.
+    zoom = clamp(zoom, 1.4, 30);
     pitch = orbit ? clamp(pitch, -1.54, -0.16) : clamp(pitch, -1.51, 1.51);
     if (mode !== 'Walk') {
       const margin = mode === 'Fly' ? Math.max(32, foot[1]) : 32;
@@ -649,6 +651,7 @@ export async function explore(
       now < movingUntil,
       aerial,
       probeFrame(labels),
+      zoom,
     );
     if (d.dataset.state !== 'unsupported') {
       recordFrame(
@@ -778,6 +781,7 @@ export async function explore(
 
     const placed: Pixel[] = [];
 
+    const priority: { u: number; v: number; a: Pin; highlighted: boolean }[] = [];
     const projected: [number, number, number, number, Pin][] = [];
     for (const a of use) {
       const frame = !original && a.frame;
@@ -812,20 +816,7 @@ export async function explore(
         g.stroke();
       }
 
-      g.lineWidth = 2;
-      g.fillStyle = '#0b181df5';
-      g.strokeStyle = a.color;
-      g.beginPath();
-      if (a.group === 22) {
-        g.moveTo(u, v - 14);
-        g.lineTo(u + 14, v + 10);
-        g.lineTo(u - 14, v + 10);
-        g.closePath();
-      } else g.arc(u, v, a === goal || highlighted ? 15 : 12, 0, 2 * Math.PI);
-      g.fill();
-      g.stroke();
-      g.fillStyle = a.color;
-      g.fillText(a.group === 22 ? '!' : a.text, u, v + (a.group === 22 ? 2 : 0));
+      priority.push({ u, v, a, highlighted });
     }
 
     // Layout groups projected pins. After recording each hit target we only
@@ -846,6 +837,23 @@ export async function explore(
     }
 
     paintPoints(g, bins as Parameters<typeof paintPoints>[1], styles);
+    // A later leader can end at the centre of the current step. Keep hit order intact.
+    for (const { u, v, a, highlighted } of priority) {
+      g.lineWidth = 2;
+      g.fillStyle = '#0b181df5';
+      g.strokeStyle = a.color;
+      g.beginPath();
+      if (a.group === 22) {
+        g.moveTo(u, v - 14);
+        g.lineTo(u + 14, v + 10);
+        g.lineTo(u - 14, v + 10);
+        g.closePath();
+      } else g.arc(u, v, a === goal || highlighted ? 15 : 12, 0, 2 * Math.PI);
+      g.fill();
+      g.stroke();
+      g.fillStyle = a.color;
+      g.fillText(a.group === 22 ? '!' : a.text, u, v + (a.group === 22 ? 2 : 0));
+    }
   }
 
   // The selected destination never writes to Live or changes route progress.

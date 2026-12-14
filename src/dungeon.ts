@@ -865,6 +865,7 @@ export function dungeon(
     active: boolean,
     aerial = false,
     probe = false,
+    orbitDistance = Infinity,
   ) {
     const w = canvas.clientWidth,
       h = canvas.clientHeight;
@@ -880,8 +881,17 @@ export function dungeon(
       pixel.set(1 / W, 1 / H);
     }
 
+    // Match Fly at the 1.55 m jewelry-box framing. Compensate for the
+    // shader's distance attenuation up to the existing room light limit.
+    const falloff = (distance: number) => 1 + 0.235 * distance * distance;
+    const strength = orbit
+      ? Math.min(31, (4.1 * falloff(Math.max(1.55, orbitDistance))) / falloff(1.55))
+      : aerial
+        ? 31
+        : 4.1;
+    const light = torch ? strength : 0;
     if (world) {
-      const view = [...eye, yaw, pitch, cut, torch, orbit, aerial, sourceOnly, w, h, W, H].join();
+      const view = [...eye, yaw, pitch, cut, light, orbit, aerial, sourceOnly, w, h, W, H].join();
       if (!probe && view === lastView && !pendingUploads.length) return;
       lastView = view;
       if (skins?.missing) status('missing');
@@ -909,7 +919,7 @@ export function dungeon(
     requestedSection = undefined;
     scene.background.setRGB(0.063, 0.11, 0.136);
     lamp.set(-0.36, 0.29, -0.28).applyQuaternion(camera.quaternion).add(camera.position);
-    u.light.value = torch ? (orbit || aerial ? 31 : 4.1) : 0;
+    u.light.value = light;
     stream(eye[0], eye[2], reach);
     if (pendingUploads.length) publish(active);
     const slicingVisible = !sourceOnly && cut < 45 && eye[1] > cut;
