@@ -1,4 +1,5 @@
-import type { Matrix4 as Matrix } from './three.js';
+import type { Material } from './rooms.js';
+import type { Matrix4 as Matrix, Mesh, BufferGeometry, ShaderMaterial } from './three.js';
 // Scene positions are baked world coordinates. Keep face order in the draw
 // buffer: container picking and the wall slicer use its triangle numbers.
 import { Vector3 } from './three.js';
@@ -25,17 +26,16 @@ export function buildIndex(xyz: ArrayLike<number>, indices: ArrayLike<number>) {
 }
 
 type Ray = { origin: Vector3; direction: Vector3 };
-export type RoomMesh = import('./three.js').Mesh & {
+export type RoomMesh = Mesh & {
   geometry: {
     index: { array: Uint16Array | Uint32Array };
-    boundingSphere: NonNullable<import('./three.js').BufferGeometry['boundingSphere']>;
+    boundingSphere: NonNullable<BufferGeometry['boundingSphere']>;
   };
   sectionKind?: number;
-  localSurface?: import('./three.js').ShaderMaterial;
+  localSurface?: ShaderMaterial;
   containerIds?: Uint32Array;
   spatial?: ReturnType<typeof buildIndex> | null;
-  scenery?:
-    import('./rooms.js').Material | { surface: number; small?: never; count?: never; lod?: never };
+  scenery?: Material | { surface: number; small?: never; count?: never; lod?: never };
   derived?: boolean;
   infill?: boolean;
   range?: number;
@@ -89,8 +89,7 @@ export function createScene() {
         rows[offset + 9] = sphere.radius;
       }
 
-      rows[offset + 10] =
-        (m.spatial ? 1 : 0) | (m.scenery ? 2 : 0) | (m.scenery?.small ? 4 : 0) | (m.derived ? 8 : 0);
+      rows[offset + 10] = (m.spatial ? 1 : 0) | (m.scenery ? 2 : 0) | (m.scenery?.small ? 4 : 0) | (m.derived ? 8 : 0);
     }
 
     source = meshes;
@@ -165,14 +164,7 @@ export function createScene() {
 
 // Parallel rays need a containment test. For the common oblique ray, reuse
 // the sign of each reciprocal to pick the near and far planes at every node.
-function parallelHit(
-  bounds: Float32Array,
-  j: number,
-  origin: number[],
-  inv: number[],
-  limit: number,
-  cut: number,
-) {
+function parallelHit(bounds: Float32Array, j: number, origin: number[], inv: number[], limit: number, cut: number) {
   let near = 0;
   for (let k = 0; k < 3; k++) {
     const a = bounds[j + k],
@@ -270,24 +262,11 @@ export function createTracer(scene = createScene()) {
       let count = 0;
       const flush = () => {
         const { origin: o, direction: d } = ray;
-        const faceIndex = core.ray_cast(
-          count,
-          o.x,
-          o.y,
-          o.z,
-          d.x,
-          d.y,
-          d.z,
-          caster.near,
-          limit,
-          cut,
-          blockedBelow,
-        );
+        const faceIndex = core.ray_cast(count, o.x, o.y, o.z, d.x, d.y, d.z, caster.near, limit, cut, blockedBelow);
         count = 0;
         if (faceIndex === -1) return;
         if (faceIndex < 0) throw RangeError('Invalid ray batch');
-        if (best && hit[3] === limit && (id > bestId || (id === bestId && faceIndex >= best.faceIndex)))
-          return;
+        if (best && hit[3] === limit && (id > bestId || (id === bestId && faceIndex >= best.faceIndex))) return;
         bestId = id;
         limit = hit[3];
         best = { object: mesh, faceIndex, distance: limit, point: new Vector3(hit[0], hit[1], hit[2]) };

@@ -150,11 +150,7 @@ function measure(tier, x, z) {
     (_, i) =>
       new T.Raycaster(
         new T.Vector3(x + 8 + Math.sin(i) * 8, 1.6, z + 8 + Math.cos(i) * 8),
-        new T.Vector3(
-          i % 7 ? Math.sin(i * 4) : 0,
-          Math.cos(i) * 0.5 - 0.3,
-          Math.cos(i * 4),
-        ).normalize(),
+        new T.Vector3(i % 7 ? Math.sin(i * 4) : 0, Math.cos(i) * 0.5 - 0.3, Math.cos(i * 4)).normalize(),
         0,
         i % 4 ? 20 : 80,
       ),
@@ -168,9 +164,7 @@ function measure(tier, x, z) {
       if (record) {
         if (hit) hits++;
         results.update(
-          JSON.stringify(
-            hit ? [hit.object.serial, hit.faceIndex, hit.distance, ...hit.point.toArray()] : null,
-          ),
+          JSON.stringify(hit ? [hit.object.serial, hit.faceIndex, hit.distance, ...hit.point.toArray()] : null),
         );
       }
     }

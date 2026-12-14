@@ -33,11 +33,7 @@ export function initSharing() {
   };
 
   function invalid() {
-    alert(
-      translate(
-        'Could not open this plan. Select a JSON file exported from Share. For a backup, open My builds.',
-      ),
-    );
+    alert(translate('Could not open this plan. Select a JSON file exported from Share. For a backup, open My builds.'));
   }
 
   const dialog = $('share');
@@ -56,8 +52,7 @@ export function initSharing() {
     if (!plan) return;
     const url = new URL(location.href);
     url.search = document.documentElement.lang === 'en' ? '' : '?lang=' + document.documentElement.lang;
-    url.hash =
-      'plan=' + btoa(JSON.stringify(plan)).replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, '');
+    url.hash = 'plan=' + btoa(JSON.stringify(plan)).replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, '');
     $('shareUrl').value = url.href;
     $('toLive').hidden = !standalone;
     $('toLive').href = connectUrl(document.documentElement.lang) + url.hash;

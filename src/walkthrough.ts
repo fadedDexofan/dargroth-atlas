@@ -1,3 +1,5 @@
+import type { LabActions } from './lab.js';
+import type { Profile } from './storage.js';
 import { emphasize } from './terms.js';
 import { translate } from './language.js';
 import { atlasState, standalone, originalRoutes } from './ui.js';
@@ -10,11 +12,7 @@ import { element, click, field, options, visit, visitPoint } from './controls.js
 const textNames = new Map(archiveRows.map(([key, name]) => [key, name]));
 const textStatus = [translate('Missing'), translate('Found'), translate('Read')];
 
-function renderConditions(
-  container: HTMLElement,
-  id: string,
-  found: import('./storage.js').Profile['archive'] | null | undefined,
-) {
+function renderConditions(container: HTMLElement, id: string, found: Profile['archive'] | null | undefined) {
   const checks = checkTexts(id, found);
   for (const { title, ids, threshold, target } of checks) {
     const group = element(container, 'section', '', 'textCheck');
@@ -65,9 +63,7 @@ function renderConditions(
           save('archive', found);
           if (!atlasState.storageAvailable) alert(translate('Browser storage unavailable.'));
           // A note can be referenced by several stages. Keep them in sync without moving focus.
-          for (const sibling of container
-            .closest('#labBody')
-            ?.querySelectorAll('[data-entry="' + key + '"]') ?? []) {
+          for (const sibling of container.closest('#labBody')?.querySelectorAll('[data-entry="' + key + '"]') ?? []) {
             if (sibling !== state) sibling.dispatchEvent(new Event('archive-changed'));
           }
 
@@ -86,17 +82,12 @@ function renderConditions(
     for (const [label, value] of questFacts(id, atlasState.live)) {
       const line = element(container, 'div', '', 'textEntry');
       element(line, 'span', translate(label));
-      element(
-        line,
-        'b',
-        value === null ? '—' : value ? translate('Yes') : translate('No'),
-        value ? 'positive' : '',
-      );
+      element(line, 'b', value === null ? '—' : value ? translate('Yes') : translate('No'), value ? 'positive' : '');
     }
   }
 }
 
-export function storyPage(root: HTMLElement, { selected }: import('./lab.js').LabActions) {
+export function storyPage(root: HTMLElement, { selected }: LabActions) {
   const head = element(root, 'div', '', 'labRow');
   const floor = field(head, translate('Tier '), 'select');
   options(
@@ -119,9 +110,7 @@ export function storyPage(root: HTMLElement, { selected }: import('./lab.js').La
     help,
     'p',
     standalone
-      ? translate(
-          'Tap a journal entry’s status to update it here and in Collections. Check off the step separately.',
-        )
+      ? translate('Tap a journal entry’s status to update it here and in Collections. Check off the step separately.')
       : translate('Game data updates automatically. A dash means data is unavailable.'),
     'faint',
   );
@@ -134,14 +123,13 @@ export function storyPage(root: HTMLElement, { selected }: import('./lab.js').La
     const n = +floor.value;
     const order = atlasState.plan?.[n] || originalRoutes[n].map((_, j) => j);
 
-    const pending = (j: number) =>
-      (beforeStep[n + '_' + j] || []).filter((p) => !finished(n + '_' + p));
+    const pending = (j: number) => (beforeStep[n + '_' + j] || []).filter((p) => !finished(n + '_' + p));
     const next = order.find((j) => !finished(n + '_' + j) && !pending(j).length);
-    const saved = keep ? new Map([...cards].map(([key, c]) => [key, c.open])) : new Map();
+    const saved = new Map<string, boolean>();
+    if (keep) for (const [id, card] of cards) saved.set(id, card.open);
     const scroll = root.scrollTop;
     const expanded =
-      keep &&
-      list.querySelector('.diaryPages[open]')?.closest('[data-stage]')?.getAttribute('data-stage');
+      keep && list.querySelector('.diaryPages[open]')?.closest('[data-stage]')?.getAttribute('data-stage');
     list.replaceChildren();
     cards.clear();
     recommend.disabled = next === undefined;
@@ -209,12 +197,7 @@ export function storyPage(root: HTMLElement, { selected }: import('./lab.js').La
 
             element(name, 'b', translate(label));
           } else
-            element(
-              branch,
-              'b',
-              (actual === key ? '✓ ' : '') + translate(label),
-              actual === key ? 'positive' : '',
-            );
+            element(branch, 'b', (actual === key ? '✓ ' : '') + translate(label), actual === key ? 'positive' : '');
           emphasize(element(branch, 'div', translate(clue), 'faint'));
         }
 
@@ -250,9 +233,7 @@ export function storyPage(root: HTMLElement, { selected }: import('./lab.js').La
   const hash = () =>
     JSON.stringify([
       atlasState.lastEvent,
-      atlasState.live?.progress?.traits
-        ?.filter((t) => t.negative && t.state === 'owned')
-        .map((t) => t.id),
+      atlasState.live?.progress?.traits?.filter((t) => t.negative && t.state === 'owned').map((t) => t.id),
     ]);
   signature = hash();
   render();

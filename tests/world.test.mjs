@@ -1,5 +1,5 @@
 import { buildIndex } from '../web/src/scene-index.js';
-import test from 'node:test';
+import { test, vi } from 'vitest';
 import assert from 'node:assert/strict';
 import { worldRoom } from '../web/src/rooms.js';
 import { createRoomLoader } from '../web/src/room-worker.js';
@@ -29,7 +29,7 @@ test('Live world restores Unity coordinates and UVs, indexing only full geometry
   assert.deepEqual([p.kind, p.surface, p.small, p.count, p.lod], [2, 410, 1, 6, 3]);
   assert.deepEqual([...p.xyz], [10, -1, 23, 11, -1, 23, 10, -1, 22, 11, -1, 22]);
   assert.deepEqual([...p.st], [0, 1, 1, 1, 0, 0, 1, 0]);
-  assert.deepEqual([...p.indices.slice(p.count)], [0, 1, 3]);
+  assert.deepEqual(Array.from(p.indices.subarray(p.count)), [0, 1, 3]);
   assert.equal(p.spatial.faces.length, 2);
 });
 
@@ -50,7 +50,7 @@ test('published world uses the project path, with no companion files or credenti
   const { installArt } = await import('../web/src/art.js');
   const { readWorld } = await import('../web/src/world.js');
   const original = globalThis.location;
-  t.after(() => {
+  t.onTestFinished(() => {
     installArt(null);
     if (original) globalThis.location = original;
     else delete globalThis.location;
@@ -58,7 +58,7 @@ test('published world uses the project path, with no companion files or credenti
   globalThis.location = { origin: 'https://example.org' };
   const key = 'a'.repeat(64);
   const requests = [];
-  t.mock.method(globalThis, 'fetch', async (url, options) => {
+  vi.spyOn(globalThis, 'fetch').mockImplementation(async (url, options) => {
     requests.push([String(url), options.headers]);
 
     return Response.json({ version: 1, tiers: [[[key, 16, 32, 245, 16, 2]]], surfaces: {} });
@@ -132,10 +132,7 @@ test('room loading seats loose models on the nearest surface before building the
     const raw = gunzipSync(compressed);
     let index = 0;
     for (let pos = 8; pos < offset; index++)
-      pos +=
-        44 +
-        10 * raw.readUInt32LE(pos + 4) +
-        2 * (raw.readUInt32LE(pos + 8) + raw.readUInt32LE(pos + 12));
+      pos += 44 + 10 * raw.readUInt32LE(pos + 4) + 2 * (raw.readUInt32LE(pos + 8) + raw.readUInt32LE(pos + 12));
     const mesh = after[index];
     assert.equal(mesh.surface, mat);
     let min = Infinity;

@@ -1,13 +1,5 @@
 // Linear placement oracle from a477f65 for differential tests.
-export function layoutPoints(
-  rows,
-  project,
-  width,
-  height,
-  reserved = [],
-  zoom = 0,
-  blocked = () => false,
-) {
+export function layoutPoints(rows, project, width, height, reserved = [], zoom = 0, blocked = () => false) {
   const bins = [];
   for (const row of rows) {
     const [x, y] = project(row[1], row[2], row[3]);
@@ -49,8 +41,7 @@ export function layoutPoints(
       // After all attempts, a visible point may join a neighboring group.
       if (!blocked(x, y) && x >= 12 && y >= 12 && x <= width - 12 && y <= height - 12)
         (
-          bins.find((b) => Math.hypot(b.u - x, b.v - y) < 32) ??
-          bins.find((b) => Math.hypot(b.u - x, b.v - y) < 80)
+          bins.find((b) => Math.hypot(b.u - x, b.v - y) < 32) ?? bins.find((b) => Math.hypot(b.u - x, b.v - y) < 80)
         )?.rows.push(row);
       continue;
     }

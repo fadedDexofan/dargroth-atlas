@@ -1,4 +1,4 @@
-import type { Frame, Result, Source } from './floor.js';
+import type { Frame, Result, Source, Reply, Job } from './floor.js';
 import { previewTransform } from './viewport.js';
 
 function project(ctx: CanvasRenderingContext2D, { image, view }: Result, frame: Frame) {
@@ -64,7 +64,7 @@ export function createFloorCache(invalidate: () => void) {
     invalidate();
   }
 
-  function receive({ data }: MessageEvent<import('./floor.js').Reply>) {
+  function receive({ data }: MessageEvent<Reply>) {
     if (data.failed) {
       if (data.message) console.warn('Floor worker failed', data.message);
 
@@ -96,11 +96,9 @@ export function createFloorCache(invalidate: () => void) {
 
       task = generation;
       const pad =
-        preview || frame.width * frame.height * frame.r ** 2 > 5_000_000
-          ? 0
-          : Math.floor(88 * frame.r) / frame.r;
+        preview || frame.width * frame.height * frame.r ** 2 > 5_000_000 ? 0 : Math.floor(88 * frame.r) / frame.r;
 
-      const job: import('./floor.js').Job = {
+      const job: Job = {
         source: sent === scene ? null : scene,
         frame: { ...frame, pad },
         preview,
@@ -114,13 +112,7 @@ export function createFloorCache(invalidate: () => void) {
 
   function draw(ctx: CanvasRenderingContext2D, source: Source, frame: Frame) {
     // Keep the worker surface within a bounded allocation on high-DPI displays.
-    if (
-      direct ||
-      !frame.width ||
-      !frame.height ||
-      frame.width * frame.height * frame.r ** 2 > 10_000_000
-    )
-      return false;
+    if (direct || !frame.width || !frame.height || frame.width * frame.height * frame.r ** 2 > 10_000_000) return false;
     const key = [frame.furniture, frame.secrets].join('/');
     if (source !== scene || signature !== key) {
       clear();

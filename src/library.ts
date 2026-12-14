@@ -1,3 +1,4 @@
+import type { Profile } from './storage.js';
 import type { Row } from './catalog.js';
 import { emphasize } from './terms.js';
 import { elevation } from './comparison.js';
@@ -5,16 +6,7 @@ import { decorate, describe } from './art.js';
 import { normalizeName as norm } from './item-search.js';
 import { translate } from './language.js';
 import { $, standalone, atlasState, enabled } from './ui.js';
-import {
-  contents,
-  poi,
-  notePoints,
-  honors,
-  creatures,
-  archiveRows,
-  groups,
-  groupAvailable,
-} from './catalog.js';
+import { contents, poi, notePoints, honors, creatures, archiveRows, groups, groupAvailable } from './catalog.js';
 import { save, read } from './storage.js';
 import { isLiveGroup, groundItems, containerLoot, liveCreatures, layerOrder } from './map-layers.js';
 import { jumpTo } from './markers.js';
@@ -57,7 +49,7 @@ function initLibrary() {
   let initialHint = '',
     journal = false,
     last = '',
-    manualFound: import('./storage.js').Profile['archive'] = {};
+    manualFound: Profile['archive'] = {};
 
   const kinds: Record<string, string> = {
     b: translate('Book'),
@@ -95,11 +87,7 @@ function initLibrary() {
           ]
             .filter(Boolean)
             .join(' · ');
-      if (
-        (f !== '' && (+f !== +done || !state)) ||
-        !norm(name + ' ' + description + ' ' + id).includes(q)
-      )
-        continue;
+      if ((f !== '' && (+f !== +done || !state)) || !norm(name + ' ' + description + ' ' + id).includes(q)) continue;
       const row = make(list, 'article', ''),
         cell = make(row, 'div', '');
       const heading = make(cell, 'b', name + (achievement && extra[1] ? translate('  · Hidden') : ''));
@@ -129,16 +117,12 @@ function initLibrary() {
     }
 
     $('libInfo').textContent =
-      (state
-        ? translate('Completed ') + complete + translate(' of ') + items.length
-        : translate('No game data')) +
+      (state ? translate('Completed ') + complete + translate(' of ') + items.length : translate('No game data')) +
       translate('  · Listed ') +
       shown;
     $('libHint').textContent = achievement
       ? translate('Includes hidden achievements. Unlocks apply across the game profile.')
-      : translate(
-          'These are base stats. Health can vary in your run. Night vision is measured in game units.',
-        );
+      : translate('These are base stats. Health can vary in your run. Night vision is measured in game units.');
     if (!shown) make(list, 'article', translate('No matches.'));
   }
 
@@ -169,11 +153,7 @@ function initLibrary() {
         seen = subset.filter(([key]) => state?.[key] === 2).length;
       for (const [key, name, series, level] of subset) {
         const status = Number(state?.[key] || 0);
-        if (
-          (f !== '' && (!state || status !== +f)) ||
-          !norm([name, series, key].join(' ')).includes(query)
-        )
-          continue;
+        if ((f !== '' && (!state || status !== +f)) || !norm([name, series, key].join(' ')).includes(query)) continue;
         const row = make(list, 'article', ''),
           cell = make(row, 'div', '');
         make(cell, 'b', name, 'bookName');
@@ -192,12 +172,7 @@ function initLibrary() {
           };
         }
 
-        const btn = make(
-          row,
-          standalone ? 'button' : 'span',
-          state ? labels[status] : '—',
-          status ? 'yes' : '',
-        );
+        const btn = make(row, standalone ? 'button' : 'span', state ? labels[status] : '—', status ? 'yes' : '');
         if (standalone)
           btn.onclick = () => {
             manualFound[key] = (status + 1) % 3;
@@ -208,12 +183,7 @@ function initLibrary() {
 
       summary.textContent =
         (state
-          ? translate('Found ') +
-            known +
-            translate(' of ') +
-            subset.length +
-            translate('  · Read ') +
-            seen
+          ? translate('Found ') + known + translate(' of ') + subset.length + translate('  · Read ') + seen
           : translate('No game data')) +
         translate('  · Listed ') +
         list.childElementCount;
@@ -233,8 +203,7 @@ function initLibrary() {
         if (f !== '' && n !== +f) continue;
         for (const point of tier) {
           const j = point[0];
-          if (k === 'scene' ? j !== 7 || !point[10]?.hint || atlasState.veil : k !== '' && j !== +k)
-            continue;
+          if (k === 'scene' ? j !== 7 || !point[10]?.hint || atlasState.veil : k !== '' && j !== +k) continue;
           if (!groupAvailable(j, atlasState.veil)) continue;
           total++;
           if (refreshLoot && !isLiveGroup(j)) continue;
@@ -272,11 +241,7 @@ function initLibrary() {
               '  ·  #' +
               id +
               (!isLiveGroup(j) && meta?.flag ? ' · ' + meta.flag : '') +
-              (!active
-                ? ' · ' + translate('May be absent')
-                : chance
-                  ? ' · ' + translate('Possible location')
-                  : ''),
+              (!active ? ' · ' + translate('May be absent') : chance ? ' · ' + translate('Possible location') : ''),
           );
           if (!atlasState.veil && (j === 7 || j === containerLoot) && meta?.hint)
             describe(make(cell, 'small', ''), '', contents(meta, j === containerLoot), true);
@@ -292,8 +257,7 @@ function initLibrary() {
       summary.textContent = translate('Showing ') + shown + translate(' of ') + total;
     }
 
-    if (!list.childElementCount)
-      make(list, 'article', translate('No matches. Try a different filter.'));
+    if (!list.childElementCount) make(list, 'article', translate('No matches. Try a different filter.'));
     list.scrollTop = scroll;
   }
 
@@ -305,9 +269,8 @@ function initLibrary() {
     last = '';
     $('libTitle').textContent = view ? translate('Collections') : translate('Map search');
     $('libHint').textContent = view
-      ? (standalone
-          ? translate('Select the status to change it. ')
-          : translate('Statuses come from inventory. ')) + translate('Some entries appear at random.')
+      ? (standalone ? translate('Select the status to change it. ') : translate('Statuses come from inventory. ')) +
+        translate('Some entries appear at random.')
       : translate('Choose All tiers to search the entire map.');
     options(
       type,
@@ -322,22 +285,15 @@ function initLibrary() {
           ]
         : [
             ['', translate('All types')],
-            ...(atlasState.veil
-              ? []
-              : ([['scene', translate('Containers with scene items')]] as const)),
-            ...layerOrder
-              .filter((j) => groupAvailable(j, atlasState.veil))
-              .map((j) => [j, groups[j][0]] as const),
+            ...(atlasState.veil ? [] : ([['scene', translate('Containers with scene items')]] as const)),
+            ...layerOrder.filter((j) => groupAvailable(j, atlasState.veil)).map((j) => [j, groups[j][0]] as const),
           ],
     );
     options(
       filter,
       view
         ? [['', translate('All statuses')], ...labels.map((l, j) => [j, l] as const)]
-        : [
-            ['', translate('All tiers')],
-            ...[0, 1, 2, 3].map((n) => [n, translate('Tier ') + (n + 1)] as const),
-          ],
+        : [['', translate('All tiers')], ...[0, 1, 2, 3].map((n) => [n, translate('Tier ') + (n + 1)] as const)],
     );
     if (!view) filter.value = String(atlasState.tier);
     initialHint = $('libHint').textContent ?? '';

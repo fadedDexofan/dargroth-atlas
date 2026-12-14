@@ -1,6 +1,10 @@
-import type { Furniture } from './containers.js';
+import type { Pixel } from './comparison.js';
+import type { Material } from './rooms.js';
+import type { Terrain, Ground } from './foundations.js';
+import type { Shader, Texture, UV } from './world.js';
+import type { Furniture, Container } from './containers.js';
 import type { Batch } from './room-worker.js';
-import type { RoomMesh } from './scene-index.js';
+import type { RoomMesh, Caster } from './scene-index.js';
 import { readWorld, worldFile, worldMaterials } from './world.js';
 import { localModels } from './local-models.js';
 import { containerBatches, remainingFurniture, floorPositions } from './containers.js';
@@ -220,11 +224,11 @@ type RoomScene = Omit<T.Scene, 'children' | 'background'> & {
   background: T.Color;
 };
 type RoomCaster = T.Raycaster &
-  import('./scene-index.js').Caster & {
+  Caster & {
     setFromCamera(coords: Pick<T.Vector2, 'x' | 'y'>, camera: T.PerspectiveCamera): void;
   };
-type Surface = import('./world.js').Shader & T.ShaderMaterial;
-type Skin = import('./world.js').Texture & T.Texture;
+type Surface = Shader & T.ShaderMaterial;
+type Skin = Texture & T.Texture;
 type LoadedModels = NonNullable<Awaited<ReturnType<typeof localModels>>>;
 type Models = LoadedModels & Partial<Pick<Extract<LoadedModels, { textures: unknown }>, 'textures'>>;
 type World = NonNullable<Awaited<ReturnType<typeof readWorld>>>;
@@ -250,11 +254,11 @@ const asset = (name: string) => new URL('../data/v0.4/' + name, import.meta.url)
 export function dungeon(
   canvas: HTMLCanvasElement,
   tier: number,
-  terrain: import('./foundations.js').Terrain,
+  terrain: Terrain,
   invalidate: () => void,
   status: (phase: 'missing' | 'loading' | 'ready') => void,
-  ground: import('./foundations.js').Ground,
-  containers: import('./containers.js').Container[],
+  ground: Ground,
+  containers: Container[],
   modelIds: ReadonlySet<number> | null,
 ) {
   const context = canvas.getContext('webgl2', { alpha: false, antialias: false });
@@ -294,8 +298,7 @@ export function dungeon(
     side: T.DoubleSide,
     uniforms: { cut: u.cut },
     vertexShader,
-    fragmentShader:
-      'varying vec3 pos; uniform float cut; void main(){if(pos.y>cut)discard;gl_FragColor=vec4(1.);}',
+    fragmentShader: 'varying vec3 pos; uniform float cut; void main(){if(pos.y>cut)discard;gl_FragColor=vec4(1.);}',
   });
   const material = new T.ShaderMaterial({
     side: T.DoubleSide,
@@ -364,8 +367,7 @@ export function dungeon(
         b = terrain.faces[i + 1],
         c = terrain.faces[i + 2];
 
-      const center = (offset: number) =>
-        (floor[3 * a + offset] + floor[3 * b + offset] + floor[3 * c + offset]) / 3;
+      const center = (offset: number) => (floor[3 * a + offset] + floor[3 * b + offset] + floor[3 * c + offset]) / 3;
       if (tier !== 1 || !nestSurface(tier, center(0), center(1), center(2))) indices.push(a, b, c);
     }
 
@@ -509,7 +511,7 @@ export function dungeon(
         if (batch.st) {
           mesh.geometry.setAttribute('uv', new T.BufferAttribute(batch.st, 2));
           mesh.geometry.setDrawRange(0, batch.count as number);
-          mesh.scenery = batch as import('./rooms.js').Material;
+          mesh.scenery = batch as Material;
         }
 
         mesh.sectionKind = kind;
@@ -517,8 +519,7 @@ export function dungeon(
       }
 
       if (entry.index === batches.length) {
-        if (!precise && (beyondRooms(tile.x, tile.z) || beyondRooms(tile.x + 64, tile.z + 64)))
-          fromPlan(tile, true);
+        if (!precise && (beyondRooms(tile.x, tile.z) || beyondRooms(tile.x + 64, tile.z + 64))) fromPlan(tile, true);
         tile.staged = false;
         pendingUploads.shift();
       }
@@ -553,12 +554,7 @@ export function dungeon(
     return map;
   }
 
-  function scenery(
-    map: import('./world.js').Texture,
-    detail: import('./world.js').Texture | null,
-    uv: import('./world.js').UV,
-    clip: number,
-  ) {
+  function scenery(map: Texture, detail: Texture | null, uv: UV, clip: number) {
     return new T.ShaderMaterial({
       side: T.DoubleSide,
       uniforms: {
@@ -583,9 +579,7 @@ export function dungeon(
     modelCount = local.found.size;
     // localModels supplies streaming textures only when the world loader is active.
     if (local.textures)
-      (skins as ReturnType<typeof worldMaterials>).containers(
-        local.textures as [string, (string | null)?][],
-      );
+      (skins as ReturnType<typeof worldMaterials>).containers(local.textures as [string, (string | null)?][]);
     for (const [id, bitmap] of local.images) {
       if (id < 0) continue;
       const map = texture(bitmap);
@@ -626,9 +620,7 @@ export function dungeon(
       world
         ? [world.tiles, { instances: [] }, []]
         : await Promise.all(
-            ['rooms', 'furniture', 'backing'].map(async (name) =>
-              (await get(name + '-' + tier + '.json')).json(),
-            ),
+            ['rooms', 'furniture', 'backing'].map(async (name) => (await get(name + '-' + tier + '.json')).json()),
           )
     ) as [FileEntry[], Furniture, number[]];
     if (stop.signal.aborted) return;
@@ -650,9 +642,7 @@ export function dungeon(
 
     if (local) {
       loadModels(local);
-      furniture.instances = furniture.instances.filter(
-        ([, ...matrix]) => !local.furniture.has(matrix.join()),
-      );
+      furniture.instances = furniture.instances.filter(([, ...matrix]) => !local.furniture.has(matrix.join()));
     } else {
       for (const { xyz, indices, material, owners } of containerBatches(containers)) {
         const mesh = add(new Float32Array(xyz), new Uint32Array(indices), material);
@@ -662,9 +652,7 @@ export function dungeon(
     }
 
     if (!world)
-      for (const { xyz, indices, material } of furnitureBatches(
-        remainingFurniture(furniture, containers),
-      ))
+      for (const { xyz, indices, material } of furnitureBatches(remainingFurniture(furniture, containers)))
         add(new Float32Array(xyz), new Uint32Array(indices), material).derived = true;
     tiles = files.map(([name, x, z, , size = 64, margin = 0]) => ({ size, name, x, z, margin }));
     lastKey = '';
@@ -692,12 +680,7 @@ export function dungeon(
     return (
       (!precise && beyondRooms(x, z)) ||
       tiles.some(
-        (t) =>
-          (t.error || t.name === 'relief') &&
-          x >= t.x &&
-          x < t.x + t.size &&
-          z >= t.z &&
-          z < t.z + t.size,
+        (t) => (t.error || t.name === 'relief') && x >= t.x && x < t.x + t.size && z >= t.z && z < t.z + t.size,
       )
     );
   }
@@ -736,17 +719,11 @@ export function dungeon(
       if (tile.loading || tile.staged || tile.meshes) continue;
       if (tile.error && precise) tile.meshes = [];
       else if (tile.error || tile.name === 'relief') fromPlan(tile);
-      else load(tile);
+      else void load(tile);
     }
 
     failed = wanted.some((t) => t.error);
-    status(
-      failed || skins?.missing
-        ? 'missing'
-        : wanted.some((t) => !t.meshes || t.staged)
-          ? 'loading'
-          : 'ready',
-    );
+    status(failed || skins?.missing ? 'missing' : wanted.some((t) => !t.meshes || t.staged) ? 'loading' : 'ready');
   }
 
   function stream(x: number, z: number, reach: number) {
@@ -777,8 +754,7 @@ export function dungeon(
     const priority = (t: Tile & { dist: number }) =>
       t.dist === 0
         ? 0
-        : t.dist +
-          Math.hypot(t.x + t.size / 2 - x - dx * scale, t.z + t.size / 2 - z - dz * scale) * 0.35;
+        : t.dist + Math.hypot(t.x + t.size / 2 - x - dx * scale, t.z + t.size / 2 - z - dz * scale) * 0.35;
     // The pass above sets a distance for every tile before prioritization.
     wanted = (tiles as (Tile & { dist: number })[])
       .filter((t) => t.dist < reach + (world ? 4 : 9))
@@ -840,8 +816,7 @@ export function dungeon(
       return true;
     }
 
-    const current = () =>
-      !stop.signal.aborted && requestedSection?.key === key && requestedSection.cut === cut;
+    const current = () => !stop.signal.aborted && requestedSection?.key === key && requestedSection.cut === cut;
     slicing = true;
     loader
       .section(parts, cut)
@@ -922,15 +897,7 @@ export function dungeon(
     const slicingVisible = !sourceOnly && cut < 45 && eye[1] > cut;
     const showLid = slicingVisible && closeWalls(cut, eye);
     trimSolids(cut);
-    const nearMeshes = spatialScene.select(
-      scene.children,
-      eye,
-      cut,
-      reach,
-      aerial,
-      !!(sourceOnly || world),
-      lid,
-    );
+    const nearMeshes = spatialScene.select(scene.children, eye, cut, reach, aerial, !!(sourceOnly || world), lid);
     for (const m of nearMeshes) {
       m.material = m.localSurface ?? (m.spatial && m.spatial.bounds[4] <= cut ? unclipped : material);
     }
@@ -962,8 +929,7 @@ export function dungeon(
       for (const m of nearMeshes) {
         if (m.visible && m.scenery) {
           // Scene selection assigned the distance for each visible surface.
-          m.material =
-            (skins.material(m.scenery.surface, m.range as number) as Surface | null) ?? m.material;
+          m.material = (skins.material(m.scenery.surface, m.range as number) as Surface | null) ?? m.material;
         }
       }
 
@@ -999,7 +965,7 @@ export function dungeon(
     return { point: hit.point.toArray(), id: hit.object.containerIds?.[hit.faceIndex] };
   }
 
-  function project(x: number, y: number, z: number): import('./comparison.js').Pixel | null {
+  function project(x: number, y: number, z: number): Pixel | null {
     const p = new T.Vector3(x, y, z).project(camera);
     if (p.z < 0 || p.z > 1 || Math.abs(p.x) > 1 || Math.abs(p.y) > 1) return null;
 
@@ -1049,8 +1015,7 @@ export function dungeon(
       return openDistance(origin, new T.Vector3(Math.sin(a), -0.07, -Math.cos(a)).normalize(), 14);
     });
     const scores = spaces.map(
-      (v, i) =>
-        v + 0.46 * (spaces[(i + 1) % 20] + spaces[(i + 19) % 20]) + 1.7 * Math.cos((i * Math.PI) / 10),
+      (v, i) => v + 0.46 * (spaces[(i + 1) % 20] + spaces[(i + 19) % 20]) + 1.7 * Math.cos((i * Math.PI) / 10),
     );
 
     return yaw + (scores.indexOf(Math.max(...scores)) * Math.PI) / 10;

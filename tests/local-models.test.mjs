@@ -1,4 +1,4 @@
-import test from 'node:test';
+import { test, vi } from 'vitest';
 import assert from 'node:assert/strict';
 import { localBatches } from '../web/src/local-models.js';
 
@@ -26,8 +26,8 @@ test('Unity instances retain UV transforms, housing and separate section owners'
   const batch = result.batches[0];
   assert.deepEqual([...batch.owners], [0, 13, 14]);
   assert.deepEqual([...batch.indices], [0, 1, 2, 3, 4, 5, 6, 7, 8]);
-  assert.deepEqual([...batch.xyz.slice(0, 9)], [4, 5, 6, 5, 5, 6, 4, 6, 6]);
-  assert.deepEqual([...batch.st.slice(0, 6)], [0.25, 0, 2.25, 0, 0.25, 1]);
+  assert.deepEqual(Array.from(batch.xyz.subarray(0, 9)), [4, 5, 6, 5, 5, 6, 4, 6, 6]);
+  assert.deepEqual(Array.from(batch.st.subarray(0, 6)), [0.25, 0, 2.25, 0, 0.25, 1]);
   assert.ok(result.furniture.has('1,2'));
 });
 
@@ -57,9 +57,7 @@ test('world-baked batches keep distinct cells and material passes', () => {
     [9, [0]],
     [98, [1, 2, 3]],
   ]) {
-    assert.throws(() =>
-      localBatches({ ...pack, instances: [[...instance(13), ...extra]] }, 1, selected),
-    );
+    assert.throws(() => localBatches({ ...pack, instances: [[...instance(13), ...extra]] }, 1, selected));
   }
 });
 
@@ -69,11 +67,11 @@ test('streamed container packs distinguish a missing body from an empty selectio
   const { gzipSync } = await import('node:zlib');
   const signal = new AbortController().signal;
   installArt({ models: true });
-  t.after(() => installArt(null));
+  t.onTestFinished(() => installArt(null));
   let body = null;
-  const fetch = t.mock.method(globalThis, 'fetch', async () => new Response(body));
+  const fetch = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => new Response(body));
   assert.equal(await localModels(1, new Set(), signal, true), null);
-  assert.equal(fetch.mock.callCount(), 0);
+  assert.equal(fetch.mock.calls.length, 0);
   const ids = new Set([13]);
   await assert.rejects(localModels(1, ids, signal, true));
   body = gzipSync(JSON.stringify(pack));

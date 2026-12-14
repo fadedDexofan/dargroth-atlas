@@ -1,4 +1,4 @@
-import test from 'node:test';
+import { test } from 'vitest';
 import { resolve } from 'node:path';
 import fs from 'node:fs';
 import assert from 'node:assert/strict';
@@ -66,8 +66,7 @@ test('dense phone layouts retain selectable points after exhausting spiral posit
     const project = (u, v) => [x + zoom * u, y + zoom * v];
     const args = [rows, project, 430, 700, [[215, 350]], zoom];
     const bins = current.layoutPoints(...args, [], { left: 330, top: 570, x, y, cos: 1, sin: 0 });
-    for (const id of ids)
-      assert.equal(bins.flatMap((b) => b.rows).filter((r) => r[9] === id).length, 1, 'point ' + id);
+    for (const id of ids) assert.equal(bins.flatMap((b) => b.rows).filter((r) => r[9] === id).length, 1, 'point ' + id);
   }
 });
 

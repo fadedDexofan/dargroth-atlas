@@ -4,9 +4,7 @@ const items = new Map([...equipment.armor, ...equipment.items].map((t) => [t.id,
 
 export function validGear(ids: unknown): ids is string[] {
   return (
-    Array.isArray(ids) &&
-    new Set(ids).size === ids.length &&
-    ids.every((id) => typeof id === 'string' && items.has(id))
+    Array.isArray(ids) && new Set(ids).size === ids.length && ids.every((id) => typeof id === 'string' && items.has(id))
   );
 }
 

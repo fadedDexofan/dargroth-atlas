@@ -1,11 +1,13 @@
-import test from 'node:test';
+import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { translator } from '../web/src/locales.js';
 import {
   drawPair,
   placePair,
   placeLabel,
   measureLink,
+  describeLink,
   pairView,
   markerSummary,
   elevation,
@@ -29,6 +31,16 @@ test('North is decreasing Z and measurements keep vertical separation', () => {
     assert.equal(measureLink(end, start).rise, -4);
     assert.equal(link.distance, Math.hypot(x - 1, z - 2, 4));
   }
+});
+
+test('Marker links use localized distances and omit empty bearings and rounded-zero height changes', () => {
+  const origin = [4, 1, 2, 3];
+  const ru = JSON.parse(readFileSync('web/data/v0.4/ru.json', 'utf8'));
+  const unit = ru[' m'];
+  const label = (target) => describeLink(origin, target, translator(ru), ru.compass);
+  assert.equal(label([4, 1, 2, 7]), `4.0${unit} · ↑ 4.0${unit}`);
+  assert.equal(label([4, 4, 2, -1]), `${ru.compass[2]} · 5.0${unit} · ↓ 4.0${unit}`);
+  assert.equal(label([4, 1, 0, 3.04]), `${ru.compass[0]} · 2.0${unit}`);
 });
 
 test('Both endpoints fit the relief viewport, including tall shafts and coincident markers', () => {
@@ -86,9 +98,7 @@ test('Both endpoints fit the relief viewport, including tall shafts and coincide
           drawPair(ctx, ...points, project, targets, labels);
           for (const { x, y } of targets) {
             assert.ok(x >= 22 && x <= w - 22 && y >= 22 && y <= h - 22);
-            assert.ok(
-              !controls.some(([l, r, t, d]) => x >= l - 8 && x <= r + 8 && y >= t - 8 && y <= d + 8),
-            );
+            assert.ok(!controls.some(([l, r, t, d]) => x >= l - 8 && x <= r + 8 && y >= t - 8 && y <= d + 8));
           }
 
           const [A, B] = targets;
@@ -100,8 +110,7 @@ test('Both endpoints fit the relief viewport, including tall shafts and coincide
             const u = scale * ((x - ox) * Math.cos(yaw) - (z - oy) * Math.sin(yaw));
             const v =
               scale *
-              (((x - ox) * Math.sin(yaw) + (z - oy) * Math.cos(yaw)) * Math.sin(pitch) -
-                y * stretch * Math.cos(pitch));
+              (((x - ox) * Math.sin(yaw) + (z - oy) * Math.cos(yaw)) * Math.sin(pitch) - y * stretch * Math.cos(pitch));
             assert.ok(Math.abs(u) <= w / 2 - 32 && Math.abs(v) <= h / 2 - 24);
           }
         }

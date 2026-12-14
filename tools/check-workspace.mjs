@@ -5,9 +5,7 @@ const {
   packages,
   workspace_members: members,
   resolve,
-} = JSON.parse(
-  execFileSync('cargo', ['metadata', '--locked', '--format-version', '1'], { encoding: 'utf8' }),
-);
+} = JSON.parse(execFileSync('cargo', ['metadata', '--locked', '--format-version', '1'], { encoding: 'utf8' }));
 const expected = new Map([
   ['atlas-render', ['num-traits']],
   ['atlas-wasm', ['atlas-render']],
@@ -21,8 +19,5 @@ for (const pkg of workspace) {
     .map((dep) => packages.find((other) => other.id === dep.pkg).name);
   assert.deepEqual(direct.sort(), expected.get(pkg.name), pkg.name);
   assert.deepEqual(pkg.publish, []);
-  assert.equal(
-    pkg.rust_version,
-    execFileSync('rustc', ['--version'], { encoding: 'utf8' }).split(' ')[1],
-  );
+  assert.equal(pkg.rust_version, execFileSync('rustc', ['--version'], { encoding: 'utf8' }).split(' ')[1]);
 }

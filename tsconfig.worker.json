@@ -1,9 +1,0 @@
-{
-  "extends": "./tsconfig.json",
-  "compilerOptions": {
-    "lib": ["ES2022", "WebWorker", "WebWorker.Iterable"],
-    "rootDir": "worker",
-    "outDir": "web"
-  },
-  "include": ["worker/sw.ts"]
-}

@@ -1,17 +1,12 @@
 // Opening another locale can interrupt module loading. Load the dependency
 // from a classic worker so a rejected import has a handler during navigation.
-type Floor = typeof import('./floor.js');
 
-type Frame = import('./floor.js').Frame;
+let floor: PlanWorkerFloor | undefined;
 
-type Job = import('./floor.js').Job;
-
-let floor: Floor | undefined;
-
-let scene: ReturnType<Floor['createFloor']> | undefined;
+let scene: ReturnType<PlanWorkerFloor['createFloor']> | undefined;
 
 let extent: { left: number; top: number; width: number; height: number };
-self.onmessage = async ({ data }: MessageEvent<Job>) => {
+self.onmessage = async ({ data }: MessageEvent<PlanWorkerJob>) => {
   try {
     floor ??= await import('./floor.js');
     paint(data, floor);
@@ -20,7 +15,7 @@ self.onmessage = async ({ data }: MessageEvent<Job>) => {
   }
 };
 
-function overview(frame: Frame) {
+function overview(frame: PlanWorkerFrame) {
   const { left, top, width, height } = extent;
   const zoom = Math.min(8, Math.sqrt(4400000 / (width * height)), 3300 / Math.max(width, height));
 
@@ -37,7 +32,7 @@ function overview(frame: Frame) {
   };
 }
 
-function paint({ source, frame, preview }: Job, { createFloor, renderFloor }: Floor) {
+function paint({ source, frame, preview }: PlanWorkerJob, { createFloor, renderFloor }: PlanWorkerFloor) {
   if (source) {
     scene = createFloor(source);
     let left = 0,
@@ -59,13 +54,10 @@ function paint({ source, frame, preview }: Job, { createFloor, renderFloor }: Fl
   if (!scene) throw Error('Missing floor source');
   const view = preview ? overview(frame) : frame;
   const { width, height, r, pad } = view;
-  const canvas = new OffscreenCanvas(
-    Math.ceil((width + 2 * pad) * r),
-    Math.ceil((height + 2 * pad) * r),
-  );
+  const canvas = new OffscreenCanvas(Math.ceil((width + 2 * pad) * r), Math.ceil((height + 2 * pad) * r));
   // Rasterize paths here. Large compound strokes can stall the GPU command queue.
   const ctx = canvas.getContext('2d', { willReadFrequently: true });
-  if (!ctx) throw Error('Floor canvas unavailable');
+  if (!ctx) throw Error('PlanWorkerFloor canvas unavailable');
   ctx.setTransform(r, 0, 0, r, pad * r, pad * r);
   renderFloor(ctx, scene, view);
   const image = canvas.transferToImageBitmap();

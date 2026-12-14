@@ -1,10 +1,12 @@
+import type { LabActions } from './lab.js';
+import type { Plan } from './profiles.js';
 import { translate } from './language.js';
 import { planClass, className } from './ui.js';
 import { guideData } from './catalog.js';
 import { snapshot, usePlan, shelf, updateShelf, backup, restore } from './profiles.js';
 import { element, click } from './controls.js';
 
-export function saveNamed(plan: import('./profiles.js').Plan | null, refresh: () => void) {
+export function saveNamed(plan: Plan | null, refresh: () => void) {
   if (!plan) return;
   const name = prompt(translate('Build name'), className(plan.class) + ' ' + (shelf().length + 1))
     ?.trim()
@@ -16,10 +18,9 @@ export function saveNamed(plan: import('./profiles.js').Plan | null, refresh: ()
   refresh();
 }
 
-export function profilePage(root: HTMLElement, { refresh }: import('./lab.js').LabActions) {
+export function profilePage(root: HTMLElement, { refresh }: LabActions) {
   const top = element(root, 'div', '', 'labRow');
-  if (planClass())
-    click(top, translate('Save current build'), () => saveNamed(snapshot(), refresh), 'primary');
+  if (planClass()) click(top, translate('Save current build'), () => saveNamed(snapshot(), refresh), 'primary');
   const file = element(root, 'input');
   file.type = 'file';
   file.hidden = true;

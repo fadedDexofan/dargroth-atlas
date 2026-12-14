@@ -102,20 +102,13 @@ export function liveMask(enabled: ReadonlySet<number>, veil: boolean) {
   if (veil) return 0;
 
   return (
-    Number(enabled.has(groundItems)) +
-    2 * Number(enabled.has(containerLoot)) +
-    4 * Number(enabled.has(liveCreatures))
+    Number(enabled.has(groundItems)) + 2 * Number(enabled.has(containerLoot)) + 4 * Number(enabled.has(liveCreatures))
   );
 }
 
-export function lightPoint(
-  [x, z, y, transform, name, state, activation, control]: Light,
-  tr: Translate,
-): Row {
+export function lightPoint([x, z, y, transform, name, state, activation, control]: Light, tr: Translate): Row {
   const group = state === 'lit' ? 16 : activation === 'unknown' ? 18 : 17;
-  const flag = tr(
-    { lit: 'Lit at start', off: 'Unlit at start', unknown: 'Initial state unknown' }[state],
-  );
+  const flag = tr({ lit: 'Lit at start', off: 'Unlit at start', unknown: 'Initial state unknown' }[state]);
   const action = {
     unknown: '',
     use: 'Light it here.',

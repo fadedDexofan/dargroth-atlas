@@ -1,6 +1,7 @@
+import type { Loadout } from './mechanics.js';
 import { equipment } from './catalog.js';
 
-export type Config = Required<import('./mechanics.js').Loadout> & { armor: string };
+export type Config = Required<Loadout> & { armor: string };
 
 export function emptyConfig(): Config {
   return {
@@ -51,9 +52,7 @@ export function validConfig(o: unknown): o is Config {
     (o.armor === '' || equipment.armor.some((t) => t.id === o.armor)) &&
     record(o.delta) &&
     Object.entries(o.delta).every(
-      ([k, v]) =>
-        ['Strength', 'Dexterity', 'Perception', 'Constitution', 'Will'].includes(k) &&
-        between(v, -50, 50),
+      ([k, v]) => ['Strength', 'Dexterity', 'Perception', 'Constitution', 'Will'].includes(k) && between(v, -50, 50),
     )
   );
 }

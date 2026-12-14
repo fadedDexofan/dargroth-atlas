@@ -1,4 +1,4 @@
-import test from 'node:test';
+import { test, vi } from 'vitest';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { registerHooks } from 'node:module';
@@ -9,7 +9,7 @@ function install(t, stubs) {
   for (const [key, stub] of Object.entries(stubs)) {
     const previous = Object.getOwnPropertyDescriptor(globalThis, key);
     Object.defineProperty(globalThis, key, { configurable: true, value: stub });
-    t.after(() => {
+    t.onTestFinished(() => {
       if (previous) Object.defineProperty(globalThis, key, previous);
       else delete globalThis[key];
     });
@@ -20,9 +20,8 @@ function install(t, stubs) {
 // badge calculation lives in comparison.js and has to run in the original.
 async function isolate(t, name, source) {
   const target = new URL('../web/src/' + name, import.meta.url);
-  target.searchParams.set('case', t.name);
-  const fixture =
-    'data:text/javascript,' + encodeURIComponent(source) + '#' + encodeURIComponent(t.name);
+  target.searchParams.set('case', t.task.name);
+  const fixture = 'data:text/javascript,' + encodeURIComponent(source) + '#' + encodeURIComponent(t.task.name);
   const hooks = registerHooks({
     resolve(specifier, context, next) {
       if (context.parentURL === target.href && specifier !== './comparison.js')
@@ -31,7 +30,7 @@ async function isolate(t, name, source) {
       return next(specifier, context);
     },
   });
-  t.after(() => hooks.deregister());
+  t.onTestFinished(() => hooks.deregister());
 
   return { ...(await import(fixture)), ...(await import(target)) };
 }
@@ -112,15 +111,10 @@ test('a477f65 every upright chest has metal above its wooden crown', async () =>
       const parts = [...containerBatches([row])];
       const peak = (materials) =>
         Math.max(
-          ...parts
-            .filter((p) => materials.includes(p.material))
-            .flatMap((p) => p.xyz.filter((_, i) => i % 3 === 1)),
+          ...parts.filter((p) => materials.includes(p.material)).flatMap((p) => p.xyz.filter((_, i) => i % 3 === 1)),
         );
       const clearance = peak([10, 11]) - peak([9]);
-      assert.ok(
-        Number.isFinite(clearance) && clearance > 0.002,
-        'clearance ' + clearance + ' on chest ' + row[0],
-      );
+      assert.ok(Number.isFinite(clearance) && clearance > 0.002, 'clearance ' + clearance + ' on chest ' + row[0]);
     }
   }
 });
@@ -191,11 +185,7 @@ test('7ffbe6b toggling one layer category preserves every other partial selectio
         const selected = new Set([group]);
         const expected = new Set(ids.includes(group) ? [] : selected);
         if (show) for (const id of ids) expected.add(id);
-        assert.deepEqual(
-          sceneLayers(selected, ...options),
-          expected,
-          JSON.stringify({ index, group, show }),
-        );
+        assert.deepEqual(sceneLayers(selected, ...options), expected, JSON.stringify({ index, group, show }));
         assert.deepEqual(selected, new Set([group]));
       }
     }
@@ -232,15 +222,15 @@ for (const scenario of ['streaming', 'idle']) {
     const { initFrameStats, recordFrame } = await import('../web/src/frame-stats.js?' + scenario);
     const value = instrumentBadge(t);
     let timer;
-    t.mock.method(globalThis, 'setTimeout', (callback) => {
+    vi.spyOn(globalThis, 'setTimeout').mockImplementation((callback) => {
       timer = callback;
 
       return 1;
     });
-    t.mock.method(globalThis, 'clearTimeout', () => {
+    vi.spyOn(globalThis, 'clearTimeout').mockImplementation(() => {
       timer = undefined;
     });
-    const clock = t.mock.method(performance, 'now', () => 0);
+    const clock = vi.spyOn(performance, 'now').mockImplementation(() => 0);
     const canvas = { after() {}, dispatchEvent() {} };
     initFrameStats('enabled');
     const draw = (ms) => recordFrame(canvas, 'WebGL 2', ms, [0, 0, 0]);
@@ -249,7 +239,7 @@ for (const scenario of ['streaming', 'idle']) {
     if (scenario === 'streaming') {
       for (const ms of [720, 920, 1120, 1320]) draw(ms);
     } else {
-      clock.mock.mockImplementation(() => 3000);
+      clock.mockImplementation(() => 3000);
       timer?.();
     }
 

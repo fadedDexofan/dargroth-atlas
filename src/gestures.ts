@@ -1,3 +1,4 @@
+import type { Pixel } from './comparison.js';
 import { translate } from './language.js';
 import { $, atlasState, c, fingers, dist } from './ui.js';
 import { build, fit, zoom, world, focus, draw, paint, project } from './map.js';
@@ -63,7 +64,7 @@ function initGestures() {
     let old = fingers.get(e.pointerId);
     if (!old) return;
 
-    const p: import('./comparison.js').Pixel = [e.offsetX, e.offsetY];
+    const p: Pixel = [e.offsetX, e.offsetY];
     fingers.set(e.pointerId, p);
     if (fingers.size === 1) {
       atlasState.fitMode = 0;
@@ -88,9 +89,7 @@ function initGestures() {
     if (!pressPoint || dist(pressPoint, [e.offsetX, e.offsetY]) > 6) return;
     let idx = !$('mapPins').checked
       ? -1
-      : atlasState.notes.findIndex(
-          ([j, u, v]) => atlasState.tier === j && dist(pressPoint, project(u, v)) < 13,
-        );
+      : atlasState.notes.findIndex(([j, u, v]) => atlasState.tier === j && dist(pressPoint, project(u, v)) < 13);
     if (idx < 0 && !atlasState.pin) {
       if ($('mapPins').checked && routeHit()) return;
       pick();
@@ -103,8 +102,7 @@ function initGestures() {
       idx < 0 ? '' : atlasState.notes[idx][3],
     );
     if (s === null) return;
-    const [u, v] =
-      idx < 0 ? world(...pressPoint) : [atlasState.notes[idx][1], atlasState.notes[idx][2]];
+    const [u, v] = idx < 0 ? world(...pressPoint) : [atlasState.notes[idx][1], atlasState.notes[idx][2]];
     if (idx >= 0) atlasState.notes.splice(idx, 1);
     if (s.trim()) {
       if (!$('mapPins').checked) $('mapPins').click();

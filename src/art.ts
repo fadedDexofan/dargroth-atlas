@@ -1,3 +1,4 @@
+import type { Row } from './map-layers.js';
 import { emphasize } from './terms.js';
 
 // The optional art edition supplies one local sprite table for all languages.
@@ -35,10 +36,7 @@ const creatureKeys = new Map([
   ['MeatHtonikaController', 'krovoglot'],
 ]);
 
-export function pointKeys(
-  row: import('./map-layers.js').Row | null | undefined,
-  keys?: (string | null)[] | null,
-) {
+export function pointKeys(row: Row | null | undefined, keys?: (string | null)[] | null) {
   if (!row) return [];
   if (row[0] === 22 || row[0] === 24) return [creatureKeys.get(row[row[0] === 22 ? 7 : 8])];
   if (row[0] === 19) return [row[8]];
@@ -66,8 +64,7 @@ export function decorate(node: Element, keys: Iterable<string | null | undefined
 
 // Keep item rows in place during position updates. Only the leading
 // distance changes while the player moves with a container selected.
-const descriptions: WeakMap<Element, { prefix: HTMLSpanElement; signature: string; text: string }> =
-  new WeakMap();
+const descriptions: WeakMap<Element, { prefix: HTMLSpanElement; signature: string; text: string }> = new WeakMap();
 
 export function describe(node: Element, text: string, stock?: Inventory | null, compact = false) {
   const signature = JSON.stringify(stock);

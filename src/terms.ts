@@ -228,10 +228,7 @@ export function makeMatcher(
     .sort((a, b) => b.length - a.length)
     .map((key) => key.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
     .join('|');
-  const words = new RegExp(
-    '(?<![\\p{L}\\p{M}\\p{N}_])(' + pattern + ')(?![\\p{L}\\p{M}\\p{N}_])',
-    'gu',
-  );
+  const words = new RegExp('(?<![\\p{L}\\p{M}\\p{N}_])(' + pattern + ')(?![\\p{L}\\p{M}\\p{N}_])', 'gu');
 
   return (text) =>
     Array.from(fold(text).matchAll(words), (match) => ({

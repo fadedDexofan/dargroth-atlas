@@ -71,7 +71,10 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - run: node --test tests/*.test.mjs
+      - if: matrix.browser == 'chromium'
+        run: npm run test:coverage
+      - if: matrix.browser != 'chromium'
+        run: npm test
       - run: python -m pip install playwright==1.62.0
       - run: python -m playwright install --with-deps ${{ matrix.browser }}
       - run: python tests/smoke.py
@@ -88,6 +91,7 @@ jobs:
           python tests/view_switch.py
           python tests/scene_contents.py
           python tests/release_view.py
+          python tests/visual_layout.py
           python tests/guide_terms.py
           python tests/relief_gpu.py
           python tests/frame_stats.py

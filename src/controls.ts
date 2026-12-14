@@ -1,3 +1,4 @@
+import type { Equipment, Destination } from './catalog.js';
 import { locale, translate } from './language.js';
 import { $, atlasState } from './ui.js';
 import { armorValues } from './mechanics.js';
@@ -36,7 +37,7 @@ export const fmt = (n: number) => Number(n.toFixed(2)).toLocaleString(locale);
 
 export const range = (v: number[]) => v.map(fmt).join(' – ');
 
-export const armorLabel = (t: import('./catalog.js').Equipment['armor'][number]) =>
+export const armorLabel = (t: Equipment['armor'][number]) =>
   t.name +
   ' · ' +
   [translate('Light'), translate('Medium'), translate('Heavy')][t.kind] +
@@ -65,7 +66,7 @@ export function visit(n: number, original: number, dialog: HTMLDialogElement = $
   go(atlasState.plan?.[n]?.indexOf(original) ?? original);
 }
 
-export function visitPoint(point: import('./catalog.js').Destination) {
+export function visitPoint(point: Destination) {
   $('lab').close();
   jumpTo(...point);
 }

@@ -22,9 +22,7 @@ function draw(render, scene, view, k) {
     },
   };
   const pick = render(ctx, scene, view, k % 5 === 1 ? 2 : 10, k % 8 !== 0, k % 4 !== 1);
-  const points = Array.from({ length: 100 }, (_, j) =>
-    pick((j * 37) % ctx.canvas.width, (j * 47) % ctx.canvas.height),
-  );
+  const points = Array.from({ length: 100 }, (_, j) => pick((j * 37) % ctx.canvas.width, (j * 47) % ctx.canvas.height));
 
   return { points, pixels: Buffer.from(ctx.pixels) };
 }

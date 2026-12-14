@@ -1,11 +1,10 @@
-import test from 'node:test';
+import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { lightPoint } from '../web/src/map-layers.js';
 import { indexInteractions } from '../web/src/interactions.js';
 
-const data = (name) =>
-  JSON.parse(readFileSync(new URL('../web/data/v0.4/' + name + '.json', import.meta.url)));
+const data = (name) => JSON.parse(readFileSync(new URL('../web/data/v0.4/' + name + '.json', import.meta.url)));
 const scenes = data('interactions');
 const { poi } = data('places');
 const loot = data('interiors');

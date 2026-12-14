@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import test from 'node:test';
+import { test } from 'vitest';
 import { createFloorCache } from '../web/src/floor-cache.js';
 
 const frame = {
@@ -32,7 +32,7 @@ function setup(t) {
     }
   };
   globalThis.OffscreenCanvas = class {};
-  t.after(() => {
+  t.onTestFinished(() => {
     for (const name of ['Worker', 'OffscreenCanvas']) {
       if (previous[name]) Object.defineProperty(globalThis, name, previous[name]);
       else delete globalThis[name];

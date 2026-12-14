@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import test from 'node:test';
+import { test } from 'vitest';
 import { terrain, schematic, raster } from '../web/src/surface.js';
 import { navigation } from '../web/src/walk.js';
 
@@ -32,8 +32,7 @@ function below(rows, x, z) {
       const a = ring[i + 1],
         b = ring[j + 1],
         y = 100 * z;
-      if (a > y !== b > y && 100 * x < ring[i] + ((ring[j] - ring[i]) * (y - a)) / (b - a))
-        winding += b > a ? 1 : -1;
+      if (a > y !== b > y && 100 * x < ring[i] + ((ring[j] - ring[i]) * (y - a)) / (b - a)) winding += b > a ? 1 : -1;
     }
   }
 

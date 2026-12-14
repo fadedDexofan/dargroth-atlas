@@ -88,13 +88,7 @@ export function foundations(tier: number, terrain: Terrain, ground: Ground) {
         height,
         z - depth * v - side * u,
       ];
-      quad(
-        stone,
-        at(-0.1, -3.9, -0.016),
-        at(8.15, -3.9, -0.016),
-        at(8.15, 3.9, -0.016),
-        at(-0.1, 3.9, -0.016),
-      );
+      quad(stone, at(-0.1, -3.9, -0.016), at(8.15, -3.9, -0.016), at(8.15, 3.9, -0.016), at(-0.1, 3.9, -0.016));
       // Broken masonry at the two sides of the opening. The coarse, porous
       // rock shell has no inside faces when the height slider cuts through it.
       for (const sign of [-1, 1]) {
@@ -135,8 +129,7 @@ export function foundations(tier: number, terrain: Terrain, ground: Ground) {
         const d = 3.8 + (3.4 + ripple * 3) * r * Math.cos(angle);
         const s = (2.25 + ripple * 3) * r * Math.sin(angle);
         const crest = 2.12 + 0.21 * Math.sin((d - 2) * 0.8) + 0.23 * Math.cos(s * 2.6 + d * 0.6);
-        const folds =
-          0.14 * Math.sin(5 * d + 2 * s) * Math.cos(4 * s - d) + 0.07 * Math.cos(7 * s - 3 * d);
+        const folds = 0.14 * Math.sin(5 * d + 2 * s) * Math.cos(4 * s - d) + 0.07 * Math.cos(7 * s - 3 * d);
         const h = crest + folds - 2.9 * r ** 3.2 + ripple * 2.8 * r;
 
         return at(d, s, h);
@@ -160,8 +153,8 @@ export function foundations(tier: number, terrain: Terrain, ground: Ground) {
 // ground contours with level neighbours on all sides. Leave shafts, stair
 // openings, detached islands and contours with ambiguous junctions alone.
 function sealVoids({ xyz, faces, floorCount }: Terrain, ground: Ground, stone: number[]) {
-  const edges = new Map(),
-    coords = new Map();
+  const edges = new Map<string, [number, number]>(),
+    coords = new Map<number, number>();
 
   const id = (i: number) => Math.round(xyz[i * 3] * 100) * 100000 + Math.round(xyz[i * 3 + 1] * 100);
   for (let i = 0; i < faces.length && faces[i] * 3 < floorCount; i += 4) {
@@ -181,35 +174,38 @@ function sealVoids({ xyz, faces, floorCount }: Terrain, ground: Ground, stone: n
     }
   }
 
-  const links = new Map();
+  const links = new Map<number, number[]>();
+  function link(a: number, b: number) {
+    const row = links.get(a);
+    if (row) row.push(b);
+    else links.set(a, [b]);
+  }
   for (const [a, b] of edges.values()) {
-    if (!links.has(a)) links.set(a, []);
-    if (!links.has(b)) links.set(b, []);
-    links.get(a).push(b);
-    links.get(b).push(a);
+    link(a, b);
+    link(b, a);
   }
 
-  const seen = new Set();
+  const seen = new Set<number>();
   for (const start of links.keys()) {
     if (seen.has(start)) continue;
 
     let prev: number | undefined,
-      at = start;
+      at: number | undefined = start;
     const ring = [];
-    while (!seen.has(at)) {
+    while (at !== undefined && !seen.has(at)) {
       seen.add(at);
       const neighbours = links.get(at);
-      if (neighbours.length !== 2) break;
-      const p = coords.get(at) * 3;
+      const index = coords.get(at);
+      if (neighbours?.length !== 2 || index === undefined) break;
+      const p = index * 3;
       ring.push([xyz[p], -0.012, xyz[p + 1]]);
-      [prev, at] = [at, neighbours.find((n: number) => n !== prev)];
+      [prev, at] = [at, neighbours.find((n) => n !== prev)];
     }
 
     if (at !== start || ring.length < 3 || ring.length > 18) continue;
     const x = ring.reduce((s, p) => s + p[0], 0) / ring.length,
       z = ring.reduce((s, p) => s + p[2], 0) / ring.length;
-    if (ring.some((p) => Math.hypot(x - p[0], z - p[2]) > 0.81) || ground(x, z, 0, 0.6) !== null)
-      continue;
+    if (ring.some((p) => Math.hypot(x - p[0], z - p[2]) > 0.81) || ground(x, z, 0, 0.6) !== null) continue;
     let valid = true;
     for (let i = 0; i < 8; i++) {
       const a = (i * Math.PI) / 4;
@@ -217,7 +213,6 @@ function sealVoids({ xyz, faces, floorCount }: Terrain, ground: Ground, stone: n
     }
 
     if (valid)
-      for (let i = 0; i < ring.length; i++)
-        stone.push(x, -0.012, z, ...ring[i], ...ring[(i + 1) % ring.length]);
+      for (let i = 0; i < ring.length; i++) stone.push(x, -0.012, z, ...ring[i], ...ring[(i + 1) % ring.length]);
   }
 }

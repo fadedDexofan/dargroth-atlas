@@ -5,8 +5,7 @@ export function rooms(
 ) {
   const bytes = new DataView(buffer);
   const precise = bytes.getUint32(0) === 0x41545832;
-  if ((!precise && bytes.getUint32(0) !== 0x41545831) || bytes.getUint32(4, true) !== tier)
-    throw Error('ATX');
+  if ((!precise && bytes.getUint32(0) !== 0x41545831) || bytes.getUint32(4, true) !== tier) throw Error('ATX');
   let pos = 8;
   while (pos < buffer.byteLength) {
     const kind = bytes.getInt16(pos + 4, true),
@@ -40,8 +39,7 @@ export function worldRoom(
 ) {
   let next = 0;
   const data = new DataView(buffer);
-  if (data.getUint32(0) !== 0x41545731 || data.getUint32(4, true) !== tier)
-    throw Error('Invalid world tile');
+  if (data.getUint32(0) !== 0x41545731 || data.getUint32(4, true) !== tier) throw Error('Invalid world tile');
   let pos = 8;
   while (pos < buffer.byteLength) {
     const surface = data.getUint16(pos, true),

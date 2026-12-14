@@ -23,8 +23,7 @@ function scan(points) {
   };
 }
 
-const read = (name) =>
-  JSON.parse(readFileSync(new URL('../web/data/v0.4/' + name + '.json', import.meta.url)));
+const read = (name) => JSON.parse(readFileSync(new URL('../web/data/v0.4/' + name + '.json', import.meta.url)));
 const { poi, routes } = read('places');
 const scenes = read('interactions');
 const loot = read('interiors');

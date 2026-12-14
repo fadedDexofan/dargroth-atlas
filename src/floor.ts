@@ -70,15 +70,7 @@ function paintInteriors(
     const bed = kind === 'bed',
       stone = kind === 'statue',
       chest = woods.has(kind);
-    g.fillStyle = bed
-      ? '#6d8982'
-      : stone
-        ? '#787e77'
-        : chest
-          ? '#b9662b'
-          : kind === 'shelf'
-            ? '#79513a'
-            : '#a57d51';
+    g.fillStyle = bed ? '#6d8982' : stone ? '#787e77' : chest ? '#b9662b' : kind === 'shelf' ? '#79513a' : '#a57d51';
     g.strokeStyle = '#493930';
     g.fillRect(a, b, w, d);
     g.strokeRect(a, b, w, d);
@@ -116,17 +108,7 @@ function paintInteriors(
   }
 }
 
-export function createFloor({
-  tier,
-  mode,
-  filter: F,
-  plans,
-  data,
-  outlines,
-  contours,
-  survey,
-  props,
-}: Source) {
+export function createFloor({ tier, mode, filter: F, plans, data, outlines, contours, survey, props }: Source) {
   const raw = mode === 2,
     highlight = mode === 3,
     planMode = highlight || mode === 0;
@@ -140,16 +122,12 @@ export function createFloor({
           overlay.closePath();
         }
 
-  const palette = planMode
-    ? ['', '#e2d6b8', '#78bac6', '#e7a359']
-    : ['', '#e6d8b6', '#70b3c7', '#f2a355'];
+  const palette = planMode ? ['', '#e2d6b8', '#78bac6', '#e7a359'] : ['', '#e6d8b6', '#70b3c7', '#f2a355'];
 
   const paths: [string, Layer][] = [];
   for (const [k, rings] of planMode ? plans[0] : outlines) {
     if (F && F !== k) continue;
-    const loops = raw
-      ? data.filter((f) => (f[0] < -160 ? 2 : f[0] > 160 ? 3 : 1) === k).map((f) => f.slice(2))
-      : rings;
+    const loops = raw ? data.filter((f) => (f[0] < -160 ? 2 : f[0] > 160 ? 3 : 1) === k).map((f) => f.slice(2)) : rings;
     paths.push([k + palette[k], ringLayer(loops)]);
   }
 
@@ -167,9 +145,7 @@ export function createFloor({
     }
 
     layers.treads = ringLayer(
-      survey.stairs
-        .filter(([h]) => !F || F === (h < -160 ? 2 : h > 160 ? 3 : 1))
-        .map((row) => row.slice(1)),
+      survey.stairs.filter(([h]) => !F || F === (h < -160 ? 2 : h > 160 ? 3 : 1)).map((row) => row.slice(1)),
     );
   }
 
@@ -214,13 +190,7 @@ export function createFloor({
   return { layers, paths, lines, overlay, planMode, highlight, filter: F, props };
 }
 
-function drawPaths(
-  g: Context,
-  view: Bounds,
-  scene: ReturnType<typeof createFloor>,
-  zoom: number,
-  secrets: boolean,
-) {
+function drawPaths(g: Context, view: Bounds, scene: ReturnType<typeof createFloor>, zoom: number, secrets: boolean) {
   const { layers, paths, lines, overlay, planMode, highlight } = scene;
   const { detail } = layers;
   const tiles = layers.tiles?.(view),

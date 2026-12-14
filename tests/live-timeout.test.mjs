@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { registerHooks } from 'node:module';
-import test from 'node:test';
+import { test, vi } from 'vitest';
 
 // Run both production endpoints of the channel. Only the browser windows,
 // translations and the slow HTTP listener are substitutes.
@@ -38,14 +38,12 @@ test(
     prompt.open = () => map;
     prompt.postMessage = (data, origin, ports) => {
       assert.equal(origin, local.origin);
-      prompt.dispatchEvent(
-        Object.assign(new Event('message'), { data, origin: site.origin, ports, source: map }),
-      );
+      prompt.dispatchEvent(Object.assign(new Event('message'), { data, origin: site.origin, ports, source: map }));
     };
 
     const controls = new Map();
     const previous = Object.getOwnPropertyDescriptors(globalThis);
-    t.after(async () => {
+    t.onTestFinished(async () => {
       map.dispatchEvent(new Event('pagehide'));
       prompt.dispatchEvent(new Event('pagehide'));
       // Flush close messages before restoring the browser globals, even on failure.
@@ -72,7 +70,7 @@ test(
     const { readLive } = await import(remote.href);
 
     let next = Promise.withResolvers();
-    t.mock.method(globalThis, 'fetch', (path, { signal }) => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation((path, { signal }) => {
       const result = Promise.withResolvers();
       signal.addEventListener('abort', () => result.reject(signal.reason), { once: true });
       next.resolve({ path, signal, finish: (data) => result.resolve({ ok: true, json: () => data }) });

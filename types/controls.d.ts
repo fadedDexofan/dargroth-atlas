@@ -199,6 +199,4 @@ interface Tags {
   wrap: 'div';
 }
 
-export type Control<K extends string> = K extends keyof Tags
-  ? HTMLElementTagNameMap[Tags[K]]
-  : HTMLElement;
+export type Control<K extends string> = K extends keyof Tags ? HTMLElementTagNameMap[Tags[K]] : HTMLElement;

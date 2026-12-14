@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict';
-import test from 'node:test';
+import { test } from 'vitest';
 
 test('floor worker transfers its bitmap and reports a missing canvas context', async (t) => {
   const messages = [];
   let context = { setTransform() {}, save() {}, restore() {}, translate() {}, rotate() {}, scale() {} };
   const bitmap = {};
   const previous = Object.getOwnPropertyDescriptors(globalThis);
-  t.after(() => {
+  t.onTestFinished(() => {
     for (const key of ['self', 'OffscreenCanvas', 'Path2D']) {
       if (previous[key]) Object.defineProperty(globalThis, key, previous[key]);
       else delete globalThis[key];

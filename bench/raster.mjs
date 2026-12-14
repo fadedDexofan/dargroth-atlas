@@ -4,9 +4,7 @@ import { pathToFileURL } from 'node:url';
 import process from 'node:process';
 
 // Keep the input catalog fixed while switching between checkouts of the renderer.
-const { schematic, raster } = await import(
-  pathToFileURL((process.argv[2] ?? '.') + '/web/src/surface.js')
-);
+const { schematic, raster } = await import(pathToFileURL((process.argv[2] ?? '.') + '/web/src/surface.js'));
 const read = (name) => JSON.parse(readFileSync('web/data/v0.4/' + name + '.json'));
 let times = [];
 for (let i = 1; i <= 4; i++) {
@@ -57,8 +55,7 @@ for (let i = 1; i <= 4; i++) {
         j % 6 !== 2,
       );
       if (rep) times.push(process.cpuUsage(t).user);
-      for (let y = 4; y < 360; y += 41)
-        for (let x = 3; x < 640; x += 47) hash.update(JSON.stringify(pick(x, y)));
+      for (let y = 4; y < 360; y += 41) for (let x = 3; x < 640; x += 47) hash.update(JSON.stringify(pick(x, y)));
       for (let k = 0; k < 3; k++) hash.update(String(pick.container(320 + k * 3, 180 - k * 4)));
     }
 

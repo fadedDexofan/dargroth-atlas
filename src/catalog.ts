@@ -1,5 +1,10 @@
+import type { Snapshot } from './live-loot.js';
+import type { Interactions } from './interactions.js';
+import type { Container } from './containers.js';
+import type { Survey, Prop } from './surface.js';
+import type { Armor } from './mechanics.js';
 import type { Source as Floor } from './floor.js';
-import type { Metadata, Row } from './map-layers.js';
+import type { Metadata, Row, Light } from './map-layers.js';
 import { local, webLive } from './bridge.js';
 import { installTerms } from './terms.js';
 import { installArt } from './art.js';
@@ -40,8 +45,7 @@ type Book = {
 };
 type Preset = { skills: Skill[]; specs: Spec[] };
 type Guide = { traits: Trait[]; books: Book[]; limit: number; used: number; queued: number };
-export type Progress = Guide &
-  Preset & { class: string; stats?: Record<string, boolean | number> | null };
+export type Progress = Guide & Preset & { class: string; stats?: Record<string, boolean | number> | null };
 export type Destination = [tier: number, u: number, v: number, group: number, id: number | string];
 type Places = {
   routes: Step[][];
@@ -59,7 +63,7 @@ type Collections = {
   creatures: [string, string, ...number[]][];
 };
 export type Equipment = {
-  armor: (Item & import('./mechanics.js').Armor)[];
+  armor: (Item & Armor)[];
   items: (Item & { category: string })[];
   recipes: (Item & { cost: [number, number][]; armor: number[] })[];
 };
@@ -72,6 +76,30 @@ async function load(name: string) {
   if (!r.ok) throw Error(name + ' · HTTP ' + r.status);
 
   return r.json();
+}
+
+function isArt(value: unknown): value is Parameters<typeof installArt>[0] {
+  if (value === null) return true;
+  if (
+    typeof value !== 'object' ||
+    !('sprites' in value) ||
+    !Array.isArray(value.sprites) ||
+    !('keys' in value) ||
+    !value.keys ||
+    typeof value.keys !== 'object' ||
+    Array.isArray(value.keys)
+  )
+    return false;
+  const sprites: unknown[] = value.sprites;
+
+  return (
+    (!('models' in value) || typeof value.models === 'boolean') &&
+    (!('world' in value) || typeof value.world === 'boolean') &&
+    sprites.every((sprite) => typeof sprite === 'string') &&
+    Object.values(value.keys).every(
+      (index: unknown) => typeof index === 'number' && Number.isInteger(index) && index >= 0 && index < sprites.length,
+    )
+  );
 }
 
 // Optional diagram support is local to the requested tier. An unavailable
@@ -97,9 +125,9 @@ type Layers = {
     terrainMask: number[];
     serviceFaces: number[];
   };
-  survey: import('./surface.js').Survey & { notes: Record<string, string> };
+  survey: Survey & { notes: Record<string, string> };
   contours: Floor['contours'];
-  containers: import('./containers.js').Container[];
+  containers: Container[];
 };
 
 function loadTiers<K extends keyof Layers>(layer: K): Promise<Layers[K][]> {
@@ -127,19 +155,22 @@ const [
   load('collections') as Promise<Collections>,
   load('items') as Promise<Equipment>,
   load('item-names') as Promise<Record<string, Record<string, string>>>,
-  load('interiors') as Promise<{ items: Row[]; props: import('./surface.js').Prop[] }[]>,
+  load('interiors') as Promise<{ items: Row[]; props: Prop[] }[]>,
   loadTiers('geometry'),
   loadTiers('survey'),
   loadTiers('contours'),
   loadTiers('containers'),
-  load('lights') as Promise<import('./map-layers.js').Light[][]>,
-  load('interactions') as Promise<(import('./interactions.js').Interactions & { points: Row[] })[]>,
+  load('lights') as Promise<Light[][]>,
+  load('interactions') as Promise<(Interactions & { points: Row[] })[]>,
   load('prefills') as Promise<Record<string, (string | null)[]>[]>,
-  load('art'),
+  load('art').then((value: unknown) => {
+    if (!isArt(value)) throw Error('Invalid art index');
+
+    return value;
+  }),
 ]).catch((error) => {
   const status = document.getElementById('status');
-  if (status)
-    status.textContent = translate('Could not load the map. Check your connection and reload.');
+  if (status) status.textContent = translate('Could not load the map. Check your connection and reload.');
   throw error;
 });
 installArt(art);
@@ -203,9 +234,7 @@ for (const [i, layer] of interiors.entries()) {
     if (row[0] !== 7) continue;
     if (/JewelryBox/.test(row[8])) row[4] = 'Jewelry box';
     else if (/Safe/.test(row[8])) row[4] = 'Safe';
-    else if (
-      /Cupboard|Shelves.*_container|container_(Short|Full|TwoDoors|OneSection|SmallDoor)/.test(row[8])
-    )
+    else if (/Cupboard|Shelves.*_container|container_(Short|Full|TwoDoors|OneSection|SmallDoor)/.test(row[8]))
       row[4] = 'Cabinet';
     else if (/Chest.*Broken/.test(row[8])) row[4] = 'Damaged chest';
   }
@@ -245,8 +274,7 @@ function localizeCatalog() {
     t.description = translate(t.description);
   }
 
-  for (const key of Object.values(presets))
-    for (const t of [...key.skills, ...key.specs]) t.name = translate(t.name);
+  for (const key of Object.values(presets)) for (const t of [...key.skills, ...key.specs]) t.name = translate(t.name);
   for (const list of Object.values(equipment)) {
     for (const item of list) {
       item.search = itemSearch(item, itemNames);
@@ -264,8 +292,7 @@ installTerms(
   archiveRows.map((row) => row[1]),
   Object.values(itemNames[locale]),
 );
-for (const [tier, rows] of lights.entries())
-  poi[tier].push(...rows.map((row) => lightPoint(row, translate)));
+for (const [tier, rows] of lights.entries()) poi[tier].push(...rows.map((row) => lightPoint(row, translate)));
 
 export const interactionIndex = interactions.map((scene, tier) => indexInteractions(scene, poi[tier]));
 
@@ -277,7 +304,7 @@ export function linkedPoints(tier: number, row: Row | undefined, hideStory: bool
 
 const staticRows = poi.slice();
 // Standalone only needs translations for keys actually present in the scenes.
-const lootCatalog = new Map();
+const lootCatalog = new Map<string | null, { name: string; search: string }>();
 
 function indexItem(key: string) {
   if (lootCatalog.has(key)) return;
@@ -301,11 +328,7 @@ for (const [tier, scene] of staticRows.entries()) {
   for (const row of scene) {
     if (row[0] !== 7) continue;
     const keys = prefills[tier][row[9]];
-    if (
-      !Array.isArray(keys) ||
-      !keys.length ||
-      !keys.every((k) => k === null || Object.hasOwn(itemNames.en, k))
-    )
+    if (!Array.isArray(keys) || !keys.length || !keys.every((k) => k === null || Object.hasOwn(itemNames.en, k)))
       continue;
     for (const key of keys) if (key !== null) indexItem(key);
     // This chest has a character-dependent selection event (docs/LOOT.md).
@@ -314,7 +337,7 @@ for (const [tier, scene] of staticRows.entries()) {
       keys,
       choices,
       hint: sceneLabel(choices) + ' · ' + inventory(keys, lootCatalog, translate),
-      search: [...new Set(keys)].map((key) => lootCatalog.get(key).search).join(' '),
+      search: [...new Set(keys)].map((key) => lootCatalog.get(key)?.search).join(' '),
     };
   }
 }
@@ -333,13 +356,13 @@ for (const [tier, rows] of staticRows.entries()) {
   }
 }
 
-const observedBoxes = new Map();
+const observedBoxes = new Map<number | string, Metadata | null>();
 
 export let poiRevision = 0;
 
 let liveTier: number | null = null;
 
-export function replaceLoot(frame: import('./live-loot.js').Snapshot | null, mask: number) {
+export function replaceLoot(frame: Snapshot | null, mask: number) {
   observedBoxes.clear();
   if (liveTier != null) poi[liveTier] = staticRows[liveTier];
   liveTier = frame ? frame.tier - 1 : null;
@@ -347,8 +370,10 @@ export function replaceLoot(frame: import('./live-loot.js').Snapshot | null, mas
     const scene = staticRows[liveTier];
     const points = lootPoints(frame, origins[liveTier], scene, lootCatalog, translate, mask);
     for (const row of points) {
-      const id = row[10]?.containerId;
-      if (id != null) observedBoxes.set(id, observedBoxes.has(id) ? null : row[10]);
+      const meta = row[10];
+      if (meta?.containerId == null) continue;
+      const id = meta.containerId;
+      observedBoxes.set(id, observedBoxes.has(id) ? null : meta);
     }
 
     poi[liveTier] = scene.concat(points);
@@ -381,8 +406,7 @@ const traitsById = new Map(guideData.traits.map((t) => [t.id, t]));
 
 export function localizeProgress(p: Progress) {
   for (const k of ['skills', 'specs', 'traits', 'books'] as const) if (!Array.isArray(p[k])) p[k] = [];
-  for (const row of [...p.skills, ...p.specs])
-    row.name = names.get(row.id) || translate(row.name) || row.id;
+  for (const row of [...p.skills, ...p.specs]) row.name = names.get(row.id) || translate(row.name) || row.id;
   for (const row of p.traits) {
     const t = traitsById.get(row.id);
     row.name = t?.name || translate(row.name) || row.id;
@@ -419,9 +443,7 @@ export function pointInfo(
   if (group === containerLoot && !hideStory)
     return { flag: row[10]?.flag, hint: '', stock: row[10] && contents(row[10], true) };
   if ((group >= 16 && group <= 18) || isLiveGroup(group))
-    return hideStory
-      ? { flag: !isLiveGroup(group) ? row[10]?.flag : '', hint: '' }
-      : (row[10] ?? { hint: '' });
+    return hideStory ? { flag: !isLiveGroup(group) ? row[10]?.flag : '', hint: '' } : (row[10] ?? { hint: '' });
   let stock;
   let hint = '';
   if (!hideStory) {
@@ -451,16 +473,13 @@ export function pointInfo(
   }
 
   if (group === 7 && !hideStory) {
-    const seen = tier === liveTier && observedBoxes.get(id);
-    if (seen || row[10]?.keys) stock = contents(seen || row[10], !!seen);
+    const seen = tier === liveTier ? observedBoxes.get(id) : null;
+    if (seen) stock = contents(seen, true);
+    else if (row[10]?.keys) stock = contents(row[10], false);
     else hint = [hint, translate('The starting contents are unknown.')].filter(Boolean).join(' ');
   }
 
-  const flag = !active
-    ? translate('May be absent')
-    : chance || group === 15
-      ? translate('Possible location')
-      : '';
+  const flag = !active ? translate('May be absent') : chance || group === 15 ? translate('Possible location') : '';
 
   return { hint, flag, stock };
 }

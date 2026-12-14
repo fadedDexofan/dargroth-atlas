@@ -1,4 +1,4 @@
-import test from 'node:test';
+import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import { sectionCaps } from '../web/src/sections.js';
 import { miniTarget } from '../web/src/spectator.js';
@@ -31,23 +31,12 @@ function covered({ xyz, indices }, x, z) {
 
 test('wall tops meet across batches, keep the opening and respect the chosen height', () => {
   for (const angle of [0, 0.37, Math.PI / 4, 1.31, Math.PI / 2, 2.5]) {
-    const parts = [
-      face(-2, 2, 0, angle),
-      face(2, -2, 0.5, angle),
-      face(3, 5, 0, angle),
-      face(5, 3, 0.5, angle),
-    ];
+    const parts = [face(-2, 2, 0, angle), face(2, -2, 0.5, angle), face(3, 5, 0, angle), face(5, 3, 0.5, angle)];
     for (const y of [0.25, 1.1, 2.15, 2.8, 3.75]) {
       const caps = sectionCaps(parts, y);
       const at = (x, z) =>
-        covered(
-          caps,
-          x * Math.cos(angle) - z * Math.sin(angle),
-          x * Math.sin(angle) + z * Math.cos(angle),
-        );
-      assert.ok(
-        caps.xyz.every((n, i) => Number.isFinite(n) && (i % 3 !== 1 || Math.abs(n - y) < 1e-6)),
-      );
+        covered(caps, x * Math.cos(angle) - z * Math.sin(angle), x * Math.sin(angle) + z * Math.cos(angle));
+      assert.ok(caps.xyz.every((n, i) => Number.isFinite(n) && (i % 3 !== 1 || Math.abs(n - y) < 1e-6)));
       assert.ok(caps.indices.every((i) => i * 3 < caps.xyz.length));
       for (const x of [-1.8, -0.1, 1.76, 3.1, 4.2]) assert.ok(at(x, 0.25), [angle, y, x].join());
       assert.equal(at(2.5, 0.25), false);

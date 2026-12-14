@@ -6,29 +6,32 @@
   "scripts": {
     "build": "node tools/control-types.mjs && node tools/build-web.mjs",
     "badges": "node tools/readme-badges.mjs",
-    "test": "node --test tests/*.test.mjs",
-    "lint": "eslint web tests bench tools/*.mjs eslint.config.js",
-    "format": "prettier --write src worker types web tests/*.mjs bench/*.js bench/*.mjs tools/*.mjs eslint.config.js package.json",
-    "format:check": "prettier --check src worker types web tests/*.mjs bench/*.js bench/*.mjs tools/*.mjs eslint.config.js package.json",
-    "check": "npm run build && npm run lint && npm run format:check",
+    "test": "vitest run",
+    "lint": "oxlint --type-aware --deny-warnings --ignore-pattern \"**/*.mjs\" src worker types vitest.config.ts tests && oxlint --deny-warnings tests tools/*.mjs bench/*.mjs bench/*.js",
+    "format": "oxfmt --write src worker types vitest.config.ts tests tools/*.mjs bench/*.mjs bench/*.js web/styles web/index.html",
+    "format:check": "oxfmt --check src worker types vitest.config.ts tests tools/*.mjs bench/*.mjs bench/*.js web/styles web/index.html",
+    "check": "npm run typecheck && npm run build && npm run lint && npm run format:check",
     "wasm": "cargo build -p atlas-wasm --locked --target wasm32-unknown-unknown --release && node -e \"const fs = require('node:fs'), output = 'web/src/layout.wasm'; fs.copyFileSync('target/wasm32-unknown-unknown/release/atlas_wasm.wasm', output); fs.chmodSync(output, 0o644)\"",
     "bench": "npm run bench:2d && npm run bench:3d",
     "bench:2d": "python3 bench/run.py 2d",
     "bench:3d": "python3 bench/run.py 3d",
     "bench:layout": "node bench/layout.mjs",
-    "typecheck": "node tools/control-types.mjs && tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.worker.json"
+    "typecheck": "node tools/control-types.mjs && tsc -p tsconfig.json && tsc -p worker/tsconfig.json --noEmit",
+    "test:watch": "vitest",
+    "test:coverage": "vitest run --coverage"
   },
   "devDependencies": {
-    "@eslint/js": "^10.0.1",
-    "@stylistic/eslint-plugin": "^5.10.0",
     "@types/node": "22.20.8",
     "@types/three": "0.180.0",
+    "@vitest/coverage-v8": "5.1.2",
     "badge-maker": "6.0.0",
-    "eslint": "^10.17.0",
-    "globals": "^17.15.0",
+    "oxc-parser": "0.162.0",
+    "oxfmt": "0.82.0",
+    "oxlint": "1.97.0",
+    "oxlint-tsgolint": "7.0.2009",
     "parse5": "8.1.1",
-    "prettier": "^3.10.2",
     "simple-icons": "16.41.0",
-    "typescript": "7.0.2"
+    "typescript": "7.0.2",
+    "vitest": "5.1.2"
   }
 }

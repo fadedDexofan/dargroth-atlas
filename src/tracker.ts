@@ -1,4 +1,4 @@
-import type { Trait } from './catalog.js';
+import type { Trait, Skill } from './catalog.js';
 import { emphasize } from './terms.js';
 import { element, visit } from './controls.js';
 import { bookSteps, signals } from './story.js';
@@ -10,7 +10,7 @@ import { resize } from './map.js';
 import { swapPlan } from './planner.js';
 import { beforeStep, heroMilestones } from './route.js';
 
-type Counter = Trait | import('./catalog.js').Skill;
+type Counter = Trait | Skill;
 
 function initTracker() {
   const d = $('tracker'),
@@ -102,8 +102,7 @@ function initTracker() {
     active: translate('Tracking'),
   };
 
-  const clean = (x: string | number) =>
-    String(x ?? '—').replace(/<\/?(?:color|size|b|i|sprite|style|u)\b[^>]*>/gi, '');
+  const clean = (x: string | number) => String(x ?? '—').replace(/<\/?(?:color|size|b|i|sprite|style|u)\b[^>]*>/gi, '');
 
   function el<Tag extends keyof HTMLElementTagNameMap>(
     parent: HTMLElement,
@@ -219,9 +218,7 @@ function initTracker() {
         translate('   · Free ') +
         free +
         '     ' +
-        (free
-          ? translate('One trait granted per rest.')
-          : translate('Counters paused. Queued traits occupy slots.')),
+        (free ? translate('One trait granted per rest.') : translate('Counters paused. Queued traits occupy slots.')),
       translate('Each book has two possible outcomes. Books leave all regular trait slots free.'),
       translate('Level progress and perks.'),
       translate('Current, base and maximum values.'),
@@ -231,9 +228,7 @@ function initTracker() {
     if (standalone)
       hint.textContent =
         [
-          translate('Choose up to three targets. Edit counters manually. Goals ') +
-            atlasState.goals.length +
-            ' / 3',
+          translate('Choose up to three targets. Edit counters manually. Goals ') + atlasState.goals.length + ' / 3',
           translate(
             'Choose an outcome for each book to see how it affects your build. In the game, a roll decides the outcome.',
           ),
@@ -251,12 +246,7 @@ function initTracker() {
     for (const { slot, label, value } of supplies(atlasState.live?.journal?.supplies))
       card(7, 'r/' + slot, translate(label), value);
     for (const [k, v] of Object.entries(atlasState.live?.journal?.total || {}))
-      card(
-        8,
-        'a/' + k,
-        stats[k] || k,
-        typeof v === 'boolean' ? (v ? translate('Yes') : translate('No')) : v,
-      );
+      card(8, 'a/' + k, stats[k] || k, typeof v === 'boolean' ? (v ? translate('Yes') : translate('No')) : v);
     if (tab === 6 && d.open) {
       hint.textContent = translate(
         'Select a step to see it on the map. Use ↑ and ↓ to change the order. A highlighted step depends on an unfinished step farther down the list.',
@@ -265,16 +255,9 @@ function initTracker() {
         el(grid, 'b', translate('Tier ') + (n + 1), 'accent');
         row.forEach((j, ix) => {
           const box = el(grid, 'article', null, 'row');
-          const hidden =
-            atlasState.veil &&
-            !finished(n + '_' + j) &&
-            (n !== atlasState.tier || ix !== atlasState.step);
+          const hidden = atlasState.veil && !finished(n + '_' + j) && (n !== atlasState.tier || ix !== atlasState.step);
           const title =
-            ix +
-            1 +
-            ' · ' +
-            (hidden ? '•••' : originalRoutes[n][j][2]) +
-            (finished(n + '_' + j) ? ' ✓' : '');
+            ix + 1 + ' · ' + (hidden ? '•••' : originalRoutes[n][j][2]) + (finished(n + '_' + j) ? ' ✓' : '');
           const location = el(box, 'button', title, 'routeMap');
           location.dataset.location = n + '_' + j;
           location.onclick = () => visit(n, j, d);
@@ -283,8 +266,7 @@ function initTracker() {
             let button = el(box, 'button', delta < 0 ? '↑' : '↓');
             button.disabled = ix + delta < 0 || ix + delta >= row.length;
             button.dataset.move = n + '-' + j;
-            button.ariaLabel =
-              (delta < 0 ? translate('Move up') : translate('Move down')) + ' · ' + (ix + 1);
+            button.ariaLabel = (delta < 0 ? translate('Move up') : translate('Move down')) + ' · ' + (ix + 1);
             button.onclick = () => {
               swapPlan(n, ix, delta);
               const buttons = [...grid.querySelectorAll('[data-move="' + n + '-' + j + '"]')].filter(
@@ -295,17 +277,10 @@ function initTracker() {
             };
           }
 
-          const late = (beforeStep[n + '_' + j] || []).filter(
-            (v) => row.indexOf(v) > ix && !finished(n + '_' + v),
-          );
+          const late = (beforeStep[n + '_' + j] || []).filter((v) => row.indexOf(v) > ix && !finished(n + '_' + v));
           if (late.length) {
             box.style.borderColor = '#b28d4f';
-            el(
-              box,
-              'small',
-              translate('First # ') + late.map((v) => row.indexOf(v) + 1).join(', '),
-              'red',
-            );
+            el(box, 'small', translate('First # ') + late.map((v) => row.indexOf(v) + 1).join(', '), 'red');
           }
         });
       });
@@ -319,9 +294,7 @@ function initTracker() {
       const conflict =
         t.state === 'conflict'
           ? Object.values(byId).find(
-              (o) =>
-                ['steel_nerves', 'marked_by_darkness'].includes(o.id) &&
-                ['owned', 'queued'].includes(o.state),
+              (o) => ['steel_nerves', 'marked_by_darkness'].includes(o.id) && ['owned', 'queued'].includes(o.state),
             )
           : null;
       const badge = () =>
@@ -345,9 +318,7 @@ function initTracker() {
         const button = el(
           tile,
           'button',
-          selected
-            ? translate('✓ Target ') + (atlasState.goals.indexOf(t.id) + 1) + ' / 3'
-            : translate('Add to build'),
+          selected ? translate('✓ Target ') + (atlasState.goals.indexOf(t.id) + 1) + ' / 3' : translate('Add to build'),
           'pick' + (selected ? ' chosen' : ''),
         );
         button.onclick = () => {
@@ -382,8 +353,7 @@ function initTracker() {
             const count = tile.querySelector('.count');
             if (count) count.textContent = ratio(t);
             const meter = tile.querySelector('.meter div');
-            if (meter instanceof HTMLElement && goal > 0)
-              meter.style.width = (100 * t.value) / goal + '%';
+            if (meter instanceof HTMLElement && goal > 0) meter.style.width = (100 * t.value) / goal + '%';
             const pinned = bar.querySelector('[data-target="t/' + t.id + '"]');
             const status = tile.querySelector('span.accent,span.red');
             if (status) status.textContent = badge();
@@ -402,8 +372,7 @@ function initTracker() {
         books[b.id] || b.id,
         standalone
           ? translate('Plan')
-          : got?.name ||
-              (b.read == null ? '—' : b.read ? translate('Already read') : translate('Unread')),
+          : got?.name || (b.read == null ? '—' : b.read ? translate('Already read') : translate('Unread')),
         '',
         null,
         [
@@ -414,18 +383,12 @@ function initTracker() {
           .join(' · '),
       );
       if (c && !atlasState.veil && Object.hasOwn(bookSteps, b.id)) {
-        el(c, 'button', translate('Show on map'), 'bookMap').onclick = () =>
-          visit(3, bookSteps[b.id], d);
+        el(c, 'button', translate('Show on map'), 'bookMap').onclick = () => visit(3, bookSteps[b.id], d);
       }
 
       if (c)
         for (const t of outcomes) {
-          el(
-            c,
-            'div',
-            (t.state === 'owned' ? '✓ ' : '') + t.name + ' · ' + label(t),
-            t.negative ? 'red' : 'accent',
-          );
+          el(c, 'div', (t.state === 'owned' ? '✓ ' : '') + t.name + ' · ' + label(t), t.negative ? 'red' : 'accent');
           emphasize(el(c, 'div', t.description, 'detail'));
           const chosen = atlasState.bookWishes.includes(t.id);
           el(
@@ -434,9 +397,7 @@ function initTracker() {
             chosen ? translate('✓ Desired outcome') : translate('Choose outcome'),
             'pick' + (chosen ? ' chosen' : ''),
           ).onclick = () => {
-            atlasState.bookWishes = atlasState.bookWishes.filter(
-              (x) => x !== b.success && x !== b.failure,
-            );
+            atlasState.bookWishes = atlasState.bookWishes.filter((x) => x !== b.success && x !== b.failure);
             if (!chosen) atlasState.bookWishes.push(t.id);
             save('wishes', atlasState.bookWishes);
             paint(true);
@@ -446,11 +407,7 @@ function initTracker() {
 
     for (const t of p.skills) {
       const goal = atlasState.targets[t.id],
-        detail = goal
-          ? t.level >= goal
-            ? translate('✓ Target met')
-            : translate('Target · Lv. ') + goal
-          : '';
+        detail = goal ? (t.level >= goal ? translate('✓ Target met') : translate('Target · Lv. ') + goal) : '';
       const tile = card(
         2,
         's/' + t.id,
@@ -483,25 +440,17 @@ function initTracker() {
         'c/' + t.id,
         t.name,
         t.value,
-        standalone
-          ? translate('Start')
-          : translate('Base ') + t.base + translate('   · Maximum ') + t.max,
+        standalone ? translate('Start') : translate('Base ') + t.base + translate('   · Maximum ') + t.max,
       );
     for (const [id, v] of Object.entries(p.stats || {}))
-      card(
-        4,
-        'l/' + id,
-        stats[id] || id,
-        typeof v === 'boolean' ? (v ? translate('Yes') : translate('No')) : v,
-      );
+      card(4, 'l/' + id, stats[id] || id, typeof v === 'boolean' ? (v ? translate('Yes') : translate('No')) : v);
     if (!standalone && d.open && tab === 5)
       for (const event of atlasState.live?.events ?? []) {
         const entry = el(grid, 'article', '✓  ' + (heroMilestones[event] || event));
         emphasize(entry);
         if (!atlasState.veil && Object.hasOwn(signals, event)) {
           const [tier, stage] = signals[event].split('_').map(Number);
-          el(entry, 'button', translate('Show on map'), 'bookMap').onclick = () =>
-            visit(tier, stage, d);
+          el(entry, 'button', translate('Show on map'), 'bookMap').onclick = () => visit(tier, stage, d);
         }
       }
 

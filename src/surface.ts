@@ -135,15 +135,7 @@ export function terrain(
       sin = Math.sin(a);
 
     // Build small, oriented solids from collider centres, extents and rotations.
-    function box(
-      u: number,
-      v: number,
-      bottom: number,
-      width: number,
-      depth: number,
-      height: number,
-      material: number,
-    ) {
+    function box(u: number, v: number, bottom: number, width: number, depth: number, height: number, material: number) {
       const k = xyz.length / 3;
       for (const level of [bottom, bottom + height]) {
         for (const [du, dv] of [
@@ -279,14 +271,11 @@ export function schematic(
   containers: Container[],
   backing: number[],
 ) {
-  const furniture = props.filter(
-    ([kind]) => !['crate', 'chest', 'box', 'jewel', 'safe'].includes(kind),
-  );
+  const furniture = props.filter(([kind]) => !['crate', 'chest', 'box', 'jewel', 'safe'].includes(kind));
   const model = terrain(data, mask, survey, furniture, backing, containers);
   const floor = floorPositions(model, containers);
   const diagram = model.xyz.slice();
-  for (let i = 0; i < model.floorCount; i += 3)
-    diagram[i + 2] = Math.abs(floor[i + 1]) < 0.01 ? 0 : model.xyz[i + 2];
+  for (let i = 0; i < model.floorCount; i += 3) diagram[i + 2] = Math.abs(floor[i + 1]) < 0.01 ? 0 : model.xyz[i + 2];
   model.diagram = diagram;
 
   return model;
@@ -319,9 +308,7 @@ export function createSchematicCache() {
 }
 
 function tint(r: number, g: number, b: number, f = 1) {
-  return (
-    (255 << 24) | (Math.min(255, b * f) << 16) | (Math.min(255, g * f) << 8) | Math.min(255, r * f)
-  );
+  return (255 << 24) | (Math.min(255, b * f) << 16) | (Math.min(255, g * f) << 8) | Math.min(255, r * f);
 }
 
 const ramp = Array.from({ length: 4001 }, (_, i) => {
@@ -353,13 +340,7 @@ export const materials = [
 ];
 
 function shade(rgb: number, f: number) {
-  return (
-    ((rgb & 255) * f) |
-    0 |
-    ((((rgb >> 8) & 255) * f) << 8) |
-    ((((rgb >> 16) & 255) * f) << 16) |
-    0xff000000
-  );
+  return ((rgb & 255) * f) | 0 | ((((rgb >> 8) & 255) * f) << 8) | ((((rgb >> 16) & 255) * f) << 16) | 0xff000000;
 }
 
 // Scratch space follows the open tier. Closing the view releases its model.
@@ -397,22 +378,7 @@ export function raster(
   }
 
   const { core, screen, outside } = pool;
-  const rampPtr = core.begin_frame(
-    w,
-    h,
-    cut,
-    scale,
-    detailScale,
-    stretch,
-    tilt,
-    rise,
-    cos,
-    sin,
-    X,
-    Y,
-    ox,
-    oy,
-  );
+  const rampPtr = core.begin_frame(w, h, cut, scale, detailScale, stretch, tilt, rise, cos, sin, X, Y, ox, oy);
   if (!rampPtr) throw RangeError('Invalid relief frame');
   if (pool.rampPtr !== rampPtr) {
     new Uint32Array(core.memory.buffer, rampPtr, ramp.length).set(ramp);
@@ -480,10 +446,8 @@ export function raster(
     const dx = diagonal ? cx - bx : bx - ax,
       dy = diagonal ? cy - by : by - ay;
     const light = side ? 0.68 + 0.32 * Math.abs(dx / (Math.hypot(dx, dy) || 1)) : 1;
-    const solid =
-      model.diagram && kind === 4 ? ramp[2000] : side ? shade(materials[kind], light) : materials[kind];
-    const slant =
-      kind === 0 ? Math.max(0.72, 1 - 0.24 * Math.abs(ux * (hb - ha) + vx * (hc - ha)) * scale) : 1;
+    const solid = model.diagram && kind === 4 ? ramp[2000] : side ? shade(materials[kind], light) : materials[kind];
+    const slant = kind === 0 ? Math.max(0.72, 1 - 0.24 * Math.abs(ux * (hb - ha) + vx * (hc - ha)) * scale) : 1;
     const rendered = core.triangle(
       left,
       right,

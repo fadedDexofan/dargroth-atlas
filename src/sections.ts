@@ -7,22 +7,14 @@ export function sectionCaps(
   const vertices: number[] = [],
     indices: number[] = [];
 
-  function quad(
-    ax: number,
-    az: number,
-    bx: number,
-    bz: number,
-    cx: number,
-    cz: number,
-    dx: number,
-    dz: number,
-  ) {
+  function quad(ax: number, az: number, bx: number, bz: number, cx: number, cz: number, dx: number, dz: number) {
     const i = vertices.length / 3;
     vertices.push(ax, height, az, bx, height, bz, cx, height, cz, dx, height, dz);
     indices.push(i, i + 1, i + 2, i, i + 2, i + 3);
   }
 
-  const bins = new Map();
+  type Segment = { x: number; z: number; u: number; v: number; len: number; kind: number; seen?: Segment };
+  const bins = new Map<number, Segment[]>();
 
   function edge(x: number, z: number, X: number, Z: number, kind: number) {
     const len = Math.hypot(X - x, Z - z);
@@ -71,8 +63,9 @@ export function sectionCaps(
     for (let i = left; i <= right; i++)
       for (let j = low; j <= high; j++) {
         const key = i * 4096 + j;
-        if (!bins.has(key)) bins.set(key, []);
-        bins.get(key).push(segment);
+        const rows = bins.get(key);
+        if (rows) rows.push(segment);
+        else bins.set(key, [segment]);
       }
   }
 

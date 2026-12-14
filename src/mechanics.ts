@@ -55,9 +55,7 @@ export function armorValues(item: Armor | null | undefined, tier: number) {
   const range = (n: number, factor: number) => {
     const a = nearestEven(n);
 
-    return [(10 * n - a) / 10, (10 * n + a - 1) / 10].map(
-      (v) => (nearestEven((v + 1e-10) * 10) / 10) * factor,
-    );
+    return [(10 * n - a) / 10, (10 * n + a - 1) / 10].map((v) => (nearestEven((v + 1e-10) * 10) / 10) * factor);
   };
 
   return {
@@ -73,15 +71,12 @@ export function compute(
   config: Loadout,
   item?: Armor | null,
 ) {
-  const values = Object.fromEntries(
-    specs.map((t) => [t.id, Math.max(1, t.value + (config.delta[t.id] || 0))]),
-  );
+  const values = Object.fromEntries(specs.map((t) => [t.id, Math.max(1, t.value + (config.delta[t.id] || 0))]));
   const { Strength: s, Constitution: c, Will: w, Perception: p } = values;
 
   const has = (x: string) => traits.includes(x);
 
-  const book = (first: string, second: string, a: number, b: number) =>
-    has(first) ? a : has(second) ? b : 0;
+  const book = (first: string, second: string, a: number, b: number) => (has(first) ? a : has(second) ? b : 0);
   const stamina = (10 + (0.6 * c + 0.4 * s) * 2.3) * (1 - book('beyond_gaze', 'alien_sight', 0.2, 0.4));
   const limit = 10 + c * 2;
   const armor = armorValues(item, config.floor);
@@ -112,14 +107,12 @@ export function compute(
     darkness,
     sight,
     lamp: config.transition ? 6 : Math.max(config.damaged ? 7 : 8, sight),
-    chance:
-      100 * grimoireChance(w, config.reading + book('stone_listener', 'whisper_possessed', 20, 10)),
+    chance: 100 * grimoireChance(w, config.reading + book('stone_listener', 'whisper_possessed', 20, 10)),
     evade: book('light_sleeper', 'stolen_sleep', 50, 15),
     rest: 100 - book('light_sleeper', 'stolen_sleep', 35, 75),
     darknessRate,
     time80: rate > 0 ? (0.8 * darkness) / rate : Infinity,
-    potion:
-      100 * (has('bad_blood') ? 0.95 : 1) * (1 - book('living_root', 'parasitic_root', 0.5, 0.75)),
+    potion: 100 * (has('bad_blood') ? 0.95 : 1) * (1 - book('living_root', 'parasitic_root', 0.5, 0.75)),
     armor,
     values,
   };

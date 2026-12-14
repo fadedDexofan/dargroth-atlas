@@ -1,4 +1,4 @@
-import type { Pixel } from './comparison.js';
+import type { Pixel, Pin } from './comparison.js';
 import type { Row } from './map-layers.js';
 import type { Diagram } from './relief-gpu.js';
 import { frameControls, probeFrame, recordFrame } from './frame-stats.js';
@@ -30,7 +30,7 @@ import { createReliefGPU } from './relief-gpu.js';
 import { createSchematicCache, raster } from './surface.js';
 import { layoutScene, paintPoints, reliefHit } from './interiors.js';
 
-export type Point = import('./comparison.js').Pin & {
+export type Point = Pin & {
   row?: Row;
   group?: number;
   id?: number | string;
@@ -176,23 +176,9 @@ function initRelief() {
       sh = Math.round(h * density);
     const decor = $('decor3').checked && !atlasState.veil && scale >= 3;
     const length = [0.5, 1, 2, 5, 10, 20, 50, 100, 200].find((n) => n * scale >= 45) || 200;
-    const id = [
-      sw,
-      sh,
-      density,
-      ratio,
-      w,
-      h,
-      ox,
-      oy,
-      pitch,
-      yaw,
-      scale,
-      cut,
-      stretch,
-      $('walls3').checked,
-      decor,
-    ].join('/');
+    const id = [sw, sh, density, ratio, w, h, ox, oy, pitch, yaw, scale, cut, stretch, $('walls3').checked, decor].join(
+      '/',
+    );
     if (id !== viewKey || probeFrame(canvas)) {
       const view = {
         X: sw / 2,
@@ -304,15 +290,7 @@ function initRelief() {
     targets = [];
     renderedRows = null;
 
-    recordFrame(canvas, gpu ? 'WebGL 2' : 'Rust · WASM', frameTime, [
-      ox,
-      oy,
-      scale,
-      yaw,
-      pitch,
-      cut,
-      stretch,
-    ]);
+    recordFrame(canvas, gpu ? 'WebGL 2' : 'Rust · WASM', frameTime, [ox, oy, scale, yaw, pitch, cut, stretch]);
     const controls = [ruler, angle].map((el) => [
       el.offsetLeft - 14,
       el.offsetLeft + el.offsetWidth + 14,
@@ -331,8 +309,7 @@ function initRelief() {
         : null;
     const reserved = pairLabels ? pairLabels.slice() : [];
 
-    const blocked = (x: number, y: number) =>
-      controls.some(([l, r, t, b]) => x >= l && x <= r && y >= t && y <= b);
+    const blocked = (x: number, y: number) => controls.some(([l, r, t, b]) => x >= l && x <= r && y >= t && y <= b);
 
     let highlight: Target | undefined;
 
@@ -360,9 +337,7 @@ function initRelief() {
       if (a !== x || b !== y) {
         ctx.beginPath();
         const dist = Math.hypot(x - a, y - b);
-        const span = reserved.some(([u, v]) => Math.hypot(x - u, y - v) < 15)
-          ? Math.max(0, 1 - 16 / dist)
-          : 1;
+        const span = reserved.some(([u, v]) => Math.hypot(x - u, y - v) < 15) ? Math.max(0, 1 - 16 / dist) : 1;
         line([a, b], [a + (x - a) * span, b + (y - b) * span]);
         ctx.strokeStyle = '#182329';
         ctx.lineWidth = 3;
@@ -401,8 +376,7 @@ function initRelief() {
         if (!pt?.row) continue;
         const group = pt.row[0];
         const boxes = interactionIndex[layer].boxes[pt.row[9]];
-        if (boxes)
-          outline(ctx, { boxes, color: groups[group][1], group }, (x, y, z) => project(x, z, y), true);
+        if (boxes) outline(ctx, { boxes, color: groups[group][1], group }, (x, y, z) => project(x, z, y), true);
       }
     }
 
@@ -486,9 +460,7 @@ function initRelief() {
     if (selection && paired && pairLabels) {
       drawPair(ctx, selection, paired, project, targets, pairLabels);
     } else if (selection && selection.h <= cut) {
-      const [x, y] = highlight
-        ? [highlight.x, highlight.y]
-        : project(selection.u, selection.v, selection.h);
+      const [x, y] = highlight ? [highlight.x, highlight.y] : project(selection.u, selection.v, selection.h);
       ctx.beginPath();
       ctx.arc(x, y, 17, 0, Math.PI * 2);
       ctx.strokeStyle = '#142631';
@@ -544,8 +516,7 @@ function initRelief() {
     $('more3').hidden = points.length < 2;
     $('more3').textContent = j + 1 + ' / ' + points.length + ' ›';
     $('locate3').disabled = !selection;
-    $('object3').textContent =
-      selection?.title || translate(selection ? 'Map point' : 'Select a location or marker');
+    $('object3').textContent = selection?.title || translate(selection ? 'Map point' : 'Select a location or marker');
     readSelection();
     schedule();
   }
@@ -572,8 +543,7 @@ function initRelief() {
         );
         const hint = step != null && !atlasState.veil ? routes[layer][step][4] : details?.hint;
         text = [summary, hint].filter(Boolean).join(' · ');
-      } else
-        text = 'X ' + x.toFixed(1) + ' · Z ' + z.toFixed(1) + ' · Y ' + y.toFixed(2) + translate(' m');
+      } else text = 'X ' + x.toFixed(1) + ' · Z ' + z.toFixed(1) + ' · Y ' + y.toFixed(2) + translate(' m');
     }
 
     describe($('read3'), text, details && 'stock' in details ? details.stock : undefined);
@@ -609,9 +579,7 @@ function initRelief() {
     if (selection?.group === 7 && !paired) readSelection();
     if (stack.some((p) => p.group != null && isLiveGroup(p.group))) {
       const rows = stack.map((p) => p.row);
-      const next = rows.every((row) => row !== undefined)
-        ? refreshStack(rows, index, visible(10, layer))
-        : null;
+      const next = rows.every((row) => row !== undefined) ? refreshStack(rows, index, visible(10, layer)) : null;
       if (next) select(next.rows.map(fromRow), next.index);
       else select();
     }
@@ -698,8 +666,7 @@ function initRelief() {
     $('decor3').disabled = atlasState.veil;
     d.showModal();
     resetAngles();
-    if (!info.hidden && atlasState.inspected)
-      focus(fromRow(atlasState.inspected), Math.max(21, atlasState.zoom));
+    if (!info.hidden && atlasState.inspected) focus(fromRow(atlasState.inspected), Math.max(21, atlasState.zoom));
     else if (!atlasState.fitMode) {
       const [u, v] = world(atlasState.width / 2, atlasState.height / 2);
       yaw = atlasState.angle - 0.38;
@@ -742,7 +709,7 @@ function initRelief() {
       else focus(point, Math.max(14, scale));
     }
 
-    explore(layer, model, start, routeY, back);
+    void explore(layer, model, start, routeY, back);
   }
 
   $('home3').onclick = home;
@@ -952,8 +919,7 @@ function initRelief() {
     targets = [];
     renderedRows = null;
     frameTier();
-    if (!$('points3').checked || stack.some((p) => p.row && !visible(scale, layer).includes(p.row)))
-      select();
+    if (!$('points3').checked || stack.some((p) => p.row && !visible(scale, layer).includes(p.row))) select();
     else schedule();
   });
 

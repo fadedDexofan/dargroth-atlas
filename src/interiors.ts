@@ -1,3 +1,4 @@
+import type { Row } from './map-layers.js';
 import type { Pixel } from './comparison.js';
 import { createCore } from './core.js';
 import { placeLabel } from './comparison.js';
@@ -12,9 +13,7 @@ export type Bin<R> = { x: number; y: number; u: number; v: number; rows: R[]; co
 // One call per layer. The core owns both buffers and may grow memory during
 // layout, so only keep the input view until dispatch. Output is consumed now.
 const core = createCore();
-const directions = Float64Array.from({ length: 64 }, (_, i) =>
-  (i % 2 ? Math.sin : Math.cos)(Math.floor(i / 2) * 2.4),
-);
+const directions = Float64Array.from({ length: 64 }, (_, i) => (i % 2 ? Math.sin : Math.cos)(Math.floor(i / 2) * 2.4));
 
 type Project<R> = (x: number, z: number, height: number, row: R) => Pixel;
 
@@ -144,8 +143,7 @@ export function layoutScene<R extends Point>(
   const bins = layoutPoints(rows, project, width, height, reserved, zoom, controls, undefined, true);
   for (const bin of bins) {
     if (!bin.connector || (bin.x === bin.u && bin.y === bin.v)) continue;
-    if (reserved?.some(([x, y]) => segmentDistance(bin.u, bin.v, bin.x, bin.y, x, y) < 16 ** 2))
-      bin.connector = false;
+    if (reserved?.some(([x, y]) => segmentDistance(bin.u, bin.v, bin.x, bin.y, x, y) < 16 ** 2)) bin.connector = false;
   }
 
   return bins;
@@ -282,7 +280,7 @@ function sheetFor(g: Context) {
   return sheet;
 }
 
-export type Marker = import('./map-layers.js').Row | [group: number];
+export type Marker = Row | [group: number];
 
 export function paintPoints(g: Context, bins: Bin<Marker>[], groups: string[][]) {
   if (!bins.length) return;
@@ -331,17 +329,7 @@ export function paintPoints(g: Context, bins: Bin<Marker>[], groups: string[][])
 
     const left = Math.round(u * ratio) - size / 2,
       top = Math.round(v * ratio) - size / 2;
-    g.drawImage(
-      ctx.canvas,
-      cell[0],
-      cell[1],
-      size,
-      size,
-      left / ratio,
-      top / ratio,
-      size / ratio,
-      size / ratio,
-    );
+    g.drawImage(ctx.canvas, cell[0], cell[1], size, size, left / ratio, top / ratio, size / ratio, size / ratio);
   }
 
   g.restore();

@@ -27,7 +27,8 @@ function updateLoot() {
   if (!mask) $('lootStatus').hidden = true;
   else if (!Number.isInteger(atlasState.live?.lootRev)) $('lootStatus').hidden = false;
 
-  return pollLoot(atlasState.live, mask);
+  // Position updates must continue while the separate loot request is in flight.
+  void pollLoot(atlasState.live, mask);
 }
 
 function mapPoint(t: number, X: number, Z: number): [number, number] {
@@ -174,8 +175,7 @@ function update(s: State) {
   atlasState.live = Object.assign(s, { point });
   updateLoot();
   if (atlasState.profile !== String(s.id)) switchHero(String(s.id));
-  if (s.progress?.class && (first || !previous?.progress?.class))
-    window.dispatchEvent(new Event('hero-ready'));
+  if (s.progress?.class && (first || !previous?.progress?.class)) window.dispatchEvent(new Event('hero-ready'));
   const signature = JSON.stringify([s.events, s.progress?.books, s.quest, s.journal?.found]);
   if (signature !== atlasState.lastEvent) {
     atlasState.automatic = automaticSteps(s.events);
@@ -300,7 +300,7 @@ function startLive() {
     window.addEventListener('atlas-layers', updateLoot);
     $('clear').addEventListener('click', updateLoot);
     $('veil').addEventListener('change', updateLoot);
-    poll();
+    void poll();
   }
 }
 

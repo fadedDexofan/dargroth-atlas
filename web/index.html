@@ -36,9 +36,7 @@
       <div id="destinations">
         <button id="guide" title="Route" aria-label="Route">
           <svg aria-hidden="true" viewBox="0 0 24 24">
-            <path
-              d="M6 21a3 3 0 1 1 .01 0M18 9a3 3 0 1 1 .01 0M9 18h8a3 3 0 0 0 0-6H7a3 3 0 0 1 0-6h8"
-            />
+            <path d="M6 21a3 3 0 1 1 .01 0M18 9a3 3 0 1 1 .01 0M9 18h8a3 3 0 0 0 0-6H7a3 3 0 0 1 0-6h8" />
           </svg>
           <span>Route</span>
         </button>
@@ -62,9 +60,7 @@
         </button>
         <button id="sendPlan" title="Share a plan" aria-label="Share a plan">
           <svg aria-hidden="true" viewBox="0 0 24 24">
-            <path
-              d="M18 8a3 3 0 1 1 .01 0 M18 22a3 3 0 1 1 .01 0 M5 15a3 3 0 1 1 .01 0 M8 11l7-5M8 13l7 5"
-            />
+            <path d="M18 8a3 3 0 1 1 .01 0 M18 22a3 3 0 1 1 .01 0 M5 15a3 3 0 1 1 .01 0 M8 11l7-5M8 13l7 5" />
           </svg>
           <span>Share</span>
         </button>
@@ -267,8 +263,8 @@
           <small id="lootStatus" hidden>Waiting for observations from the current tier.</small>
           <div id="groups"></div>
           <div class="help">
-            Copper lines mark openings. Walls are cut off at 1.1 m. Dashed outlines show possible
-            locations. A numbered marker groups that many objects.
+            Copper lines mark openings. Walls are cut off at 1.1 m. Dashed outlines show possible locations. A numbered
+            marker groups that many objects.
           </div>
           <small id="meta"></small>
         </aside>
@@ -416,12 +412,10 @@
             Items and containers
           </label>
           <small>
-            Teal floors are below −1.6 m, sand marks the main level and amber is above 1.6 m. Walls in
-            this view are 1.1 m tall.
+            Teal floors are below −1.6 m, sand marks the main level and amber is above 1.6 m. Walls in this view are 1.1
+            m tall.
           </small>
-          <small>
-            Drag to rotate. Use two fingers to zoom and pan, or use the wheel and Shift-drag.
-          </small>
+          <small>Drag to rotate. Use two fingers to zoom and pan, or use the wheel and Shift-drag.</small>
         </div>
         <div id="scale3"></div>
         <span id="pitch3"></span>
@@ -459,14 +453,7 @@
       <p id="runHelp">Each run keeps its own goals, notes and progress in this browser.</p>
       <div id="runList"></div>
       <form id="createRun">
-        <input
-          required
-          maxlength="42"
-          type="text"
-          id="runName"
-          placeholder="Run name"
-          aria-label="Run name"
-        />
+        <input required maxlength="42" type="text" id="runName" placeholder="Run name" aria-label="Run name" />
         <button class="primary">Create</button>
       </form>
       <label>
@@ -480,8 +467,8 @@
         <button id="closeShare">Close</button>
       </div>
       <p>
-        The link shares your class, goals, route, pinned stats, calculator settings and item list. Your
-        run name, notes, checkmarks and counters stay private.
+        The link shares your class, goals, route, pinned stats, calculator settings and item list. Your run name, notes,
+        checkmarks and counters stay private.
       </p>
       <input type="text" readonly id="shareUrl" aria-label="Plan link" />
       <p id="shareInfo" role="status"></p>
@@ -528,12 +515,7 @@
               <path d="M7 8h10l2 11H5L7 8ZM9 8V5a3 3 0 0 1 6 0v3M5 22h14M12 12v3" />
             </svg>
           </button>
-          <button
-            id="exOptions"
-            aria-label="View and controls"
-            title="View and controls"
-            aria-expanded="false"
-          >
+          <button id="exOptions" aria-label="View and controls" title="View and controls" aria-expanded="false">
             <svg viewBox="0 0 24 24" aria-hidden="true">
               <path d="M3 7h4m4 0h10M3 17h10m4 0h4M7 5v4h4V5zM13 15v4h4v-4z" />
             </svg>
@@ -630,22 +612,11 @@
             Height cutoff
             <output id="exLevel"></output>
           </label>
-          <input
-            type="range"
-            id="exHeight"
-            min="-35"
-            max="30"
-            step="0.25"
-            value="3"
-            aria-label="Height cutoff"
-          />
+          <input type="range" id="exHeight" min="-35" max="30" step="0.25" value="3" aria-label="Height cutoff" />
+          <p>Tap the floor or the mini-map to move. For a distant room, select it in 2D or 2.5D and switch to 3D.</p>
           <p>
-            Tap the floor or the mini-map to move. For a distant room, select it in 2D or 2.5D and
-            switch to 3D.
-          </p>
-          <p>
-            Move with WASD or the joystick. Drag to look around. In flight, E and Q change height. Hold
-            Shift to speed up. L captures the mouse and Esc releases it.
+            Move with WASD or the joystick. Drag to look around. In flight, E and Q change height. Hold Shift to speed
+            up. L captures the mouse and Esc releases it.
           </p>
           <p>Moving the camera leaves your character in place.</p>
           <div class="exLine">

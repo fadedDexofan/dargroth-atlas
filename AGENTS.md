@@ -26,7 +26,10 @@ Atlas is an unofficial map and run planner for Spark in the Dark 0.4. The public
 
 ## Checks
 
-Run from the repository root with Task 3, Node 22, rustup and cargo-nextest 0.9.152. The build and tests require npm dependencies. The published site runs without them.
+- Use the Go compiler shipped with TypeScript 7, Oxfmt, Oxlint and Vitest. Run `npm run check` before `npm run test:coverage` so tests exercise the fresh build. The optional [mise tasks](.mise.toml) use the same npm scripts.
+- For a bug fix, reproduce the failure on the original code and run the same test on the fix. Check that the test hits the intended branch. Keep existing assertions and coverage thresholds intact. Validate data at the boundary before trusting a type. Report what the available fixtures leave untested.
+
+Run from the repository root with Task 3, Node 22.15+ (22.x), rustup and cargo-nextest 0.9.152. The build and tests require npm dependencies. The published site runs without them.
 
 ```sh
 npm ci --ignore-scripts

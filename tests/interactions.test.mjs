@@ -1,16 +1,10 @@
-import test from 'node:test';
+import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import {
-  indexInteractions,
-  interactionHint,
-  sceneLayers,
-  silhouette,
-} from '../web/src/interactions.js';
+import { indexInteractions, interactionHint, sceneLayers, silhouette } from '../web/src/interactions.js';
 import { lightPoint, isLiveGroup, liveMask, refreshStack } from '../web/src/map-layers.js';
 
-const data = (name) =>
-  JSON.parse(readFileSync(new URL('../web/data/v0.4/' + name + '.json', import.meta.url)));
+const data = (name) => JSON.parse(readFileSync(new URL('../web/data/v0.4/' + name + '.json', import.meta.url)));
 const scenes = data('interactions');
 const { poi } = data('places');
 const items = data('interiors');
@@ -62,12 +56,7 @@ for (const [tier, scene] of scenes.entries()) {
 }
 
 test('Fixture directions distinguish keys, linked switches and return passages', () => {
-  const rows = [
-    ...poi[0],
-    ...items[0].items,
-    ...scenes[0].points,
-    ...lights[0].map((r) => lightPoint(r, (x) => x)),
-  ];
+  const rows = [...poi[0], ...items[0].items, ...scenes[0].points, ...lights[0].map((r) => lightPoint(r, (x) => x))];
   const { links } = indexInteractions(scenes[0], rows);
   for (const [a, b, forward, back] of [
     [194176, 198278, 'Requires', 'Used at'],
@@ -131,9 +120,7 @@ test('Only confirmed rope pairs start attached, with a hint in both directions',
       const pair = scenes[tier].links.filter(([a, kind]) => a === key && kind === 'leads');
       assert.equal(pair.length, 1);
       const other = pair[0][2];
-      assert.ok(
-        scenes[tier].links.some(([a, kind, b]) => a === other && kind === 'leads' && b === key),
-      );
+      assert.ok(scenes[tier].links.some(([a, kind, b]) => a === other && kind === 'leads' && b === key));
       ends.add(other);
     }
 

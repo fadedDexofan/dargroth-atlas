@@ -1,4 +1,4 @@
-import test from 'node:test';
+import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -37,11 +37,7 @@ test('the source document and content catalogs are in English', () => {
 });
 
 test('Cyrillic text is confined to translations, the Russian README and its language link', () => {
-  const exceptions = new Set([
-    'README.ru.md',
-    'web/data/v0.4/ru.json',
-    'web/data/v0.4/item-names.json',
-  ]);
+  const exceptions = new Set(['README.ru.md', 'web/data/v0.4/ru.json', 'web/data/v0.4/item-names.json']);
 
   function sources(dir = '.') {
     return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
@@ -62,8 +58,7 @@ test('Cyrillic text is confined to translations, the Russian README and its lang
           : sources(path);
       }
 
-      return entry.isFile() &&
-        /\.(?:md|txt|html|svg|css|js|ts|mjs|json|rs|cs|csproj|py|toml|ya?ml|sh|xml)$/i.test(path)
+      return entry.isFile() && /\.(?:md|txt|html|svg|css|js|ts|mjs|json|rs|cs|csproj|py|toml|ya?ml|sh|xml)$/i.test(path)
         ? [path]
         : [];
     });
@@ -76,10 +71,7 @@ test('Cyrillic text is confined to translations, the Russian README and its lang
     if (exceptions.has(path)) continue;
     let source = readFileSync(path, 'utf8');
     if (path === 'README.md')
-      source = source.replace(
-        '<a href="README.ru.md">\u0420\u0443\u0441\u0441\u043a\u0438\u0439</a>',
-        '',
-      );
+      source = source.replace('<a href="README.ru.md">\u0420\u0443\u0441\u0441\u043a\u0438\u0439</a>', '');
     if (/\p{Script=Cyrillic}/u.test(source)) violations.push(path);
   }
 
@@ -88,13 +80,9 @@ test('Cyrillic text is confined to translations, the Russian README and its lang
 
 test('literal UI messages have Russian translations', () => {
   const messages = new Set();
-  for (const file of readdirSync('web/src').filter(
-    (name) => name.endsWith('.js') && name !== 'three.js',
-  )) {
+  for (const file of readdirSync('web/src').filter((name) => name.endsWith('.js') && name !== 'three.js')) {
     const source = read('src/' + file);
-    for (const [, literal] of source.matchAll(
-      /\b(?:translate|tr)\(\s*'((?:\\.|[^'\\])*)'(?=\s*,?\s*\))/g,
-    )) {
+    for (const [, literal] of source.matchAll(/\b(?:translate|tr)\(\s*'((?:\\.|[^'\\])*)'(?=\s*,?\s*\))/g)) {
       const message = literal.replaceAll("\\'", "'").replaceAll('\\n', '\n');
       if (/[a-z]/i.test(message)) messages.add(message);
     }
@@ -116,9 +104,7 @@ test('all five Hall of Heroes plates use the same localized names as their legen
   const books = JSON.parse(read('data/v0.4/collections.json')).archiveRows.filter(
     (row) => row[2] === 'Legends of the Shi Warriors',
   );
-  const plates = JSON.parse(read('data/v0.4/places.json')).poi[1].filter((row) =>
-    row[4].startsWith('Plate · '),
-  );
+  const plates = JSON.parse(read('data/v0.4/places.json')).poi[1].filter((row) => row[4].startsWith('Plate · '));
   assert.equal(books.length, 5);
   assert.equal(plates.length, 5);
   for (const [, title] of books) {

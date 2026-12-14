@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import test from 'node:test';
+import { test } from 'vitest';
 import { readFileSync } from 'node:fs';
 import * as surface from '../web/src/surface.js';
 import * as pins from '../web/src/interiors.js';
@@ -41,14 +41,7 @@ test('chest surface, lid, empty corners, hidden furniture and a higher floor hav
   assert.equal(pick.container(69, 70), null);
   assert.ok(pick(50, 50)[2] > pick(64, 50)[2]);
   assert.equal(surface.raster(ctx, scene, view, 10, true, false).container(50, 50), null);
-  const covered = surface.schematic(
-    [[200, 1, -100, -100, 100, -100, 0, 100]],
-    [0],
-    survey,
-    [],
-    [box],
-    [],
-  );
+  const covered = surface.schematic([[200, 1, -100, -100, 100, -100, 0, 100]], [0], survey, [], [box], []);
   assert.equal(surface.raster(ctx, covered, view, 10, true).container(50, 50), null);
   assert.equal(surface.raster(ctx, covered, view, 1, true).container(50, 50), 42);
 });

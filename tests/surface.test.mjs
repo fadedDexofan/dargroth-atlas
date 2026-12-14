@@ -1,11 +1,10 @@
 import { createHash } from 'node:crypto';
-import test from 'node:test';
+import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { terrain, raster } from '../web/src/surface.js';
 
-const read = (name) =>
-  JSON.parse(readFileSync(new URL('../web/data/v0.4/' + name + '.json', import.meta.url)));
+const read = (name) => JSON.parse(readFileSync(new URL('../web/data/v0.4/' + name + '.json', import.meta.url)));
 import { layoutPoints } from '../web/src/interiors.js';
 
 const places = read('places');
@@ -50,9 +49,7 @@ for (let n = 1; n <= 4; n++) {
     const { xyz, faces, propStart } = terrain(geo.data, geo.terrainMask, survey, props);
     assert.ok(faces.length > propStart);
     assert.ok(xyz.every(Number.isFinite));
-    assert.ok(
-      faces.every((x, i) => (i % 4 === 3 ? x <= (i < propStart ? 4 : 16) : x < xyz.length / 3)),
-    );
+    assert.ok(faces.every((x, i) => (i % 4 === 3 ? x <= (i < propStart ? 4 : 16) : x < xyz.length / 3)));
   });
 }
 
@@ -205,21 +202,9 @@ test('rendering floors, walls, furniture and shadows keeps reference pixels and 
 
   const full = '5038b504d62a6ab2108319958682fcafc8366f93dbd6e3b8c2cd01ddbb120981';
   render(a, 12, 10, true, full);
-  const pick = render(
-    a,
-    6,
-    10,
-    true,
-    '70ad648376fc1c1e5348971aa3be15a08a5b148a43f7055c376f82a6a73dde27',
-  );
+  const pick = render(a, 6, 10, true, '70ad648376fc1c1e5348971aa3be15a08a5b148a43f7055c376f82a6a73dde27');
   const atCenter = pick(48, 40);
-  const lower = render(
-    b,
-    12,
-    10,
-    false,
-    'e0f440494068d1461a84a776d9a9102b3026fd862de4dcac6d5e74190b463d51',
-  );
+  const lower = render(b, 12, 10, false, 'e0f440494068d1461a84a776d9a9102b3026fd862de4dcac6d5e74190b463d51');
   assert.equal(lower(48, 40)[2], -1.5);
   assert.deepEqual(pick(48, 40), atCenter);
   render(a, 12, 0.6, true, 'f8e44e9b6212a1798606e322611b2a371c33e6bf29a9837d52ed5e227b8f6c24');

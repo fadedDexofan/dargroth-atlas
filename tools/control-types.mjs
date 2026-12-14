@@ -1,6 +1,6 @@
 // Derive the return type of the map's ID lookup from its HTML. No client-side registry.
 import { readFileSync, writeFileSync } from 'node:fs';
-import { format, resolveConfig } from 'prettier';
+import { format } from 'oxfmt';
 import { parse } from 'parse5';
 
 const path = 'types/controls.d.ts';
@@ -27,7 +27,8 @@ const raw = [
   '',
 ].join('\n');
 
-const source = await format(raw, { ...(await resolveConfig(path)), filepath: path });
+const { code: source, errors } = await format(path, raw, JSON.parse(readFileSync('.oxfmtrc.json', 'utf8')));
+if (errors.length) throw Error(errors[0].message);
 if (process.argv.includes('--write')) writeFileSync(path, source);
 else if (readFileSync(path, 'utf8') !== source)
   throw Error('Update control types with node tools/control-types.mjs --write');

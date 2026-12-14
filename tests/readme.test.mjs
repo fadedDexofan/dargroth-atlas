@@ -1,4 +1,4 @@
-import test from 'node:test';
+import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -33,10 +33,7 @@ test('both READMEs put languages above the logo and every badge in one block bel
     );
     const block = rest.match(/<p align="center">([\s\S]*?)<\/p>/)?.[1];
     assert.ok(block, path);
-    const badges = Array.from(
-      block.matchAll(/src="\.github\/images\/badges\/([^"]+\.svg)"/g),
-      ([, file]) => file,
-    );
+    const badges = Array.from(block.matchAll(/src="\.github\/images\/badges\/([^"]+\.svg)"/g), ([, file]) => file);
     assert.deepEqual(badges.sort(), expected);
     assert.equal(body.split('src="' + badgeRoot + '/').length - 1, expected.length);
   }

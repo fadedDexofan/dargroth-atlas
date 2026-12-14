@@ -3,15 +3,34 @@
     "target": "ES2022",
     "module": "ESNext",
     "moduleResolution": "bundler",
-    "moduleDetection": "legacy",
-    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "lib": [
+      "ES2022",
+      "DOM",
+      "DOM.Iterable"
+    ],
+    "types": [
+      "node"
+    ],
+    "rootDir": ".",
+    "noEmit": true,
     "strict": true,
+    "esModuleInterop": true,
+    "forceConsistentCasingInFileNames": true,
+    "resolveJsonModule": true,
+    "noImplicitOverride": true,
+    "noFallthroughCasesInSwitch": true,
     "noUnusedLocals": true,
+    "verbatimModuleSyntax": true,
+    "isolatedModules": true,
+    "noUncheckedSideEffectImports": true,
+    "moduleDetection": "legacy",
     "noUnusedParameters": true,
-    "noEmitOnError": true,
-    "types": ["node"],
-    "rootDir": "src",
-    "outDir": "web/src"
+    "noEmitOnError": true
   },
-  "include": ["src/**/*.ts", "types/**/*.d.ts"]
+  "include": [
+    "src/**/*.ts",
+    "types/**/*.d.ts",
+    "tests/**/*.ts",
+    "vitest.config.ts"
+  ]
 }

@@ -1,0 +1,22 @@
+[tools]
+node = "22.24.0"
+
+[tasks.install]
+run = "npm ci --ignore-scripts"
+
+[tasks.build]
+run = "npm run build"
+
+[tasks.check]
+run = "npm run check"
+
+[tasks.test]
+depends = ["build"]
+run = "npm test"
+
+[tasks."test:coverage"]
+depends = ["build"]
+run = "npm run test:coverage"
+
+[tasks.format]
+run = "npm run format"

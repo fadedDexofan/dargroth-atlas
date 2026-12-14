@@ -27,26 +27,17 @@ export type Profile = {
 const safeInt = (x: unknown): x is number => typeof x === 'number' && Number.isInteger(x) && x >= 0;
 
 const listing = (o: unknown, fn: (key: string, value: unknown) => boolean) =>
-  o !== null &&
-  typeof o === 'object' &&
-  !Array.isArray(o) &&
-  Object.entries(o).every(([k, v]) => fn(k, v));
+  o !== null && typeof o === 'object' && !Array.isArray(o) && Object.entries(o).every(([k, v]) => fn(k, v));
 
 export function validTargets(value: unknown, minimum: 0 | 1) {
-  return listing(
-    value,
-    (id, x) => /^[a-zA-Z]\w{0,90}$/.test(id) && safeInt(x) && x >= minimum && x <= 10,
-  );
+  return listing(value, (id, x) => /^[a-zA-Z]\w{0,90}$/.test(id) && safeInt(x) && x >= minimum && x <= 10);
 }
 
 function validOrder(o: unknown): o is number[][] {
   return (
     Array.isArray(o) &&
     o.length === defaults.length &&
-    defaults.every(
-      (row, n) =>
-        Array.isArray(o[n]) && o[n].length === row.length && row.every((j) => o[n].includes(j)),
-    )
+    defaults.every((row, n) => Array.isArray(o[n]) && o[n].length === row.length && row.every((j) => o[n].includes(j)))
   );
 }
 
@@ -99,8 +90,7 @@ export function validProfileValue(name: string, v: unknown) {
       return listing(
         v,
         (id, x) =>
-          /^[a-zA-Z][\w-]*$/.test(id) &&
-          (typeof x === 'boolean' || (typeof x === 'number' && [0, 1, 2].includes(x))),
+          /^[a-zA-Z][\w-]*$/.test(id) && (typeof x === 'boolean' || (typeof x === 'number' && [0, 1, 2].includes(x))),
       );
     case 'config':
       return validConfig(v);
@@ -111,17 +101,13 @@ export function validProfileValue(name: string, v: unknown) {
     case 'goals':
       return validGoals(v);
     case 'pins':
-      return (
-        Array.isArray(v) && v.every((x) => typeof x === 'string' && /^[tbsclra]\/\w{1,100}$/.test(x))
-      );
+      return Array.isArray(v) && v.every((x) => typeof x === 'string' && /^[tbsclra]\/\w{1,100}$/.test(x));
     case 'targets':
       return validTargets(v, 0);
     default:
       return (
         name.startsWith('count-') &&
-        guideData.traits.some(
-          (t) => t.id === name.slice(6) && !t.book && t.goal !== null && safeInt(v) && v <= t.goal,
-        )
+        guideData.traits.some((t) => t.id === name.slice(6) && !t.book && t.goal !== null && safeInt(v) && v <= t.goal)
       );
   }
 }

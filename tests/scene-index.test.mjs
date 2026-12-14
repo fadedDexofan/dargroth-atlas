@@ -1,4 +1,4 @@
-import test from 'node:test';
+import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import * as T from '../web/src/three.js';
 
@@ -102,10 +102,7 @@ test('bounding box culling preserves every in-frustum vertex as the lamp turns',
     camera.position.set(rng() * 80 - 40, rng() * 20, rng() * 80 - 40);
     camera.rotation.set(-rng(), rng() * 6.2, 0, 'YXZ');
     camera.updateMatrixWorld();
-    clipPlanes(
-      planes,
-      new T.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse),
-    );
+    clipPlanes(planes, new T.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
     const mesh = fixture(i, 10);
     const pos = mesh.geometry.getAttribute('position');
     mesh.geometry.computeBoundingSphere();
@@ -134,8 +131,7 @@ test('coplanar faces keep the first owner across batch boundaries and early box 
       index,
       attributes: { position },
     } = m.geometry;
-    for (let i = 0; i < position.array.length; i += 9)
-      position.array.set([-1, 0, -1, 1, 0, -1, 0, 0, 1], i);
+    for (let i = 0; i < position.array.length; i += 9) position.array.set([-1, 0, -1, 1, 0, -1, 0, 0, 1], i);
     if (m === b) position.array.set([2, 4, 2, 3, 4, 2, 3, 4, 3], 9);
     m.spatial = buildIndex(position.array, index.array);
   }
@@ -156,9 +152,6 @@ test('coplanar faces keep the first owner across batch boundaries and early box 
 });
 
 test('a broken tile cannot poison the next worker index', () => {
-  assert.throws(
-    () => buildIndex(new Float32Array(3), new Uint32Array([0, 1, 2])),
-    /Invalid scene triangle/,
-  );
+  assert.throws(() => buildIndex(new Float32Array(3), new Uint32Array([0, 1, 2])), /Invalid scene triangle/);
   assert.equal(fixture(5, 4).spatial.faces.length, 4);
 });

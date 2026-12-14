@@ -1,3 +1,4 @@
+import type { Plan } from './profiles.js';
 import { $, atlasState, planClass } from './ui.js';
 import { translate } from './language.js';
 import { prefix } from './storage.js';
@@ -10,8 +11,7 @@ const defaultId = (cls: string) => 'plan-' + cls;
 
 export const namedRun = /^plan-(Warrior|Thief|BlackSmith|Hunter)-[a-f0-9]{24}$/;
 
-export const validName = (s: unknown): s is string =>
-  typeof s === 'string' && s.length <= 42 && !!s.trim();
+export const validName = (s: unknown): s is string => typeof s === 'string' && s.length <= 42 && !!s.trim();
 const error = () => alert(translate('Browser storage unavailable.'));
 
 export function activeRun(cls: string) {
@@ -80,8 +80,7 @@ function render(choose: (id: string) => void) {
       });
       button(row, translate('Delete'), () => {
         if (!confirm(translate('Delete this run and all its progress?') + '\n' + name)) return;
-        for (const k of Object.keys(localStorage))
-          if (k.startsWith(keyFor(id))) localStorage.removeItem(k);
+        for (const k of Object.keys(localStorage)) if (k.startsWith(keyFor(id))) localStorage.removeItem(k);
         if (selected) choose(base);
         else render(choose);
       });
@@ -91,11 +90,7 @@ function render(choose: (id: string) => void) {
   }
 }
 
-export function initRuns(
-  selectClass: () => void,
-  snapshot: () => import('./profiles.js').Plan | null,
-  writePlan: (plan: import('./profiles.js').Plan) => void,
-) {
+export function initRuns(selectClass: () => void, snapshot: () => Plan | null, writePlan: (plan: Plan) => void) {
   function choose(id: string) {
     const cls = planClass();
     if (!cls) return;
@@ -132,9 +127,7 @@ export function initRuns(
     const id =
       defaultId(cls) +
       '-' +
-      Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) =>
-        b.toString(16).padStart(2, '0'),
-      ).join('');
+      Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => b.toString(16).padStart(2, '0')).join('');
     const template = $('copyBuild').checked ? snapshot() : null;
     try {
       localStorage.setItem(keyFor(id) + 'name', JSON.stringify(name));

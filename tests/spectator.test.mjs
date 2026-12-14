@@ -1,12 +1,11 @@
-import test from 'node:test';
+import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { fitTier, flyDelta, furnitureBatches } from '../web/src/spectator.js';
 import { reliefTile, beyondRooms } from '../web/src/walk.js';
 import { terrain } from '../web/src/surface.js';
 
-const data = (name) =>
-  JSON.parse(readFileSync(new URL('../web/data/v0.4/' + name + '.json', import.meta.url)));
+const data = (name) => JSON.parse(readFileSync(new URL('../web/data/v0.4/' + name + '.json', import.meta.url)));
 test('flight follows the view vector with bounded speed even looking straight down', () => {
   for (let i = -12; i <= 12; i++) {
     const pitch = (i * Math.PI) / 24;
@@ -41,8 +40,7 @@ for (const n of [1, 2, 3, 4]) {
         function check(x, z, y) {
           const dx = (x - ox) * Math.cos(yaw) - (z - oy) * Math.sin(yaw);
           const dy =
-            ((x - ox) * Math.sin(yaw) + (z - oy) * Math.cos(yaw)) * Math.sin(pitch) -
-            y * stretch * Math.cos(pitch);
+            ((x - ox) * Math.sin(yaw) + (z - oy) * Math.cos(yaw)) * Math.sin(pitch) - y * stretch * Math.cos(pitch);
           if (Math.abs(dx * scale) > width / 2 - 31 || Math.abs(dy * scale) > height / 2 - 19)
             assert.fail('clipped point ' + [x, z, y]);
         }
@@ -55,8 +53,7 @@ for (const n of [1, 2, 3, 4]) {
   test('tier ' + n + ' has unique placements, valid faces and nonempty prop families', () => {
     const layer = data('furniture-' + n);
     const types = new Set(layer.shapes.map((s) => s[0]));
-    for (const kind of ['table', 'bed', 'cabinet', 'seat', 'chest', 'bucket', 'book'])
-      assert.ok(types.has(kind));
+    for (const kind of ['table', 'bed', 'cabinet', 'seat', 'chest', 'bucket', 'book']) assert.ok(types.has(kind));
     assert.equal(new Set(layer.instances.map((row) => row.join())).size, layer.instances.length);
     for (const { xyz, indices } of furnitureBatches(layer)) {
       assert.ok(xyz.length && xyz.every(Number.isFinite));

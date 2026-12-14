@@ -11,6 +11,8 @@ python -m playwright install chromium
 BROWSER=chromium python tests/smoke.py
 ```
 
+Vitest imports the same JavaScript the browser loads. Rebuild after editing TypeScript, including when using `npm run test:watch`. To run a single file, use `npm test -- tests/wasm.test.mjs`. Run `npm run test:coverage` to see V8 coverage by module. The [thresholds](../vitest.config.ts) cover all first-party files in `web/src/`, including modules with no unit tests. Geometry and marker logic have higher thresholds. Browser journeys and the service worker run separately and do not contribute to this report.
+
 The [smoke test](smoke.py) covers the project URL, offline reload, named runs, plan transfer and private backups. For storage changes, check these three cases.
 
 - Share a plan. The recipient should get the build without private progress or notes.
@@ -26,6 +28,7 @@ Run each script as `python tests/<filename>.py`. Use the table to pick a check a
 | Area | Script | What to verify |
 | --- | --- | --- |
 | Mobile layout | [ui_review.py](ui_review.py), [guide_terms.py](guide_terms.py) | Open dialogs, check text at narrow widths, inspect version labels and follow route hints. |
+| Map readability | [visual_layout.py](visual_layout.py) | Check both languages for captions covered by controls, ruler contrast and room to scroll through items on short screens. |
 | Walkthrough | [release_view.py](release_view.py) | In both languages, **Show on map** opens the right tier and centres each step within one CSS pixel on both axes. Completion stays unchanged. |
 | Route numbers | [route_order.py](route_order.py) | At 390 × 844 on tier I in Russian, connectors must leave numbers intact. At 460 × 320, check steps 9 and 12 against the toolbar. |
 | Changing views | [view_switch.py](view_switch.py), [compare_view.py](compare_view.py) | Switch from the plan, an inspected point and a comparison. Check the selected point after returning. |
@@ -68,7 +71,7 @@ Canvas drawings need visual inspection even when DOM bounds pass. On tier III a 
 Run the current tests first. To check an old defect, keep the tests fixed and change only the production modules. Use a checkout with full Git history for the second command block.
 
 ```sh
-node --test tests/history.test.mjs tests/wasm.test.mjs tests/floor-cache.test.mjs tests/live-timeout.test.mjs
+npm test -- tests/history.test.mjs tests/wasm.test.mjs tests/floor-cache.test.mjs tests/live-timeout.test.mjs
 ```
 
 For example, a timed-out Live request once left the local HTTP fetch running. The following replay should fail with `state remained in flight`. An import error or unrelated failure gives no evidence about cancellation.
@@ -77,12 +80,13 @@ For example, a timed-out Live request once left the local HTTP fetch running. Th
 out=$(mktemp -d)
 mkdir -p "$out/tests" "$out/web/src"
 cp tests/live-timeout.test.mjs "$out/tests/"
-cp package.json "$out/"
+cp package.json vitest.config.ts "$out/"
+ln -s "$PWD/node_modules" "$out/node_modules"
 for file in connect bridge language
 do
   git show "f97f2aa:web/src/$file.js" > "$out/web/src/$file.js" || exit 1
 done
-(cd "$out" && node --test tests/live-timeout.test.mjs)
+(cd "$out" && npm test -- tests/live-timeout.test.mjs)
 ```
 
 The test uses a real MessageChannel and substitutes the windows and HTTP listener. It checks that a retry can complete, other requests stay active and disconnecting releases pending requests. Verify timing in Unity separately.

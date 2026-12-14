@@ -4,7 +4,7 @@ These tests simulate a game session. They need no game installation or saves. Ru
 
 ```sh
 dotnet run --project tests/live -c Release
-node --test tests/live-session.test.mjs tests/map-layers.test.mjs
+npm test -- tests/live-session.test.mjs tests/map-layers.test.mjs
 python tests/live/sessions.py
 python tests/live/web_session.py
 ```

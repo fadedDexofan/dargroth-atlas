@@ -21,9 +21,7 @@ export function chamber([id, style, m, parts]: Container) {
   const [x, y, z] = transform(m, mids[0], mids[1], mids[2]);
   // Doors face local +Z. Standard chest hinges sit on the +X edge.
   const yaw = panel ? Math.atan2(-m[2], m[10]) : Math.atan2(m[0], -m[8]);
-  const top = Math.max(
-    ...parts.map(([a, b, c, , h]) => transform(m, a / 1000, (b + h / 2) / 1000, c / 1000)[1]),
-  );
+  const top = Math.max(...parts.map(([a, b, c, , h]) => transform(m, a / 1000, (b + h / 2) / 1000, c / 1000)[1]));
 
   return {
     id,
@@ -39,29 +37,24 @@ export function chamber([id, style, m, parts]: Container) {
 
 // A batch holds one material per 16 m cell. Triangle ownership keeps separate
 // interactions even for adjacent drawers in the same cabinet.
-export function containerBatches(
-  rows: Container[],
-): IterableIterator<{ xyz: number[]; indices: number[]; owners: number[]; material: number }> {
-  const cells = new Map();
+type Batch = { xyz: number[]; indices: number[]; owners: number[]; material: number };
+
+export function containerBatches(rows: Container[]): IterableIterator<Batch> {
+  const cells = new Map<string, Batch>();
   for (const [id, style, m, parts] of rows) {
     const cell = [Math.floor(m[3] / 16000), Math.floor(m[11] / 16000)];
     const panel = frontPanel.has(style);
 
     // The two depths form a trapezoid in section. Adjacent lid segments
     // share their rims, while the straps follow a larger concentric arch.
-    function solid(
-      mat: number,
-      x: number,
-      y: number,
-      z: number,
-      w: number,
-      h: number,
-      d: number,
-      upperDepth = d,
-    ) {
+    function solid(mat: number, x: number, y: number, z: number, w: number, h: number, d: number, upperDepth = d) {
       const key = [...cell, mat].join();
-      if (!cells.has(key)) cells.set(key, { xyz: [], indices: [], owners: [], material: mat });
-      const { xyz, indices, owners } = cells.get(key);
+      let batch = cells.get(key);
+      if (!batch) {
+        batch = { xyz: [], indices: [], owners: [], material: mat };
+        cells.set(key, batch);
+      }
+      const { xyz, indices, owners } = batch;
       const offset = xyz.length / 3;
       for (const sy of [-1, 1])
         for (const [sx, sz] of [
@@ -99,24 +92,8 @@ export function containerBatches(
         solid(metal ? iron : wood, a, b, face - 0.026, width, height, 0.054);
         const trim = Math.min(0.047, height * 0.11);
         for (const sign of [-1, 1]) {
-          solid(
-            metal ? brass : wood,
-            a,
-            b + (sign * (height - trim)) / 2,
-            face + 0.008,
-            width,
-            trim,
-            0.025,
-          );
-          solid(
-            metal ? brass : wood,
-            a + (sign * (width - trim)) / 2,
-            b,
-            face + 0.008,
-            trim,
-            height - 2 * trim,
-            0.025,
-          );
+          solid(metal ? brass : wood, a, b + (sign * (height - trim)) / 2, face + 0.008, width, trim, 0.025);
+          solid(metal ? brass : wood, a + (sign * (width - trim)) / 2, b, face + 0.008, trim, height - 2 * trim, 0.025);
         }
 
         const handle = h > 0.5 ? a - Math.sign(a) * width * 0.34 : a;
@@ -153,15 +130,7 @@ export function containerBatches(
         solid(wood, x + (sign * (w - t)) / 2, base + body / 2, z, t, body, d);
         for (let i = 0; i < 3; i++) {
           if (broken && sign === 1 && i === 2) continue;
-          solid(
-            wood,
-            x,
-            base + (body * (i + 0.5)) / 3,
-            z + (sign * (d - t)) / 2,
-            w - 2 * t,
-            body * 0.321,
-            t,
-          );
+          solid(wood, x, base + (body * (i + 0.5)) / 3, z + (sign * (d - t)) / 2, w - 2 * t, body * 0.321, t);
         }
 
         solid(trim, x + sign * w * 0.344, base + body / 2, z, t, body, d + 0.016);
@@ -215,13 +184,10 @@ export function remainingFurniture(furniture: Furniture, rows: Container[]) {
   return { shapes: furniture.shapes, instances };
 }
 
-export function floorPositions(
-  terrain: { floorCount: number; xyz: ArrayLike<number> },
-  rows: Container[],
-) {
+export function floorPositions(terrain: { floorCount: number; xyz: ArrayLike<number> }, rows: Container[]) {
   // The navigation bake can climb onto a chest. Restrict visual repairs to
   // upright boxes resting on the main floor, inside the actual oriented body.
-  const columns = new Map();
+  const columns = new Map<number, [number[], Box][]>();
   for (const [, style, m, parts] of rows) {
     if (style !== 'chest' || m[5] !== 1000 || m[4] || m[6] || parts.length !== 1) continue;
     const [a, b, c, w, h, d] = parts[0];
@@ -229,8 +195,9 @@ export function floorPositions(
     const center = m[3] / 1000 + (a * m[0] + c * m[2]) / 1e6;
     const radius = (w * Math.abs(m[0]) + d * Math.abs(m[2])) / 2e6;
     for (let k = Math.floor(center - radius); k <= Math.floor(center + radius); k++) {
-      if (!columns.has(k)) columns.set(k, []);
-      columns.get(k).push([m, parts[0]]);
+      const column = columns.get(k);
+      if (column) column.push([m, parts[0]]);
+      else columns.set(k, [[m, parts[0]]]);
     }
   }
 

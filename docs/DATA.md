@@ -88,7 +88,7 @@ The exporter prints a new output directory. Do not resume an earlier export. To 
 
 ```sh
 uv run --python 3.12 tools/build_lights.py "$HOME/Desktop/sid-atlas-EXAMPLE"
-node --test tests/map-layers.test.mjs
+npm test -- tests/map-layers.test.mjs
 ```
 
 The builder rewrites `web/data/v0.4/lights.json` and lists active native lights without a mapped ancestor for inspection. Check whether each belongs to scenery, a moving object, an effect or an existing puzzle before publishing any additional markers. Keep the index archives private.

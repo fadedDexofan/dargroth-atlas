@@ -5,8 +5,7 @@ import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'n
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { execPath } from 'node:process';
-import { ESLint } from 'eslint';
-import { format, resolveConfig } from 'prettier';
+import { format } from 'oxfmt';
 
 const stage = mkdtempSync(join(tmpdir(), 'atlas-web-'));
 
@@ -17,30 +16,28 @@ function compile(project, output) {
 }
 
 try {
-  compile('tsconfig.json', join(stage, 'src'));
-  compile('tsconfig.worker.json', stage);
+  compile('tsconfig.build.json', join(stage, 'src'));
+  compile('worker/tsconfig.json', stage);
   const names = readdirSync(join(stage, 'src'));
   if (names.includes('three.js') || names.some((name) => !name.endsWith('.js')))
     throw Error('Expected flat JavaScript modules without a three.js replacement');
   if (!names.includes('main.js') || !names.includes('connect.js')) throw Error('Missing entry module');
 
-  // TypeScript removes statement spacing. Restore the existing JS style
-  // without applying any code fixes. Camera probes also read this output.
-  const layout = new ESLint({ fix: true, fixTypes: ['layout'] });
-  const options = await resolveConfig('web/src/main.js');
+  // Use the same output style for every consumer, including browser probes.
+  const options = JSON.parse(readFileSync('.oxfmtrc.json', 'utf8'));
   const files = new Map();
   for (const file of ['sw.js', ...names.map((name) => 'src/' + name)]) {
     const filePath = 'web/' + file;
     const source = readFileSync(join(stage, file), 'utf8');
-    const [result] = await layout.lintText(source, { filePath });
-    files.set(filePath, await format(result.output ?? source, { ...options, filepath: filePath }));
+    const { code, errors } = await format(filePath, source, options);
+    if (errors.length) throw Error(filePath + ': ' + errors[0].message);
+    files.set(filePath, code);
   }
 
   for (const [file, text] of files) writeFileSync(file, text);
 
   for (const name of readdirSync('web/src')) {
-    if (name.endsWith('.js') && name !== 'three.js' && !files.has('web/src/' + name))
-      rmSync('web/src/' + name);
+    if (name.endsWith('.js') && name !== 'three.js' && !files.has('web/src/' + name)) rmSync('web/src/' + name);
   }
 } finally {
   rmSync(stage, { recursive: true, force: true });

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import test from 'node:test';
+import { test } from 'vitest';
 import { createCore } from '../web/src/core.js';
 
 test('reject truncated marker records and accept the next valid frame', () => {

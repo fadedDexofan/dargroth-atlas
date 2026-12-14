@@ -1,14 +1,7 @@
-import test from 'node:test';
+import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import {
-  lightPoint,
-  lootPoints,
-  liveMask,
-  refreshStack,
-  layerOrder,
-  layerGroups,
-} from '../web/src/map-layers.js';
+import { lightPoint, lootPoints, liveMask, refreshStack, layerOrder, layerGroups } from '../web/src/map-layers.js';
 import { lootSource } from '../web/src/live-loot.js';
 
 const tr = (value) => value;
@@ -67,10 +60,7 @@ test('live loot projects coordinates, preserves duplicates, and distinguishes em
   assert.match(matched[10].search, /verband/);
   assert.match(empty[10].hint, /Empty/);
   assert.match(unknown[10].hint, /unknown/);
-  assert.equal(
-    lootPoints(frame, [-10, 20], [chest, chest], catalog, tr, 2)[0][10].containerId,
-    undefined,
-  );
+  assert.equal(lootPoints(frame, [-10, 20], [chest, chest], catalog, tr, 2)[0][10].containerId, undefined);
   assert.equal(lootPoints(frame, [-10, 20], [chest], catalog, tr, 1).length, 1);
   assert.equal(liveMask(new Set([19, 20]), true), 0);
   assert.equal(liveMask(new Set([20]), false), 2);
@@ -128,14 +118,7 @@ test('wrong tier, revision, malformed payloads, and disconnections never preserv
 
 test('a revision preserves selected identity and removes all stale grouped rows', () => {
   const [item, box] = lootPoints(frame, [-10, 20], [chest], catalog, tr, 3);
-  const next = lootPoints(
-    { ...frame, containers: [[11, -5, 2, 10, true, []]] },
-    [-10, 20],
-    [chest],
-    catalog,
-    tr,
-    2,
-  );
+  const next = lootPoints({ ...frame, containers: [[11, -5, 2, 10, true, []]] }, [-10, 20], [chest], catalog, tr, 2);
   const hits = [item, box, chest];
   assert.equal(refreshStack(hits, 0, next), null);
   assert.deepEqual(refreshStack(hits, 1, next), { rows: [next[0], chest], index: 0 });
@@ -171,10 +154,7 @@ test('container matching includes exactly two centimetres across signs and all t
       shifted[axis] += sign * 0.02;
       assert.equal(lootPoints(frame, [-10, 20], [shifted], catalog, tr, 2)[0][10].containerId, 11380);
       shifted[axis] += sign * 0.01;
-      assert.equal(
-        lootPoints(frame, [-10, 20], [shifted], catalog, tr, 2)[0][10].containerId,
-        undefined,
-      );
+      assert.equal(lootPoints(frame, [-10, 20], [shifted], catalog, tr, 2)[0][10].containerId, undefined);
     }
   }
 });

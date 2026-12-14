@@ -89,11 +89,7 @@ export function lootSource(
 
     // Discard stale data immediately on a hero/tier change. An update to the
     // same run replaces the previous snapshot atomically after validation.
-    if (
-      current &&
-      (state.id !== current.data.id || state.tier !== current.data.tier || mask !== loadedMask)
-    )
-      clear();
+    if (current && (state.id !== current.data.id || state.tier !== current.data.tier || mask !== loadedMask)) clear();
     if (pending || Date.now() < retryAt) return;
     const task = { key, mask, controller: new AbortController() };
     pending = task;

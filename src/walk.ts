@@ -30,16 +30,8 @@ export function navigation({ xyz, faces, floorCount }: Mesh) {
     if (Math.abs(det) < 1e-7) continue;
     const t = { a, b, c, dx, dz, ux, uz, det };
     tris.push(t);
-    for (
-      let i = Math.floor(Math.min(x, b[0], c[0]) / 2);
-      i <= Math.floor(Math.max(x, b[0], c[0]) / 2);
-      i++
-    )
-      for (
-        let k = Math.floor(Math.min(z, b[2], c[2]) / 2);
-        k <= Math.floor(Math.max(z, b[2], c[2]) / 2);
-        k++
-      ) {
+    for (let i = Math.floor(Math.min(x, b[0], c[0]) / 2); i <= Math.floor(Math.max(x, b[0], c[0]) / 2); i++)
+      for (let k = Math.floor(Math.min(z, b[2], c[2]) / 2); k <= Math.floor(Math.max(z, b[2], c[2]) / 2); k++) {
         const key = i * 4096 + k;
         const bucket = grid.get(key);
         if (bucket) bucket.push(t);
@@ -84,10 +76,7 @@ export function navigation({ xyz, faces, floorCount }: Mesh) {
           dy = q[1] - p[1];
         const k = Math.min(
           1,
-          Math.max(
-            0,
-            ((x - p[0]) * dx + (z - p[2]) * dz + (y - p[1]) * dy) / (dx * dx + dz * dz + dy * dy),
-          ),
+          Math.max(0, ((x - p[0]) * dx + (z - p[2]) * dz + (y - p[1]) * dy) / (dx * dx + dz * dz + dy * dy)),
         );
         const X = p[0] + dx * k,
           Y = p[1] + dy * k,
@@ -153,8 +142,7 @@ export function navigation({ xyz, faces, floorCount }: Mesh) {
 }
 
 // Public ATX1 streams keep triangle centres inside the exporter crop.
-export const beyondRooms = (x: number, z: number) =>
-  Math.abs(x - 140) >= 183 || Math.abs(z - 140) >= 183;
+export const beyondRooms = (x: number, z: number) => Math.abs(x - 140) >= 183 || Math.abs(z - 140) >= 183;
 
 // Use only the existing relief where a room pack is absent. The navigation
 // floor is already drawn. Extrude the 1.1 m wall section to an illustrative

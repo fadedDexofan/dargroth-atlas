@@ -48,11 +48,13 @@ Check [Russian](http://127.0.0.1:8080/?lang=ru) and [English](http://127.0.0.1:8
 
 ### Type checking
 
-Run `npm run typecheck` after `npm ci --ignore-scripts`. Strict TypeScript checks the browser sources and [shared state](types/atlas.d.ts) with [tsconfig.json](tsconfig.json). A [separate project](tsconfig.worker.json) checks the service worker against the worker API. The type check writes no files. Run `npm run build` after editing TypeScript. Both projects must compile before the build replaces the generated files in `web/src/` and `web/sw.js`. Git ignores these outputs. The tests, Pages and the optional local map all use this build. Keep imports relative and ending in `.js`.
+Run `npm run typecheck` after `npm ci --ignore-scripts`. The Go-based compiler in TypeScript 7 checks the browser sources and [shared state](types/atlas.d.ts) with [tsconfig.json](tsconfig.json). A [separate project](worker/tsconfig.json) checks the service worker against the worker API. The type check writes no files. Run `npm run build` after editing TypeScript. The [browser build](tsconfig.build.json) and the worker must compile before the build replaces the generated files in `web/src/` and `web/sw.js`. Git ignores these outputs. The tests, Pages and the optional local map all use this build. Keep imports relative and ending in `.js`.
+
+Use `npm run format` to apply Oxfmt. The `check` script runs type checking, the build, Oxlint and the format check. Oxlint uses type information for TypeScript and checks JavaScript tools, benchmarks and tests separately. Vitest runs against the compiled modules. Use `npm run test:coverage` for the same V8 thresholds as CI. If you use mise, [the project configuration](.mise.toml) pins Node and exposes these tasks.
 
 After changing IDs or element types in [index.html](web/index.html), run `node tools/control-types.mjs --write`. Review the [generated control types](types/controls.d.ts). The type check fails if they fall out of sync.
 
-Run `node tools/web-inventory.mjs` to list the modules, exports, cycles and strict coverage. The map starts at `main.ts`, the Live prompt at `connect.ts`. The inventory follows static imports, literal dynamic imports and worker URLs. It cannot see every event handler or computed path. Inspect callers before removing an export. Keep runtime imports acyclic. Wire map overlays and the run picker in `src/main.ts`. The [module test](tests/module-graph.test.mjs) checks the built graph. Test marker selection, hero changes and backups together when moving code between them.
+Run `node tools/web-inventory.mjs` to list the modules, exports, cycles and strict coverage. The map starts at `main.ts`, the Live prompt at `connect.ts`. The inventory follows static imports, literal dynamic imports and worker URLs. It cannot see every event handler or computed path. Inspect callers before removing an export. Keep runtime imports acyclic. Wire map overlays and the run picker in `src/main.ts`. The [module test](tests/module-graph.test.ts) checks the built graph. Test marker selection, hero changes and backups together when moving code between them.
 
 ## Language and data
 
@@ -64,7 +66,7 @@ For an additional UI language, register its code in `locales.ts`, add its dictio
 
 See [the test guide](tests/README.md) for user journeys and regression checks, [scene data](docs/DATA.md) for the expected counts and [the Live checklist](companion/TESTING.md) for game sessions.
 
-Install [uv](https://docs.astral.sh/uv/) and Node.js 22, then run these checks from the repository root.
+Install [uv](https://docs.astral.sh/uv/) and Node.js 22.15 or newer in the 22.x series, then run these checks from the repository root.
 
 ```sh
 npm ci --ignore-scripts

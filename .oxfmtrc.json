@@ -1,0 +1,16 @@
+{
+  "printWidth": 120,
+  "ignorePatterns": [
+    "web/src/**",
+    "web/sw.js",
+    "web/data/**",
+    "coverage/**",
+    "**/*.json",
+    "**/*.md",
+    "**/*.yml",
+    "**/*.yaml",
+    "**/*.toml"
+  ],
+  "singleQuote": true,
+  "htmlWhitespaceSensitivity": "ignore"
+}

@@ -65,11 +65,7 @@ function requirements() {
       row.textContent =
         (book.read == null ? '—' : book.read ? translate('Already read') : translate('Unread')) +
         ' · ' +
-        (book.held == null
-          ? '—'
-          : book.held
-            ? translate('In inventory')
-            : translate('Not in inventory'));
+        (book.held == null ? '—' : book.held ? translate('In inventory') : translate('Not in inventory'));
       $('detail').append(row);
     }
   }
@@ -102,11 +98,7 @@ function routeUI() {
     String(innerWidth < 850 ? rr.classList.contains('mobile') : !rr.classList.contains('collapsed')),
   );
   $('brief').textContent =
-    (complete === steps.length
-      ? translate('Tier complete') + ' · '
-      : finished(key(atlasState.step))
-        ? '✓ '
-        : '') +
+    (complete === steps.length ? translate('Tier complete') + ' · ' : finished(key(atlasState.step)) ? '✓ ' : '') +
     (atlasState.step + 1) +
     ' · ' +
     q[2];
@@ -263,9 +255,7 @@ function placeSteps(controls: number[][]) {
   const left = nav.offsetLeft - 18,
     top = nav.offsetTop - 18;
   const steps = routes[atlasState.tier];
-  for (let j of steps
-    .map((_v, j) => j)
-    .sort((a, b) => Number(b === atlasState.step) - Number(a === atlasState.step))) {
+  for (let j of steps.map((_v, j) => j).sort((a, b) => Number(b === atlasState.step) - Number(a === atlasState.step))) {
     if (atlasState.veil && j !== atlasState.step && !finished(key(j))) continue;
     let [u, v] = project(steps[j][0], steps[j][1]),
       X = u,

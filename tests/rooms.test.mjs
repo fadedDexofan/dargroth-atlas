@@ -1,4 +1,4 @@
-import test from 'node:test';
+import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import { rooms } from '../web/src/rooms.js';
 
@@ -37,6 +37,6 @@ test('ATX1 still decodes centimetre grid coordinates in the shared loader', () =
   p.writeInt16LE(50, 22);
   p.writeInt16LE(75, 24);
   let value;
-  rooms(p.buffer, 1, (xyz) => (value = [...xyz.slice(0, 3)]));
+  rooms(p.buffer, 1, (xyz) => (value = Array.from(xyz.subarray(0, 3))));
   assert.deepEqual(value, [-0.5, 1, 1.5]);
 });

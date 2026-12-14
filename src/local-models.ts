@@ -7,12 +7,57 @@ type Pack = {
   meshes: [string, string, string][];
   instances: [number, number, number, number[], number[], number?, number[]?][];
   images: string[];
-  details?: (string | null)[];
+  // Detail maps are keyed by base texture index. Bundles omit absent entries.
+  details?: Partial<Record<number, string | null>>;
   furniture: number[][];
 };
 type Geometry = { xyz: Float32Array; st: Float32Array; indices: Uint32Array; n: number };
 type Part = { owner: number; geometry: Geometry; m: number[]; uv: number[] };
 type Cell = { texture: number; kind: number; parts: Part[]; vertices: number; elements: number };
+
+function numbers(value: unknown): value is number[] {
+  return Array.isArray(value) && value.every(Number.isFinite);
+}
+
+function validPack(value: unknown): value is Pack {
+  if (typeof value !== 'object' || value === null) return false;
+  return (
+    'version' in value &&
+    value.version === 1 &&
+    'tier' in value &&
+    Number.isInteger(value.tier) &&
+    'images' in value &&
+    Array.isArray(value.images) &&
+    value.images.every((id: unknown) => typeof id === 'string') &&
+    (!('details' in value) ||
+      (typeof value.details === 'object' &&
+        value.details !== null &&
+        Object.values(value.details).every((id: unknown) => id === null || typeof id === 'string'))) &&
+    'furniture' in value &&
+    Array.isArray(value.furniture) &&
+    value.furniture.every(numbers) &&
+    'meshes' in value &&
+    Array.isArray(value.meshes) &&
+    value.meshes.every(
+      (mesh: unknown) => Array.isArray(mesh) && mesh.length === 3 && mesh.every((s: unknown) => typeof s === 'string'),
+    ) &&
+    'instances' in value &&
+    Array.isArray(value.instances) &&
+    value.instances.every(
+      (row: unknown) =>
+        Array.isArray(row) &&
+        row.length >= 5 &&
+        row.length <= 7 &&
+        Number.isInteger(row[0]) &&
+        Number.isInteger(row[1]) &&
+        Number.isInteger(row[2]) &&
+        numbers(row[3]) &&
+        numbers(row[4]) &&
+        (row.length < 6 || Number.isInteger(row[5])) &&
+        (row.length < 7 || numbers(row[6])),
+    )
+  );
+}
 
 function decode<T>(text: string, Type: new (buffer: ArrayBuffer) => T): T {
   const raw = atob(text);
@@ -33,8 +78,7 @@ export function localBatches(pack: Pack, tier: number, containers: ReadonlySet<n
     if (owner && !ids.has(owner)) continue;
     if (
       ![2, 9, 10, 11, 12].includes(kind) ||
-      (center !== undefined &&
-        (!Array.isArray(center) || center.length !== 3 || !center.every(Number.isFinite))) ||
+      (center !== undefined && (!Array.isArray(center) || center.length !== 3 || !center.every(Number.isFinite))) ||
       !Number.isInteger(texture) ||
       texture < -1 ||
       texture >= pack.images.length ||
@@ -65,12 +109,7 @@ export function localBatches(pack: Pack, tier: number, containers: ReadonlySet<n
       shapes.set(ref, geometry);
     }
 
-    const key = [
-      texture,
-      kind,
-      Math.floor((center?.[0] ?? m[3]) / 16),
-      Math.floor((center?.[2] ?? m[11]) / 16),
-    ].join();
+    const key = [texture, kind, Math.floor((center?.[0] ?? m[3]) / 16), Math.floor((center?.[2] ?? m[11]) / 16)].join();
     let batch = cells.get(key);
     if (!batch) {
       batch = { texture, kind, parts: [], vertices: 0, elements: 0 };
@@ -139,8 +178,10 @@ export async function localModels(
   if (!bundled && (res.status === 204 || res.status === 404)) return null;
   if (!res.ok || !res.body) throw Error('Failed to read local pack');
 
-  const pack: Pack = await new Response(res.body.pipeThrough(new DecompressionStream('gzip'))).json();
+  const data: unknown = await new Response(res.body.pipeThrough(new DecompressionStream('gzip'))).json();
   if (signal.aborted) return null;
+  if (!validPack(data)) throw Error('Invalid model pack');
+  const pack = data;
   const result = localBatches(pack, tier, containers);
 
   const images: Map<number, ImageBitmap> = new Map();

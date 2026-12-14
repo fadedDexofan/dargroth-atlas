@@ -16,11 +16,7 @@ export function outlinesPath(rings: number[][]) {
   return path;
 }
 
-export function planDetails(
-  tier: number,
-  sections: number[][][],
-  create: (rings: number[][]) => Layer = outlinesPath,
-) {
+export function planDetails(tier: number, sections: number[][][], create: (rings: number[][]) => Layer = outlinesPath) {
   const [rocks, peaks, pockets] = sections.map(create);
   const silk = new Path2D();
   const folds = new Path2D();
@@ -39,10 +35,7 @@ export function planDetails(
           const angle = (j * Math.PI) / 18;
           const r = ring / 4;
           const ripple = 0.16 * Math.sin(7 * angle + 5 * r) + 0.1 * Math.cos(4 * angle - 8 * r);
-          const edge = at(
-            3.8 + (3.4 + ripple) * r * Math.cos(angle),
-            (2.25 + ripple) * r * Math.sin(angle),
-          );
+          const edge = at(3.8 + (3.4 + ripple) * r * Math.cos(angle), (2.25 + ripple) * r * Math.sin(angle));
           if (!j) path.moveTo(...edge);
           else path.lineTo(...edge);
           if (j % 3 === 0 && ring === 4) {

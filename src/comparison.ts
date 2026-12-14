@@ -45,9 +45,7 @@ export function pairView(
     dz = b[2] - a[2];
   const offset = ((a[3] + b[3]) * 0.5 * stretch) / Math.tan(pitch);
   const width = Math.abs(dx * c - dz * s);
-  const height = Math.abs(
-    (dx * s + dz * c) * Math.sin(pitch) - (b[3] - a[3]) * stretch * Math.cos(pitch),
-  );
+  const height = Math.abs((dx * s + dz * c) * Math.sin(pitch) - (b[3] - a[3]) * stretch * Math.cos(pitch));
 
   return {
     ox: (a[1] + b[1]) * 0.5 - offset * s,
@@ -142,9 +140,7 @@ export function placePair(ends: Pixel[], w: number, h: number, controls: number[
   for (const [i, [u, v]] of ends.entries()) {
     const x = u + (i ? spread : -spread);
     // Offscreen endpoints must stay offscreen when the user pans.
-    labels.push(
-      u < 0 || v < 0 || u > w || v > h ? [u, v] : placeLabel(x, v, w, h, rects, labels, 22, 48),
-    );
+    labels.push(u < 0 || v < 0 || u > w || v > h ? [u, v] : placeLabel(x, v, w, h, rects, labels, 22, 48));
   }
 
   return labels;
@@ -204,19 +200,14 @@ export function markerSummary(
 ) {
   const { x, y, z } = p;
   const near =
-    !p.hero &&
-    live?.tier === tier + 1 &&
-    [x, y, z, live.point?.[0], live.y, live.point?.[1]].every(Number.isFinite);
+    !p.hero && live?.tier === tier + 1 && [x, y, z, live.point?.[0], live.y, live.point?.[1]].every(Number.isFinite);
   const label = p.step != null ? tr('Route step') + ' ' + (p.step + 1) : category;
 
   return [
     label !== p.title && label !== flag ? label : '',
     flag,
     near
-      ? tr('From hero') +
-        ' ' +
-        Math.hypot(x - live.point[0], y - live.y, z - live.point[1]).toFixed(1) +
-        tr(' m')
+      ? tr('From hero') + ' ' + Math.hypot(x - live.point[0], y - live.y, z - live.point[1]).toFixed(1) + tr(' m')
       : '',
     elevation(y, tr),
   ]

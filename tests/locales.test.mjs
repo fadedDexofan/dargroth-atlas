@@ -1,4 +1,4 @@
-import test from 'node:test';
+import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { resolveLocale, translator } from '../web/src/locales.js';
@@ -20,15 +20,7 @@ test('all Live counter IDs map to fixed pin slots in both languages', () => {
   const source = readFileSync('companion/Journal.cs', 'utf8');
   assert.doesNotMatch(source, /\p{Script=Cyrillic}/u);
   const ids = [...source.matchAll(/Count\("([a-zA-Z]+)"/g)].map((m) => m[1]);
-  const expected = [
-    'weight',
-    'coins',
-    'lockpicks',
-    'bandages',
-    'surgicalKitUses',
-    'crowbarUses',
-    'days',
-  ];
+  const expected = ['weight', 'coins', 'lockpicks', 'bandages', 'surgicalKitUses', 'crowbarUses', 'days'];
   assert.deepEqual(ids, expected);
   const tr = translator(data('ru'));
   for (const [slot, id] of ids.entries()) {
@@ -40,9 +32,7 @@ test('all Live counter IDs map to fixed pin slots in both languages', () => {
     assert.deepEqual(supplies({ [id]: 0, [localized]: 11 }), rows);
   }
 
-  assert.deepEqual(supplies({ coins: NaN, weight: null, days: 2 }), [
-    { slot: 6, label: 'Days', value: 2 },
-  ]);
+  assert.deepEqual(supplies({ coins: NaN, weight: null, days: 2 }), [{ slot: 6, label: 'Days', value: 2 }]);
 });
 
 test('all available game language names resolve to the item ID without changing the label', () => {

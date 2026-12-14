@@ -1,3 +1,4 @@
+import type { Surface, View as SurfaceView } from './surface.js';
 // Orthographic relief. The camera always looks down, so at a fixed screen
 // pixel its closest surface has the greatest world height. Store height
 // directly in the depth texture for shadows and picking, including in top view.
@@ -33,9 +34,7 @@ void main() {
 }`;
 
 const palette = materials
-  .map(
-    (rgb) => 'vec3(' + (rgb & 255) + '.0,' + ((rgb >> 8) & 255) + '.0,' + ((rgb >> 16) & 255) + '.0)',
-  )
+  .map((rgb) => 'vec3(' + (rgb & 255) + '.0,' + ((rgb >> 8) & 255) + '.0,' + ((rgb >> 16) & 255) + '.0)')
   .join(',');
 
 const color = `#version 300 es
@@ -142,8 +141,8 @@ void main() {
 }`;
 
 type GL = WebGL2RenderingContext;
-export type Diagram = import('./surface.js').Surface & { diagram: Float32Array };
-type View = import('./surface.js').View & { grid?: number; density?: number };
+export type Diagram = Surface & { diagram: Float32Array };
+type View = SurfaceView & { grid?: number; density?: number };
 
 function program<Name extends string>(gl: GL, vs: string, fs: string, names: Name[]) {
   const handle = gl.createProgram();
@@ -213,11 +212,7 @@ function upload(gl: GL, model: Diagram) {
   const ptrBounds = core.mesh_bounds(batchSize);
   if (!ptrBounds) throw RangeError('Invalid relief batch size');
 
-  return new Float32Array(
-    core.memory.buffer,
-    ptrBounds,
-    Math.ceil(faces.length / (4 * batchSize)) * 6,
-  ).slice();
+  return new Float32Array(core.memory.buffer, ptrBounds, Math.ceil(faces.length / (4 * batchSize)) * 6).slice();
 }
 
 // Test the projected box against both viewport axes. A two-pixel margin
@@ -289,17 +284,17 @@ export function createReliefGPU(lost: () => void, allowSoftware = false) {
   if (
     !allowSoftware &&
     debug &&
-    /swiftshader|llvmpipe|softpipe|software rasterizer/i.test(
-      gl.getParameter(debug.UNMASKED_RENDERER_WEBGL),
-    )
+    /swiftshader|llvmpipe|softpipe|software rasterizer/i.test(gl.getParameter(debug.UNMASKED_RENDERER_WEBGL))
   )
     return null;
+  const maxTextureSize: unknown = gl.getParameter(gl.MAX_TEXTURE_SIZE);
+  if (typeof maxTextureSize !== 'number' || !Number.isInteger(maxTextureSize) || maxTextureSize <= 0) return null;
+  const limit = maxTextureSize;
   canvas.addEventListener('webglcontextlost', lost, { once: true });
   const mesh = program(gl, vertex, color, ['camera', 'view', 'settings', 'size']);
   const light = program(gl, fullscreen, shadows, ['lens', 'grid', 'axes']);
   const sample = program(gl, fullscreen, probe, ['at']);
 
-  const limit: number = gl.getParameter(gl.MAX_TEXTURE_SIZE);
   gl.disable(gl.DITHER);
   gl.depthFunc(gl.LEQUAL);
   const vao = gl.createVertexArray();
@@ -330,10 +325,7 @@ export function createReliefGPU(lost: () => void, allowSoftware = false) {
   gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tap, 0);
 
   function checkTarget() {
-    if (
-      gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE ||
-      gl.getError() !== gl.NO_ERROR
-    )
+    if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE || gl.getError() !== gl.NO_ERROR)
       throw Error('Incomplete relief framebuffer');
   }
 
@@ -353,8 +345,7 @@ export function createReliefGPU(lost: () => void, allowSoftware = false) {
     if (w > limit || h > limit) throw Error('Relief exceeds texture size');
     canvas.width = w;
     canvas.height = h;
-    if (gl.drawingBufferWidth !== w || gl.drawingBufferHeight !== h)
-      throw Error('Relief buffer allocation failed');
+    if (gl.drawingBufferWidth !== w || gl.drawingBufferHeight !== h) throw Error('Relief buffer allocation failed');
     gl.bindFramebuffer(gl.FRAMEBUFFER, frame);
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, colors);
@@ -362,17 +353,7 @@ export function createReliefGPU(lost: () => void, allowSoftware = false) {
     gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, colors, 0);
     gl.activeTexture(gl.TEXTURE1);
     gl.bindTexture(gl.TEXTURE_2D, depths);
-    gl.texImage2D(
-      gl.TEXTURE_2D,
-      0,
-      gl.DEPTH_COMPONENT24,
-      w,
-      h,
-      0,
-      gl.DEPTH_COMPONENT,
-      gl.UNSIGNED_INT,
-      null,
-    );
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.DEPTH_COMPONENT24, w, h, 0, gl.DEPTH_COMPONENT, gl.UNSIGNED_INT, null);
     gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, depths, 0);
     checkTarget();
   }

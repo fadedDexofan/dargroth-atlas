@@ -9,7 +9,5 @@ export function resolveLocale(request?: string | null) {
 
 export function translator(pack: Record<string, unknown>): (message: string) => string {
   return (message) =>
-    Object.hasOwn(pack, message) && typeof pack[message] === 'string' && pack[message].trim()
-      ? pack[message]
-      : message;
+    Object.hasOwn(pack, message) && typeof pack[message] === 'string' && pack[message].trim() ? pack[message] : message;
 }

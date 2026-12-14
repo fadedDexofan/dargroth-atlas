@@ -1,3 +1,5 @@
+import type { LabActions } from './lab.js';
+import type { Plan } from './profiles.js';
 import { emphasize } from './terms.js';
 import { translate } from './language.js';
 import { atlasState, standalone, className } from './ui.js';
@@ -27,7 +29,7 @@ const metrics = [
   ['darknessRate', translate('Darkness gain, ×')],
 ] as const;
 
-function values(plan: import('./profiles.js').Plan) {
+function values(plan: Plan) {
   const cfg = plan.config;
 
   return compute(
@@ -45,7 +47,7 @@ function stat(node: HTMLElement, label: string, value: string, delta = '') {
   if (delta) element(c, 'span', delta);
 }
 
-export function buildPage(root: HTMLElement, { refresh, openPage }: import('./lab.js').LabActions) {
+export function buildPage(root: HTMLElement, { refresh, openPage }: LabActions) {
   const current = snapshot();
   if (!current) {
     element(root, 'p', translate('Load a hero first.'));
@@ -62,10 +64,7 @@ export function buildPage(root: HTMLElement, { refresh, openPage }: import('./la
   const second = field(top, translate('Compare with '), 'select');
   options(
     second,
-    [
-      ['', translate('Starting build')],
-      ...list.map((e, i) => [i, e.name + ' · ' + className(e.plan.class)] as const),
-    ],
+    [['', translate('Starting build')], ...list.map((e, i) => [i, e.name + ' · ' + className(e.plan.class)] as const)],
     '',
   );
   click(top, translate('Save build'), () => saveNamed(plan, refresh), 'primary');
@@ -180,9 +179,7 @@ export function buildPage(root: HTMLElement, { refresh, openPage }: import('./la
     result.replaceChildren();
     const v = values(plan),
       other =
-        second.value === ''
-          ? { ...plan, goals: [], wishes: [], config: emptyConfig() }
-          : list[+second.value].plan,
+        second.value === '' ? { ...plan, goals: [], wishes: [], config: emptyConfig() } : list[+second.value].plan,
       base = values(other);
     const cards = element(result, 'div', '', 'metricsGrid');
     for (const [k, label] of metrics) {
@@ -204,22 +201,15 @@ export function buildPage(root: HTMLElement, { refresh, openPage }: import('./la
       [className(plan.class), v],
       [second.selectedOptions[0].textContent, base],
     ] as const)
-      element(
-        pair,
-        'div',
-        name + ' · ' + range(line.armor.defense) + ' / ' + range(line.armor.durability),
-      );
+      element(pair, 'div', name + ' · ' + range(line.armor.defense) + ' / ' + range(line.armor.durability));
     element(
       pair,
       'small',
-      translate(
-        'These ranges show what you can roll before wear or upgrades. They include the weight of your armor.',
-      ),
+      translate('These ranges show what you can roll before wear or upgrades. They include the weight of your armor.'),
     );
     const applied = guideData.traits.filter((t) => [...plan.goals, ...plan.wishes].includes(t.id));
     element(result, 'h4', translate('Planned effects'));
-    if (!applied.length)
-      element(result, 'p', translate('Open Character to choose traits and grimoire outcomes.'));
+    if (!applied.length) element(result, 'p', translate('Open Character to choose traits and grimoire outcomes.'));
     for (const t of applied) {
       const box = element(result, 'div', '', 'subCard');
       element(box, 'b', t.name);

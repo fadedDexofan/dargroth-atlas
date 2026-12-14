@@ -6,8 +6,7 @@ for (const name of ['drawElements', 'drawArrays', 'bufferData', 'bufferSubData']
     if (b) {
       if (name.startsWith('draw')) {
         b.calls++;
-        if (args[0] === this.TRIANGLES)
-          b.triangles += (name === 'drawElements' ? args[1] : args[2]) / 3;
+        if (args[0] === this.TRIANGLES) b.triangles += (name === 'drawElements' ? args[1] : args[2]) / 3;
       } else b.uploads++;
     }
 
@@ -16,9 +15,9 @@ for (const name of ['drawElements', 'drawArrays', 'bufferData', 'bufferSubData']
 }
 
 const longTasks = [];
-new PerformanceObserver((l) =>
-  longTasks.push(...l.getEntries().map((e) => [e.startTime, e.duration])),
-).observe({ type: 'longtask' });
+new PerformanceObserver((l) => longTasks.push(...l.getEntries().map((e) => [e.startTime, e.duration]))).observe({
+  type: 'longtask',
+});
 const tick = () => new Promise((resolve) => requestAnimationFrame(resolve));
 const id = (k) => document.getElementById(k);
 
@@ -40,11 +39,8 @@ async function runBench(mode, tier, runs, frames, extra, live) {
   const { poi } = await import('./src/catalog.js');
   const map = await import('./src/map.js');
   const rows = poi[tier].filter((r) => r[0] < 16);
-  const density = (p) =>
-    rows.reduce((n, r) => n + (Math.abs(r[1] - p[1]) < 30 && Math.abs(r[2] - p[2]) < 24), 0);
-  const [, cx, cz] = rows
-    .map((row) => [density(row), ...row.slice(1, 3)])
-    .sort((a, b) => b[0] - a[0])[0];
+  const density = (p) => rows.reduce((n, r) => n + (Math.abs(r[1] - p[1]) < 30 && Math.abs(r[2] - p[2]) < 24), 0);
+  const [, cx, cz] = rows.map((row) => [density(row), ...row.slice(1, 3)]).sort((a, b) => b[0] - a[0])[0];
   const result = {
     cx,
     cz,
@@ -101,9 +97,7 @@ async function runBench(mode, tier, runs, frames, extra, live) {
     result.warm = await enter();
     gl = id('exScene').getContext('webgl2');
     const info = gl.getExtension('WEBGL_debug_renderer_info');
-    result.renderer = info
-      ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL)
-      : gl.getParameter(gl.RENDERER);
+    result.renderer = info ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER);
     ext = gl.getExtension('EXT_disjoint_timer_query_webgl2');
     id('exSpeed').click();
   }

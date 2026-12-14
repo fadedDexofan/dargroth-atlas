@@ -1,3 +1,4 @@
+import type { Row } from './map-layers.js';
 // World space is X right, Y up, Z south. Look along -Z at yaw zero.
 export function flyDelta(
   yaw: number,
@@ -32,7 +33,7 @@ type TierView = {
   yaw: number;
   pitch: number;
   stretch: number;
-  rows: ReadonlyArray<[group: number, x: number, z: number, y: number] | import('./map-layers.js').Row>;
+  rows: ReadonlyArray<[group: number, x: number, z: number, y: number] | Row>;
   cut: number;
 };
 
@@ -72,13 +73,7 @@ export function fitTier(
 type Box = [x: number, y: number, z: number, w: number, h: number, d: number];
 type FurnitureBatch = { xyz: number[]; indices: number[]; material: number };
 
-export function furnitureBatches({
-  shapes,
-  instances,
-}: {
-  shapes: [string, Box[]][];
-  instances: number[][];
-}) {
+export function furnitureBatches({ shapes, instances }: { shapes: [string, Box[]][]; instances: number[][] }) {
   const batches: Map<string, FurnitureBatch> = new Map();
   for (const [id, ...m] of instances) {
     const [kind, parts] = shapes[id];
@@ -102,8 +97,7 @@ export function furnitureBatches({
           const a = (x + w * 0.5 * (round ? Math.cos(angle) : i === 0 || i === 3 ? -1 : 1)) / 100;
           const b = (y + h * 0.5 * level) / 100;
           const c = (z + d * 0.5 * (round ? Math.sin(angle) : i < 2 ? -1 : 1)) / 100;
-          for (let j = 0; j < 12; j += 4)
-            xyz.push((m[j] * a + m[j + 1] * b + m[j + 2] * c + m[j + 3]) / 1000);
+          for (let j = 0; j < 12; j += 4) xyz.push((m[j] * a + m[j + 1] * b + m[j + 2] * c + m[j + 3]) / 1000);
         }
       }
 
@@ -120,8 +114,7 @@ export function furnitureBatches({
       if (kind === 'seat' && h > 32 && w > 30 && d > 30) {
         solid([x, y + h / 2 - 4, z, w, 8, d], 4);
         for (const a of [-1, 1])
-          for (const b of [-1, 1])
-            solid([x + a * (w / 2 - 5), y - 4, z + b * (d / 2 - 5), 7, h - 8, 7], 4);
+          for (const b of [-1, 1]) solid([x + a * (w / 2 - 5), y - 4, z + b * (d / 2 - 5), 7, h - 8, 7], 4);
       } else if (kind === 'bucket') {
         solid(box, 4, true);
         for (const sign of [-1, 1]) solid([x, y + sign * h * 0.32, z, w + 1.4, 3, d + 1.4], 5, true);

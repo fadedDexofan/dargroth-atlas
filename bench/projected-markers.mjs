@@ -15,8 +15,7 @@ import { fov } from '../web/src/spectator.js';
 const reference = process.argv[2]
   ? (await import(pathToFileURL(resolve(process.argv[2], 'src/interactions.js')).href)).markerQuery
   : markerQuery;
-const data = (name) =>
-  JSON.parse(readFileSync(new URL('../web/data/v0.4/' + name + '.json', import.meta.url)));
+const data = (name) => JSON.parse(readFileSync(new URL('../web/data/v0.4/' + name + '.json', import.meta.url)));
 const { poi, routes } = data('places');
 const scenes = data('interactions');
 const loot = data('interiors');
@@ -61,23 +60,10 @@ for (const [tier, scene] of scenes.entries()) {
 
       return target
         ? project(target.x, target.y, target.z)
-        : project(
-            a.x,
-            a.y + (a.step != null ? 1.1 : a.group === 22 || a.group === 24 ? 0.9 : 0.48),
-            a.z,
-          );
+        : project(a.x, a.y + (a.step != null ? 1.1 : a.group === 22 || a.group === 24 ? 0.9 : 0.48), a.z);
     };
 
-    const args = [
-      { ...origin, y: fly ? 6.47 : 0 },
-      120,
-      fly ? 2.8 : 70,
-      false,
-      steps[0],
-      origin,
-      null,
-      null,
-    ];
+    const args = [{ ...origin, y: fly ? 6.47 : 0 }, 120, fly ? 2.8 : 70, false, steps[0], origin, null, null];
 
     return { args, projectPin };
   });

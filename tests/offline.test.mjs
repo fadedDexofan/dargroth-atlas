@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFileSync, statSync } from 'node:fs';
-import test from 'node:test';
+import { test } from 'vitest';
 import { runInNewContext } from 'node:vm';
 
 test('all resources in the offline install exist inside the project', async () => {

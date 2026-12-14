@@ -1,4 +1,4 @@
-import test from 'node:test';
+import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { chamber, containerBatches, remainingFurniture } from '../web/src/containers.js';
@@ -19,8 +19,7 @@ for (const [index, points] of poi.entries()) {
     for (const [i, row] of rows.entries()) {
       const [id, style, m, parts] = row;
       const [, x, z, y] = eligible[i];
-      for (const [j, value] of [x, y, z].entries())
-        assert.ok(Math.abs(m[4 * j + 3] / 1000 - value) <= 0.016);
+      for (const [j, value] of [x, y, z].entries()) assert.ok(Math.abs(m[4 * j + 3] / 1000 - value) <= 0.016);
       const frame = chamber(row);
       if (style === 'mounted') {
         assert.equal(frame, null);

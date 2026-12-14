@@ -68,8 +68,7 @@ if (typeof self !== 'undefined' && typeof document === 'undefined') {
       const transfers: Set<Transferable> = new Set();
       for (const part of parts) {
         if (part.st) transfers.add(part.st.buffer);
-        for (const attr of [part.xyz, part.indices, ...Object.values(part.spatial)])
-          transfers.add(attr.buffer);
+        for (const attr of [part.xyz, part.indices, ...Object.values(part.spatial)]) transfers.add(attr.buffer);
       }
 
       (self as Pick<MessagePort, 'postMessage'>).postMessage({ id, parts }, [...transfers]);
@@ -85,8 +84,7 @@ export function createRoomLoader(tier: number, signal: AbortSignal) {
 
   let retained: Set<number> = new Set();
 
-  const jobs: Map<number, { resolve: (parts: Batch[]) => void; reject: (reason: Error) => void }> =
-    new Map();
+  const jobs: Map<number, { resolve: (parts: Batch[]) => void; reject: (reason: Error) => void }> = new Map();
 
   function close() {
     worker?.terminate();
@@ -112,10 +110,7 @@ export function createRoomLoader(tier: number, signal: AbortSignal) {
     close();
   }
 
-  async function run(
-    params: RequestData,
-    fallback: () => Batch[] | Promise<Batch[]>,
-  ): Promise<Batch[]> {
+  async function run(params: RequestData, fallback: () => Batch[] | Promise<Batch[]>): Promise<Batch[]> {
     if (!worker) return fallback();
     const id = ++next;
     try {

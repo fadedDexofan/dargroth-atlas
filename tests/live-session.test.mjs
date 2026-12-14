@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import test from 'node:test';
+import { test } from 'vitest';
 import { lootSource } from '../web/src/live-loot.js';
 import { lootPoints, liveMask } from '../web/src/map-layers.js';
 

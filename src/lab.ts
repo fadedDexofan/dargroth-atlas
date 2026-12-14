@@ -41,12 +41,7 @@ export function initLab() {
     if ($('lab').open) refreshLab?.();
   });
   $('walkthrough').onclick = () =>
-    openPage(
-      3,
-      atlasState.tier +
-        '_' +
-        (atlasState.plan?.[atlasState.tier]?.[atlasState.step] ?? atlasState.step),
-    );
+    openPage(3, atlasState.tier + '_' + (atlasState.plan?.[atlasState.tier]?.[atlasState.step] ?? atlasState.step));
   $('labButton').onclick = () => openPage(0);
   $('labClose').onclick = () => $('lab').close();
 }

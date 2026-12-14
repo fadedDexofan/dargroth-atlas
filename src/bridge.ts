@@ -76,11 +76,7 @@ function open() {
   window.opener.postMessage(handshake, local, [channel.port2]);
 }
 
-export async function readLive(
-  kind: 'state' | 'loot',
-  mask: number,
-  signal: AbortSignal,
-): Promise<unknown> {
+export async function readLive(kind: 'state' | 'loot', mask: number, signal: AbortSignal): Promise<unknown> {
   if (!webLive) {
     if (location.origin !== local) throw Error('Live is disabled');
     const response = await fetch(endpoint(kind, mask), {
@@ -122,8 +118,7 @@ export async function readLive(
 // The remote tab never supplies a URL, headers or arbitrary query strings.
 export function endpoint(kind: string, mask: number) {
   if (kind === 'loot') return './loot';
-  if (kind !== 'state' || !Number.isInteger(mask) || mask < 0 || mask > 7)
-    throw Error('Unknown Live request');
+  if (kind !== 'state' || !Number.isInteger(mask) || mask < 0 || mask > 7) throw Error('Unknown Live request');
   const params = new URLSearchParams();
   if (mask & 3) params.set('loot', '1');
   if (mask & 4) params.set('creatures', '1');

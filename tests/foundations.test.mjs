@@ -1,12 +1,11 @@
-import test from 'node:test';
+import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { foundations, nestSurface } from '../web/src/foundations.js';
 import { terrain } from '../web/src/surface.js';
 import { navigation } from '../web/src/walk.js';
 
-const data = (name) =>
-  JSON.parse(readFileSync(new URL('../web/data/v0.4/' + name + '.json', import.meta.url)));
+const data = (name) => JSON.parse(readFileSync(new URL('../web/data/v0.4/' + name + '.json', import.meta.url)));
 
 function covers(v, x, z) {
   for (let i = 0; i < v.length; i += 9) {

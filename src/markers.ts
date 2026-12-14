@@ -1,13 +1,7 @@
+import type { Projection } from './interactions.js';
 import type { Row } from './map-layers.js';
 import { decorate, pointKeys, describe } from './art.js';
-import {
-  isLiveGroup,
-  layerOrder,
-  groundItems,
-  containerLoot,
-  liveCreatures,
-  refreshStack,
-} from './map-layers.js';
+import { isLiveGroup, layerOrder, groundItems, containerLoot, liveCreatures, refreshStack } from './map-layers.js';
 import { linkButtons, sceneLayers, layerSets, outline } from './interactions.js';
 import { closestBadge, connection } from './comparison.js';
 import { translate, compass } from './language.js';
@@ -15,15 +9,7 @@ import { panel, $, info, enabled, atlasState, cycle, g, dist, rr } from './ui.js
 import { draw, build, focus, project } from './map.js';
 import { routeUI } from './route.js';
 import { layoutPoints, paintPoints } from './interiors.js';
-import {
-  groups,
-  poi,
-  pointInfo,
-  groupAvailable,
-  poiRevision,
-  linkedPoints,
-  interactionIndex,
-} from './catalog.js';
+import { groups, poi, pointInfo, groupAvailable, poiRevision, linkedPoints, interactionIndex } from './catalog.js';
 
 panel.classList.add('hide');
 $('show').onclick = () => {
@@ -145,23 +131,10 @@ const excluded: Set<number> = new Set();
 
 export const detailZoom = 6;
 
-function visible(
-  zoom = atlasState.zoom,
-  tier = atlasState.tier,
-  auto = $('autoLoot').checked,
-  layers = enabled,
-) {
+function visible(zoom = atlasState.zoom, tier = atlasState.tier, auto = $('autoLoot').checked, layers = enabled) {
   const detail = zoom >= detailZoom && auto && !atlasState.veil;
   const F = $('heightFilter').selectedIndex;
-  const signature = [
-    poiRevision,
-    F,
-    detail,
-    !!atlasState.veil,
-    excluded.has(7),
-    excluded.has(15),
-    ...layers,
-  ].join('/');
+  const signature = [poiRevision, F, detail, !!atlasState.veil, excluded.has(7), excluded.has(15), ...layers].join('/');
   const entry = selectionCache.get(tier);
   if (entry?.signature === signature) return entry.rows;
 
@@ -290,7 +263,7 @@ function dots(controls: number[][]) {
   if (enabled.has(23) && !atlasState.veil) {
     const bounds = interactionIndex[atlasState.tier].boxes;
 
-    const flat: import('./interactions.js').Projection = (x, _y, z) => project(x, z);
+    const flat: Projection = (x, _y, z) => project(x, z);
     for (const bin of atlasState.bins)
       for (const row of bin.rows) {
         if (row[0] !== 23 || !bounds[row[9]]) continue;
@@ -308,8 +281,7 @@ function dots(controls: number[][]) {
     if (links.length) {
       const shown = visible();
       for (const { row: target } of links)
-        if (shown.includes(target))
-          connection(g, project(row[1], row[2]), project(target[1], target[2]));
+        if (shown.includes(target)) connection(g, project(row[1], row[2]), project(target[1], target[2]));
     }
   }
 
@@ -340,12 +312,7 @@ function pick(preferred?: Row[9], group?: number) {
     atlasState.inspected = row;
     info.replaceChildren();
 
-    function make<Tag extends keyof HTMLElementTagNameMap>(
-      parent: HTMLElement,
-      tag: Tag,
-      text: string,
-      cls?: string,
-    ) {
+    function make<Tag extends keyof HTMLElementTagNameMap>(parent: HTMLElement, tag: Tag, text: string, cls?: string) {
       const el = document.createElement(tag);
       if (cls) el.className = cls;
       el.textContent = text;
@@ -408,19 +375,7 @@ function pick(preferred?: Row[9], group?: number) {
     make(
       details,
       'div',
-      'X ' +
-        u +
-        ' · Z ' +
-        v +
-        ' · Y ' +
-        h +
-        translate(' m') +
-        ' · #' +
-        id +
-        ' · ' +
-        kind +
-        ' · ' +
-        name,
+      'X ' + u + ' · Z ' + v + ' · Y ' + h + translate(' m') + ' · #' + id + ' · ' + kind + ' · ' + name,
     );
     info.scrollTop = 0;
     draw();
@@ -446,8 +401,7 @@ function pick(preferred?: Row[9], group?: number) {
       const after = hits[index];
       atlasState.inspected = after;
       if (
-        (after[0] !== 7 ||
-          lastStock === JSON.stringify(pointInfo(atlasState.tier, after, atlasState.veil).stock)) &&
+        (after[0] !== 7 || lastStock === JSON.stringify(pointInfo(atlasState.tier, after, atlasState.veil).stock)) &&
         !changed &&
         (before === after || JSON.stringify(before) === JSON.stringify(after))
       )

@@ -1,4 +1,4 @@
-import test from 'node:test';
+import { test, vi } from 'vitest';
 import assert from 'node:assert/strict';
 import { worldMaterials } from '../web/src/world.js';
 
@@ -8,14 +8,14 @@ test('world textures stream nearest first, share requests and release each resou
   const disposed = [];
   const oldLocation = globalThis.location;
   const oldBitmap = globalThis.createImageBitmap;
-  t.after(() => {
+  t.onTestFinished(() => {
     if (oldLocation) globalThis.location = oldLocation;
     else delete globalThis.location;
     if (oldBitmap) globalThis.createImageBitmap = oldBitmap;
     else delete globalThis.createImageBitmap;
   });
   globalThis.location = { origin: 'https://example.org' };
-  t.mock.method(globalThis, 'fetch', async (url) => {
+  vi.spyOn(globalThis, 'fetch').mockImplementation(async (url) => {
     const id = url.pathname.split('/').at(-1)[0];
     requested.push(id);
 

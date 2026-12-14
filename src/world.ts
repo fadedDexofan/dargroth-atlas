@@ -19,6 +19,44 @@ const file = (name: string, art = false) =>
 const hash = /^[a-f0-9]{64}$/;
 const headers = { 'X-Atlas-World': '1' };
 
+function record(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+const validHash = (value: unknown) => typeof value === 'string' && hash.test(value);
+
+function isTile(row: unknown): row is Tile {
+  return (
+    Array.isArray(row) &&
+    row.length === 6 &&
+    validHash(row[0]) &&
+    row[4] === 16 &&
+    row.slice(1).every(Number.isFinite) &&
+    row[5] >= 0
+  );
+}
+
+function isSurface(row: unknown): row is Surfaces[number] {
+  return (
+    Array.isArray(row) &&
+    row.length === 4 &&
+    validHash(row[0]) &&
+    (row[1] === null || validHash(row[1])) &&
+    Array.isArray(row[2]) &&
+    row[2].length === 4 &&
+    row[2].every(Number.isFinite) &&
+    Number.isFinite(row[3])
+  );
+}
+
+function entries<T>(value: unknown, valid: (row: unknown) => row is T): value is Record<string, T> {
+  return record(value) && Object.values(value).every(valid);
+}
+
+function isContactList(value: unknown): value is number[][] {
+  return Array.isArray(value) && value.every((row: unknown) => Array.isArray(row) && row.every(Number.isFinite));
+}
+
 export async function readWorld(tier: number, signal?: AbortSignal) {
   if (!live() && !bundledWorld()) return null;
   const r = live()
@@ -27,40 +65,20 @@ export async function readWorld(tier: number, signal?: AbortSignal) {
   if (r.status === 204) throw Error('Missing world pack');
   if (!r.ok) throw Error('World manifest unavailable');
 
-  const data: {
-    version: number;
-    tiers: Tile[][];
-    surfaces: Surfaces;
-    contacts?: Record<string, number[][]>;
-  } = await r.json();
-  const tiles = data.tiers?.[tier - 1];
+  const data: unknown = await r.json();
+  if (!record(data) || data.version !== 1 || !Array.isArray(data.tiers)) throw Error('Invalid world manifest');
+  const tiles: unknown = data.tiers[tier - 1];
+  const { surfaces, contacts } = data;
   if (
-    data.version !== 1 ||
-    !tiles?.length ||
-    !data.surfaces ||
-    !tiles.every(
-      (row) =>
-        Array.isArray(row) &&
-        row.length === 6 &&
-        hash.test(row[0]) &&
-        row[4] === 16 &&
-        row.slice(1).every(Number.isFinite) &&
-        row[5] >= 0,
-    ) ||
-    !Object.values(data.surfaces).every(
-      (row) =>
-        Array.isArray(row) &&
-        hash.test(row[0]) &&
-        (row[1] === null || hash.test(row[1])) &&
-        Array.isArray(row[2]) &&
-        row[2].length === 4 &&
-        row[2].every(Number.isFinite) &&
-        Number.isFinite(row[3]),
-    )
+    !Array.isArray(tiles) ||
+    !tiles.length ||
+    !tiles.every(isTile) ||
+    !entries(surfaces, isSurface) ||
+    (contacts !== undefined && !entries(contacts, isContactList))
   )
     throw Error('Invalid world manifest');
 
-  return { tiles, surfaces: data.surfaces, contacts: data.contacts, web: !live() };
+  return { tiles, surfaces, contacts, web: !live() };
 }
 
 export async function worldFile(id: string, signal?: AbortSignal, art = false) {
@@ -104,10 +122,7 @@ export function worldMaterials(
     item.map.image.close();
     item.map.dispose();
     for (const [id, shader] of shaders) {
-      if (
-        shader.uniforms.surfaceMap.value === item.map ||
-        shader.uniforms.detailMap?.value === item.map
-      ) {
+      if (shader.uniforms.surfaceMap.value === item.map || shader.uniforms.detailMap?.value === item.map) {
         shader.dispose();
         shaders.delete(id);
       }
@@ -147,7 +162,7 @@ export function worldMaterials(
     while (busy < 3 && queue.length) {
       const key = queue.pop();
       if (key === undefined) break;
-      if (!loading.has(key) && !resources.has(key) && !failed.has(key)) load(key);
+      if (!loading.has(key) && !resources.has(key) && !failed.has(key)) void load(key);
     }
   }
 
@@ -159,8 +174,7 @@ export function worldMaterials(
       return item.map;
     }
 
-    if (!loading.has(key) && !failed.has(key))
-      priorities.set(key, Math.min(score, priorities.get(key) ?? Infinity));
+    if (!loading.has(key) && !failed.has(key)) priorities.set(key, Math.min(score, priorities.get(key) ?? Infinity));
 
     return null;
   }
@@ -195,9 +209,7 @@ export function worldMaterials(
     },
     end() {
       if (bytes > budget) {
-        const old = [...resources]
-          .filter(([, value]) => value.last < frame)
-          .sort((a, b) => a[1].last - b[1].last);
+        const old = [...resources].filter(([, value]) => value.last < frame).sort((a, b) => a[1].last - b[1].last);
         for (const [key, item] of old) {
           if (bytes <= budget) break;
           free(item);
@@ -205,9 +217,7 @@ export function worldMaterials(
         }
       }
 
-      queue = [...priorities.keys()].sort(
-        (a, b) => (priorities.get(b) ?? Infinity) - (priorities.get(a) ?? Infinity),
-      );
+      queue = [...priorities.keys()].sort((a, b) => (priorities.get(b) ?? Infinity) - (priorities.get(a) ?? Infinity));
       pump();
     },
     dispose() {

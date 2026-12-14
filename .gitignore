@@ -27,3 +27,5 @@ node_modules/
 /web/src/*.js
 !/web/src/three.js
 /web/sw.js
+
+/coverage/

@@ -89,8 +89,6 @@ export {
 
 // GitHub Pages projects on one account share a localStorage origin.
 export const prefix =
-  !standalone && !webLive
-    ? ''
-    : 'dargroth:' + new URL('../', import.meta.url).pathname + (webLive ? ':live:' : ':');
+  !standalone && !webLive ? '' : 'dargroth:' + new URL('../', import.meta.url).pathname + (webLive ? ':live:' : ':');
 
 export const profileStorage = () => (webLive ? sessionStorage : localStorage);

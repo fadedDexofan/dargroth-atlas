@@ -1,8 +1,5 @@
 // Version 0.4. These predicates describe independent dialogue checks, not quest completion.
-export const textChecks: Record<
-  string,
-  [title: string, ids: string[], threshold: number, anyMatch?: boolean][]
-> = {
+export const textChecks: Record<string, [title: string, ids: string[], threshold: number, anyMatch?: boolean][]> = {
   '0_1': [['Read the bell ringer’s note', ['n1017'], 2]],
   '1_3': [
     [
@@ -12,13 +9,7 @@ export const textChecks: Record<
       true,
     ],
   ],
-  '1_6': [
-    [
-      'Collect all six parts of Avallor’s testament',
-      ['p3-12', 'p3-13', 'p3-14', 'p3-15', 'p3-16', 'p3-17'],
-      1,
-    ],
-  ],
+  '1_6': [['Collect all six parts of Avallor’s testament', ['p3-12', 'p3-13', 'p3-14', 'p3-15', 'p3-16', 'p3-17'], 1]],
   '2_1': [['Find the Chief Architect’s records', ['n3007'], 1]],
   '2_6': [
     ['Find the Chief Architect’s records', ['n3007'], 1],
@@ -65,9 +56,7 @@ export const signals: Record<string, string> = {
 };
 
 export function automaticSteps(events?: string[] | null) {
-  return Object.fromEntries(
-    (events ?? []).filter((e) => Object.hasOwn(signals, e)).map((e) => [signals[e], true]),
-  );
+  return Object.fromEntries((events ?? []).filter((e) => Object.hasOwn(signals, e)).map((e) => [signals[e], true]));
 }
 
 // False is meaningful. Never interpret an unavailable section as a failed condition.
@@ -161,11 +150,7 @@ export const branches: Record<string, [option: string, label: string, details: s
     ],
   ],
   '1_6': [
-    [
-      'standard',
-      'Blessing',
-      'Without the seal or a complete Testament, use the ordinary reply at the sarcophagus.',
-    ],
+    ['standard', 'Blessing', 'Without the seal or a complete Testament, use the ordinary reply at the sarcophagus.'],
     [
       'double',
       'Enhanced blessing',

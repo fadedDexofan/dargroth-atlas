@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import test from 'node:test';
+import { test } from 'vitest';
 import { bundledModels, installArt, pointKeys } from '../web/src/art.js';
 import { lootPoints } from '../web/src/map-layers.js';
 
@@ -23,14 +23,7 @@ test('ground, scene and live sprites use stable keys independent of translated l
     creatures: [[4, 1, 2, 3, 'SpiderController']],
   };
   const spawn = [22, 1, 2, 3, 'translated', 1, 1, 'SpiderController'];
-  const [creature, ground, box, unknown, empty] = lootPoints(
-    frame,
-    [0, 0],
-    [spawn],
-    new Map(),
-    (v) => v,
-    7,
-  );
+  const [creature, ground, box, unknown, empty] = lootPoints(frame, [0, 0], [spawn], new Map(), (v) => v, 7);
   assert.deepEqual(pointKeys(spawn), ['creature_spider_cave']);
   assert.deepEqual(pointKeys(creature), pointKeys(spawn));
   assert.deepEqual(pointKeys(ground), ['my_key']);

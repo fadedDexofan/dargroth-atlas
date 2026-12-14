@@ -1,5 +1,10 @@
+import type { Bin, Marker as InteriorsMarker } from './interiors.js';
+import type { Pixel } from './comparison.js';
+import type { Container } from './containers.js';
+import type { dungeon } from './dungeon.js';
+import type { Inventory } from './art.js';
 import type { Terrain } from './foundations.js';
-import type { Position } from './interactions.js';
+import type { Position, Marker, Vec, Query } from './interactions.js';
 import type { Row } from './map-layers.js';
 import type { Point as MapPoint } from './relief.js';
 import { probeFrame, recordFrame } from './frame-stats.js';
@@ -9,16 +14,7 @@ import { $, atlasState, key } from './ui.js';
 import { translate as tr, compass } from './language.js';
 import { outlinesPath, planDetails, paintContours } from './contours.js';
 import { chamber } from './containers.js';
-import {
-  containers,
-  contours,
-  surveys,
-  groups,
-  routes,
-  pointInfo,
-  interactionIndex,
-  linkedPoints,
-} from './catalog.js';
+import { containers, contours, surveys, groups, routes, pointInfo, interactionIndex, linkedPoints } from './catalog.js';
 import { isLiveGroup, containerLoot, liveCreatures } from './map-layers.js';
 import { attachGeometry, linkButtons, markerQuery, outline, projectedMarkers } from './interactions.js';
 import { layoutScene, paintPoints } from './interiors.js';
@@ -28,7 +24,7 @@ import { sceneScale, flyDelta, miniTarget, miniSpan } from './spectator.js';
 import { navigation } from './walk.js';
 
 type Frame = ReturnType<typeof chamber>;
-type Focus = import('./interactions.js').Marker & { row?: Row; frame?: Frame };
+type Focus = Marker & { row?: Row; frame?: Frame };
 type Pin = Focus & {
   title: string;
   color: string;
@@ -38,9 +34,9 @@ type Pin = Focus & {
   note?: boolean;
   flag?: string;
   hint?: string;
-  stock?: import('./art.js').Inventory;
+  stock?: Inventory;
   anchor?: Position;
-} & ({ group: number; boxes: import('./interactions.js').Vec[][] } | { boxes?: undefined });
+} & ({ group: number; boxes: Vec[][] } | { boxes?: undefined });
 type Target = { u: number; v: number; a: Pin; items?: Pin[] };
 type Mode = 'Fly' | 'Walk' | 'Orbit';
 type View = 'relief' | 'plan';
@@ -81,9 +77,7 @@ function minimap(
   c.strokeStyle = '#acaaa0';
   c.lineWidth = 0.14;
   c.stroke(walls);
-  const g = ($('exMini').firstElementChild as HTMLCanvasElement).getContext(
-    '2d',
-  ) as CanvasRenderingContext2D;
+  const g = ($('exMini').firstElementChild as HTMLCanvasElement).getContext('2d') as CanvasRenderingContext2D;
 
   return (p, yaw, points) => {
     g.setTransform(1, 0, 0, 1, 0, 0);
@@ -91,17 +85,7 @@ function minimap(
     g.fillRect(0, 0, 276, 276);
     g.translate(138, 138);
     const span = miniSpan * 4;
-    g.drawImage(
-      map,
-      200 + p.x * 4 - span / 2,
-      200 + p.z * 4 - span / 2,
-      span,
-      span,
-      -138,
-      -138,
-      276,
-      276,
-    );
+    g.drawImage(map, 200 + p.x * 4 - span / 2, 200 + p.z * 4 - span / 2, span, span, -138, -138, 276, 276);
     for (const a of points) {
       g.fillStyle = a.color;
       g.beginPath();
@@ -166,7 +150,7 @@ export async function explore(
   let pending = 0,
     movingUntil = 0,
     clock = 0,
-    world: ReturnType<typeof import('./dungeon.js').dungeon>,
+    world: ReturnType<typeof dungeon>,
     selected: Pin | undefined | null,
     foot: number[],
     eye: number[],
@@ -197,9 +181,7 @@ export async function explore(
   }));
   const goal = objectives[atlasState.step] || objectives[0];
   const showGoal = $('number').checked && !$('heightFilter').selectedIndex;
-  const steps = objectives.filter(
-    (a) => showGoal && (!atlasState.veil || a === goal || finished(key(a.step))),
-  );
+  const steps = objectives.filter((a) => showGoal && (!atlasState.veil || a === goal || finished(key(a.step))));
 
   function hero() {
     const live = atlasState.live;
@@ -217,11 +199,9 @@ export async function explore(
       : null;
   }
 
-  const models: import('./containers.js').Container[] = atlasState.veil ? [] : containers[tier];
+  const models: Container[] = atlasState.veil ? [] : containers[tier];
 
-  const frames: ReadonlyMap<Row[9] | undefined, Frame> = new Map(
-    models.map((row) => [row[0], chamber(row)]),
-  );
+  const frames: ReadonlyMap<Row[9] | undefined, Frame> = new Map(models.map((row) => [row[0], chamber(row)]));
 
   const byId: Map<Row[9], Pin> = new Map();
 
@@ -229,7 +209,7 @@ export async function explore(
 
   const activeRows: Set<Row> = new Set();
 
-  let query: import('./interactions.js').Query<Pin>;
+  let query: Query<Pin>;
 
   let allowWaypoint = true;
   const index = interactionIndex[tier];
@@ -239,10 +219,7 @@ export async function explore(
     const [, color, text] = groups[group];
     const key = group === 7 ? id : meta?.containerId;
 
-    return attachGeometry(
-      { x, z, y, title, group, id, color, text, row, frame: frames.get(key) },
-      index,
-    );
+    return attachGeometry({ x, z, y, title, group, id, color, text, row, frame: frames.get(key) }, index);
   }
 
   const noteGroup = groups.length;
@@ -436,8 +413,7 @@ export async function explore(
     }
 
     mode = next;
-    for (const name of ['Walk', 'Fly', 'Orbit'])
-      $('ex' + name).setAttribute('aria-pressed', String(name === mode));
+    for (const name of ['Walk', 'Fly', 'Orbit']) $('ex' + name).setAttribute('aria-pressed', String(name === mode));
     $('exLift').hidden = mode === 'Walk' || (mode === 'Orbit' && pad.hidden);
     $('exLock').hidden = !canvas.requestPointerLock || mode === 'Orbit';
     $('exSpeed').hidden = mode !== 'Fly';
@@ -463,8 +439,7 @@ export async function explore(
     }
 
     autoFace = mode === 'Walk';
-    if ($('exSlice').checked && +$('exHeight').value < p.y + 1.7)
-      $('exHeight').value = String(p.y + 2.5);
+    if ($('exSlice').checked && +$('exHeight').value < p.y + 1.7) $('exHeight').value = String(p.y + 2.5);
     options(false);
     schedule();
   }
@@ -568,11 +543,7 @@ export async function explore(
     yaw += turn * dt * 1.9;
     pitch += tilt * dt * 1.4;
     const speed =
-      mode === 'Walk'
-        ? 2.9
-        : mode === 'Orbit'
-          ? zoom * 0.68
-          : speedFactor * Math.max(7, Math.abs(foot[1]) * 0.75);
+      mode === 'Walk' ? 2.9 : mode === 'Orbit' ? zoom * 0.68 : speedFactor * Math.max(7, Math.abs(foot[1]) * 0.75);
     if (mode === 'Fly') {
       const velocity = flyDelta(
         yaw,
@@ -587,9 +558,7 @@ export async function explore(
       return true;
     }
 
-    const amount =
-      (speed * dt * (k('ShiftLeft') || k('ShiftRight') ? 2 : 1)) /
-      Math.max(1, Math.hypot(side, forward));
+    const amount = (speed * dt * (k('ShiftLeft') || k('ShiftRight') ? 2 : 1)) / Math.max(1, Math.hypot(side, forward));
     const dx = amount * (Math.cos(yaw) * side + Math.sin(yaw) * forward);
     const dz = amount * (Math.sin(yaw) * side - Math.cos(yaw) * forward);
     if (mode === 'Walk') foot = world.step(foot, nav.advance(foot, dx, dz));
@@ -735,20 +704,13 @@ export async function explore(
     // Treat the destination as a waypoint while the camera is focused on it.
     // Wall-mounted lamps may sit just inside the wall mesh.
     let waypoint;
-    const destination =
-      !card.hidden && selected?.row ? selected : focusPoint === origin ? start : focusPoint;
+    const destination = !card.hidden && selected?.row ? selected : focusPoint === origin ? start : focusPoint;
     // A deliberate jump may target a layer that is currently hidden.
-    if (
-      allowWaypoint &&
-      destination?.row &&
-      !isLiveGroup(destination.group) &&
-      !activeRows.has(destination.row)
-    ) {
+    if (allowWaypoint && destination?.row && !isLiveGroup(destination.group) && !activeRows.has(destination.row)) {
       waypoint = markerFor(destination.row);
     }
 
-    const focused = (a: Pin) =>
-      a.group != null && a.group === destination?.group && a.id === destination.id;
+    const focused = (a: Pin) => a.group != null && a.group === destination?.group && a.id === destination.id;
     const original = $('exOriginal').checked;
 
     function projectPin(a: Pin) {
@@ -769,23 +731,12 @@ export async function explore(
     // Orbit already limits the query to the small area around its target.
     const projectedPins = pins && !orbit ? projectedMarkers(projectPin) : null;
     const use = pins
-      ? query(
-          p,
-          orbit ? zoom * 1.65 : 120,
-          cut,
-          false,
-          goal,
-          destination,
-          live,
-          waypoint,
-          projectedPins?.accept,
-        )
+      ? query(p, orbit ? zoom * 1.65 : 120, cut, false, goal, destination, live, waypoint, projectedPins?.accept)
       : [live as Pin];
     const bounds = canvas.getBoundingClientRect();
     const controls = [];
     // The scene canvas and its controls are direct children of .exView.
-    for (const element of (canvas.parentElement as HTMLElement)
-      .children as HTMLCollectionOf<HTMLElement>) {
+    for (const element of (canvas.parentElement as HTMLElement).children as HTMLCollectionOf<HTMLElement>) {
       if (element === canvas || element === labels || element.hidden) continue;
       const r = element.getBoundingClientRect();
       if (r.width && r.height)
@@ -797,7 +748,7 @@ export async function explore(
         ]);
     }
 
-    const placed: import('./comparison.js').Pixel[] = [];
+    const placed: Pixel[] = [];
 
     const projected: [number, number, number, number, Pin][] = [];
     for (const a of use) {
@@ -805,22 +756,12 @@ export async function explore(
       const q = projectedPins ? projectedPins.pixels.get(a) : projectPin(a);
       if (!q) continue;
       const [x, center] = q;
-      const y = frame
-        ? Math.max(16, (world.project(frame.x, frame.top, frame.z)?.[1] ?? center) - 21)
-        : center;
+      const y = frame ? Math.max(16, (world.project(frame.x, frame.top, frame.z)?.[1] ?? center) - 21) : center;
 
       const highlighted = focused(a);
-      if (
-        mode === 'Walk' &&
-        (a.group != null || a.note) &&
-        !highlighted &&
-        !world.clear(eye, frame || a)
-      )
-        continue;
+      if (mode === 'Walk' && (a.group != null || a.note) && !highlighted && !world.clear(eye, frame || a)) continue;
       const shape =
-        a.boxes &&
-        !frame &&
-        (highlighted || mode === 'Walk' || (distance(p, a) < 18 && world.clear(eye, a)))
+        a.boxes && !frame && (highlighted || mode === 'Walk' || (distance(p, a) < 18 && world.clear(eye, a)))
           ? outline(g, a, world.project, highlighted)
           : null;
       if (shape && a.group !== 23) shapes.push({ a, shape });
@@ -861,9 +802,15 @@ export async function explore(
 
     // Layout groups projected pins. After recording each hit target we only
     // need its map rows (or note group) for the shared badge painter.
-    const bins: import('./interiors.js').Bin<
-      (typeof projected)[number] | import('./interiors.js').Marker
-    >[] = layoutScene(projected, (x, y) => [x, y], w, h, placed, 0, controls);
+    const bins: Bin<(typeof projected)[number] | InteriorsMarker>[] = layoutScene(
+      projected,
+      (x, y) => [x, y],
+      w,
+      h,
+      placed,
+      0,
+      controls,
+    );
     for (const bin of bins) {
       const items = (bin.rows as typeof projected).map((row) => row[4]);
       targets.push({ u: bin.u, v: bin.v, a: items[0], items });
@@ -906,11 +853,7 @@ export async function explore(
     const marker = (
       hitLabel ??
       shapes.find((t) =>
-        g.isPointInPath(
-          t.shape,
-          (x * labels.width) / canvas.clientWidth,
-          (y * labels.height) / canvas.clientHeight,
-        ),
+        g.isPointInPath(t.shape, (x * labels.width) / canvas.clientWidth, (y * labels.height) / canvas.clientHeight),
       )
     )?.a;
     if (marker) {
@@ -938,7 +881,7 @@ export async function explore(
   on(d, 'keydown', (e) => {
     if ((e.target as HTMLElement).matches('input') || e.altKey || e.metaKey || e.ctrlKey) return;
     if (e.code === 'KeyL' && !e.repeat) {
-      lock();
+      void lock();
 
       return;
     }
@@ -961,11 +904,7 @@ export async function explore(
       else if (world)
         foot = world.step(
           foot,
-          nav.advance(
-            foot,
-            -Math.sign(e.deltaY) * 0.52 * Math.sin(yaw),
-            Math.sign(e.deltaY) * 0.52 * Math.cos(yaw),
-          ),
+          nav.advance(foot, -Math.sign(e.deltaY) * 0.52 * Math.sin(yaw), Math.sign(e.deltaY) * 0.52 * Math.cos(yaw)),
         );
       autoFace = false;
       schedule(true);
@@ -1073,7 +1012,7 @@ export async function explore(
 
   click('exLock', () => {
     options(false);
-    lock();
+    void lock();
   });
   click('exSpeed', () => {
     speedFactor = speedFactor === 1 ? 3 : speedFactor === 3 ? 0.35 : 1;
@@ -1083,10 +1022,7 @@ export async function explore(
   click('exOptions', () => options(!!tools.hidden));
   click('exHide', () => options(false));
   click('exLamp', () => {
-    $('exLamp').setAttribute(
-      'aria-pressed',
-      String($('exLamp').getAttribute('aria-pressed') !== 'true'),
-    );
+    $('exLamp').setAttribute('aria-pressed', String($('exLamp').getAttribute('aria-pressed') !== 'true'));
     schedule();
   });
   click('exOriginal', () => world?.setSourceOnly($('exOriginal').checked));
@@ -1111,9 +1047,7 @@ export async function explore(
       return;
     }
 
-    const { left, top, width, height } = (
-      $('exMini').firstElementChild as HTMLCanvasElement
-    ).getBoundingClientRect();
+    const { left, top, width, height } = ($('exMini').firstElementChild as HTMLCanvasElement).getBoundingClientRect();
     const target = miniTarget(foot, (e.clientX - left) / width, (e.clientY - top) / height);
     if (target) teleport(target, true);
   });
@@ -1214,8 +1148,7 @@ export async function explore(
     // Carry the selected inventory into the camera, including a matched Live box.
     const target = start.group === 7 && start.id != null ? byId.get(start.id) : null;
     if (target?.group === containerLoot) select(target);
-    else if (isLiveGroup(start.group) || (start.group === 7 && start.row[10]?.hint))
-      select(markerFor(start.row));
+    else if (isLiveGroup(start.group) || (start.group === 7 && start.row[10]?.hint)) select(markerFor(start.row));
   }
 
   try {
@@ -1225,20 +1158,10 @@ export async function explore(
     const modelIds = new Set(models.map((row) => row[0]));
     if (!atlasState.veil) {
       if (start?.group === 7 && typeof start.id === 'number') modelIds.add(start.id);
-      for (const [id, p] of byId)
-        if (p.group === containerLoot && typeof id === 'number') modelIds.add(id);
+      for (const [id, p] of byId) if (p.group === containerLoot && typeof id === 'number') modelIds.add(id);
     }
 
-    world = dungeon(
-      canvas,
-      tier + 1,
-      model,
-      () => schedule(),
-      showStatus,
-      nav.ground,
-      models,
-      modelIds,
-    );
+    world = dungeon(canvas, tier + 1, model, () => schedule(), showStatus, nav.ground, models, modelIds);
     await world.start();
     if (ctrl.signal.aborted) return;
     const status = $('exModelStatus');

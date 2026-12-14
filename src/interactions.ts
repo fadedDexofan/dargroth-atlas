@@ -69,13 +69,11 @@ export function indexInteractions(data: Interactions, rows: Row[]) {
 export function interactionHint(row: Row, links: Link[], mountedRopes: Id[] = []) {
   if (
     row[7] === 'RopeTransition' &&
-    (mountedRopes.includes(row[9]) ||
-      links.some((p) => p.kind === 'leads' && mountedRopes.includes(p.row[9])))
+    (mountedRopes.includes(row[9]) || links.some((p) => p.kind === 'leads' && mountedRopes.includes(p.row[9])))
   )
     return 'In a new run, the rope is already attached here.';
 
-  if (row[0] === 22)
-    return 'Scene placement. The creature may move, appear later or be absent in your run.';
+  if (row[0] === 22) return 'Scene placement. The creature may move, appear later or be absent in your run.';
   if (row[7] === 'GrillTransition' && links.some((p) => p.label === 'Leads to'))
     return 'Check the crossing odds. Creatures can appear on the first trip. Once explored, this grate takes you straight to the exit.';
 
@@ -264,9 +262,7 @@ export function markerQuery<T extends Marker>(points: T[], overview: T[] = point
   }
 
   const distant =
-    overview === points
-      ? all
-      : overview.map((point, order) => ({ point, order, priority: 0, distance: 0 }));
+    overview === points ? all : overview.map((point, order) => ({ point, order, priority: 0, distance: 0 }));
 
   return (p, radius, cut, wide, goal, destination, live, waypoint, accept) => {
     const candidates: Candidate<T>[] = [];
@@ -283,8 +279,7 @@ export function markerQuery<T extends Marker>(points: T[], overview: T[] = point
       if (!wide && distance >= radius) return;
       // Offscreen markers cannot affect priority, distance or the original tie order.
       if (accept && !accept(point)) return;
-      const focused =
-        point.group != null && point.group === destination?.group && point.id === destination.id;
+      const focused = point.group != null && point.group === destination?.group && point.id === destination.id;
       const priority = Number(focused) * 2 + Number(point === goal);
       entry.priority = priority;
       entry.distance = distance;
@@ -321,7 +316,7 @@ export function projectedMarkers<T extends Marker>(project: (point: T) => Pixel 
   return {
     pixels,
 
-    accept(point: T) {
+    accept(this: void, point: T) {
       const q = project(point);
       if (!q) return false;
       pixels.set(point, q);

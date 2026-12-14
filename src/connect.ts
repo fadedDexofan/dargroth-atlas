@@ -83,16 +83,17 @@ window.addEventListener('message', (event) => {
   const requests: Map<number, AbortController> = new Map();
   session = { port, requests };
   status.textContent = translate('Connected. Keep this tab open while you play.');
-  port.onmessage = async ({ data }) => {
-    const { id, kind, mask } = data ?? {};
-    if (session?.port !== port) return;
+  port.onmessage = async ({ data }: MessageEvent<unknown>) => {
+    if (session?.port !== port || !data || typeof data !== 'object') return;
+    const kind = 'kind' in data ? data.kind : undefined;
     if (kind === 'disconnect') {
       end();
 
       return;
     }
 
-    if (!Number.isSafeInteger(id)) return;
+    const id = 'id' in data ? data.id : undefined;
+    if (typeof id !== 'number' || !Number.isSafeInteger(id)) return;
     if (kind === 'cancel') {
       requests.get(id)?.abort();
 
@@ -102,8 +103,10 @@ window.addEventListener('message', (event) => {
     if (requests.has(id)) return;
     const controller = new AbortController();
     requests.set(id, controller);
-    let payload = null;
+    let payload: unknown = null;
     try {
+      const mask = kind === 'loot' ? 0 : 'mask' in data ? data.mask : undefined;
+      if (typeof kind !== 'string' || typeof mask !== 'number') throw Error('Invalid Live request');
       const response = await fetch(endpoint(kind, mask), {
         cache: 'no-store',
         redirect: 'error',

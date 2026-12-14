@@ -1,7 +1,8 @@
+import type { englishTerms } from './terms.js';
 import { locales, resolveLocale, translator } from './locales.js';
 
 type LanguagePack = Record<string, unknown> & {
-  gameTerms?: typeof import('./terms.js').englishTerms;
+  gameTerms?: typeof englishTerms;
   compass?: string[];
   markerSymbols?: string[];
 };

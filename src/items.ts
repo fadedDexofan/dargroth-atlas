@@ -36,9 +36,7 @@ export function gearPage(root: HTMLElement, { openPage }: Actions) {
     element(
       root,
       'p',
-      translate(
-        'Live ticks off items in your inventory and grimoires you’ve read. Check off the rest yourself.',
-      ),
+      translate('Live ticks off items in your inventory and grimoires you’ve read. Check off the rest yourself.'),
       'faint',
     );
   const list = element(root, 'div', '', 'gearList');
@@ -70,14 +68,10 @@ export function gearPage(root: HTMLElement, { openPage }: Actions) {
       box.disabled = !!(held || studied);
       box.dataset.gear = item.id;
       box.onchange = () => {
-        save(
-          'collected',
-          box.checked ? [...collected, item.id] : collected.filter((x) => x !== item.id),
-        );
+        save('collected', box.checked ? [...collected, item.id] : collected.filter((x) => x !== item.id));
         render();
         const target =
-          list.querySelector('input[data-gear="' + item.id + '"]') ??
-          list.querySelector('input[data-gear]:enabled');
+          list.querySelector('input[data-gear="' + item.id + '"]') ?? list.querySelector('input[data-gear]:enabled');
         (target instanceof HTMLInputElement ? target : missing).focus({ preventScroll: true });
       };
 
@@ -91,11 +85,7 @@ export function gearPage(root: HTMLElement, { openPage }: Actions) {
             ? translate('Marked manually')
             : translate('To find');
       const origin =
-        source === 'armor'
-          ? translate('Calculator')
-          : source === 'book'
-            ? translate('Grimoires')
-            : translate('Guide');
+        source === 'armor' ? translate('Calculator') : source === 'book' ? translate('Grimoires') : translate('Guide');
       element(text, 'div', origin + ' · ' + reason, 'faint');
       locations(row, item.id);
       if (source === 'armor') click(row, translate('Calculator'), () => openPage(0));
@@ -174,8 +164,7 @@ export function indexPage(root: HTMLElement, { openPage }: Actions) {
         update();
       }
 
-      if (atlasState.live?.quest?.items?.includes(t.id))
-        element(card, 'small', translate('✓ In inventory'));
+      if (atlasState.live?.quest?.items?.includes(t.id)) element(card, 'small', translate('✓ In inventory'));
       if ('kind' in t) {
         const spec = armorValues(t, 1);
         element(card, 'div', armorLabel(t).split(' · ').slice(1).join(' · '));
@@ -207,9 +196,7 @@ export function indexPage(root: HTMLElement, { openPage }: Actions) {
         element(
           card,
           'small',
-          t.armor
-            .map((x) => [translate('Light'), translate('Medium'), translate('Heavy')][x - 10])
-            .join(' / '),
+          t.armor.map((x) => [translate('Light'), translate('Medium'), translate('Heavy')][x - 10]).join(' / '),
         );
       } else {
         emphasize(element(card, 'div', t.text || t.id));

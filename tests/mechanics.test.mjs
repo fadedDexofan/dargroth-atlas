@@ -1,14 +1,12 @@
-import test from 'node:test';
+import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { armorValues, compute, grimoireChance, overload, skillCost } from '../web/src/mechanics.js';
 
-const json = (name) =>
-  JSON.parse(readFileSync(new URL('../web/data/v0.4/' + name + '.json', import.meta.url)));
+const json = (name) => JSON.parse(readFileSync(new URL('../web/data/v0.4/' + name + '.json', import.meta.url)));
 const { presets } = json('heroes');
 const base = { cargo: 0, floor: 1, location: 2, base: 100, delta: {}, reading: 0 };
-const simulate = (traits = [], changes = {}) =>
-  compute(presets.BlackSmith.specs, traits, { ...base, ...changes });
+const simulate = (traits = [], changes = {}) => compute(presets.BlackSmith.specs, traits, { ...base, ...changes });
 const close = (a, b) => assert.ok(Math.abs(a - b) < 1e-6, `${a} != ${b}`);
 test('class and trait projection', () => {
   const v = simulate();
@@ -27,11 +25,7 @@ test('class and trait projection', () => {
   close(p.potion, 47.5);
 });
 test('difficulty, curse and beacon', () => {
-  close(
-    simulate(['stone_listener'], { mode: 2, cursed: true, location: 4, beacon: true, resist: 50 })
-      .darknessRate,
-    6,
-  );
+  close(simulate(['stone_listener'], { mode: 2, cursed: true, location: 4, beacon: true, resist: 50 }).darknessRate, 6);
   close(simulate([], { mode: 0, location: 1 }).darknessRate, 0.6);
   assert.equal(simulate([], { resist: 100 }).time80, Infinity);
   assert.equal(simulate([], { transition: true }).lamp, 6);
@@ -99,10 +93,7 @@ test('diary, note, series and poem gates distinguish possession from reading', (
   assert.deepEqual(ready('0_1', { n1017: 1 }), [false]);
   assert.deepEqual(ready('2_6', { n3007: 1, b305: 2, b306: 2, b307: 1 }), [true, false]);
   assert.deepEqual(ready('2_6', { b305: 2, b306: 2, b307: 2 }), [false, true]);
-  assert.deepEqual(
-    ready('1_6', Object.fromEntries([12, 13, 14, 15, 16, 17].map((i) => ['p3-' + i, 1]))),
-    [true],
-  );
+  assert.deepEqual(ready('1_6', Object.fromEntries([12, 13, 14, 15, 16, 17].map((i) => ['p3-' + i, 1]))), [true]);
   assert.deepEqual(ready('3_8', { b408: 2, b419: 1 }), [true, false]);
 });
 test('story results are separate from prerequisites and unknowns', () => {
