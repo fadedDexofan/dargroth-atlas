@@ -32,10 +32,12 @@ class Handler(SimpleHTTPRequestHandler):
         source = source.replace(
             hook,
             """window.readTargets=()=>targets;
+        window.pose=()=>[ox,oy,scale,yaw,pitch];
         function render(model, frameTime) {
           const t=performance.now();
           paintView(model, frameTime);
           window.sample=[performance.now()-t,targets?.length];
+          window.firstPaint ??= window.sample[0];
         }
         function paintView(model, frameTime) {""",
         )
@@ -66,23 +68,31 @@ class Handler(SimpleHTTPRequestHandler):
         self.wfile.write(body)
 
 
-SCRIPT = """async (frames)=>{
+SCRIPT = """async (arg)=>{
+const {frames,overview}=typeof arg==="number"?{frames:arg}:arg;
 const c=document.querySelector('#terrain'), tick=()=>new Promise(r=>requestAnimationFrame(r));
 const out={}, startX=c.clientWidth<450?180:450;
 for(const part of ['turn','pan','zoom']){
  const stats=[];
+ if(overview) {
+   document.querySelector('#home3').click();
+   await tick();
+   await new Promise(r=>setTimeout(r,250));
+ }
  await tick();
  let prev=performance.now();
  c.setPointerCapture=()=>{};
  c.onpointerdown({pointerId:1,button:0,offsetX:startX,offsetY:350});
  for(let j=1;j<=frames;j++){
   window.sample=null;
-  if(part==='zoom') c.onwheel({preventDefault(){},deltaY:j<=frames/2?-45:45,offsetX:startX+20,offsetY:310});
-  else c.onpointermove({pointerId:1,buttons:1,shiftKey:part==='pan',offsetX:startX+j*7,offsetY:350+j*2});
+  // Keep the camera in the room on long traces and reverse before saturating zoom.
+  const wave=overview?8:16, i=frames<=16?j:wave-Math.abs(j%(2*wave)-wave);
+  if(part==='zoom') c.onwheel({preventDefault(){},deltaY:(frames<=16?j<=frames/2:(j-1)%(wave*2)<wave)?-45:45,offsetX:startX+20,offsetY:310});
+  else c.onpointermove({pointerId:1,buttons:1,shiftKey:part==='pan',offsetX:startX+i*7,offsetY:350+i*2});
   await tick();
   const now=performance.now();
   if(!window.sample)throw Error('frame not painted');
-  stats.push([...window.sample,now-prev]);
+  stats.push([...window.sample,now-prev,...window.pose()]);
   prev=now;
  }
  c.onpointercancel({pointerId:1});
@@ -187,10 +197,64 @@ def run_matrix(page, tier, count, output):
     page.click('#reliefClose')
 
 
+def overview(page, tier, output, frames):
+    set_notes(page, tier, 500, all_layers=True)
+    page.evaluate('window.firstPaint=null')
+    page.click('#openRelief')
+    page.wait_for_function('window.firstPaint!=null')
+    first = page.evaluate('window.firstPaint')
+    page.evaluate(SCRIPT, dict(frames=8, overview=True))
+    results = page.evaluate(SCRIPT, dict(frames=frames, overview=True))
+    limits = page.evaluate("""async()=>{
+      const c=document.querySelector('#terrain'), tick=()=>new Promise(requestAnimationFrame);
+      for (const dir of [1,-1]){
+        const wheel=async deltaY=>{
+          window.sample=null;
+          c.onwheel({preventDefault(){},deltaY,offsetX:190,offsetY:250});
+          await tick();
+          return window.pose()[2];
+        };
+        const limit=await wheel(dir*15000);
+        await new Promise(r=>setTimeout(r,300));
+        if(limit!==(dir===1?0.22:160)||await wheel(dir*12)!==limit||window.sample) return false;
+        if(await wheel(-dir*12)===limit||!window.sample) return false;
+      }
+      return true;
+    }""")
+    assert limits, 'Zoom limit or direction reversal'
+    renderer = page.evaluate("""()=>{
+      const gl=document.querySelector('#reliefGround')?.getContext('webgl2');
+      if (!gl) return 'wasm';
+      const info=gl.getExtension('WEBGL_debug_renderer_info');
+      return gl.getParameter(info?.UNMASKED_RENDERER_WEBGL??gl.RENDERER);
+    }""")
+    print('Renderer', renderer, flush=True)
+    print('First paint', first, flush=True)
+    for name, samples in results.items():
+        for column, metric in [(0, 'paint'), (2, 'interval')]:
+            values = sorted(row[column] for row in samples)
+            print(
+                name,
+                metric,
+                'p50',
+                round(values[(frames - 1) // 2], 2),
+                'p95',
+                round(values[(frames * 95 - 1) // 100], 2),
+                flush=True,
+            )
+    (output / f'overview-{tier + 1}.json').write_text(
+        json.dumps(dict(first=first, renderer=renderer, samples=results))
+    )
+    page.click('#reliefClose')
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--docs', type=Path, default=Path('web'))
     parser.add_argument('--output', type=Path, default=Path('bench-results/relief'))
+    parser.add_argument(
+        '--headed', action='store_true', help='Use a visible browser window on a desktop'
+    )
     parser.add_argument('--frames', type=int, default=16)
     parser.add_argument(
         '--backend',
@@ -211,7 +275,14 @@ def main():
         action='store_true',
         help='Use all static layers and 0/100/500 notes, with five repeats of eight inputs per gesture',
     )
+    parser.add_argument(
+        '--overview',
+        action='store_true',
+        help='Warm up and reset the full tier for each gesture with 500 notes',
+    )
     args = parser.parse_args()
+    if args.overview and (args.badges or args.matrix or args.notes or args.frames < 2):
+        parser.error('--overview uses its own note count and needs at least two frames')
     if args.badges and (args.matrix or args.notes or args.frames != 16):
         parser.error('--badges uses fixed views and note counts')
     if args.matrix and (args.frames != 16 or args.notes):
@@ -229,6 +300,7 @@ def main():
         threading.Thread(target=server.serve_forever, daemon=True).start()
         browser = pw.chromium.launch(
             executable_path=os.getenv('CHROMIUM'),
+            headless=not args.headed,
             args=['--enable-unsafe-swiftshader']
             if args.backend == 'webgl2'
             else (
@@ -253,8 +325,13 @@ def main():
             if args.backend != 'auto':
                 assert selected == args.backend, selected
 
+        print('Chromium', browser.version, page.viewport_size, flush=True)
         for n in args.tiers:
             page.select_option('#tier', index=int(n) - 1)
+            if args.overview:
+                overview(page, int(n) - 1, args.output, args.frames)
+                check_backend()
+                continue
             if args.badges:
                 check_badges(page, int(n) - 1)
                 check_backend()
