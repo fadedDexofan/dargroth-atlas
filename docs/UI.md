@@ -47,3 +47,9 @@ The journey list identifies separate checks. A successful screenshot comparison 
 The desktop logo now matches the version in the page title. The map draws connectors and nearby captions before painting route numbers. On the Russian tier I plan at 390 × 844, seven of the fourteen label centres changed after the original paint. The same pixel check now finds zero changes.
 
 `python tests/navigation_empty.py` supplies an empty navigation mesh to the real 3D viewer. Selecting Walk used to pass a missing floor position into the heading calculation. The viewer now disables walking when no triangles are available and can still return to the plan. This is a fault injection test. All four exported tiers contain navigation geometry.
+
+## Rapid taps in 0.25.1
+
+In 2.5D, closing the inventory for chest 205877 can expand the map by 65 CSS pixels. Before the next paint, the browser stretches the previous frame to fill that space. A second tap at the centre could hit the floor and show “Y 0.00 м”. The picker now converts the tap to the displayed frame’s coordinates for both markers and terrain.
+
+Run `python tests/scene_contents.py` to replay the two taps within one frame. The test checks the height change and the five bolts in the chest, then uses real mouse clicks on both the lid and the marker.

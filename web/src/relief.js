@@ -836,8 +836,16 @@ function initRelief() {
   canvas.onpointerup = (e) => {
     pointers.delete(e.pointerId);
     if (!start || !pick) return;
-    const [x, y] = start;
+    // Opening or closing an inventory can resize the canvas before the next
+    // frame. The displayed bitmap, marker targets and depth buffer still use
+    // the previous dimensions. Map the tap back into that frame.
+    const [px, py] = start;
     start = null;
+    const w = canvas.clientWidth,
+      h = canvas.clientHeight;
+    if (!w || !h) return;
+    const x = (px * renderedWidth) / w,
+      y = (py * renderedHeight) / h;
     const target = reliefHit(targets, x, y);
     if (!target && renderedRows && $('points3').checked) {
       const id = pick.container(x * pickScale, y * pickScale);

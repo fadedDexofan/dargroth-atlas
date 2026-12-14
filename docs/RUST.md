@@ -53,6 +53,8 @@ The task checks that each function has matching mutations. Inspect `mutants.out/
 
 The native suite on `27802f6` caught 147 of 1,009 mutations. Another 742 survived and 120 could not compile. [The first six-shard run](https://github.com/fadedDexofan/dargroth-atlas/actions/runs/49224720229) on `e4f551f` caught 802 with 87 survivors and 120 compile failures. Neither run timed out. The next tests replayed those 87 cases. Extracting the frame size calculation added two more cases to the inventory while leaving the release WASM byte-identical. Reproduce the count with `cargo mutants --workspace --all-features --list | wc -l`.
 
+[The full rerun](https://github.com/fadedDexofan/dargroth-atlas/actions/runs/49225916707) tested 1,011 mutations. Tests caught 877 of the 889 that compiled (98.65%). Twelve survived, 122 failed to compile and none timed out.
+
 For a surviving mutation, check the assumptions below before treating it as equivalent. These arguments are limited to the production caller and the named operation.
 
 | Location | Changed behavior and bounds |

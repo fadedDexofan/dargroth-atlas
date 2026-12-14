@@ -89,6 +89,21 @@ def main():
         for _ in range(5):
             p.click('#plus3')
         p.wait_for_function("document.querySelector('#pitch3').textContent === '90°'")
+        # Tap the floor and the marker again before the next animation frame.
+        # The inventory closing changes the available height of the canvas.
+        values = p.locator('#terrain').evaluate("""canvas => {
+            const tap = (dx,dy) => {
+                const {left,top,width,height} = canvas.getBoundingClientRect();
+                const init = {clientX:left+width/2+dx, clientY:top+height/2+dy,
+                              pointerId:1, pointerType:'mouse', bubbles:true};
+                for(const type of ['pointerdown','pointerup'])
+                    canvas.dispatchEvent(new PointerEvent(type, init));
+                return [height, document.querySelector('#read3').textContent];
+            };
+            return [tap(0,100),tap(0,0)];
+        }""")
+        assert values[0][0] < values[1][0], values
+        assert '×5' not in values[0][1] and '×5' in values[1][1], values
         for offset in (36, 0):
             box = p.locator('#terrain').bounding_box()
             p.mouse.click(box['x'] + box['width'] / 2, box['y'] + box['height'] / 2 + 100)
