@@ -60,17 +60,15 @@ test('camp sight lines at X109.4 Z243.6: west wall, ground cutouts and east nest
     assert.equal(nestSurface(2, x, 2, z), false);
   }
 });
-test('each tier keeps the original height and navigation buffers', () => {
-  for (let i = 1; i <= 4; i++) {
-    const g = geometry(i),
-      m = terrain(g.data, g.terrainMask, survey(i));
-    const original = structuredClone(m);
-    const { stone, mound, core } = foundations(i, m, navigation(m).ground);
-    assert.deepEqual(m, original);
-    assert.ok(stone.length > 0);
-    for (const v of [stone, mound, core]) assert.ok(v.length % 9 === 0 && v.every(Number.isFinite));
-    if (i > 1) assert.equal(mound.length + core.length, 0);
-  }
+test.each([1, 2, 3, 4])('tier %i keeps the original height and navigation buffers', (i) => {
+  const g = geometry(i),
+    m = terrain(g.data, g.terrainMask, survey(i));
+  const original = structuredClone(m);
+  const { stone, mound, core } = foundations(i, m, navigation(m).ground);
+  assert.deepEqual(m, original);
+  assert.ok(stone.length > 0);
+  for (const v of [stone, mound, core]) assert.ok(v.length % 9 === 0 && v.every(Number.isFinite));
+  if (i > 1) assert.equal(mound.length + core.length, 0);
 });
 test('a long wall ending at a drop has no infill over the void or the opposite side', () => {
   const wall = {
