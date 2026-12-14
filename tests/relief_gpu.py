@@ -111,6 +111,35 @@ INSTRUMENT = """() => {
   }
 }"""
 
+ZOOM_LIMITS = """async canvas => {
+  const frame=()=>new Promise(requestAnimationFrame);
+  const settle=async()=>{
+    await new Promise(r=>setTimeout(r,300));
+    await frame();
+    await frame();
+  };
+  const wheel=deltaY=>canvas.dispatchEvent(new WheelEvent('wheel',{deltaY,cancelable:true}));
+  const ctx=canvas.getContext('2d'), clear=ctx.clearRect;
+  let paints=0;
+  ctx.clearRect=(...args)=>{paints++;return clear.apply(ctx,args)};
+  try {
+    for(const sign of [1,-1]){
+      // Travel from one extreme to the other, then continue scrolling past it.
+      const draws=ops.drawArrays;
+      wheel(sign*5000);
+      await settle();
+      if(ops.drawArrays===draws)throw Error('Zoom did not move away from previous limit');
+      paints=0;
+      for(let i=0;i<8;i++){
+        wheel(sign*20);
+        await frame();
+      }
+      await settle();
+      if(paints!==0)throw Error('Extra paints at zoom limit: '+paints);
+    }
+  } finally {ctx.clearRect=clear}
+}"""
+
 
 def main():
     with ProjectServer(('127.0.0.1', 0), ProjectHandler) as server, sync_playwright() as pw:
@@ -176,6 +205,7 @@ def main():
             else:
                 expect(p.locator('#read3')).to_contain_text('×5')
         assert p.evaluate('ops.readPixels') == 2
+        surface.evaluate(ZOOM_LIMITS)
         p.evaluate("""document.querySelector('#reliefGround').getContext('webgl2')
                     .getExtension('WEBGL_lose_context').loseContext()""")
         expect(surface).to_have_attribute('data-renderer', 'wasm')

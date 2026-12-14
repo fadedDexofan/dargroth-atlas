@@ -797,8 +797,11 @@ function initRelief() {
   }
 
   function magnify(f: number, x = canvas.clientWidth / 2, y = canvas.clientHeight / 2) {
-    const next = Math.min(160, Math.max(0.22, scale * f)),
-      k = next / scale;
+    const next = Math.min(160, Math.max(0.22, scale * f));
+    // Continued scrolling at the limit must not lower the preview resolution.
+    // Pinch translation still runs independently in the pointer handler.
+    if (next === scale) return;
+    const k = next / scale;
     scale = next;
     pan((1 - k) * (x - canvas.clientWidth / 2), (1 - k) * (y - canvas.clientHeight / 2));
     motion();
