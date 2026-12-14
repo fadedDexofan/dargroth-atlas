@@ -389,3 +389,34 @@ The original lamp probe still passed the retired wide-view argument. This select
 The first 192-input comparison used Chromium on Linux, a 390 × 844 viewport, device scale 3 and forced SwiftShader with the counter off. It covered 16 turns, 16 pans and 16 zooms per tier. All marker target counts and four settled screenshots matched. The median interval changed from 32.1 to 30.6 ms, but p95 rose from 61.9 to 73.3 ms. Synchronous callback time rose from 0.9 to 1.2 ms at the median. The reduced triangle count comes with CPU and index upload costs. This run preceded the final marker spacing adjustment around the optional counter. It does not demonstrate 60 FPS or predict Safari performance.
 
 Two further comparisons used the final build, once before and once after the baseline to vary run order. Across 384 inputs per version, median / p95 frame intervals were 33.1 / 57.0 ms before and 27.9 / 40.8 ms after. The synchronous callback took 1.1 / 4.4 ms before and 1.2 / 3.6 ms after. All target counts and eight paired captures matched. The spread across runs is why a phone measurement is still needed.
+
+## Atlas 0.23.0 · 3D geometry and frame sampling
+
+Run these commands from the new checkout with the same World files in both directories. The baseline is `be93b7f`. The benchmark reads the production room decoder, index builder and ray queries. For the baseline it also runs a copy of the visibility loop from `dungeon.js` without material changes. The new version calls the production selector directly.
+
+```sh
+node bench/scene.mjs ../atlas-before/docs
+node bench/scene.mjs docs
+node --test tests/scene-index.test.mjs
+python tests/lamp.py --software
+python tests/frame_stats.py
+python tests/relief_gpu.py
+python bench/live_view.py --check
+```
+
+The sample covers one area per tier, 32 tiles and 1,418 meshes. Index construction runs once for every loaded mesh in each area. Each visibility batch tests 32 views with alternating ground and aerial cameras. Each ray batch tests 256 rays at different distances and cut heights. These CPU timings exclude downloads, decoding, shader work and GPU draws. They do not predict FPS on a phone.
+
+Node 22.24.0 on Linux, three runs of each version in the order AB, BA, AB. Each run had three warmups and five measured index builds or 21 measured batches. Values are the medians of the three run medians in milliseconds, before → after.
+
+| Tier | Build spatial index | Select visible meshes and detail | Find nearest hits |
+| --- | ---: | ---: | ---: |
+| 1 | 406.112 → 223.679 | 2.210 → 1.061 | 14.442 → 10.627 |
+| 2 | 174.887 → 95.600 | 0.591 → 0.318 | 15.601 → 8.856 |
+| 3 | 574.448 → 278.736 | 2.318 → 1.191 | 16.783 → 10.808 |
+| 4 | 587.390 → 242.670 | 2.058 → 1.224 | 23.487 → 17.919 |
+
+All six runs returned 811 hits and the same SHA-256 digest, `a06ad4519b2743934ac70d80c7f972c6d47f875bd9e123bf042b0e50a37a84be`. It covers the tree buffers, candidate order, visibility flags, draw ranges, distances rounded to a micrometre for detail selection and the hit object, face, distance and coordinates or a miss. A separate Chromium SwiftShader comparison at chest 205877 matched all six RGBA readbacks at three angles with the lantern on and off. This checks one room.
+
+Rust builds the spatial index in the room worker. During rendering it selects meshes, chooses detail levels, checks the camera and light frusta and intersects rays with batches of triangles. JavaScript still walks the intersected tree branches and packs triangle coordinates. Three.js handles mutable geometry. WebGL 2 renders the scene.
+
+With the counter enabled, each view starts with a short series of real draws. The first stationary 3D sample waits for room geometry and textures. The counter measures at least 500 ms of frames at one pose or in motion, then stops requesting frames. Further movement updates it automatically. After 1.2 seconds without movement the pause icon marks the last reading. Stationary updates from streaming, Live markers and lantern changes cannot dilute it. Turning the counter off and on starts a fresh measurement. A fixed camera may reuse the lamp shadow map, while a turn can require a new one. The two readings describe different workloads.

@@ -98,7 +98,7 @@ The viewer uses procedural materials and reconstructed surfaces. WebGL 2 and bro
 
 Turn on **Show FPS and renderer** in **Map layers**, **Terrain settings** or **View and controls**. The setting applies to all three views in this browser. The public site and Live save it separately.
 
-Move or turn for a few seconds. The counter samples map draws about twice a second. It shows **— FPS** when idle. The plan uses **Canvas 2D**. Relief shows **WebGL 2** or **Rust · WASM** and updates the label if WebGL stops working. The 3D view uses **WebGL 2** and counts scene draws. Updating a marker alone does not count as a new 3D scene. The number describes this browser view, not the running game.
+Wait for the scene to load. The counter runs a short redraw test at the initial camera position. Pan or turn for a few seconds to measure movement separately. **Ⅱ** marks a saved reading when the view stops changing. Turn the counter off and on again to test the current position. The graphics API and calculation engine appear side by side. All three views use **Rust/WASM** to place markers. In 3D it also selects visible geometry, switches detail levels and checks which object you tapped. The plan uses **Canvas 2D**. Relief shows **WebGL 2** when available. **Rust · WASM** with **CPU** means the software renderer is drawing the relief. The 3D view uses **WebGL 2** and counts scene draws. Updating a marker alone does not count as a new 3D scene. The number describes this browser view, not the running game.
 
 ## Plan a build
 

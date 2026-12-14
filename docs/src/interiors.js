@@ -1,19 +1,10 @@
+import { createCore } from './core.js';
 import { placeLabel } from './comparison.js';
 
 // Shared by the 2D plan and the projected view. Numbered route targets
 // reserve space first. Group coincident objects instead of dropping them.
 // One call per layer. The core owns both buffers and may grow memory during
 // layout, so only keep the input view until dispatch. Output is consumed now.
-const url = new URL('./layout.wasm', import.meta.url);
-const bytes =
-  url.protocol === 'file:'
-    ? await (await import('node:fs/promises')).readFile(url)
-    : await (await fetch(url)).arrayBuffer();
-const module = await WebAssembly.compile(bytes);
-
-// Relief uses its own memory so growing a marker buffer cannot invalidate
-// the terrain picker. Instances share the compiled code.
-export const createCore = () => new WebAssembly.Instance(module).exports;
 const core = createCore();
 const directions = Float64Array.from({ length: 64 }, (_, i) =>
   (i % 2 ? Math.sin : Math.cos)(Math.floor(i / 2) * 2.4),

@@ -2,7 +2,7 @@ import { readWorld, worldFile, worldMaterials } from './world.js';
 import { localModels } from './local-models.js';
 import { containerBatches, remainingFurniture, floorPositions } from './containers.js';
 import { createRoomLoader } from './room-worker.js';
-import { buildIndex, clipPlanes, createTracer, inView } from './scene-index.js';
+import { buildIndex, createScene, createTracer } from './scene-index.js';
 import { foundations, nestSurface } from './foundations.js';
 import { sectionCaps } from './sections.js';
 import { reliefTile, beyondRooms } from './walk.js';
@@ -221,8 +221,8 @@ export function dungeon(canvas, tier, terrain, invalidate, status, ground, conta
   const scene = new T.Scene(),
     camera = new T.PerspectiveCamera(fov, 1, 0.045, 120);
   scene.background = new T.Color(0.063, 0.11, 0.136);
-  const trace = createTracer();
-  const planes = new Float64Array(24);
+  const spatialScene = createScene();
+  const trace = createTracer(spatialScene);
   const viewProjection = new T.Matrix4();
   const lamp = new T.Vector3(),
     ray = new T.Raycaster();
@@ -288,6 +288,7 @@ export function dungeon(canvas, tier, terrain, invalidate, status, ground, conta
     const mesh = new T.Mesh(g, material);
     mesh.spatial = spatial;
     scene.add(mesh);
+    spatialScene.invalidate();
     owner?.push(mesh);
 
     return mesh;
@@ -597,6 +598,7 @@ export function dungeon(canvas, tier, terrain, invalidate, status, ground, conta
 
   function unload(mesh) {
     scene.remove(mesh);
+    spatialScene.invalidate();
     mesh.geometry.dispose();
   }
 
@@ -779,19 +781,10 @@ export function dungeon(canvas, tier, terrain, invalidate, status, ground, conta
     return false;
   }
 
-  const nearMeshes = [];
-
-  function cull(projection, cut) {
-    clipPlanes(planes, projection);
-    for (const mesh of nearMeshes) {
-      mesh.visible = !mesh.spatial || inView(planes, mesh.spatial.bounds, cut);
-    }
-  }
-
   let previousShadow;
   const pose = new T.Matrix4();
 
-  function draw(eye, yaw, pitch, cut, torch, orbit, active, aerial = false) {
+  function draw(eye, yaw, pitch, cut, torch, orbit, active, aerial = false, probe = false) {
     const w = canvas.clientWidth,
       h = canvas.clientHeight;
     if (!w || !h) return;
@@ -808,7 +801,7 @@ export function dungeon(canvas, tier, terrain, invalidate, status, ground, conta
 
     if (world) {
       const view = [...eye, yaw, pitch, cut, torch, orbit, aerial, sourceOnly, w, h, W, H].join();
-      if (view === lastView && !pendingUploads.length) return;
+      if (!probe && view === lastView && !pendingUploads.length) return;
       lastView = view;
       if (skins?.missing) status('missing');
     }
@@ -841,40 +834,17 @@ export function dungeon(canvas, tier, terrain, invalidate, status, ground, conta
     const slicingVisible = !sourceOnly && cut < 45 && eye[1] > cut;
     const showLid = slicingVisible && closeWalls(cut, eye);
     trimSolids(cut);
-    nearMeshes.length = 0;
-    for (const m of scene.children) {
-      const s = m.geometry.boundingSphere;
-      m.visible =
-        m !== lid &&
-        (!(sourceOnly || world) || !m.derived) &&
-        s.center.distanceTo(camera.position) < s.radius + reach &&
-        s.center.y - s.radius < cut;
-      if (m.visible) {
-        if (m.scenery) {
-          const { small, lod, count } = m.scenery;
-          const distance = s.center.distanceTo(camera.position);
-          const bounds = m.spatial.bounds;
-          const d = Math.hypot(
-            Math.max(0, bounds[0] - eye[0], eye[0] - bounds[3]),
-            Math.max(0, bounds[1] - eye[1], eye[1] - bounds[4]),
-            Math.max(0, bounds[2] - eye[2], eye[2] - bounds[5]),
-          );
-          if ((small && d > (aerial ? 22 : 15)) || d > reach) {
-            m.visible = false;
-            continue;
-          }
-
-          m.range = d;
-          if (lod) {
-            if (d > 5 && distance > Math.max(11, s.radius * 0.65 + 6))
-              m.geometry.setDrawRange(count, lod);
-            else m.geometry.setDrawRange(0, count);
-          }
-        }
-
-        m.material = m.localSurface ?? (m.spatial && m.spatial.bounds[4] <= cut ? unclipped : material);
-        nearMeshes.push(m);
-      }
+    const nearMeshes = spatialScene.select(
+      scene.children,
+      eye,
+      cut,
+      reach,
+      aerial,
+      !!(sourceOnly || world),
+      lid,
+    );
+    for (const m of nearMeshes) {
+      m.material = m.localSurface ?? (m.spatial && m.spatial.bounds[4] <= cut ? unclipped : material);
     }
 
     if (torch) {
@@ -888,7 +858,7 @@ export function dungeon(canvas, tier, terrain, invalidate, status, ground, conta
       if (previousShadow !== shadowKey || !pose.equals(u.lightVP.value)) {
         pose.copy(u.lightVP.value);
         previousShadow = shadowKey;
-        cull(u.lightVP.value, cut);
+        spatialScene.clip(u.lightVP.value, cut);
         scene.overrideMaterial = shadowMaterial;
         renderer.setRenderTarget(shadowMap);
         renderer.render(scene, lightCamera);
@@ -898,7 +868,7 @@ export function dungeon(canvas, tier, terrain, invalidate, status, ground, conta
 
     camera.updateMatrixWorld();
     viewProjection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
-    cull(viewProjection, cut + 0.0001);
+    spatialScene.clip(viewProjection, cut + 0.0001);
     if (skins) {
       skins.begin();
       for (const m of nearMeshes) {
@@ -972,10 +942,10 @@ export function dungeon(canvas, tier, terrain, invalidate, status, ground, conta
     renderer.dispose();
   }
 
-  function openDistance(origin, dir, max) {
+  function openDistance(origin, dir, max, blockedBelow = 0) {
     ray.set(origin, dir);
     ray.far = max;
-    const hit = trace(scene.children, ray, u.cut.value, true);
+    const hit = trace(scene.children, ray, u.cut.value, true, blockedBelow);
     ray.far = Infinity;
 
     return hit?.distance ?? max;
@@ -1013,7 +983,7 @@ export function dungeon(canvas, tier, terrain, invalidate, status, ground, conta
       dir = new T.Vector3(p.x, p.y + 0.48, p.z).sub(origin);
     const d = dir.length();
 
-    return openDistance(origin, dir.normalize(), d) >= d - 0.68;
+    return openDistance(origin, dir.normalize(), d, d - 0.68) >= d - 0.68;
   }
 
   function step(from, to) {
@@ -1023,7 +993,7 @@ export function dungeon(canvas, tier, terrain, invalidate, status, ground, conta
     const d = delta.length();
     if (d < 0.0001) return to;
 
-    return openDistance(origin, delta.normalize(), d + 0.1) >= d + 0.1 ? to : from;
+    return openDistance(origin, delta.normalize(), d + 0.1, d + 0.1) >= d + 0.1 ? to : from;
   }
 
   return {
@@ -1032,6 +1002,9 @@ export function dungeon(canvas, tier, terrain, invalidate, status, ground, conta
     },
     get precise() {
       return precise;
+    },
+    get streaming() {
+      return pendingUploads.length > 0 || !!skins?.streaming;
     },
     get worldStatus() {
       return world ? 1 : worldError ? -1 : 0;

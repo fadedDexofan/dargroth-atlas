@@ -1,4 +1,4 @@
-import { frameControls, recordFrame } from './frame-stats.js';
+import { frameControls, probeFrame, recordFrame } from './frame-stats.js';
 import { isLiveGroup, refreshStack } from './map-layers.js';
 import { describe } from './art.js';
 import { explore } from './explore.js';
@@ -145,7 +145,7 @@ function initRelief() {
       $('walls3').checked,
       decor,
     ].join('/');
-    if (id !== viewKey) {
+    if (id !== viewKey || probeFrame(canvas)) {
       const view = {
         X: sw / 2,
         Y: sh / 2,
@@ -253,7 +253,15 @@ function initRelief() {
     targets = [];
     renderedRows = null;
 
-    recordFrame(canvas, gpu ? 'WebGL 2' : 'Rust · WASM', frameTime);
+    recordFrame(canvas, gpu ? 'WebGL 2' : 'Rust · WASM', frameTime, [
+      ox,
+      oy,
+      scale,
+      yaw,
+      pitch,
+      cut,
+      stretch,
+    ]);
     const controls = [ruler, angle].map((el) => [
       el.offsetLeft - 14,
       el.offsetLeft + el.offsetWidth + 14,

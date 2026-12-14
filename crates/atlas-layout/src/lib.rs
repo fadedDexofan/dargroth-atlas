@@ -4,6 +4,7 @@
 
 use std::cell::RefCell;
 mod mesh;
+mod scene;
 mod surface;
 
 const NONE: usize = usize::MAX;

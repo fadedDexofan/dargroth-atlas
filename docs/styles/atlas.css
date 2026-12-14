@@ -1244,6 +1244,22 @@ strong.gameTerm[data-term='book'],
   pointer-events: none;
   user-select: none;
 }
+.frameStats::before {
+  content: '';
+  width: 7px;
+  height: 10px;
+  box-sizing: border-box;
+  border-inline: 2px solid transparent;
+}
+.frameStats[data-state='paused']::before {
+  border-color: currentColor;
+}
+.frameStats small {
+  border-inline-start: 1px solid var(--control-edge);
+  padding-inline-start: 8px;
+  color: #d8e5e5;
+  font-size: 11px;
+}
 .frameStats strong {
   color: var(--gold);
   min-width: 6.5ch;

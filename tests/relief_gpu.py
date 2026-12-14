@@ -117,6 +117,8 @@ def main():
         p.check('#scenePanel [data-frame-stats]')
         p.click('#closeSettings3')
         expect(p.locator('.frameStats span')).to_have_text('WebGL 2')
+        expect(p.locator('.frameStats small')).to_have_text('Rust/WASM')
+        expect(p.locator('.frameStats')).to_have_attribute('data-state', 'paused', timeout=30000)
         p.evaluate(INSTRUMENT)
         p.click('#top3')
         for _ in range(5):
@@ -142,6 +144,7 @@ def main():
                     .getExtension('WEBGL_lose_context').loseContext()""")
         expect(surface).to_have_attribute('data-renderer', 'wasm')
         expect(p.locator('.frameStats span')).to_have_text('Rust · WASM')
+        expect(p.locator('.frameStats small')).to_have_text('CPU')
         expect(p.locator('#reliefGround')).to_have_count(0)
         p.click('#iso3')
         expect(p.locator('#read3')).to_contain_text('×5')

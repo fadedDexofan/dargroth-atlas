@@ -1,5 +1,5 @@
 import { chamber, floorPositions } from './containers.js';
-import { createCore } from './interiors.js';
+import { createCore } from './core.js';
 
 // Orthographic depth buffer. The same depth serves rendering and picking,
 // including on WebViews without WebGL. Coordinates in metres: right, down, Y.

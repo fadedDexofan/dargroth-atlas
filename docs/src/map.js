@@ -218,7 +218,12 @@ function draw() {
     requestAnimationFrame((now) => {
       atlasState.dirty = false;
       if ($('relief').open || $('explorer').open) return;
-      recordFrame(c, 'Canvas 2D', now);
+      recordFrame(c, 'Canvas 2D', now, [
+        atlasState.offsetX,
+        atlasState.offsetY,
+        atlasState.angle,
+        atlasState.zoom,
+      ]);
       paint(false);
     });
   }

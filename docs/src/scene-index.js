@@ -1,69 +1,25 @@
 // Scene positions are baked world coordinates. Keep face order in the draw
 // buffer: container picking and the wall slicer use its triangle numbers.
 import { Vector3 } from './three.js';
+import { createCore } from './core.js';
+
+// One scratch instance per worker. Copy the finished arrays before transferring
+// them to the renderer, since the next batch can grow or reuse WASM memory.
+const builder = createCore();
 
 export function buildIndex(xyz, indices) {
-  const count = indices.length / 3;
-  const faces = new Uint32Array(count);
-  for (let i = 0; i < count; i++) faces[i] = i;
-  const boxes = [],
-    nodes = [];
+  const base = builder.tree_input(xyz.length + indices.length);
+  new Float32Array(builder.memory.buffer, base, xyz.length).set(xyz);
+  new Uint32Array(builder.memory.buffer, base + xyz.length * 4, indices.length).set(indices);
+  const n = builder.tree_build(xyz.length);
+  if (!n) throw Error('Invalid scene triangle');
+  const { buffer } = builder.memory;
 
-  function partition(lo, hi, depth) {
-    const node = nodes.length / 3;
-    let x0 = Infinity,
-      y0 = Infinity,
-      z0 = Infinity,
-      x1 = -Infinity,
-      y1 = -Infinity,
-      z1 = -Infinity;
-    for (let i = lo; i < hi; i++) {
-      const start = faces[i] * 3;
-      for (let k = start; k < start + 3; k++) {
-        const j = indices[k] * 3;
-        const x = xyz[j],
-          y = xyz[j + 1],
-          z = xyz[j + 2];
-        x0 = Math.min(x0, x);
-        x1 = Math.max(x1, x);
-        y0 = Math.min(y0, y);
-        y1 = Math.max(y1, y);
-        z0 = Math.min(z0, z);
-        z1 = Math.max(z1, z);
-      }
-    }
-
-    boxes.push(x0, y0, z0, x1, y1, z1);
-    nodes.push(lo, hi, node + 1);
-    if (hi - lo <= 40 || depth >= 22) return;
-    const dx = x1 - x0,
-      dy = y1 - y0,
-      dz = z1 - z0;
-    const axis = dx >= dy && dx >= dz ? 0 : dy >= dz ? 1 : 2;
-    const split = 1.5 * (boxes[node * 6 + axis] + boxes[node * 6 + axis + 3]);
-    let mid = lo;
-    for (let i = lo; i < hi; i++) {
-      const k = faces[i] * 3;
-      const center =
-        xyz[indices[k] * 3 + axis] + xyz[indices[k + 1] * 3 + axis] + xyz[indices[k + 2] * 3 + axis];
-      if (center < split) {
-        const q = faces[mid];
-        faces[mid++] = faces[i];
-        faces[i] = q;
-      }
-    }
-
-    if (mid === lo || mid === hi) return;
-    partition(lo, mid, depth + 1);
-    partition(mid, hi, depth + 1);
-    // Preorder escape link lets the tracer skip the whole subtree on a miss.
-    nodes[node * 3 + 1] = lo;
-    nodes[node * 3 + 2] = nodes.length / 3;
-  }
-
-  partition(0, count, 0);
-
-  return { bounds: new Float32Array(boxes), nodes: new Uint32Array(nodes), faces };
+  return {
+    bounds: new Float32Array(buffer, builder.tree_bounds(), n * 6).slice(),
+    nodes: new Uint32Array(buffer, builder.tree_nodes(), n * 3).slice(),
+    faces: new Uint32Array(buffer, builder.tree_faces(), indices.length / 3).slice(),
+  };
 }
 
 // The mesh may intersect the frustum even if none of its vertices lie inside.
@@ -77,21 +33,91 @@ export function clipPlanes(out, matrix) {
   }
 }
 
-export function inView(planes, bounds, cut) {
-  if (bounds[1] > cut) return false;
-  for (let i = 0; i < 24; i += 4) {
-    const x = planes[i],
-      y = planes[i + 1],
-      z = planes[i + 2];
-    const d =
-      x * (x > 0 ? bounds[3] : bounds[0]) +
-      y * (y > 0 ? Math.min(cut, bounds[4]) : bounds[1]) +
-      z * (z > 0 ? bounds[5] : bounds[2]) +
-      planes[i + 3];
-    if (d < -0.001) return false;
+// Keep the scene table separate from the worker scratch buffers. Positions
+// are baked in world space. Adding or removing a mesh invalidates row IDs.
+export function createScene() {
+  const core = createCore(),
+    near = [],
+    rowIds = [];
+  const stride = 14;
+  let source, rows, planes, ids;
+
+  function prepare(meshes) {
+    if (source === meshes && rows.length === meshes.length * stride) return;
+    // [min xyz, max xyz, sphere xyz/radius, flags, range, detail, visible].
+    // scene_input may grow memory. Bind every view after it returns.
+    const ptr = core.scene_input(meshes.length);
+    const { buffer } = core.memory;
+    rows = new Float64Array(buffer, ptr, meshes.length * stride);
+    planes = new Float64Array(buffer, core.scene_planes(), 24);
+    ids = new Uint32Array(buffer, core.scene_candidates(), meshes.length);
+    for (let i = 0; i < meshes.length; i++) {
+      const m = meshes[i],
+        offset = i * stride;
+      if (m.spatial) rows.set(m.spatial.bounds.subarray(0, 6), offset);
+      const sphere = m.geometry.boundingSphere;
+      if (sphere) {
+        sphere.center.toArray(rows, offset + 6);
+        rows[offset + 9] = sphere.radius;
+      }
+
+      rows[offset + 10] =
+        (m.spatial ? 1 : 0) | (m.scenery ? 2 : 0) | (m.scenery?.small ? 4 : 0) | (m.derived ? 8 : 0);
+    }
+
+    source = meshes;
   }
 
-  return true;
+  return {
+    invalidate() {
+      source = null;
+    },
+    select(meshes, eye, cut, reach, aerial, original, lid) {
+      prepare(meshes);
+      core.scene_select(
+        eye[0],
+        eye[1],
+        eye[2],
+        cut,
+        reach,
+        aerial,
+        original,
+        lid ? meshes.indexOf(lid) : -1,
+      );
+      near.length = rowIds.length = 0;
+      for (let i = 0; i < meshes.length; i++) {
+        const m = meshes[i],
+          offset = i * stride;
+        const detail = rows[offset + 12];
+        m.visible = detail !== 0;
+        if (!detail) continue;
+        if (m.scenery) {
+          const { count, lod } = m.scenery;
+          m.range = rows[offset + 11];
+          if (lod) {
+            if (detail === 2) m.geometry.setDrawRange(count, lod);
+            else m.geometry.setDrawRange(0, count);
+          }
+        }
+
+        near.push(m);
+        rowIds.push(offset);
+      }
+
+      return near;
+    },
+    clip(matrix, cut) {
+      clipPlanes(planes, matrix);
+      core.scene_clip(cut);
+      for (let i = 0; i < near.length; i++) near[i].visible = !!rows[rowIds[i] + 13];
+    },
+    candidates(meshes, ray, limit, cut) {
+      prepare(meshes);
+      const { origin: o, direction: d } = ray;
+
+      return ids.subarray(0, core.scene_ray(o.x, o.y, o.z, d.x, d.y, d.z, limit, cut));
+    },
+  };
 }
 
 function intersects(bounds, j, origin, inv, limit, cut) {
@@ -115,29 +141,38 @@ function intersects(bounds, j, origin, inv, limit, cut) {
   return true;
 }
 
-export function createTracer() {
+export function createTracer(scene = createScene()) {
   const origin = [],
     inv = [];
-  const a = new Vector3(),
-    b = new Vector3(),
-    c = new Vector3(),
-    point = new Vector3();
+  const core = createCore();
+  const ptr = core.ray_input(),
+    batch = core.ray_batch();
+  const input = new Float32Array(core.memory.buffer, ptr, batch * 10);
+  const words = new Uint32Array(core.memory.buffer, ptr, batch * 10);
+  const hit = new Float64Array(core.memory.buffer, core.ray_hit(), 4);
 
-  return function trace(meshes, caster, cut, skipInfill = false) {
+  // Only boolean line-of-sight and movement checks can stop at the first
+  // obstruction. Picking always resolves the nearest triangle, breaking
+  // distance ties by original scene order and then by original face ID.
+  return function trace(meshes, caster, cut, skipInfill = false, blockedBelow = 0) {
     const { ray } = caster;
     ray.origin.toArray(origin);
     ray.direction.toArray(inv);
     for (let i = 0; i < 3; i++) inv[i] = 1 / inv[i];
     let best,
+      bestId = Infinity,
       limit = caster.far;
-    for (const mesh of meshes) {
+    for (const id of scene.candidates(meshes, ray, limit, cut)) {
+      const mesh = meshes[id];
       if (!mesh.visible || (skipInfill && mesh.infill)) continue;
       // Sliced caps and height-adjusted surfaces have mutable vertices.
       if (!mesh.spatial) {
         const hit = caster.intersectObject(mesh, false).find((h) => h.point.y <= cut);
-        if (hit && (!best || hit.distance < limit)) {
+        if (hit && (!best || hit.distance < limit || (hit.distance === limit && id < bestId))) {
+          bestId = id;
           best = hit;
           limit = hit.distance;
+          if (best && limit < blockedBelow) return best;
         }
 
         continue;
@@ -146,29 +181,62 @@ export function createTracer() {
       const { bounds, nodes, faces } = mesh.spatial;
       const xyz = mesh.geometry.attributes.position.array;
       const indices = mesh.geometry.index.array;
+      if (!nodes.length) continue;
+      let count = 0;
+      const flush = () => {
+        const { origin: o, direction: d } = ray;
+        const faceIndex = core.ray_cast(
+          count,
+          o.x,
+          o.y,
+          o.z,
+          d.x,
+          d.y,
+          d.z,
+          caster.near,
+          limit,
+          cut,
+          blockedBelow,
+        );
+        count = 0;
+        if (faceIndex < 0) return;
+        if (best && hit[3] === limit && (id > bestId || (id === bestId && faceIndex >= best.faceIndex)))
+          return;
+        bestId = id;
+        limit = hit[3];
+        best = { object: mesh, faceIndex, distance: limit, point: new Vector3(hit[0], hit[1], hit[2]) };
+      };
+
+      // The scene pass already tested the root at the original far limit.
       for (let n = 0; n < nodes.length;) {
-        if (!intersects(bounds, n * 2, origin, inv, limit, cut)) {
+        if ((n || best) && !intersects(bounds, n * 2, origin, inv, limit, cut)) {
           n = nodes[n + 2] * 3;
           continue;
         }
 
         for (let i = nodes[n]; i < nodes[n + 1]; i++) {
-          const faceIndex = faces[i],
-            j = faceIndex * 3;
-          a.fromArray(xyz, indices[j] * 3);
-          b.fromArray(xyz, indices[j + 1] * 3);
-          c.fromArray(xyz, indices[j + 2] * 3);
-          if (!ray.intersectTriangle(a, b, c, false, point) || point.y > cut) continue;
-          const distance = ray.origin.distanceTo(point);
-          if (distance < caster.near || distance > limit) continue;
-          if (best && distance === limit && (mesh !== best.object || faceIndex >= best.faceIndex))
-            continue;
-          limit = distance;
-          best = { object: mesh, faceIndex, distance, point: point.clone() };
+          const face = faces[i],
+            start = face * 3;
+          let off = count * 10;
+          for (let j = start; j < start + 3; j++) {
+            const k = indices[j] * 3;
+            input[off++] = xyz[k];
+            input[off++] = xyz[k + 1];
+            input[off++] = xyz[k + 2];
+          }
+
+          words[off] = face;
+          if (++count === batch) {
+            flush();
+            if (best && limit < blockedBelow) return best;
+          }
         }
 
         n += 3;
       }
+
+      if (count) flush();
+      if (best && limit < blockedBelow) return best;
     }
 
     return best;

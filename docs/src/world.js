@@ -183,6 +183,9 @@ export function worldMaterials(entries, signal, invalidate, makeTexture, makeSha
       for (const item of resources.values()) free(item);
       resources.clear();
     },
+    get streaming() {
+      return busy > 0 || queue.length > 0;
+    },
     get missing() {
       return failed.size > 0;
     },

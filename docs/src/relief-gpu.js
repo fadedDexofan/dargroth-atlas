@@ -1,7 +1,7 @@
 // Orthographic relief. The camera always looks down, so at a fixed screen
 // pixel its closest surface has the greatest world height. Store height
 // directly in the depth texture for shadows and picking, including in top view.
-import { createCore } from './interiors.js';
+import { createCore } from './core.js';
 import { materials } from './surface.js';
 
 const vertex = `#version 300 es

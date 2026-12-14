@@ -1,4 +1,4 @@
-import { recordFrame } from './frame-stats.js';
+import { probeFrame, recordFrame } from './frame-stats.js';
 import { closestBadge, markerSummary, placeLabel } from './comparison.js';
 import { decorate, pointKeys, describe } from './art.js';
 import { $, atlasState, key } from './ui.js';
@@ -591,8 +591,19 @@ export async function explore(tier, model, start, heights, back) {
       orbit,
       now < movingUntil,
       aerial,
+      probeFrame(labels),
     );
-    if (drawn && d.dataset.state !== 'unsupported') recordFrame(labels, 'WebGL 2', now);
+    if (d.dataset.state !== 'unsupported') {
+      recordFrame(
+        labels,
+        'WebGL 2',
+        now,
+        [x, y, z, yaw, pitch, zoom, cut],
+        !world.streaming && (d.dataset.state === 'ready' || d.dataset.state === 'missing'),
+        !!drawn,
+      );
+    }
+
     // Resolve the initial view once, after the room has streamed in. An
     // alcove can put the nominal camera behind the opposite wall.
     if (findView && d.dataset.state === 'ready') {

@@ -38,27 +38,46 @@ def main():
         p.get_by_label(label, exact=True).filter(visible=True).check()
         p.tap('#closeLayers')
         expect(badge).to_contain_text('Canvas 2D')
+        expect(badge.locator('small')).to_have_text('Rust/WASM')
         p.reload()
         expect(p.locator('.surface .frameStats')).to_be_visible()
         assert p.locator('[data-frame-stats]:checked').count() == 3
-        # Keep painting until the assertion observes a report. A fixed one-second
-        # burst can end on the first frame of a cold software-rendered map.
+        fps = badge.locator('strong')
+
+        p.evaluate("""() => {
+          window.diagnostics = 0;
+          document.addEventListener('atlas-stats', () => window.diagnostics++, {capture:true});
+        }""")
+
+        def stationary():
+            expect(badge).to_have_attribute('data-state', 'paused', timeout=60000)
+            expect(fps).to_have_text(re.compile(r'(?:[1-9]\d*|<1) FPS'))
+            result = fps.text_content()
+            print('Stationary', badge.inner_text(), flush=True)
+            p.evaluate('window.diagnostics = 0')
+            p.wait_for_timeout(1450)
+            assert p.evaluate('window.diagnostics') == 0
+            expect(fps).to_have_text(result)
+            expect(badge).to_have_attribute('data-state', 'paused')
+
+        stationary()
         p.evaluate("""async () => {
           const {draw}=await import('./src/map.js');
+          const {atlasState}=await import('./src/ui.js');
           const move=()=>{
+            atlasState.offsetX+=1;
             draw();
             window.nextPaint=requestAnimationFrame(move);
           };
           move();
         }""")
-        fps = badge.locator('strong')
-        expect(fps).to_have_text(re.compile(r'[1-9]\d* FPS'))
+        expect(badge).to_have_attribute('data-state', 'moving', timeout=15000)
         p.evaluate('cancelAnimationFrame(window.nextPaint)')
-        print('Map', badge.inner_text(), flush=True)
-        expect(fps).to_have_text('— FPS', timeout=3500)
+        stationary()
         p.tap('#openRelief')
         expect(p.locator('#sceneFrame .frameStats')).to_be_visible()
         expect(badge.locator('span')).to_have_text(re.compile(r'Rust · WASM|WebGL 2'))
+        stationary()
         p.tap('#settings3')
         p.uncheck('#scenePanel [data-frame-stats]')
         expect(badge).to_have_count(0)
@@ -66,6 +85,21 @@ def main():
         p.tap('#closeSettings3')
         p.tap('#explore3')
         expect(p.locator('.exView .frameStats span')).to_have_text('WebGL 2', timeout=60000)
+        expect(badge.locator('small')).to_have_text('Rust/WASM')
+        stationary()
+        # Sparse real scene draws at one pose must not report a low movement rate.
+        held = fps.text_content()
+        for _ in range(4):
+            p.tap('#exLamp')
+            p.wait_for_timeout(250)
+            expect(badge).to_have_attribute('data-state', 'paused')
+            expect(fps).to_have_text(held)
+        p.keyboard.down('ArrowRight')
+        try:
+            expect(badge).to_have_attribute('data-state', 'moving', timeout=30000)
+        finally:
+            p.keyboard.up('ArrowRight')
+        stationary()
         for width, height in [(320, 568), (844, 390), (390, 844)]:
             p.set_viewport_size({'width': width, 'height': height})
             assert badge.evaluate("""el=>{
