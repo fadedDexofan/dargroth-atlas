@@ -238,7 +238,7 @@ type Tile = {
   z: number;
   size: number;
   margin: number;
-  loading?: boolean;
+  loading?: AbortController;
   staged?: boolean;
   error?: boolean;
   meshes?: RoomMesh[];
@@ -535,8 +535,8 @@ export function dungeon(
     pump();
   }
 
-  async function get(name: string) {
-    const r = await fetch(asset(name), { signal: stop.signal });
+  async function get(name: string, signal = stop.signal) {
+    const r = await fetch(asset(name), { signal });
     if (!r.ok) throw Error(name);
 
     return r;
@@ -699,24 +699,26 @@ export function dungeon(
 
   async function load(tile: Tile) {
     busy++;
-    tile.loading = true;
+    const request = new AbortController();
+    tile.loading = request;
+    const { signal } = request;
     try {
-      const r = world ? await worldFile(tile.name, stop.signal) : await get(tile.name);
+      const r = world ? await worldFile(tile.name, signal) : await get(tile.name, signal);
       const payload = await r.arrayBuffer();
-      if (stop.signal.aborted || !wanted.includes(tile)) return;
+      if (signal.aborted) return;
       const batches = await loader.decode(payload, world?.contacts?.[tile.name]);
-      if (stop.signal.aborted || !wanted.includes(tile)) return;
+      if (signal.aborted) return;
       tile.staged = true;
       pendingUploads.push({ tile, batches, index: 0 });
     } catch {
-      if (!stop.signal.aborted) {
+      if (!signal.aborted) {
         tile.error = true;
         if (world) tile.meshes = [];
         else fromPlan(tile);
       }
     } finally {
       busy--;
-      tile.loading = false;
+      tile.loading = undefined;
       if (!stop.signal.aborted) {
         pump();
         if (world) refreshWorld();
@@ -742,12 +744,16 @@ export function dungeon(
     const key = [Math.floor(x / 3), Math.floor(z / 3), reach].join();
     if (key === lastKey || !tiles.length) return;
     lastKey = key;
+    const loadRadius = reach + (world ? 4 : 9);
     for (const t of tiles) {
       t.dist = Math.hypot(
         Math.max(0, Math.abs(t.x + t.size / 2 - x) - t.size / 2),
         Math.max(0, Math.abs(t.z + t.size / 2 - z) - t.size / 2),
       );
       t.dist = Math.max(0, t.dist - t.margin);
+      // A pending tile outside the new neighbourhood would be discarded on
+      // arrival. Release its download slot now, especially after teleporting.
+      if (t.loading && t.dist >= loadRadius) t.loading.abort();
       if (!t.staged && t.meshes && t.dist > reach + (precise ? 10 : 27)) {
         t.meshes.forEach(unload);
         delete t.meshes;
@@ -769,7 +775,7 @@ export function dungeon(
         : t.dist + Math.hypot(t.x + t.size / 2 - x - dx * scale, t.z + t.size / 2 - z - dz * scale) * 0.35;
     // The pass above sets a distance for every tile before prioritization.
     wanted = (tiles as (Tile & { dist: number })[])
-      .filter((t) => t.dist < reach + (world ? 4 : 9))
+      .filter((t) => t.dist < loadRadius)
       .sort((a, b) => priority(a) - priority(b));
     pump();
   }
@@ -986,6 +992,7 @@ export function dungeon(
 
   function dispose() {
     stop.abort();
+    for (const tile of tiles) tile.loading?.abort();
     clearTimeout(refreshTimer);
     scene.children.slice().forEach(unload);
     for (const shader of surfaces.values()) {
