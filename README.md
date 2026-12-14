@@ -1,5 +1,11 @@
 [![Dargroth Atlas](.github/images/atlas.svg)](https://fadeddexofan.github.io/dargroth-atlas/?lang=en)
 
+<p align="center">
+  <a href="https://fadeddexofan.github.io/dargroth-atlas/?lang=en"><img src=".github/images/badges/atlas.svg" alt="Atlas 0.25.2"></a>
+  <a href="docs/ROADMAP.md"><img src=".github/images/badges/game.svg" alt="Game 0.4.0.2"></a>
+  <a href="LICENSE"><img src=".github/images/badges/code.svg" alt="Code MIT"></a>
+</p>
+
 <div align="center">
   <a href="https://fadeddexofan.github.io/dargroth-atlas/?lang=en"><strong>Open the map</strong></a> ·
   <a href="README.ru.md">Russian</a> ·
@@ -10,21 +16,6 @@
 ## Unofficial map for Spark in the Dark
 
 Plan a run across all four tiers, follow the 47-step walkthrough or find a chest by its contents. Open the map on your phone or computer. You don’t need an account or a copy of the game.
-
-<p align="center">
-  <a href="https://fadeddexofan.github.io/dargroth-atlas/?lang=en"><img src=".github/images/badges/atlas.svg" alt="Atlas 0.25.2"></a>
-  <a href="docs/ROADMAP.md"><img src=".github/images/badges/game.svg" alt="Game 0.4.0.2"></a>
-  <a href="LICENSE"><img src=".github/images/badges/code.svg" alt="Code MIT"></a>
-</p>
-
-<p align="center">
-  <a href="docs/RUST.md"><img src=".github/images/badges/rust.svg" alt="Rust 1.100.1"></a>
-  <a href="crates/atlas-wasm"><img src=".github/images/badges/wasm.svg" alt="WebAssembly"></a>
-  <a href="web/src"><img src=".github/images/badges/js.svg" alt="JavaScript"></a>
-  <a href="docs/PERFORMANCE.md"><img src=".github/images/badges/webgl.svg" alt="WebGL 2"></a>
-  <a href="companion"><img src=".github/images/badges/live.svg" alt="C# net472"></a>
-  <a href="https://github.com/LavaGang/MelonLoader/releases/tag/v0.7.3"><img src=".github/images/badges/loader.svg" alt="MelonLoader 0.7.3"></a>
-</p>
 
 <p>
   <a href=".github/images/map-en.png"><img src=".github/images/map-en.png" width="49%" alt="Tier I floor plan with the route from the Crimson Swords camp"></a>
@@ -73,10 +64,23 @@ The rooms come from the level files. Doors, props and loot can change between ru
 
 Progress is stored in your browser separately for each address. To run the standalone map locally, run `python3 start.py` in the project folder and open [localhost](http://127.0.0.1:8080/).
 
+## Development
+
+<p align="center">
+  <a href="docs/RUST.md"><img src=".github/images/badges/rust.svg" alt="Rust 1.100.1"></a>
+  <a href="crates/atlas-wasm"><img src=".github/images/badges/wasm.svg" alt="WebAssembly"></a>
+  <a href="web/src"><img src=".github/images/badges/js.svg" alt="JavaScript"></a>
+  <a href="docs/PERFORMANCE.md"><img src=".github/images/badges/webgl.svg" alt="WebGL 2"></a>
+  <a href="companion"><img src=".github/images/badges/live.svg" alt="C# net472"></a>
+  <a href="https://github.com/LavaGang/MelonLoader/releases/tag/v0.7.3"><img src=".github/images/badges/loader.svg" alt="MelonLoader 0.7.3"></a>
+</p>
+
+[Build and test Atlas](CONTRIBUTING.md) · [Renderer benchmarks](docs/PERFORMANCE.md)
+
 ## License and game content
 
 The [MIT license](LICENSE) covers the original code of Dargroth Atlas and Live. It excludes data files, screenshots, artwork, branding and guides. See [third-party notices](web/NOTICE.txt) for the libraries.
 
 **Spark in the Dark** is a game by **Stellar Fish**. The game’s rights holders retain their rights to its content, including the models, textures, icons and text used here. Atlas cannot grant permission to redistribute game materials in `web/data/`, the Live DLL or the World folder. This is an independent fan project.
 
-[Report a problem](https://github.com/fadedDexofan/dargroth-atlas/issues) · [Loot coverage](docs/LOOT.md) · [Formulas](docs/MECHANICS.md) · [Known limitations](docs/ROADMAP.md) · [Development](CONTRIBUTING.md) · [Performance](docs/PERFORMANCE.md)
+[Report a problem](https://github.com/fadedDexofan/dargroth-atlas/issues) · [Loot coverage](docs/LOOT.md) · [Formulas](docs/MECHANICS.md) · [Known limitations](docs/ROADMAP.md)

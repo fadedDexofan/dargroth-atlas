@@ -1,5 +1,11 @@
 [![Dargroth Atlas](.github/images/atlas.svg)](https://fadeddexofan.github.io/dargroth-atlas/?lang=ru)
 
+<p align="center">
+  <a href="https://fadeddexofan.github.io/dargroth-atlas/?lang=ru"><img src=".github/images/badges/atlas.svg" alt="Atlas 0.25.2"></a>
+  <a href="docs/ROADMAP.md"><img src=".github/images/badges/game.svg" alt="Игра 0.4.0.2"></a>
+  <a href="LICENSE"><img src=".github/images/badges/code.svg" alt="Код MIT"></a>
+</p>
+
 <div align="center">
   <a href="https://fadeddexofan.github.io/dargroth-atlas/?lang=ru"><strong>Открыть карту</strong></a> ·
   <a href="README.md">English</a> ·
@@ -10,21 +16,6 @@
 ## Неофициальная карта Spark in the Dark
 
 Спланируй забег по четырём ярусам, пройди маршрут из 47 шагов или найди сундук по содержимому. Карта работает на телефоне и компьютере. Устанавливать игру и регистрироваться не нужно.
-
-<p align="center">
-  <a href="https://fadeddexofan.github.io/dargroth-atlas/?lang=ru"><img src=".github/images/badges/atlas.svg" alt="Atlas 0.25.2"></a>
-  <a href="docs/ROADMAP.md"><img src=".github/images/badges/game.svg" alt="Игра 0.4.0.2"></a>
-  <a href="LICENSE"><img src=".github/images/badges/code.svg" alt="Код MIT"></a>
-</p>
-
-<p align="center">
-  <a href="docs/RUST.md"><img src=".github/images/badges/rust.svg" alt="Rust 1.100.1"></a>
-  <a href="crates/atlas-wasm"><img src=".github/images/badges/wasm.svg" alt="WebAssembly"></a>
-  <a href="web/src"><img src=".github/images/badges/js.svg" alt="JavaScript"></a>
-  <a href="docs/PERFORMANCE.md"><img src=".github/images/badges/webgl.svg" alt="WebGL 2"></a>
-  <a href="companion"><img src=".github/images/badges/live.svg" alt="C# net472"></a>
-  <a href="https://github.com/LavaGang/MelonLoader/releases/tag/v0.7.3"><img src=".github/images/badges/loader.svg" alt="MelonLoader 0.7.3"></a>
-</p>
 
 <p>
   <a href=".github/images/map-ru.png"><img src=".github/images/map-ru.png" width="49%" alt="План первого яруса и маршрут от лагеря Багровых Мечей"></a>
@@ -86,10 +77,23 @@ python3 tools/package_live.py --managed "/путь/к/sid.app/Contents/Resources
 
 Браузер хранит прогресс отдельно для каждого адреса. Чтобы открыть карту локально без мода, запусти `python3 start.py` из папки проекта и перейди на [локальный сайт](http://127.0.0.1:8080/?lang=ru).
 
+## Разработка
+
+<p align="center">
+  <a href="docs/RUST.md"><img src=".github/images/badges/rust.svg" alt="Rust 1.100.1"></a>
+  <a href="crates/atlas-wasm"><img src=".github/images/badges/wasm.svg" alt="WebAssembly"></a>
+  <a href="web/src"><img src=".github/images/badges/js.svg" alt="JavaScript"></a>
+  <a href="docs/PERFORMANCE.md"><img src=".github/images/badges/webgl.svg" alt="WebGL 2"></a>
+  <a href="companion"><img src=".github/images/badges/live.svg" alt="C# net472"></a>
+  <a href="https://github.com/LavaGang/MelonLoader/releases/tag/v0.7.3"><img src=".github/images/badges/loader.svg" alt="MelonLoader 0.7.3"></a>
+</p>
+
+[Сборка и тесты](CONTRIBUTING.md) · [Замеры производительности](docs/PERFORMANCE.md)
+
 ## Лицензия и материалы игры
 
 [Лицензия MIT](LICENSE) действует только на собственный код Dargroth Atlas и Live. Она не распространяется на файлы данных, скриншоты, графику, логотип и руководства. У сторонних библиотек [свои лицензии](web/NOTICE.txt).
 
 **Spark in the Dark** разработала студия **Stellar Fish**. Права на игровые модели, текстуры, иконки и тексты остаются у правообладателей игры. Atlas не даёт разрешения распространять игровые материалы из `web/data/`, DLL мода и папки World. Это независимый фанатский проект.
 
-[Сообщить об ошибке](https://github.com/fadedDexofan/dargroth-atlas/issues) · [Добыча](docs/LOOT.md) · [Расчёты](docs/MECHANICS.md) · [Ограничения](docs/ROADMAP.md) · [Разработка](CONTRIBUTING.md) · [Производительность](docs/PERFORMANCE.md)
+[Сообщить об ошибке](https://github.com/fadedDexofan/dargroth-atlas/issues) · [Добыча](docs/LOOT.md) · [Расчёты](docs/MECHANICS.md) · [Ограничения](docs/ROADMAP.md)
