@@ -53,3 +53,9 @@ The desktop logo now matches the version in the page title. The map draws connec
 In 2.5D, closing the inventory for chest 205877 can expand the map by 65 CSS pixels. Before the next paint, the browser stretches the previous frame to fill that space. A second tap at the centre could hit the floor and show “Y 0.00 m”. The picker now converts the tap to the displayed frame’s coordinates for both markers and terrain.
 
 Run `python tests/scene_contents.py` to replay the two taps within one frame. The test checks the height change and the five bolts in the chest, then uses real mouse clicks on both the lid and the marker.
+
+## Map and game versions in 0.25.2
+
+At 320 CSS pixels, DejaVu Sans pushed the language button almost two pixels past the right edge in Chromium. Firefox and WebKit also failed the bounds check. The compass now disappears at widths up to 420 pixels. The two labels remain visible. In short landscape windows 460–559 pixels wide, the navigation buttons need the full row, so both versions are in Guide.
+
+Run `python tests/guide_terms.py` with Chromium for both languages and a wider font, then `python tests/smoke.py` with each browser. The first checks the version numbers and header width. The second checks the actual button bounds, height and alignment.

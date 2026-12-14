@@ -2,6 +2,8 @@
 
 [Open the map](https://fadeddexofan.github.io/dargroth-atlas/) · [Russian interface](https://fadeddexofan.github.io/dargroth-atlas/?lang=ru) · [Install Live](https://github.com/fadedDexofan/dargroth-atlas/blob/main/companion/INSTALL.md)
 
+The header shows the Atlas version and the game build used to check the map. You can also find them in **Guide**, including in narrow landscape windows. The game version stays the same when Live connects. It does not identify your installed build.
+
 ## Start a run
 
 Choose a class at the top of the map. To play the same class again, open **Runs**, enter a name and choose whether to copy the build without its progress. Select **Create**. The button now shows the name of your run.

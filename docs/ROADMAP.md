@@ -1,4 +1,10 @@
-# Checks still needed in Spark in the Dark 0.4
+# Dargroth Atlas roadmap
+
+## Atlas and Live 0.25.2
+
+- **Verified locally.** Both versions appear in the map header and Guide. Chromium loaded the updated cache offline. The Live build embeds the same 243 site files. The private package passed all 1,173 checksum checks. Hero movement and disconnects were simulated.
+- **Checked in the repository.** The six English and Russian examples show the updated map, relief and 3D views. [Badge checks](../tools/readme-badges.mjs) compare versions against the site, package, toolchain and Live project. The [UI notes](UI.md) describe the small-screen regression.
+- **Open rights question.** Confirm what the rights holders allow for screenshots, the public repository, Pages and any Live distribution. Ask specifically about icons, translated text, meshes and textures. Keep the Live archive private. [MIT](../LICENSE) covers the original code only. See [notices](../web/NOTICE.txt).
 
 ## Hotfix 0.4.0.2
 

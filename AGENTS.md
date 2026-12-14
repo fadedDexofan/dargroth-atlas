@@ -29,6 +29,8 @@ The smoke test starts its own HTTP server and verifies offline loading and profi
 
 ## Maintenance
 
+Use Conventional Commits with a concise English subject and optional scope. Split unrelated changes into separate commits. Update the relevant guides and docs/ROADMAP.md as behavior, verification results or open tasks change. Keep past benchmark results tied to the measured revision. Follow the release checklist in CONTRIBUTING.md when changing version numbers or screenshots.
+
 Review unverified story branches, translation gaps in Live and progression edge cases. Keep missing data distinct from confirmed negative conditions. Add tests for current profile round trips when changing persistence. When extending a formula, document the game version, evidence, limits and boundary cases in docs/MECHANICS.md.
 
 For each change, check correctness, visual fidelity and performance together. Use the same workloads before and after and report limits of the measurements.
