@@ -21,7 +21,9 @@ from build_art import Export, coordinates, encoded
 from build_world import PASS, RIG_ROOTS, SKIP
 
 EQUIPMENT = {'Shield', 'Weapon', 'Armor', 'Book', 'Item', 'Consumable'}
-BODY = re.compile('Dead|Corpse|.*?Skeleton', re.I)
+# Tier III prefixes some DeadHuman and Corpse groups with a group number.
+# The parent must still contain a skinned DeadCreature omitted from the world.
+BODY = re.compile(r'^(?:G[0-9]+_)?(?:Dead|Corpse)|.*?Skeleton', re.I)
 HEADER = struct.Struct('<HBBIII7f')
 MIN_DROP, MAX_DROP = 0.02, 1.25
 
