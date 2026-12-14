@@ -17,7 +17,7 @@ STAGES = {
     'markers.js': ['visible', 'dots'],
     'interiors.js': ['paintPoints'],
     'floor.js': ['paintInteriors'],
-    'map.js': ['paint', 'floorplan'],
+    'map.js': ['paint', 'paintFloor'],
     'dungeon.js': ['draw'],
     'explore.js': ['frame'],
 }
@@ -136,6 +136,9 @@ def main():
             path.with_suffix('.json').write_text(json.dumps(report, indent=2))
             print(path, report['summary'], errors, flush=True)
             context.close()
+            if mode == '2d' and not args.live:
+                if not {'paintFloor', 'layout'} <= report['summary'].keys():
+                    raise RuntimeError('No instrumented floor and marker draws in measured frames')
             if mode == '3d' and not report.get('submitted'):
                 raise RuntimeError('No WebGL draws in measured frames')
             if errors:
