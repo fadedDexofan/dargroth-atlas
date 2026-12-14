@@ -1,3 +1,5 @@
+import type { Source } from './floor.js';
+import type { Pixel } from './comparison.js';
 import { frameControls, recordFrame } from './frame-stats.js';
 import { createFloorCache } from './floor-cache.js';
 import { translate } from './language.js';
@@ -17,22 +19,18 @@ type Layers = {
 
 let layers: Layers;
 
-function project(u: number, v: number): import('./comparison.js').Pixel {
+function project(u: number, v: number): Pixel {
   return [
-    atlasState.offsetX +
-      atlasState.zoom * (u * Math.cos(atlasState.angle) - v * Math.sin(atlasState.angle)),
-    atlasState.offsetY +
-      atlasState.zoom * (v * Math.cos(atlasState.angle) + u * Math.sin(atlasState.angle)),
+    atlasState.offsetX + atlasState.zoom * (u * Math.cos(atlasState.angle) - v * Math.sin(atlasState.angle)),
+    atlasState.offsetY + atlasState.zoom * (v * Math.cos(atlasState.angle) + u * Math.sin(atlasState.angle)),
   ];
 }
 
-function world(u: number, v: number): import('./comparison.js').Pixel {
+function world(u: number, v: number): Pixel {
   return [
-    ((u - atlasState.offsetX) * Math.cos(atlasState.angle) +
-      (v - atlasState.offsetY) * Math.sin(atlasState.angle)) /
+    ((u - atlasState.offsetX) * Math.cos(atlasState.angle) + (v - atlasState.offsetY) * Math.sin(atlasState.angle)) /
       atlasState.zoom,
-    ((v - atlasState.offsetY) * Math.cos(atlasState.angle) -
-      (u - atlasState.offsetX) * Math.sin(atlasState.angle)) /
+    ((v - atlasState.offsetY) * Math.cos(atlasState.angle) - (u - atlasState.offsetX) * Math.sin(atlasState.angle)) /
       atlasState.zoom,
   ];
 }
@@ -74,7 +72,7 @@ let scene: ReturnType<typeof createFloor>;
 
 let revision: string;
 
-let source: import('./floor.js').Source;
+let source: Source;
 const cache = createFloorCache(draw);
 
 function build() {
@@ -156,8 +154,10 @@ const captions: [number, number, string][][] = [
   ],
 ];
 
-function printNames() {
+function printNames(controls: number[][], nav: HTMLElement | null) {
   if (atlasState.veil || !$('names').checked || $('heightFilter').selectedIndex) return;
+  const navLeft = nav?.offsetLeft ?? Infinity,
+    navTop = nav?.offsetTop ?? Infinity;
   g.save();
   g.font = '600 12px system-ui';
   g.textAlign = 'center';
@@ -167,27 +167,29 @@ function printNames() {
     ...atlasState.bins.map((o) => [o.u, o.v]),
     ...atlasState.notes.filter((v) => v[0] === atlasState.tier).map((v) => project(v[1], v[2])),
   ].map(([X, Y]) => [X, Y, 15, 15]);
+  for (const [left, right, top, bottom] of controls)
+    taken.push([(left + right) / 2, (top + bottom) / 2, (right - left) / 2, (bottom - top) / 2]);
   let count = 0;
   for (let [u, v, name] of captions[atlasState.tier]) {
-    if (
-      (atlasState.zoom < 3 && count >= 4) ||
-      (atlasState.width < 580 && atlasState.zoom < 5 && count >= 2)
-    )
-      break;
+    if ((atlasState.zoom < 3 && count >= 4) || (atlasState.width < 580 && atlasState.zoom < 5 && count >= 2)) break;
     let [X, Y] = project(u, v);
     if (X < 0 || Y < 0 || X > atlasState.width || Y > atlasState.height) continue;
     let W = g.measureText(name).width / 2 + 8;
-    for (let [dx, dy] of [
+    const positions = [
       [0, -29],
       [0, 29],
       [W + 23, 0],
       [-W - 23, 0],
       [W + 16, -25],
       [-W - 16, 25],
-    ]) {
-      let b = X + dx,
+    ];
+    // In a crowded corner, try a longer leader above the zoom controls.
+    if (Y > navTop && X + W + 3 > navLeft) positions.push([0, -3 * 29]);
+    for (const [dx, dy] of positions) {
+      const b = X + dx,
         d = Y + dy;
       if (
+        (d + 12 > navTop && b + W + 3 > navLeft) ||
         b - W < 6 ||
         b + W > atlasState.width - 6 ||
         d < 50 ||
@@ -234,12 +236,7 @@ function draw() {
     requestAnimationFrame((now) => {
       atlasState.dirty = false;
       if ($('relief').open || $('explorer').open) return;
-      recordFrame(c, 'Canvas 2D', now, [
-        atlasState.offsetX,
-        atlasState.offsetY,
-        atlasState.angle,
-        atlasState.zoom,
-      ]);
+      recordFrame(c, 'Canvas 2D', now, [atlasState.offsetX, atlasState.offsetY, atlasState.angle, atlasState.zoom]);
       paint(false);
     });
   }
@@ -308,8 +305,7 @@ function paint(exact = true) {
   let r = c.width / atlasState.width;
   g.setTransform(r, 0, 0, r, 0, 0);
   const { width: w, height: h } = atlasState;
-  const meters =
-    [0.2, 0.5, 1, 2, 5, 10, 20, 50, 100, 200, 500].find((n) => atlasState.zoom * n >= 45) || 500;
+  const meters = [0.2, 0.5, 1, 2, 5, 10, 20, 50, 100, 200, 500].find((n) => atlasState.zoom * n >= 45) || 500;
 
   paintFloor(r, w, h, meters, exact);
 
@@ -317,7 +313,7 @@ function paint(exact = true) {
   const controls = exact ? [] : frameControls(c);
   layers.placeSteps(controls);
   layers.dots(controls);
-  printNames();
+  printNames(controls, exact ? null : $('plus').parentElement);
   layers.paintSteps();
   g.font = 'bold 14px system-ui';
   g.lineWidth = 4;

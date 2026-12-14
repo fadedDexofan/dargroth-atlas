@@ -302,7 +302,7 @@ footer.exBar {
 }
 
 /* Leave the center of a shallow landscape view clear, between the controls. */
-@media (min-width: 700px) and (max-height: 620px), (min-width: 520px) and (max-height: 480px) {
+@media (min-width: 700px) and (max-height: 620px) {
   #exCard {
     left: auto;
     right: calc(66px + var(--exGap));
@@ -327,11 +327,21 @@ footer.exBar {
     padding: 2px 5px;
   }
 }
-@media (min-width: 520px) and (max-width: 699px) and (max-height: 480px) {
+/* A bottom sheet leaves no room for the inventory on short screens. */
+@media (max-width: 699px) and (max-height: 480px) {
   #exCard {
+    left: auto;
     right: var(--exGap);
+    transform: none;
     width: calc(50% - 26px);
     max-height: calc(100% - 2 * var(--exGap));
+  }
+}
+@media (max-width: 519px) and (max-height: 480px) {
+  #exCard .exLine:last-child button {
+    padding-inline: 2px;
+    font-size: 12px;
+    line-height: 1.2;
   }
 }
 
@@ -616,7 +626,7 @@ footer.exBar {
     padding: 0 6px;
   }
   #explorer .exModes button {
-    padding: 0 4px;
+    padding: 0 3px;
     font-size: 11px;
   }
   #explorer #exGoal {

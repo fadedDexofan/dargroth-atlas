@@ -577,6 +577,9 @@ nav button:nth-child(2) {
 #scale {
   left: 18px;
   bottom: 22px;
+  padding-block: 3px;
+  color: #d9ede6;
+  background: #102126cc;
   text-align: center;
   border-bottom: 2px solid #bac8c0;
 }
@@ -1091,9 +1094,7 @@ dialog p {
   }
 }
 
-@media (max-width: 559px),
-  (min-width: 850px) and (max-width: 1220px),
-  (max-height: 560px) and (max-width: 849px) {
+@media (max-width: 559px), (min-width: 850px) and (max-width: 1220px), (max-height: 560px) and (max-width: 849px) {
   .brand div {
     display: none;
   }
