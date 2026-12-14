@@ -48,7 +48,10 @@ CARD = """card => {
     const body = card.querySelector('#exBody'), item = body.querySelector('.inventoryItem');
     const issues = [];
     const camera = document.querySelector('.cameraRow');
-    if (camera.scrollWidth > camera.clientWidth + 1) issues.push('camera controls overflow');
+    if (camera.scrollWidth > camera.clientWidth + 1) issues.push(['camera controls overflow', camera.scrollWidth, camera.clientWidth]);
+    for (const button of camera.querySelectorAll('button')) {
+        if (button.scrollWidth > button.clientWidth + 1) issues.push(['clipped camera label', button.id]);
+    }
     item.scrollIntoView({block:'center'});
     const row = item.getBoundingClientRect(), viewport = body.getBoundingClientRect();
     if (row.height < 1 || row.top < viewport.top - 1 || row.bottom > viewport.bottom + 1)
@@ -113,6 +116,15 @@ def review(page, url, lang, errors):
         (1280, 760),
     ]:
         page.set_viewport_size({'width': w, 'height': h})
+        # Exercise a wider fallback face as well as the platform UI font.
+        if w == 320 and h == 568:
+            wide = page.add_style_tag(
+                content='#explorer .exModes button {font-family: "DejaVu Sans", sans-serif; letter-spacing: 0.5px}'
+            )
+            issues = page.locator('#exCard').evaluate(CARD)
+            if issues:
+                errors.append((lang, w, h, 'wide font', issues))
+            wide.evaluate('style => style.remove()')
         issues = page.locator('#exCard').evaluate(CARD)
         if issues:
             errors.append((lang, w, h, issues))

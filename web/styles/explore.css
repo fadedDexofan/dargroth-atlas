@@ -614,12 +614,17 @@ footer.exBar {
     --exSize: 36px;
   }
   .cameraBar {
-    grid-template-columns: minmax(0, 1fr) 66px;
+    /* Leave 250px for camera controls even with wider Cyrillic glyphs. */
+    --mini-size: clamp(50px, 100vw - 270px, 66px);
+    grid-template-columns: minmax(0, 1fr) var(--mini-size);
     gap: 4px;
   }
+  .cameraRow {
+    gap: 3px;
+  }
   #explorer #exMini {
-    width: 66px;
-    height: 66px;
+    width: var(--mini-size);
+    height: var(--mini-size);
   }
   :is(main, #relief, #explorer) .viewSwitch button {
     min-width: 40px;
