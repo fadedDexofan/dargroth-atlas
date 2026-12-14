@@ -5,7 +5,7 @@ import { frameControls, probeFrame, recordFrame } from './frame-stats.js';
 import { isLiveGroup, refreshStack } from './map-layers.js';
 import { describe } from './art.js';
 import { explore } from './explore.js';
-import { markerSummary, describeLink, drawPair, pairView, placePair } from './comparison.js';
+import { badgeProximity, markerSummary, describeLink, drawPair, pairView, placePair } from './comparison.js';
 import { outline } from './interactions.js';
 import { translate, compass } from './language.js';
 import { $, atlasState, info, key } from './ui.js';
@@ -308,6 +308,7 @@ function initRelief() {
           )
         : null;
     const reserved = pairLabels ? pairLabels.slice() : [];
+    const nearBadge = badgeProximity(reserved, w);
 
     const blocked = (x: number, y: number) => controls.some(([l, r, t, b]) => x >= l && x <= r && y >= t && y <= b);
 
@@ -319,15 +320,7 @@ function initRelief() {
       let a = x,
         b = y;
       for (let i = 0; i < 48; i++) {
-        if (
-          a > 15 &&
-          b > 15 &&
-          a < w - 15 &&
-          b < h - 15 &&
-          !blocked(a, b) &&
-          !reserved.some(([u, v]) => Math.hypot(a - u, b - v) < 31)
-        )
-          break;
+        if (a > 15 && b > 15 && a < w - 15 && b < h - 15 && !blocked(a, b) && !nearBadge(a, b, 31)) break;
         const r = 32 + Math.floor(i / 10) * 16;
         a = x + Math.cos(i * 2.4) * r;
         b = y + Math.sin(i * 2.4) * r;
@@ -337,7 +330,7 @@ function initRelief() {
       if (a !== x || b !== y) {
         ctx.beginPath();
         const dist = Math.hypot(x - a, y - b);
-        const span = reserved.some(([u, v]) => Math.hypot(x - u, y - v) < 15) ? Math.max(0, 1 - 16 / dist) : 1;
+        const span = nearBadge(x, y, 15) ? Math.max(0, 1 - 16 / dist) : 1;
         line([a, b], [a + (x - a) * span, b + (y - b) * span]);
         ctx.strokeStyle = '#182329';
         ctx.lineWidth = 3;

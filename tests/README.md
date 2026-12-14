@@ -21,6 +21,8 @@ The [smoke test](smoke.py) covers the project URL, offline reload, named runs, p
 
 For cross-browser checks, install Firefox and WebKit with `python -m playwright install firefox webkit`. Repeat the smoke command with `BROWSER=firefox` and `BROWSER=webkit`. See [Rust tests](../crates/README.md) for the renderer contracts and [benchmarks](../bench/README.md) for frame timings.
 
+For 2.5D changes, compare the [crowded views](../bench/README.md#check-crowded-25d-views) and run `npm test -- tests/layout.test.ts` after building. For 3D pickup positions, run `uv run --python 3.12 tests/world_contacts.py`. It checks the corrected models and reproduces the [five gaps that need an in-game check](../docs/DATA.md#hidden-geometry-and-pickup-heights).
+
 ## Choose a browser check
 
 Run each script as `python tests/<filename>.py`. Use the table to pick a check and interpret the result.

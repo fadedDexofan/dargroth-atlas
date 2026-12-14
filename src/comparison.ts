@@ -233,3 +233,43 @@ export function closestBadge<Badge extends { u: number; v: number }>(
 
   return closest;
 }
+
+// One frame, in paint order. The caller appends steps, clusters and notes to
+// the same list. Index only when another badge actually needs a space.
+export function badgeProximity(points: readonly Pixel[], width: number) {
+  const stride = Math.ceil(width / 32) + 2;
+  let indexed = 0;
+  let cells: Map<number, Pixel[]> | undefined;
+
+  function near(list: readonly Pixel[], x: number, y: number, radius: number) {
+    for (const point of list) {
+      const dx = x - point[0],
+        dy = y - point[1];
+      if (Math.abs(dx) < radius && Math.abs(dy) < radius && Math.hypot(dx, dy) < radius) return true;
+    }
+    return false;
+  }
+
+  return (x: number, y: number, radius: 15 | 31) => {
+    if (points.length < 32) return near(points, x, y, radius);
+
+    cells ??= new Map();
+    while (indexed < points.length) {
+      const point = points[indexed++];
+      const key = Math.floor(point[0] / 32) + stride * Math.floor(point[1] / 32);
+      const cell = cells.get(key);
+      if (cell) cell.push(point);
+      else cells.set(key, [point]);
+    }
+
+    // Both clearance radii fit within one cell in every direction.
+    const center = Math.floor(x / 32) + stride * Math.floor(y / 32);
+    for (let row = -1; row <= 1; row++) {
+      for (let column = -1; column <= 1; column++) {
+        const cell = cells.get(center + row * stride + column);
+        if (cell && near(cell, x, y, radius)) return true;
+      }
+    }
+    return false;
+  };
+}

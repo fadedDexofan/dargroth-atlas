@@ -25,6 +25,31 @@ Choose a row for a quick check. The Node commands measure CPU work in isolation.
 
 Use one copy of the probes for both builds. Pass a checkout containing `web/` to `run.py --root` or the site directory itself to `relief.py --docs`. Choose a fresh output directory for each run. The browser probes block service workers to avoid stale code. The smoke suite checks offline reloads separately. Reserve `run.py --trace` for a separate diagnostic run.
 
+### Check crowded 2.5D views
+
+Run the same probe against each build. Set `BASE` to the checkout where you built `502a298` (0.26.7).
+
+```sh
+python bench/relief.py --backend wasm --badges --docs "$BASE/web"
+python bench/relief.py --backend wasm --badges --docs web
+node bench/relief-parity.mjs "$BASE"
+```
+
+The probe enables all static layers and places 500 personal markers at catalog points per tier. For the route goal, full tier and top view it prints the target count and two SHA-256 digests. Compare both columns in the same browser. The first covers the ordered targets, including groups and connector anchors. The second covers the terrain canvas, which includes markers and ground with the WASM backend. With WebGL the ground is on a separate canvas.
+
+To measure the marker change alone, keep the 0.26.7 `web/src/layout.wasm` in both builds. The new search examines nearby cells of 32 CSS pixels. It keeps the original distances for labels and connectors. All 5,349 targets and 12 canvas images matched in Chromium 156 at 1280 × 800.
+
+| Tier | Median paint, ms before → after | p95 paint, ms before → after |
+| --- | ---: | ---: |
+| I | 74.5 → 27.7 | 166.3 → 53.8 |
+| II | 89.5 → 56.6 | 128.0 → 80.7 |
+| III | 104.5 → 26.9 | 283.1 → 71.2 |
+| IV | 105.6 → 56.0 | 210.2 → 154.7 |
+
+These short samples cover eight turns, eight pan inputs and eight zoom inputs per tier, starting from the full tier. Paint time measures the render callback. The separate interval column includes browser scheduling. Use `--matrix` in place of `--badges` for repeated gestures at a route goal with 0, 100 and 500 notes. Few notes may be visible there even with 500 on the tier.
+
+The Rust change handles shadow samples at the border separately from pixels with all six neighbours. The WASM file grew from 45,698 to 46,421 bytes. The terrain comparison matched 400 images and 40,000 picks across all tiers. Separate CPU runs varied enough that the table above makes no claim about shadow speed or hardware FPS.
+
 ### Compare 2.5D geometry and item searches
 
 To compare 0.26.7 with 0.26.6, run the following commands after building the current site.

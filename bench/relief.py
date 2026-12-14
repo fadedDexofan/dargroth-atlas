@@ -2,6 +2,7 @@
 
 import argparse
 import functools
+import hashlib
 import json
 import os
 import threading
@@ -29,7 +30,8 @@ class Handler(SimpleHTTPRequestHandler):
             raise ValueError('Check the relief render probe')
         source = source.replace(
             hook,
-            """function render(model, frameTime) {
+            """window.readTargets=()=>targets;
+        function render(model, frameTime) {
           const t=performance.now();
           paintView(model, frameTime);
           window.sample=[performance.now()-t,targets?.length];
@@ -93,6 +95,37 @@ def set_notes(page, tier, count, all_layers=False):
     )
 
 
+def check_badges(page, tier):
+    """Record all hit targets, including order, row data, callouts and personal notes."""
+    set_notes(page, tier, 500, all_layers=True)
+    page.click('#openRelief')
+    for control in ['goal3', 'home3', 'top3']:
+        page.click('#' + control)
+        page.wait_for_timeout(450)
+        targets = page.evaluate('() => window.readTargets()')
+        assert targets and any(t['items'][0].get('note') for t in targets)
+        digest = hashlib.sha256(json.dumps(targets, sort_keys=True).encode()).hexdigest()
+        image = page.locator('#terrain').evaluate('canvas => canvas.toDataURL()')
+        pixels = hashlib.sha256(image.encode()).hexdigest()
+        print(tier + 1, control, len(targets), digest, pixels, flush=True)
+    page.click('#home3')
+    page.wait_for_timeout(450)
+    samples = page.evaluate(SCRIPT, 8)
+    for column, metric in [(0, 'paint'), (2, 'interval')]:
+        values = sorted(row[column] for gesture in samples.values() for row in gesture)
+        print(
+            tier + 1,
+            'overview',
+            metric,
+            'p50',
+            round(values[11], 1),
+            'p95',
+            round(values[22], 1),
+            flush=True,
+        )
+    page.click('#reliefClose')
+
+
 def run_matrix(page, tier, count, output):
     set_notes(page, tier, count, all_layers=True)
     page.click('#openRelief')
@@ -139,6 +172,7 @@ def main():
     parser.add_argument(
         '--phone', action='store_true', help='390 x 844 touch viewport with a 3x display scale'
     )
+    parser.add_argument('--badges', action='store_true', help='Compare hit targets with 500 notes')
     parser.add_argument('--tiers', default='1234')
     parser.add_argument(
         '--notes', type=int, default=0, help='Place test notes at catalog points per tier'
@@ -149,6 +183,8 @@ def main():
         help='Use all static layers and 0/100/500 notes, with five repeats of eight inputs per gesture',
     )
     args = parser.parse_args()
+    if args.badges and (args.matrix or args.notes or args.frames != 16):
+        parser.error('--badges uses fixed views and note counts')
     if args.matrix and (args.frames != 16 or args.notes):
         parser.error('--matrix has fixed frame and note counts')
     args.output.mkdir(parents=True, exist_ok=True)
@@ -183,6 +219,10 @@ def main():
 
         for n in args.tiers:
             page.select_option('#tier', index=int(n) - 1)
+            if args.badges:
+                check_badges(page, int(n) - 1)
+                check_backend()
+                continue
             if args.matrix:
                 for count in (0, 100, 500):
                     run_matrix(page, int(n) - 1, count, args.output)

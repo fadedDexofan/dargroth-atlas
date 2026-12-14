@@ -1,3 +1,4 @@
+import { badgeProximity } from '#atlas/comparison';
 import { test } from 'vitest';
 import * as current from '#atlas/interiors';
 import type { Pixel } from '#atlas/comparison';
@@ -110,6 +111,33 @@ test('marker controls cannot inherit coordinates from an earlier frame or overwr
       const expected = place(previous);
       assert.throws(() => place(malformed), { name: 'RangeError', message: /control rectangle/ });
       assert.deepEqual(place(previous), expected);
+    }
+  }
+});
+
+test('badge proximity matches the full scan as steps, clusters and notes join a frame', () => {
+  for (const width of [320, 1280, 1920]) {
+    const points: Pixel[] = [];
+    const near = badgeProximity(points, width);
+    function check(x: number, y: number) {
+      for (const radius of [15, 31] as const) {
+        const expected = points.some(([u, v]) => Math.hypot(x - u, y - v) < radius);
+        assert.equal(near(x, y, radius), expected);
+      }
+    }
+
+    check(0, 0);
+    for (let i = 0; i < 520; i++) {
+      const x = ((i * 71) % width) + 0.25;
+      const y = ((i * 97) % 800) - 0.25;
+      if (i === 32) points.push(...tiers[0].slice(0, 123).map((r): Pixel => [r[1], r[2]]));
+      check(x, y);
+      points.push([x, y]);
+      check(x, y);
+      check(x - 9, y + 12);
+      check(x + 31, y);
+      check(x + 30.999, y);
+      check(x - 15.1, y - 15.1);
     }
   }
 });
