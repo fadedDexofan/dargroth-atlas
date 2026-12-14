@@ -241,7 +241,11 @@ function placeSteps(controls) {
   atlasState.spots = [];
   if (!$('mapPins').checked || !$('number').checked || $('heightFilter').selectedIndex) return;
   g.save();
-  let steps = routes[atlasState.tier];
+  // The toolbar moves from a column to a row in short windows.
+  const nav = $('plus').parentElement;
+  const left = nav.offsetLeft - 18,
+    top = nav.offsetTop - 18;
+  const steps = routes[atlasState.tier];
   for (let j of steps
     .map((v, j) => j)
     .sort((a, b) => (b === atlasState.step) - (a === atlasState.step))) {
@@ -256,7 +260,7 @@ function placeSteps(controls) {
         X > atlasState.width - 15 ||
         Y < 15 ||
         Y > atlasState.height - 15 ||
-        (X > atlasState.width - 76 && Y > atlasState.height - 239) ||
+        (X > left && Y > top) ||
         controls.some(([l, r, t, b]) => X >= l && X <= r && Y >= t && Y <= b) ||
         atlasState.spots.some(([a, b]) => Math.hypot(X - a, Y - b) < 29)) &&
       r < 64

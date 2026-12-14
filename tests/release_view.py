@@ -49,6 +49,43 @@ def check_camera(page):
         }"""), (width, height)
 
 
+def check_walkthrough(page, lang, places):
+    visited = 0
+    for tier, order in enumerate(places['routeOrder']):
+        rows = {row[6]: row for row in places['routes'][tier]}
+        for step, key in enumerate(order):
+            u, v, name = rows[key][:3]
+            title = RU[name] if lang == 'ru' else name
+            page.tap('#guide')
+            page.tap('#walkthrough')
+            page.select_option('#labBody select', index=tier)
+            expect(page.locator('.stageMap')).to_have_count(len(order))
+            link = page.locator(f'[data-stage="{tier}_{step}"] .stageMap')
+            expect(link).to_have_accessible_name(
+                (RU['Show on map'] if lang == 'ru' else 'Show on map') + ' · ' + title
+            )
+            assert link.evaluate("""el=>
+              el.clientHeight>=36 && el.getBoundingClientRect().right<=innerWidth""")
+            link.tap()
+            expect(page.locator('#lab')).not_to_be_visible()
+            expect(page.locator('#brief')).to_have_text(f'{step + 1} · {title}')
+            expect(page.locator('#steps [aria-current=step] span')).to_have_text(str(step + 1))
+            expect(page.locator('#steps input:checked')).to_have_count(0)
+            assert page.evaluate(
+                """async ([tier,u,v])=>{
+              const {project}=await import('./src/map.js');
+              const plan=document.getElementById('map');
+              const [x,y]=project(u,v);
+              return document.getElementById('tier').selectedIndex===tier &&
+                     Math.abs(x-plan.clientWidth/2)<1 && Math.abs(y-plan.clientHeight/2)<1;
+            }""",
+                [tier, u, v],
+            ), (lang, tier, key)
+            visited += 1
+        print(lang, 'tier', tier + 1, 'verified destinations', len(order), flush=True)
+    assert visited == 47
+
+
 def main():
     places = json.loads((ROOT / 'data/v0.4/places.json').read_text())
     with ProjectServer(('127.0.0.1', 0), ProjectHandler) as server, sync_playwright() as pw:
@@ -85,17 +122,7 @@ def main():
                     check_camera(p)
                 p.click(button)
             p.click('#close')
-            for n, order in enumerate(places['routeOrder']):
-                p.click('#guide')
-                p.click('#walkthrough')
-                p.select_option('#labBody select', index=n)
-                expect(p.locator('.stageMap')).to_have_count(len(order))
-                assert p.evaluate("""()=>[...document.querySelectorAll('.stageMap')].every(b=>
-                  b.clientHeight>=36 && b.getBoundingClientRect().right<=innerWidth)""")
-                p.locator('.stageMap').last.click()
-                expect(p.locator('#lab')).not_to_be_visible()
-                expect(p.locator('#steps [aria-current=step] span')).to_have_text(str(len(order)))
-                expect(p.locator('#steps input:checked')).to_have_count(0)
+            check_walkthrough(p, lang, places)
             p.click('#guide')
             p.click('#walkthrough')
             p.select_option('#labBody select', '0')

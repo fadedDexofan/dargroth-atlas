@@ -38,14 +38,14 @@ PROBE = r"""state => {
      for(const key of ['title','placeholder','aria-label']) collect(el.getAttribute(key));
    }
  }
- for(const el of root.querySelectorAll('button,summary,#toLive')){
+ for(const el of root.querySelectorAll('button,summary,#toLive,#connectLive')){
    if(!el.clientWidth)continue;
    if(el.scrollWidth>el.clientWidth+2 || el.scrollHeight>el.clientHeight+2){
      let key=(el.id||el.className||el.tagName)+': '+el.innerText.slice(0,40);
      if(getComputedStyle(el).textOverflow==='ellipsis')clips.push(key);else issues.push(key);
    }
  }
- return {state, issues:[...new Set(issues)], clips:[...new Set(clips)], ru:[...strings]};
+ return {state, root:root.id || "map", issues:[...new Set(issues)], clips:[...new Set(clips)], ru:[...strings]};
 }"""
 
 
@@ -59,11 +59,16 @@ def review(page, url, lang, w, h):
     page.goto(url + '?lang=' + lang)
     page.locator('#steps button').first.wait_for(state='attached')
 
+    assert page.locator('html').get_attribute('lang') == lang
+    failures = []
+
     def act(selector):
         page.locator(selector).click()
 
     def check(name):
         info = page.evaluate(PROBE, name)
+        if info['issues']:
+            failures.append((lang, w, h, name, info['issues']))
         print(
             json.dumps(
                 dict(browser=ENGINE, lang=lang, width=w, height=h, **info),
@@ -88,6 +93,9 @@ def review(page, url, lang, w, h):
         ('reliefBtn', 'reliefClose', ''),
     ]:
         act('#' + op)
+        if op == 'reliefBtn':
+            # Opening the 3D dialog first loads the terrain asynchronously.
+            page.locator('#explorer[open] #exExit').wait_for()
         if tabs:
             for i in range(page.locator(tabs + ' button').count()):
                 btn = page.locator(tabs + ' button').nth(i)
@@ -99,11 +107,15 @@ def review(page, url, lang, w, h):
             check(op)
         if op == 'reliefBtn':
             act('#exExit')
+            page.locator('#explorer').wait_for(state='hidden')
+            page.locator('#relief[open] #goal3').wait_for()
             check('relief')
             act('#goal3')
             act('#settings3')
+            page.locator('#scenePanel').wait_for()
             check('settings3')
         act('#' + cl)
+    return failures
 
 
 if __name__ == '__main__':
@@ -119,12 +131,19 @@ if __name__ == '__main__':
                 else {}
             )
         )
+        failures = []
+
+        def report_error(error):
+            failures.append(str(error))
+            print(json.dumps({'error': str(error)}), flush=True)
+
         for lang in ['ru', 'en']:
             page = browser.new_page(has_touch=True, is_mobile=ENGINE != 'firefox')
             page.set_default_timeout(10000)
-            page.on('pageerror', lambda e: print(json.dumps({'error': str(e)}), flush=True))
+            page.on('pageerror', report_error)
             for w, h in SIZES:
-                review(page, f'http://127.0.0.1:{server.server_port}/', lang, w, h)
+                failures.extend(review(page, f'http://127.0.0.1:{server.server_port}/', lang, w, h))
             page.close()
         browser.close()
         server.shutdown()
+        assert not failures, failures

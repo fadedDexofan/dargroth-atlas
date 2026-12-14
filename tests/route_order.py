@@ -1,4 +1,4 @@
-"""Check that marker leaders cannot paint over a route number on a phone."""
+"""Keep route numbers readable under connector lines and clear of the map toolbar."""
 
 import os
 import threading
@@ -44,6 +44,27 @@ def main():
         assert len(result['expected']) >= 3
         assert result['labels'] == result['expected']
         assert not result['covered'], result
+        for width, height in [(460, 320), (568, 320), (844, 390), (390, 844)]:
+            page.set_viewport_size({'width': width, 'height': height})
+            page.wait_for_function('document.querySelector("#map").clientWidth === innerWidth')
+            page.evaluate(
+                '() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))'
+            )
+            result = page.evaluate("""async () => {
+              const {paint} = await import('./src/map.js');
+              const {atlasState} = await import('./src/ui.js');
+              paint(false);
+              const box = document.querySelector('nav').getBoundingClientRect();
+              const map = document.querySelector('#map').getBoundingClientRect();
+              const overlap = atlasState.spots.filter(([x,y,i]) => {
+                const r = i === atlasState.step ? 18 : 13;
+                return x + map.left + r > box.left && y + map.top + r > box.top &&
+                  x + map.left - r < box.right && y + map.top - r < box.bottom;
+              });
+              return {steps: atlasState.spots.map(s=>s[2]), covered: overlap.map(s=>s[2]+1)};
+            }""")
+            assert sorted(result['steps']) == list(range(14)), (width, height, result)
+            assert not result['covered'], (width, height, result)
         browser.close()
         server.shutdown()
 
