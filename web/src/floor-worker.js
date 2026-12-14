@@ -1,15 +1,24 @@
 // Opening another locale can interrupt module loading. Load the dependency
 // from a classic worker so a rejected import has a handler during navigation.
-let floor, scene, extent;
-self.onmessage = async ({ data }) => {
+/** @typedef {typeof import('./floor.js')} Floor */
+/** @typedef {import('./floor.js').Frame} Frame */
+/** @typedef {import('./floor.js').Job} Job */
+/** @type {Floor | undefined} */
+let floor;
+/** @type {ReturnType<Floor['createFloor']> | undefined} */
+let scene;
+/** @type {{left: number, top: number, width: number, height: number}} */
+let extent;
+self.onmessage = async (/** @type {MessageEvent<Job>} */ { data }) => {
   try {
     floor ??= await import('./floor.js');
     paint(data, floor);
   } catch (error) {
-    self.postMessage({ failed: true, message: error.message });
+    self.postMessage({ failed: true, message: error instanceof Error ? error.message : String(error) });
   }
 };
 
+/** @param {Frame} frame */
 function overview(frame) {
   const { left, top, width, height } = extent;
   const zoom = Math.min(8, Math.sqrt(4400000 / (width * height)), 3300 / Math.max(width, height));
@@ -27,6 +36,10 @@ function overview(frame) {
   };
 }
 
+/**
+ * @param {Job} job
+ * @param {Floor} renderer
+ */
 function paint({ source, frame, preview }, { createFloor, renderFloor }) {
   if (source) {
     scene = createFloor(source);
@@ -46,6 +59,7 @@ function paint({ source, frame, preview }, { createFloor, renderFloor }) {
     extent = { left: left - 6, top: top - 6, width: right - left + 12, height: bottom - top + 12 };
   }
 
+  if (!scene) throw Error('Missing floor source');
   const view = preview ? overview(frame) : frame;
   const { width, height, r, pad } = view;
   const canvas = new OffscreenCanvas(
@@ -54,8 +68,9 @@ function paint({ source, frame, preview }, { createFloor, renderFloor }) {
   );
   // Rasterize paths here. Large compound strokes can stall the GPU command queue.
   const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  if (!ctx) throw Error('Floor canvas unavailable');
   ctx.setTransform(r, 0, 0, r, pad * r, pad * r);
   renderFloor(ctx, scene, view);
   const image = canvas.transferToImageBitmap();
-  self.postMessage({ image, view, preview }, [image]);
+  self.postMessage({ image, view, preview }, { transfer: [image] });
 }

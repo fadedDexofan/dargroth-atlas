@@ -94,9 +94,12 @@ const candidates = files.flatMap((name) =>
 );
 const duplicateBodies = [...bodies.values()].filter((group) => group.length > 1);
 const unreachable = files.filter((name) => !app.has(name));
+const { include } = JSON.parse(readFileSync('tsconfig.json', 'utf8'));
+const outsideProject = files.filter((name) => !include.includes(root + name));
+const types = { listed: files.length - outsideProject.length, outsideProject };
 stdout.write(
   JSON.stringify(
-    { count: files.length, unreachable, cycles, candidates, duplicateBodies, modules },
+    { count: files.length, types, unreachable, cycles, candidates, duplicateBodies, modules },
     null,
     2,
   ) + '\n',

@@ -1,5 +1,15 @@
 import { previewTransform } from './viewport.js';
 
+/**
+ * @typedef {import('./floor.js').Source} Source
+ * @typedef {import('./floor.js').Frame} Frame
+ * @typedef {import('./floor.js').Result} Result
+ */
+/**
+ * @param {CanvasRenderingContext2D} ctx
+ * @param {Result} result
+ * @param {Frame} frame
+ */
 function project(ctx, { image, view }, frame) {
   const k = frame.zoom / view.zoom;
   ctx.save();
@@ -10,6 +20,10 @@ function project(ctx, { image, view }, frame) {
   ctx.restore();
 }
 
+/**
+ * @param {Frame | null | undefined} a
+ * @param {Frame} b
+ */
 function matches(a, b) {
   return (
     a &&
@@ -25,17 +39,27 @@ function matches(a, b) {
 
 // One job in flight, one latest view. Floor work can never queue behind
 // an entire wheel gesture. A new scene or spoiler setting invalidates both images.
+/** @param {() => void} invalidate */
 export function createFloorCache(invalidate) {
-  let planned,
-    worker,
-    scene,
-    sent,
-    task,
-    base,
-    detail,
-    timer,
-    signature,
-    generation = 0;
+  /** @type {Frame | null | undefined} */
+  let planned;
+  /** @type {Worker | null | undefined} */
+  let worker;
+  /** @type {Source} */
+  let scene;
+  /** @type {Source | null | undefined} */
+  let sent;
+  /** @type {number | null | undefined} */
+  let task;
+  /** @type {Result | null | undefined} */
+  let base;
+  /** @type {Result | null | undefined} */
+  let detail;
+  /** @type {ReturnType<typeof setTimeout> | undefined} */
+  let timer;
+  /** @type {string | undefined} */
+  let signature;
+  let generation = 0;
   let direct = typeof Worker === 'undefined' || typeof OffscreenCanvas === 'undefined';
 
   function clear() {
@@ -55,6 +79,7 @@ export function createFloorCache(invalidate) {
     invalidate();
   }
 
+  /** @param {MessageEvent<import('./floor.js').Reply>} event */
   function receive({ data }) {
     if (data.failed) {
       if (data.message) console.warn('Floor worker failed', data.message);
@@ -75,6 +100,10 @@ export function createFloorCache(invalidate) {
     invalidate();
   }
 
+  /**
+   * @param {Frame} frame
+   * @param {boolean} preview
+   */
   function request(frame, preview) {
     if (task || direct) return;
     try {
@@ -90,13 +119,20 @@ export function createFloorCache(invalidate) {
         preview || frame.width * frame.height * frame.r ** 2 > 5_000_000
           ? 0
           : Math.floor(88 * frame.r) / frame.r;
-      worker.postMessage({ source: sent === scene ? null : scene, frame: { ...frame, pad }, preview });
+      /** @type {import('./floor.js').Job} */
+      const job = { source: sent === scene ? null : scene, frame: { ...frame, pad }, preview };
+      worker.postMessage(job);
       sent = scene;
     } catch {
       fallback();
     }
   }
 
+  /**
+   * @param {CanvasRenderingContext2D} ctx
+   * @param {Source} source
+   * @param {Frame} frame
+   */
   function draw(ctx, source, frame) {
     // Keep the worker surface within a bounded allocation on high-DPI displays.
     if (
@@ -129,7 +165,7 @@ export function createFloorCache(invalidate) {
       height === view.height &&
       previewTransform(view, x, y, zoom);
     // A zoomed-out overview must not show interiors below the reveal threshold.
-    const next = exact || nearby ? detail : base;
+    const next = detail && (exact || nearby) ? detail : base;
     const safe = !frame.furniture || ![0, 3].includes(source.mode) || next.view.zoom >= 3 === zoom >= 3;
     if (safe) project(ctx, next, frame);
     if (!matches(planned, frame)) {

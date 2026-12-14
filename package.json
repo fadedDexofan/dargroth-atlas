@@ -1,7 +1,7 @@
 {
   "name": "dargroth-atlas",
   "private": true,
-  "version": "0.26.0",
+  "version": "0.26.1",
   "type": "module",
   "scripts": {
     "badges": "node tools/readme-badges.mjs",
@@ -15,11 +15,13 @@
     "bench:2d": "python3 bench/run.py 2d",
     "bench:3d": "python3 bench/run.py 3d",
     "bench:layout": "node bench/layout.mjs",
-    "typecheck": "tsc -p tsconfig.json"
+    "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.worker.json"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
     "@stylistic/eslint-plugin": "^5.10.0",
+    "@types/node": "22.20.8",
+    "@types/three": "0.180.0",
     "badge-maker": "6.0.0",
     "eslint": "^10.17.0",
     "globals": "^17.15.0",

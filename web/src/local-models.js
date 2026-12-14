@@ -1,6 +1,22 @@
 import { bundledModels } from './art.js';
 
 // Only the bundled edition can fetch art from a non-loopback origin.
+/**
+ * @typedef {{
+ *   version: number, tier: number, meshes: [string, string, string][],
+ *   instances: [number, number, number, number[], number[], number?, number[]?][],
+ *   images: string[], details?: (string | null)[], furniture: number[][]
+ * }} Pack
+ * @typedef {{xyz: Float32Array, st: Float32Array, indices: Uint32Array, n: number}} Geometry
+ * @typedef {{owner: number, geometry: Geometry, m: number[], uv: number[]}} Part
+ * @typedef {{texture: number, kind: number, parts: Part[], vertices: number, elements: number}} Cell
+ */
+/**
+ * @template T
+ * @param {string} text
+ * @param {new (buffer: ArrayBuffer) => T} Type
+ * @returns {T}
+ */
 function decode(text, Type) {
   const raw = atob(text);
   const bytes = new Uint8Array(raw.length);
@@ -9,11 +25,19 @@ function decode(text, Type) {
   return new Type(bytes.buffer);
 }
 
+/**
+ * @param {Pack} pack
+ * @param {number} tier
+ * @param {ReadonlySet<number>} containers
+ */
 export function localBatches(pack, tier, containers) {
   if (pack.version !== 1 || pack.tier !== tier) throw Error('Unexpected model pack');
   const ids = containers;
+  /** @type {Map<string, Cell>} */
   const cells = new Map(),
+    /** @type {Map<number, Geometry>} */
     shapes = new Map(),
+    /** @type {Set<number>} */
     found = new Set();
   for (const [owner, ref, texture, m, uv, kind = 9, center] of pack.instances) {
     if (owner && !ids.has(owner)) continue;
@@ -57,8 +81,12 @@ export function localBatches(pack, tier, containers) {
       Math.floor((center?.[0] ?? m[3]) / 16),
       Math.floor((center?.[2] ?? m[11]) / 16),
     ].join();
-    if (!cells.has(key)) cells.set(key, { texture, kind, parts: [], vertices: 0, elements: 0 });
-    const batch = cells.get(key);
+    let batch = cells.get(key);
+    if (!batch) {
+      batch = { texture, kind, parts: [], vertices: 0, elements: 0 };
+      cells.set(key, batch);
+    }
+
     batch.vertices += geometry.n;
     batch.elements += geometry.indices.length;
     batch.parts.push({ owner, geometry, m, uv });
@@ -99,11 +127,17 @@ export function localBatches(pack, tier, containers) {
   return { batches, found, furniture: new Set(pack.furniture.map((m) => m.join())) };
 }
 
+/**
+ * @param {number} tier
+ * @param {ReadonlySet<number> | null} containers
+ * @param {AbortSignal} signal
+ */
 export async function localModels(tier, containers, signal, stream = false) {
   if (!containers?.size) return null;
   const bundled = bundledModels();
   if (!bundled && (location.hostname !== '127.0.0.1' || location.pathname !== '/')) return null;
   const name = 'containers-' + tier + '.bin';
+  /** @param {string} file */
   const url = (file) => new URL('../data/v0.4/art/' + file, import.meta.url);
   const res = bundled
     ? await fetch(url(name), { signal })
@@ -113,10 +147,12 @@ export async function localModels(tier, containers, signal, stream = false) {
         signal,
       });
   if (!bundled && (res.status === 204 || res.status === 404)) return null;
-  if (!res.ok) throw Error('Failed to read local pack');
+  if (!res.ok || !res.body) throw Error('Failed to read local pack');
+  /** @type {Pack} */
   const pack = await new Response(res.body.pipeThrough(new DecompressionStream('gzip'))).json();
   if (signal.aborted) return null;
   const result = localBatches(pack, tier, containers);
+  /** @type {Map<number, ImageBitmap>} */
   const images = new Map();
   if (stream && bundled) {
     const textures = pack.images.map((key, id) => [key, pack.details?.[id]]);
@@ -134,8 +170,10 @@ export async function localModels(tier, containers, signal, stream = false) {
     while (pending.length) {
       signal.throwIfAborted();
       const texture = pending.pop();
+      if (texture === undefined) break;
       let blob;
-      const source = texture < 0 ? pack.details[-texture - 1] : pack.images[texture];
+      const source = texture < 0 ? pack.details?.[-texture - 1] : pack.images[texture];
+      if (source == null) throw Error('Missing model texture');
       if (bundled) {
         if (!/^[0-9a-f]{64}$/.test(source)) throw Error('Invalid texture reference');
         const image = await fetch(url(source + '.bin'), { signal });
@@ -152,7 +190,7 @@ export async function localModels(tier, containers, signal, stream = false) {
   if (failure || signal.aborted) {
     for (const image of images.values()) image.close();
     signal.throwIfAborted();
-    throw failure.reason;
+    if (failure) throw failure.reason;
   }
 
   return { ...result, images };

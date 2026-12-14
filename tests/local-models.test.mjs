@@ -62,3 +62,23 @@ test('world-baked batches keep distinct cells and material passes', () => {
     );
   }
 });
+
+test('streamed container packs distinguish a missing body from an empty selection', async (t) => {
+  const { localModels } = await import('../web/src/local-models.js');
+  const { installArt } = await import('../web/src/art.js');
+  const { gzipSync } = await import('node:zlib');
+  const signal = new AbortController().signal;
+  installArt({ models: true });
+  t.after(() => installArt(null));
+  let body = null;
+  const fetch = t.mock.method(globalThis, 'fetch', async () => new Response(body));
+  assert.equal(await localModels(1, new Set(), signal, true), null);
+  assert.equal(fetch.mock.callCount(), 0);
+  const ids = new Set([13]);
+  await assert.rejects(localModels(1, ids, signal, true));
+  body = gzipSync(JSON.stringify(pack));
+  const result = await localModels(1, ids, signal, true);
+  assert.deepEqual(result.textures, [['texture', undefined]]);
+  assert.deepEqual([...result.found], [13]);
+  assert.equal(result.images.size, 0);
+});

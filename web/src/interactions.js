@@ -16,6 +16,18 @@ const labels = {
   leads: ['Leads to', 'Arrival from'],
 };
 
+/**
+ * @typedef {import('./map-layers.js').Row} Row
+ * @typedef {string | number} Id
+ * @typedef {[number, number, number]} Vec
+ * @typedef {[number, number]} Pixel
+ * @typedef {(x: number, z: number, y: number) => Pixel | null} Projection
+ * @typedef {{row: Row, label: string, kind: keyof typeof labels}} Link
+ * @typedef {{
+ *   links: [Id, keyof typeof labels, Id][], anchors: Record<Id, Vec>, boxes: Record<Id, Vec[][]>
+ * }} Interactions
+ */
+/** @type {Record<string, string>} */
 const hints = {
   OpenHiddenDoor:
     'Face the wall at close range. Stop running, aiming and blocking. Wait until danger passes. A lit lamp makes the seam easier to spot.',
@@ -30,15 +42,27 @@ const hints = {
   ReservoirTapAction: 'Check the reservoir for a missing tap handle.',
 };
 
+/**
+ * @param {Interactions} data
+ * @param {Row[]} rows
+ */
 export function indexInteractions(data, rows) {
   // Some transforms have both a generic door and its quest action.
+  /** @type {Map<Id, Row>} */
   const byId = new Map();
   for (const row of rows) {
     if (!byId.has(row[9]) || row[0] === 10) byId.set(row[9], row);
   }
 
+  /** @type {Map<Id, Link[]>} */
   const links = new Map();
 
+  /**
+   * @param {Id} key
+   * @param {Id} target
+   * @param {keyof typeof labels} kind
+   * @param {boolean} reverse
+   */
   function connect(key, target, kind, reverse) {
     const row = byId.get(target);
     if (!row) throw Error('Missing interaction target ' + target);
@@ -54,6 +78,11 @@ export function indexInteractions(data, rows) {
   return { links, anchors: data.anchors, boxes: data.boxes };
 }
 
+/**
+ * @param {Row} row
+ * @param {Link[]} links
+ * @param {Id[]} [mountedRopes]
+ */
 export function interactionHint(row, links, mountedRopes = []) {
   if (
     row[7] === 'RopeTransition' &&
@@ -72,6 +101,10 @@ export function interactionHint(row, links, mountedRopes = []) {
 
 // Use the original transform for navigation. CheckPoint is a visibility
 // target on the object, and may be above the floor or recessed in a wall.
+/**
+ * @param {{id:Id, anchor?: Position, boxes?: Vec[][]}} point
+ * @param {ReturnType<typeof indexInteractions>} index
+ */
 export function attachGeometry(point, index) {
   const check = index.anchors[point.id];
   if (check) point.anchor = { x: check[0], z: check[1], y: check[2] };
@@ -80,6 +113,14 @@ export function attachGeometry(point, index) {
   return point;
 }
 
+/**
+ * @param {Element} parent
+ * @param {Row} origin
+ * @param {Link[]} links
+ * @param {(label:string) => string} tr
+ * @param {string[]} compass
+ * @param {(row:Row) => void} visit
+ */
 export function linkButtons(parent, origin, links, tr, compass, visit) {
   parent.replaceChildren();
   for (const { row, label } of links) {
@@ -93,6 +134,7 @@ export function linkButtons(parent, origin, links, tr, compass, visit) {
   }
 }
 
+/** @type {Record<string, number[]>} */
 export const layerSets = {
   Interact: [1, 2, 3, 5, 6, 11, 12, 13, 14, 21],
   Secrets: [4],
@@ -102,6 +144,14 @@ export const layerSets = {
 };
 
 // Undefined preserves partial selections in the other categories.
+/**
+ * @param {ReadonlySet<number>} enabled
+ * @param {boolean} [interactions]
+ * @param {boolean} [secrets]
+ * @param {boolean} [enemies]
+ * @param {boolean} [traps]
+ * @param {boolean} [loot]
+ */
 export function sceneLayers(enabled, interactions, secrets, enemies, traps, loot) {
   const layers = new Set(enabled);
   const state = {
@@ -124,6 +174,10 @@ export function sceneLayers(enabled, interactions, secrets, enemies, traps, loot
 
 // The silhouette of a convex box is the convex hull of its projected corners.
 // Never join partial projections across the camera plane.
+/**
+ * @param {Vec[]} corners
+ * @param {Projection} project
+ */
 export function silhouette(corners, project) {
   const v = [];
   for (const point of corners) {
@@ -134,12 +188,14 @@ export function silhouette(corners, project) {
 
   v.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
 
+  /** @param {Pixel[]} points */
   function half(points) {
+    /** @type {Pixel[]} */
     const result = [];
     for (const c of points) {
       while (result.length >= 2) {
-        const a = result.at(-2),
-          b = result.at(-1);
+        const a = result[result.length - 2],
+          b = result[result.length - 1];
         if ((b[0] - a[0]) * (c[1] - a[1]) > (b[1] - a[1]) * (c[0] - a[0])) break;
         result.pop();
       }
@@ -157,6 +213,12 @@ export function silhouette(corners, project) {
   return border.length >= 3 ? border : null;
 }
 
+/**
+ * @param {CanvasRenderingContext2D} g
+ * @param {{boxes:Vec[][], group:number, color:string}} point
+ * @param {Projection} project
+ * @param {boolean} selected
+ */
 export function outline(g, point, project, selected) {
   const path = new Path2D();
   let any = false;
@@ -187,18 +249,42 @@ export function outline(g, point, project, selected) {
 
 // Build once per layer change or loot snapshot. Preserve insertion order when two
 // markers share a transform, even when they land in different spatial cells.
+/**
+ * @typedef {{x: number, y: number, z: number}} Position
+ * @typedef {Position & {group?: number, id?: Id}} Marker
+ * @typedef {{point: Marker, order: number, distance: number, priority: number}} Candidate
+ * @typedef {(
+ *   eye: Position, radius: number, cut: number, wide: boolean, goal?: Marker | null,
+ *   destination?: {group: number, id: Id} | null, live?: Marker | null, waypoint?: Marker | null
+ * ) => Marker[]} Query
+ */
+/**
+ * @param {Marker[]} points
+ * @param {Marker[]} [overview]
+ * @returns {Query}
+ */
 export function markerQuery(points, overview = points) {
   const size = 24;
+  /** @type {Map<number, Map<number, Candidate[]>>} */
   const columns = new Map();
   const all = [];
   for (const [order, point] of points.entries()) {
     const x = Math.floor(point.x / size);
     const z = Math.floor(point.z / size);
-    if (!columns.has(x)) columns.set(x, new Map());
-    const column = columns.get(x);
-    if (!column.has(z)) column.set(z, []);
+    let column = columns.get(x);
+    if (!column) {
+      column = new Map();
+      columns.set(x, column);
+    }
+
+    let cell = column.get(z);
+    if (!cell) {
+      cell = [];
+      column.set(z, cell);
+    }
+
     const entry = { point, order, distance: 0, priority: 0 };
-    column.get(z).push(entry);
+    cell.push(entry);
     if (overview === points) all.push(entry);
   }
 
@@ -208,8 +294,10 @@ export function markerQuery(points, overview = points) {
       : overview.map((point, order) => ({ point, order, priority: 0, distance: 0 }));
 
   return (p, radius, cut, wide, goal, destination, live, waypoint) => {
+    /** @type {Candidate[]} */
     const candidates = [];
 
+    /** @param {Candidate} entry */
     function add(entry) {
       const point = entry.point;
       if (point.y > cut) return;
@@ -228,8 +316,8 @@ export function markerQuery(points, overview = points) {
       candidates.push(entry);
     }
 
-    if (waypoint && !wide) add({ point: waypoint, order: -2 });
-    if (live) add({ point: live, order: -1 });
+    if (waypoint && !wide) add({ point: waypoint, order: -2, distance: 0, priority: 0 });
+    if (live) add({ point: live, order: -1, distance: 0, priority: 0 });
     if (wide) distant.forEach(add);
     else {
       const right = Math.floor((p.x + radius) / size);

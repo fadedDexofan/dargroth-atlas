@@ -1,6 +1,15 @@
 import { createCore } from './core.js';
 import { placeLabel } from './comparison.js';
 
+/**
+ * @typedef {import('./comparison.js').Pixel} Pixel
+ * @typedef {{ left: number, top: number, x: number, y: number, cos: number, sin: number }} View
+ * @typedef {[group: number, x: number, z: number, height: number, ...unknown[]]} Point
+ */
+/**
+ * @template R
+ * @typedef {{ x: number, y: number, u: number, v: number, rows: R[], connector: boolean }} Bin
+ */
 // Shared by the 2D plan and the projected view. Numbered route targets
 // reserve space first. Group coincident objects instead of dropping them.
 // One call per layer. The core owns both buffers and may grow memory during
@@ -10,8 +19,25 @@ const directions = Float64Array.from({ length: 64 }, (_, i) =>
   (i % 2 ? Math.sin : Math.cos)(Math.floor(i / 2) * 2.4),
 );
 
+/**
+ * @template R
+ * @typedef {(x: number, z: number, height: number, row: R) => Pixel} Project
+ */
 // Each input row contains map X, Z and group. Relief projects height in JS.
 // The shared float64 ABI keeps threshold comparisons in CSS coordinates.
+/**
+ * @template {Point} R
+ * @returns {Bin<R>[]}
+ * @param {R[]} rows
+ * @param {Project<R>} project
+ * @param {number} width
+ * @param {number} height
+ * @param {Pixel[]} [reserved]
+ * @param {number} [zoom]
+ * @param {number[][]} [controls]
+ * @param {View} [view]
+ * @param {boolean} [keepVisible]
+ */
 export function layoutPoints(
   rows,
   project,
@@ -70,6 +96,7 @@ export function layoutPoints(
   const count = core.layout(rows.length, reserved.length);
   if (count < 0) throw RangeError('Invalid marker layout input');
   const placements = new Float64Array(core.memory.buffer, core.output(), count * 6);
+  /** @type {Bin<R>[]} */
   const bins = [];
   for (let i = 0; i < placements.length; i += 6) {
     const code = placements[i + 1];
@@ -121,6 +148,16 @@ export function layoutPoints(
   return bins;
 }
 
+/**
+ * @template {Point} R
+ * @param {R[]} rows
+ * @param {Project<R>} project
+ * @param {number} width
+ * @param {number} height
+ * @param {Pixel[]} [reserved]
+ * @param {number} [zoom]
+ * @param {number[][]} [controls]
+ */
 export function layoutScene(rows, project, width, height, reserved, zoom, controls) {
   // The scene already projects the height of the object. Only flat map
   // markers need extra lift to expose the footprint underneath.
@@ -134,6 +171,14 @@ export function layoutScene(rows, project, width, height, reserved, zoom, contro
   return bins;
 }
 
+/**
+ * @param {number} a
+ * @param {number} b
+ * @param {number} c
+ * @param {number} d
+ * @param {number} x
+ * @param {number} y
+ */
 function segmentDistance(a, b, c, d, x, y) {
   const u = c - a,
     v = d - b;
@@ -142,6 +187,13 @@ function segmentDistance(a, b, c, d, x, y) {
   return (x - a - k * u) ** 2 + (y - b - k * v) ** 2;
 }
 
+/**
+ * @template {{x: number, y: number, radius?: number, anchor?: Pixel | null}} T
+ * @returns {T | undefined}
+ * @param {T[]} targets
+ * @param {number} x
+ * @param {number} y
+ */
 export function reliefHit(targets, x, y) {
   let nearest,
     best = Infinity;
@@ -167,6 +219,7 @@ export function reliefHit(targets, x, y) {
   return nearest;
 }
 
+/** @type {Record<string, string>} */
 const glyphs = {
   chest: 'M-7 -2Q-7 -6 -3 -6H3Q7 -6 7 -2V5H-7ZM-7 -1H7M-1 -1V1H1V-1',
   box: 'M-6 -5H6V6H-6ZM-6 -5L6 6M6 -5L-6 6',
@@ -182,12 +235,23 @@ const glyphs = {
   HandItem: 'M-6 -3L0 -6L6 -3V3L0 6L-6 3ZM-6 -3L0 0L6 -3M0 0V6',
   item: 'M0 -7L5 -1L0 7L-5 -1ZM-5 -1H5',
 };
+/** @type {Map<string, Path2D>} */
 const icons = new Map();
 
 // Keep one sheet per drawing context. A cell represents a visual style,
 // never an item identifier or a location, so nearby pins share the same pixels.
+/**
+ * @typedef {CanvasRenderingContext2D} Context
+ * @typedef {{ ratio: number, size: number, ctx: Context, cells: Map<string, Pixel> }} Sheet
+ * @type {WeakMap<Context, Sheet>}
+ */
 const sheets = new WeakMap();
 
+/**
+ * @param {number} group
+ * @param {string} kind
+ * @param {string} name
+ */
 function glyphFor(group, kind, name) {
   if (group === 7) return /chest/i.test(name) ? 'chest' : 'box';
   if ((group === 15 || group === 11) && kind === 'Note') return 'Book';
@@ -198,6 +262,14 @@ function glyphFor(group, kind, name) {
   return null;
 }
 
+/**
+ * @param {Context} g
+ * @param {string} color
+ * @param {string} symbol
+ * @param {string | null} id
+ * @param {number | undefined} possible
+ * @param {number} count
+ */
 function drawGlyph(g, color, symbol, id, possible, count) {
   const multi = count > 1;
   g.textAlign = 'center';
@@ -215,20 +287,28 @@ function drawGlyph(g, color, symbol, id, possible, count) {
   g.fillStyle = color;
   if (multi) {
     g.font = 'bold 12px system-ui';
-    g.fillText(count, 0, 0.5);
+    g.fillText(String(count), 0, 0.5);
     g.beginPath();
     g.arc(8, -9, 3.7, 0, 7);
     g.fill();
   } else if (id) {
-    if (!icons.has(id)) icons.set(id, new Path2D(glyphs[id] || glyphs.item));
+    let path = icons.get(id);
+    if (!path) {
+      path = new Path2D(glyphs[id] || glyphs.item);
+      icons.set(id, path);
+    }
+
     g.lineWidth = 1.5;
-    g.stroke(icons.get(id));
+    g.stroke(path);
   } else {
     g.font = 'bold 13px system-ui';
     g.fillText(symbol, 0, 0.5);
   }
 }
 
+/**
+ * @param {Context} g
+ */
 function sheetFor(g) {
   const ratio = g.getTransform().a;
   const size = 2 * Math.ceil(15 * ratio);
@@ -236,13 +316,21 @@ function sheetFor(g) {
   if (!sheet || sheet.ratio !== ratio) {
     const canvas = document.createElement('canvas');
     canvas.width = canvas.height = size * 8;
-    sheet = { ratio, size, ctx: canvas.getContext('2d'), cells: new Map() };
+    const ctx = canvas.getContext('2d');
+    if (!ctx) throw Error('Marker canvas unavailable');
+    sheet = { ratio, size, ctx, cells: new Map() };
     sheets.set(g, sheet);
   }
 
   return sheet;
 }
 
+/** @typedef {import('./map-layers.js').Row | [group: number]} Marker */
+/**
+ * @param {Context} g
+ * @param {Bin<Marker>[]} bins
+ * @param {string[][]} groups
+ */
 export function paintPoints(g, bins, groups) {
   if (!bins.length) return;
   g.save();
@@ -270,7 +358,7 @@ export function paintPoints(g, bins, groups) {
   for (const { u, v, rows } of bins) {
     const [j, , , , , possible, , kind, name] = rows[0];
     const [, color, symbol] = groups[j];
-    const id = glyphFor(j, kind, name);
+    const id = glyphFor(j, kind ?? '', name ?? '');
     const key = [j, color, rows.length > 1 ? rows.length : id || symbol, !!possible].join('/');
     let cell = cells.get(key);
     if (cell === undefined) {

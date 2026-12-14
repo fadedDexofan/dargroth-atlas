@@ -43,8 +43,9 @@ let engine;
 let surface;
 /** @type {Backend | undefined} */
 let renderer;
+/** @type {ReturnType<typeof setTimeout>|0} */
+let timer = 0;
 let enabled = false,
-  timer = 0,
   deadline = 0;
 
 /** @param {string} fps */

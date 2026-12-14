@@ -1,6 +1,17 @@
+/**
+ * @param {WorkerGlobalScope} host
+ * @returns {host is ServiceWorkerGlobalScope}
+ */
+function serviceWorker(host) {
+  return 'registration' in host && 'skipWaiting' in host;
+}
+
+if (!serviceWorker(self)) throw Error('A service worker is required');
+/** @type {ServiceWorkerGlobalScope} */
+const worker = self;
 // Scope both the key and interception to this project on a shared github.io origin.
-const root = self.registration.scope;
-const cacheKey = 'dargroth:' + root + ':43';
+const root = worker.registration.scope;
+const cacheKey = 'dargroth:' + root + ':44';
 const assets = [
   './',
   'index.html',
@@ -101,19 +112,19 @@ const assets = [
   ].map((n) => 'data/v0.4/' + n + '.json'),
 ];
 const known = new Set(assets.map((item) => new URL(item, root).href));
-self.addEventListener('install', (e) =>
+worker.addEventListener('install', (e) =>
   e.waitUntil(
     (async () => {
       const cache = await caches.open(cacheKey);
       await cache.addAll([...known].map((url) => new Request(url, { cache: 'reload' })));
-      await self.skipWaiting();
+      await worker.skipWaiting();
     })(),
   ),
 );
-self.addEventListener('activate', (e) =>
+worker.addEventListener('activate', (e) =>
   e.waitUntil(
     (async () => {
-      await self.clients.claim();
+      await worker.clients.claim();
       const prefix = 'dargroth:' + root + ':';
       for (const name of await caches.keys()) {
         if (name.startsWith(prefix) && name !== cacheKey) await caches.delete(name);
@@ -121,7 +132,7 @@ self.addEventListener('activate', (e) =>
     })(),
   ),
 );
-self.addEventListener('fetch', (e) => {
+worker.addEventListener('fetch', (e) => {
   const req = e.request;
   if (req.method !== 'GET') return;
   const url = new URL(req.url);

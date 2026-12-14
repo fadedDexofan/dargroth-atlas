@@ -1,18 +1,60 @@
 import { chamber, floorPositions } from './containers.js';
 import { createCore } from './core.js';
 
+/**
+ * @typedef {import('./containers.js').Container} Container
+ * @typedef {[
+ *   kind: string, x: number, z: number, y: number, width: number, depth: number,
+ *   height: number, angle: number, id: number
+ * ]} Prop
+ * @typedef {{
+ *   clip: Record<number, number[]>, slopes: Record<number, number[]>,
+ *   stairs: number[][], tiles: number[][], deck: number[], walls: number[][], caps: number[]
+ * }} Survey
+ * @typedef {{
+ *   xyz: Float32Array, faces: Uint32Array, floorCount: number, wallStart: number,
+ *   propStart: number, propVertex: number, diagram?: Float32Array,
+ *   frames: Map<number, NonNullable<ReturnType<typeof chamber>>>,
+ *   sections: [id: number, first: number, last: number][]
+ * }} Surface
+ * @typedef {{
+ *   X: number, Y: number, cos: number, sin: number, tilt: number, rise: number, stretch: number,
+ *   scale: number, ox: number, oy: number, detailScale?: number
+ * }} View
+ */
 // Orthographic depth buffer. The same depth serves rendering and picking,
 // including on WebViews without WebGL. Coordinates in metres: right, down, Y.
+/**
+ * @returns {Surface}
+ * @param {number[][]} data
+ * @param {number[]} mask
+ * @param {Survey} survey
+ * @param {Prop[]} [props]
+ * @param {number[]} [backing]
+ * @param {Container[]} [containers]
+ */
 export function terrain(data, mask, survey, props = [], backing = [], containers = []) {
+  /** @type {number[]} */
   const xyz = [],
     faces = [];
 
+  /**
+   * @param {number} u
+   * @param {number} v
+   * @param {number} h
+   */
   function point(u, v, h) {
     xyz.push(u / 100, v / 100, h / 100);
 
     return xyz.length / 3 - 1;
   }
 
+  /**
+   * @param {number[]} xy
+   * @param {number} h
+   * @param {number[] | null | undefined} ys
+   * @param {number} kind
+   */
   function polygon(xy, h, ys, kind) {
     const base = xyz.length / 3;
     for (let j = 0; j < xy.length; j += 2) {
@@ -82,6 +124,15 @@ export function terrain(data, mask, survey, props = [], backing = [], containers
       sin = Math.sin(a);
 
     // Build small, oriented solids from collider centres, extents and rotations.
+    /**
+     * @param {number} u
+     * @param {number} v
+     * @param {number} bottom
+     * @param {number} width
+     * @param {number} depth
+     * @param {number} height
+     * @param {number} material
+     */
     function box(u, v, bottom, width, depth, height, material) {
       const k = xyz.length / 3;
       for (const level of [bottom, bottom + height]) {
@@ -125,8 +176,10 @@ export function terrain(data, mask, survey, props = [], backing = [], containers
     }
   }
 
-  const frames = new Map(),
-    sections = [];
+  /** @type {Surface['frames']} */
+  const frames = new Map();
+  /** @type {Surface['sections']} */
+  const sections = [];
   for (const row of containers) {
     const [id, style, m, parts] = row;
     const frame = chamber(row);
@@ -136,6 +189,15 @@ export function terrain(data, mask, survey, props = [], backing = [], containers
 
     // Use the section transform, including mirrored and tilted objects. An
     // arched lid needs just two bevels. Cabinet fronts keep their own offsets.
+    /**
+     * @param {number} x
+     * @param {number} y
+     * @param {number} z
+     * @param {number} width
+     * @param {number} height
+     * @param {number} depth
+     * @param {number} material
+     */
     function panel(x, y, z, width, height, depth, material, cap = width) {
       const base = xyz.length / 3;
       for (const top of [false, true]) {
@@ -148,6 +210,9 @@ export function terrain(data, mask, survey, props = [], backing = [], containers
           const u = (x + (sx * (top ? cap : width)) / 2) / 1000,
             v = (y + (top ? height : 0)) / 1000,
             w = (z + (sz * depth) / 2) / 1000;
+          /**
+           * @param {number} i
+           */
           const axis = (i) => (m[i] * u + m[i + 1] * v + m[i + 2] * w + m[i + 3]) / 1000;
           xyz.push(axis(0), axis(8), axis(4));
         }
@@ -199,6 +264,14 @@ export function terrain(data, mask, survey, props = [], backing = [], containers
 
 // Preserve the original navigation surface for walking, altitude and route
 // queries. Both overview cameras share a separate, level drawing surface.
+/**
+ * @param {number[][]} data
+ * @param {number[]} mask
+ * @param {Survey} survey
+ * @param {Prop[]} props
+ * @param {Container[]} containers
+ * @param {number[]} backing
+ */
 export function schematic(data, mask, survey, props, containers, backing) {
   const furniture = props.filter(
     ([kind]) => !['crate', 'chest', 'box', 'jewel', 'safe'].includes(kind),
@@ -217,11 +290,22 @@ export function schematic(data, mask, survey, props, containers, backing) {
 // identity so a successful retry replaces a floor built while offline.
 // Every opening gets a fresh key for the scratch buffers and depth picker.
 export function createSchematicCache() {
-  let previous, geometry;
+  /** @type {unknown[]} */
+  let previous;
+  /** @type {Surface | undefined} */
+  let geometry;
 
+  /**
+   * @param {number[][]} data
+   * @param {number[]} mask
+   * @param {Survey} survey
+   * @param {Prop[]} props
+   * @param {Container[] | null | undefined} containers
+   * @param {number[]} backing
+   */
   return (data, mask, survey, props, containers, backing) => {
     const sources = [data, mask, survey, props, containers, backing];
-    if (!previous || sources.some((source, i) => source !== previous[i])) {
+    if (!geometry || !previous || sources.some((source, i) => source !== previous[i])) {
       geometry = schematic(data, mask, survey, props, containers ?? [], backing);
       previous = sources;
     }
@@ -230,6 +314,11 @@ export function createSchematicCache() {
   };
 }
 
+/**
+ * @param {number} r
+ * @param {number} g
+ * @param {number} b
+ */
 function tint(r, g, b, f = 1) {
   return (
     (255 << 24) | (Math.min(255, b * f) << 16) | (Math.min(255, g * f) << 8) | Math.min(255, r * f)
@@ -264,6 +353,10 @@ export const materials = [
   tint(83, 92, 89),
 ];
 
+/**
+ * @param {number} rgb
+ * @param {number} f
+ */
 function shade(rgb, f) {
   return (
     ((rgb & 255) * f) |
@@ -276,8 +369,21 @@ function shade(rgb, f) {
 
 // Scratch space follows the open tier. Closing the view releases its model.
 // Each picker is valid until the next draw of this model.
+/**
+ * @typedef {{
+ *   core: ReturnType<typeof createCore>, screen: Float32Array, outside: Uint8Array, rampPtr?: number
+ * }} Frame
+ * @type {WeakMap<Surface, Frame>}
+ */
 const buffers = new WeakMap();
 
+/**
+ * @param {CanvasRenderingContext2D} ctx
+ * @param {Surface} model
+ * @param {View} view
+ * @param {number} cut
+ * @param {boolean} walls
+ */
 export function raster(ctx, model, view, cut, walls, furniture = true) {
   const { faces, wallStart, propStart } = model;
   const xyz = model.diagram ?? model.xyz;
@@ -329,11 +435,11 @@ export function raster(ctx, model, view, cut, walls, furniture = true) {
     // Test the rounded screen coordinates used by the rasterizer. A common
     // bit rejects a face only when all vertices lie beyond the same plane.
     outside[i / 3] =
-      (screen[i] < 0) |
-      ((screen[i] >= w) << 1) |
-      ((screen[i + 1] < 0) << 2) |
-      ((screen[i + 1] >= h) << 3) |
-      ((xyz[i + 2] > cut) << 4);
+      Number(screen[i] < 0) |
+      (Number(screen[i] >= w) << 1) |
+      (Number(screen[i + 1] < 0) << 2) |
+      (Number(screen[i + 1] >= h) << 3) |
+      (Number(xyz[i + 2] > cut) << 4);
   }
 
   const end = furniture ? faces.length : propStart;
@@ -418,6 +524,10 @@ export function raster(ctx, model, view, cut, walls, furniture = true) {
     ctx.putImageData(image, 0, 0);
   }
 
+  /**
+   * @param {number} x
+   * @param {number} y
+   */
   const pick = (x, y) => {
     if (x < 0 || y < 0 || x >= w || y >= h) return null;
     x = Math.floor(x);
@@ -433,6 +543,10 @@ export function raster(ctx, model, view, cut, walls, furniture = true) {
 
   // Re-test only container triangles on a tap. Matching the displayed depth
   // keeps an occluded section from stealing a wall or upper-floor tap.
+  /**
+   * @param {number} x
+   * @param {number} y
+   */
   pick.container = (x, y) => {
     if (!furniture || !model.sections || x < 0 || y < 0 || x >= w || y >= h) return null;
     x = Math.floor(x);
@@ -455,6 +569,9 @@ export function raster(ctx, model, view, cut, walls, furniture = true) {
         const u = ((x - ax) * cy - (y - ay) * cx) / det,
           v = ((y - ay) * bx - (x - ax) * by) / det;
         if (u < -1e-6 || v < -1e-6 || u + v > 1.000001) continue;
+        /**
+         * @param {Float32Array} buf
+         */
         const at = (buf) => buf[a + 2] * (1 - u - v) + buf[b + 2] * u + buf[c + 2] * v;
         if (at(xyz) <= cut && Math.abs(at(screen) - z) < 0.00005) return id;
       }

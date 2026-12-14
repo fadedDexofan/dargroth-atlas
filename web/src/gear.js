@@ -2,10 +2,29 @@ import { equipment, guideData } from './catalog.js';
 
 const items = new Map([...equipment.armor, ...equipment.items].map((t) => [t.id, t]));
 
+/**
+ * @param {unknown} ids
+ * @returns {ids is string[]}
+ */
 export function validGear(ids) {
-  return Array.isArray(ids) && new Set(ids).size === ids.length && ids.every((id) => items.has(id));
+  return (
+    Array.isArray(ids) &&
+    new Set(ids).size === ids.length &&
+    ids.every((id) => typeof id === 'string' && items.has(id))
+  );
 }
 
+/**
+ * @typedef {{
+ *   progress?: { books?: { id: string, read?: boolean, held?: boolean }[] },
+ *   quest?: { items?: string[] }
+ * }} LiveGear
+ * @param {readonly string[]} wanted
+ * @param {string | undefined} armor
+ * @param {readonly string[]} wishes
+ * @param {readonly string[]} collected
+ * @param {LiveGear | null | undefined} live
+ */
 export function shoppingList(wanted, armor, wishes, collected, live) {
   const books = guideData.books
     .filter((b) => wishes.includes(b.success) || wishes.includes(b.failure))
@@ -13,6 +32,7 @@ export function shoppingList(wanted, armor, wishes, collected, live) {
   const needed = new Set([armor, ...books, ...wanted]);
   const result = [];
   for (const id of needed) {
+    if (!id) continue;
     const item = items.get(id);
     if (!item) continue;
     const book = live?.progress?.books?.find((b) => b.id === id);

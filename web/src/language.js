@@ -1,5 +1,13 @@
 import { locales, resolveLocale, translator } from './locales.js';
 
+/**
+ * @typedef {Record<string, unknown> & {
+ *   gameTerms?: typeof import('./terms.js').englishTerms,
+ *   compass?: string[], markerSymbols?: string[]
+ * }} LanguagePack
+ * @param {string} code
+ * @returns {Promise<LanguagePack>}
+ */
 async function loadPack(code) {
   if (code === 'en') return {};
   const url = new URL('../data/v0.4/' + code + '.json', import.meta.url);
@@ -41,22 +49,25 @@ function localizeDocument() {
 
   while (walk.nextNode()) {
     const node = walk.currentNode;
-    const raw = node.nodeValue.trim();
-    if (!raw) continue;
+    const value = node.nodeValue;
+    const raw = value?.trim();
+    if (!value || !raw) continue;
     const key = raw.replace(/\s+/g, ' ');
     const result = translate(key);
-    if (result !== key) node.nodeValue = node.nodeValue.replace(raw, () => result);
+    if (result !== key) node.nodeValue = value.replace(raw, () => result);
   }
 
   for (const el of document.querySelectorAll('[aria-label],[placeholder],[title]')) {
     for (const key of ['aria-label', 'placeholder', 'title']) {
-      if (el.hasAttribute(key)) el.setAttribute(key, translate(el.getAttribute(key)));
+      const value = el.getAttribute(key);
+      if (value !== null) el.setAttribute(key, translate(value));
     }
   }
 }
 
 if (locale !== 'en') localizeDocument();
 const language = document.getElementById('language');
+if (!language) throw Error('Missing language switch');
 language.textContent = next.toUpperCase();
-language.ariaLabel = new Intl.DisplayNames([next], { type: 'language' }).of(next);
+language.ariaLabel = new Intl.DisplayNames([next], { type: 'language' }).of(next) ?? next;
 language.lang = next;

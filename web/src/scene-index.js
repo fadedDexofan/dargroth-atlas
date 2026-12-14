@@ -7,6 +7,10 @@ import { createCore } from './core.js';
 // them to the renderer, since the next batch can grow or reuse WASM memory.
 const builder = createCore();
 
+/**
+ * @param {ArrayLike<number>} xyz
+ * @param {ArrayLike<number>} indices
+ */
 export function buildIndex(xyz, indices) {
   const base = builder.tree_input(xyz.length + indices.length);
   if (!base) throw RangeError('Scene mesh exceeds available memory');
@@ -23,8 +27,25 @@ export function buildIndex(xyz, indices) {
   };
 }
 
+/**
+ * @typedef {import('./three.js').Matrix4} Matrix
+ * @typedef {{ origin: Vector3, direction: Vector3 }} Ray
+ * @typedef {import('./three.js').Mesh & {
+ *   geometry: {index: {array: ArrayLike<number>}},
+ *   spatial?: ReturnType<typeof buildIndex>, scenery?: import('./rooms.js').Material,
+ *   derived?: boolean, infill?: boolean, range?: number
+ * }} RoomMesh
+ * @typedef {{ object: RoomMesh, faceIndex: number, distance: number, point: Vector3 }} Hit
+ * @typedef {{ ray: Ray, near: number, far: number,
+ *   intersectObject(mesh: RoomMesh, recursive: false): Hit[] }} Caster
+ */
+
 // The mesh may intersect the frustum even if none of its vertices lie inside.
 // Only reject a batch when one homogeneous clip plane separates it completely.
+/**
+ * @param {Float64Array} out
+ * @param {Matrix} matrix
+ */
 export function clipPlanes(out, matrix) {
   const e = matrix.elements;
   for (let plane = 0; plane < 6; plane++) {
@@ -38,11 +59,21 @@ export function clipPlanes(out, matrix) {
 // are baked in world space. Adding or removing a mesh invalidates row IDs.
 export function createScene() {
   const core = createCore(),
+    /** @type {RoomMesh[]} */
     near = [],
+    /** @type {number[]} */
     rowIds = [];
   const stride = 14;
-  let source, rows, planes, ids;
+  /** @type {RoomMesh[] | null} */
+  let source,
+    /** @type {Float64Array} */
+    rows,
+    /** @type {Float64Array} */
+    planes,
+    /** @type {Uint32Array} */
+    ids;
 
+  /** @param {RoomMesh[]} meshes */
   function prepare(meshes) {
     if (source === meshes && rows.length === meshes.length * stride) return;
     // [min xyz, max xyz, sphere xyz/radius, flags, range, detail, visible].
@@ -74,6 +105,15 @@ export function createScene() {
     invalidate() {
       source = null;
     },
+    /**
+     * @param {RoomMesh[]} meshes
+     * @param {number[]} eye
+     * @param {number} cut
+     * @param {number} reach
+     * @param {boolean} aerial
+     * @param {boolean} original
+     * @param {RoomMesh | null | undefined} lid
+     */
     select(meshes, eye, cut, reach, aerial, original, lid) {
       prepare(meshes);
       const selected = core.scene_select(
@@ -109,11 +149,21 @@ export function createScene() {
 
       return near;
     },
+    /**
+     * @param {Matrix} matrix
+     * @param {number} cut
+     */
     clip(matrix, cut) {
       clipPlanes(planes, matrix);
       core.scene_clip(cut);
       for (let i = 0; i < near.length; i++) near[i].visible = !!rows[rowIds[i] + 13];
     },
+    /**
+     * @param {RoomMesh[]} meshes
+     * @param {Ray} ray
+     * @param {number} limit
+     * @param {number} cut
+     */
     candidates(meshes, ray, limit, cut) {
       prepare(meshes);
       const { origin: o, direction: d } = ray;
@@ -128,6 +178,14 @@ export function createScene() {
 
 // Parallel rays need a containment test. For the common oblique ray, reuse
 // the sign of each reciprocal to pick the near and far planes at every node.
+/**
+ * @param {Float32Array} bounds
+ * @param {number} j
+ * @param {number[]} origin
+ * @param {number[]} inv
+ * @param {number} limit
+ * @param {number} cut
+ */
 function parallelHit(bounds, j, origin, inv, limit, cut) {
   let near = 0;
   for (let k = 0; k < 3; k++) {
@@ -150,7 +208,9 @@ function parallelHit(bounds, j, origin, inv, limit, cut) {
 }
 
 export function createTracer(scene = createScene()) {
+  /** @type {number[]} */
   const origin = [],
+    /** @type {number[]} */
     inv = [];
   const core = createCore();
   const ptr = core.ray_input(),
@@ -162,6 +222,12 @@ export function createTracer(scene = createScene()) {
   // Only boolean line-of-sight and movement checks can stop at the first
   // obstruction. Picking always resolves the nearest triangle, breaking
   // distance ties by original scene order and then by original face ID.
+  /**
+   * @param {RoomMesh[]} meshes
+   * @param {Caster} caster
+   * @param {number} cut
+   * @returns {Hit | undefined}
+   */
   return function trace(meshes, caster, cut, skipInfill = false, blockedBelow = 0) {
     const { ray } = caster;
     ray.origin.toArray(origin);
@@ -176,10 +242,15 @@ export function createTracer(scene = createScene()) {
     const ox = origin[0],
       oy = origin[1],
       oz = origin[2];
+    /** @type {Hit | undefined} */
     let best,
       bestId = Infinity,
       limit = caster.far;
 
+    /**
+     * @param {Float32Array} bounds
+     * @param {number} j
+     */
     function intersects(bounds, j) {
       if (!finite) return parallelHit(bounds, j, origin, inv, limit, cut);
       const low = bounds[j + 1];

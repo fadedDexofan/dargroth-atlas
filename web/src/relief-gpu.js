@@ -141,13 +141,26 @@ void main() {
     result = vec4(vec3(z >> 16, (z >> 8) & 255, z & 255)/255., texelFetch(colors,at,0).a);
 }`;
 
+/**
+ * @typedef {WebGL2RenderingContext} GL
+ * @typedef {import('./surface.js').Surface & { diagram: Float32Array }} Diagram
+ * @typedef {import('./surface.js').View & { grid?: number, density?: number }} View
+ */
+/**
+ * @template {string} Name
+ * @param {GL} gl
+ * @param {string} vs
+ * @param {string} fs
+ * @param {Name[]} names
+ */
 function program(gl, vs, fs, names) {
   const handle = gl.createProgram();
-  for (const [type, source] of [
+  for (const [type, source] of /** @type {const} */ ([
     [gl.VERTEX_SHADER, vs],
     [gl.FRAGMENT_SHADER, fs],
-  ]) {
+  ])) {
     const shader = gl.createShader(type);
+    if (!shader) throw Error('Relief shader allocation failed');
     gl.shaderSource(shader, source);
     gl.compileShader(shader);
     gl.attachShader(handle, shader);
@@ -156,7 +169,7 @@ function program(gl, vs, fs, names) {
 
   gl.linkProgram(handle);
   if (!gl.getProgramParameter(handle, gl.LINK_STATUS)) {
-    const logs = gl.getAttachedShaders(handle).map((s) => gl.getShaderInfoLog(s));
+    const logs = (gl.getAttachedShaders(handle) ?? []).map((s) => gl.getShaderInfoLog(s));
     throw Error('Relief shader failed ' + logs.join(' ') + gl.getProgramInfoLog(handle));
   }
 
@@ -168,7 +181,9 @@ function program(gl, vs, fs, names) {
 
   return {
     handle,
-    ...Object.fromEntries(names.map((name) => [name, gl.getUniformLocation(handle, name)])),
+    .../** @type {Record<Name, WebGLUniformLocation | null>} */ (
+      Object.fromEntries(names.map((name) => [name, gl.getUniformLocation(handle, name)]))
+    ),
   };
 }
 
@@ -176,6 +191,10 @@ const batchSize = 8;
 
 // Build the GPU stream in a short-lived WASM instance. Do not retain the
 // expanded vertices in main memory or interfere with marker/picker buffers.
+/**
+ * @param {GL} gl
+ * @param {Diagram} model
+ */
 function upload(gl, model) {
   const { diagram, faces, sections } = model;
   if (sections.length > 255 || !diagram.every((v, i) => i % 3 !== 2 || Math.abs(v) < 32))
@@ -215,6 +234,15 @@ function upload(gl, model) {
 // Test the projected box against both viewport axes. A two-pixel margin
 // covers the half-pixel sampling offset and shader float rounding. Never
 // reorder triangles: depth ties also determine which container wins a tap.
+/**
+ * @param {GL} gl
+ * @param {Uint32Array} indices
+ * @param {Float32Array} bounds
+ * @param {View} view
+ * @param {number} cut
+ * @param {number} first
+ * @param {number} last
+ */
 function submit(gl, indices, bounds, view, cut, first, last) {
   if (first >= last) return;
   const { X, Y, scale, ox, oy, cos, sin, tilt, rise, stretch } = view;
@@ -257,16 +285,18 @@ function submit(gl, indices, bounds, view, cut, first, last) {
   gl.drawElements(gl.TRIANGLES, count, gl.UNSIGNED_INT, 0);
 }
 
+/** @param {() => void} lost */
 export function createReliefGPU(lost, allowSoftware = false) {
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = 1;
-  const gl = canvas.getContext('webgl2', {
+  const context = canvas.getContext('webgl2', {
     antialias: false,
     depth: false,
     preserveDrawingBuffer: true,
     failIfMajorPerformanceCaveat: !allowSoftware,
   });
-  if (!gl) return null;
+  if (!context) return null;
+  const gl = context;
   // Software GL is slower than the native WASM rasterizer on CPU-only hosts.
   const debug = gl.getExtension('WEBGL_debug_renderer_info');
   if (
@@ -281,6 +311,7 @@ export function createReliefGPU(lost, allowSoftware = false) {
   const mesh = program(gl, vertex, color, ['camera', 'view', 'settings', 'size']);
   const light = program(gl, fullscreen, shadows, ['lens', 'grid', 'axes']);
   const sample = program(gl, fullscreen, probe, ['at']);
+  /** @type {number} */
   const limit = gl.getParameter(gl.MAX_TEXTURE_SIZE);
   gl.disable(gl.DITHER);
   gl.depthFunc(gl.LEQUAL);
@@ -324,8 +355,17 @@ export function createReliefGPU(lost, allowSoftware = false) {
   const frame = gl.createFramebuffer(),
     colors = texture(),
     depths = texture();
-  let geometry, bounds, indices;
+  /** @type {Float32Array | undefined} */
+  let geometry;
+  /** @type {Float32Array} */
+  let bounds;
+  /** @type {Uint32Array} */
+  let indices;
 
+  /**
+   * @param {number} w
+   * @param {number} h
+   */
   function resize(w, h) {
     if (w > limit || h > limit) throw Error('Relief exceeds texture size');
     canvas.width = w;
@@ -354,6 +394,13 @@ export function createReliefGPU(lost, allowSoftware = false) {
     checkTarget();
   }
 
+  /**
+   * @param {Diagram} model
+   * @param {View} view
+   * @param {number} cut
+   * @param {boolean} walls
+   * @param {boolean} decor
+   */
   function draw(model, view, cut, walls, decor) {
     const { X, Y, ox, oy, cos, sin, tilt, rise, scale, stretch, detailScale = scale } = view;
     const w = 2 * X,
@@ -382,6 +429,10 @@ export function createReliefGPU(lost, allowSoftware = false) {
     gl.bindVertexArray(vao);
     const { faces, propStart, wallStart } = model;
     const end = decor ? faces.length : propStart;
+    /**
+     * @param {number} first
+     * @param {number} last
+     */
     const batch = (first, last) => submit(gl, indices, bounds, view, cut, first, last);
     batch(0, walls ? end : wallStart);
     if (!walls && decor) batch(propStart, end);
@@ -397,6 +448,10 @@ export function createReliefGPU(lost, allowSoftware = false) {
     const bytes = new Uint8Array(4);
     let last = -1;
 
+    /**
+     * @param {number} x
+     * @param {number} y
+     */
     function read(x, y) {
       if (x < 0 || x >= w || y < 0 || y >= h || gl.isContextLost()) return null;
       x = Math.floor(x);
@@ -418,6 +473,10 @@ export function createReliefGPU(lost, allowSoftware = false) {
       return z === 0xffffff ? null : 32 - (64 * z) / 0xffffff;
     }
 
+    /**
+     * @param {number} x
+     * @param {number} y
+     */
     const pick = (x, y) => {
       const measured = read(x, y);
       if (measured === null) return null;
@@ -429,6 +488,10 @@ export function createReliefGPU(lost, allowSoftware = false) {
       return [ox + u * cos + t * sin, oy - u * sin + t * cos, height];
     };
 
+    /**
+     * @param {number} x
+     * @param {number} y
+     */
     pick.container = (x, y) =>
       decor && read(x, y) !== null ? (model.sections[bytes[3] - 1]?.[0] ?? null) : null;
 

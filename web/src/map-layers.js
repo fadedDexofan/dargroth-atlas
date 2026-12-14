@@ -49,9 +49,9 @@ export const layerOrder = [
 
 /**
  * @typedef {(label: string) => string} Translate
- * @typedef {ReadonlyMap<string, { name: string, search?: string }>} Catalog
+ * @typedef {ReadonlyMap<string|null, { name: string, search?: string }>} Catalog
  * @typedef {{
- *   flag: string, hint: string, search?: string, keys?: string[] | null,
+ *   flag?: string, hint: string, search?: string, keys?: (string|null)[] | null,
  *   containerId?: number | string
  * }} Metadata
  * @typedef {[
@@ -131,19 +131,19 @@ export function lightPoint([x, z, y, transform, name, state, activation, control
 }
 
 /**
- * @param {string} key
+ * @param {string|null} key
  * @param {Catalog} catalog
  */
 function itemLabel(key, catalog) {
-  return catalog.get(key)?.name ?? key.replaceAll('_', ' ');
+  return catalog.get(key)?.name ?? key?.replaceAll('_', ' ') ?? '';
 }
 
 /**
- * @param {string[]} keys
+ * @param {(string|null)[]} keys
  * @param {Catalog} catalog
  */
 export function inventoryRows(keys, catalog) {
-  /** @type {Map<string, number>} */
+  /** @type {Map<string|null, number>} */
   const counts = new Map();
   for (const key of keys) counts.set(key, (counts.get(key) ?? 0) + 1);
 
@@ -151,7 +151,7 @@ export function inventoryRows(keys, catalog) {
 }
 
 /**
- * @param {string[] | null} keys
+ * @param {(string|null)[] | null} keys
  * @param {Catalog} catalog
  * @param {Translate} tr
  */

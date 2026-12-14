@@ -3,8 +3,34 @@ import { planDetails, paintContours } from './contours.js';
 
 // Each box is a local collider footprint in centimetres. Decorative details
 // illustrate its category, not the texture or contents of the game asset.
+/**
+ * @typedef {import('./contours.js').Context} Context
+ * @typedef {import('./viewport.js').Bounds} Bounds
+ * @typedef {ReturnType<typeof ringLayer>} Layer
+ * @typedef {[band: number, rings: number[][]][]} Outlines
+ * @typedef {[kind: string, x: number, z: number, y: number, w: number, d: number, h: number, angle: number, id?: number]} Prop
+ * @typedef {{
+ *   mode: number, tier: number, filter: number, outlines: Outlines, data: number[][],
+ *   plans: [Outlines, ...number[][][]], contours: number[][][], props: Prop[],
+ *   survey: {tiles: number[][], walls: number[][], stairs: number[][]}
+ * }} Source
+ * @typedef {{
+ *   x: number, y: number, zoom: number, angle: number, width: number, height: number,
+ *   r: number, pad: number, furniture: boolean, secrets: boolean
+ * }} Frame
+ * @typedef {{source: Source | null, frame: Frame, preview: boolean}} Job
+ * @typedef {{view: Frame, image: ImageBitmap, preview: boolean, failed?: false}} Result
+ * @typedef {Result | {failed: true, message: string}} Reply
+ */
 const woods = new Set(['chest', 'box', 'safe', 'jewel', 'cabinet']);
 
+/**
+ * @param {Context} g
+ * @param {Prop[]} rows
+ * @param {number} zoom
+ * @param {number} filter
+ * @param {(x: number, z: number, radius: number) => boolean} contains
+ */
 function paintInteriors(g, rows, zoom, filter, contains) {
   if (zoom < 3) return;
   for (const [kind, x, z, y, w, d, , angle] of rows) {
@@ -68,6 +94,7 @@ function paintInteriors(g, rows, zoom, filter, contains) {
   }
 }
 
+/** @param {Source} source */
 export function createFloor({ tier, mode, filter: F, plans, data, outlines, contours, survey, props }) {
   const raw = mode === 2,
     highlight = mode === 3,
@@ -85,6 +112,7 @@ export function createFloor({ tier, mode, filter: F, plans, data, outlines, cont
   const palette = planMode
     ? ['', '#e2d6b8', '#78bac6', '#e7a359']
     : ['', '#e6d8b6', '#70b3c7', '#f2a355'];
+  /** @type {[string, Layer][]} */
   const paths = [];
   for (const [k, rings] of planMode ? plans[0] : outlines) {
     if (F && F !== k) continue;
@@ -94,6 +122,11 @@ export function createFloor({ tier, mode, filter: F, plans, data, outlines, cont
     paths.push([k + palette[k], ringLayer(loops)]);
   }
 
+  /**
+   * @type {{
+   *   detail?: ReturnType<typeof planDetails>, tiles?: Layer, section?: Layer, treads?: Layer
+   * }}
+   */
   const layers = {};
   if (planMode) {
     if (F < 2) {
@@ -117,11 +150,13 @@ export function createFloor({ tier, mode, filter: F, plans, data, outlines, cont
       },
       () => new Path2D(),
     ));
-    plans.slice(1).forEach((set, idx) => {
+    const pathsByType = lines;
+    const [, ...strokes] = plans;
+    strokes.forEach((set, idx) => {
       if (idx === 0 || idx === 2) return;
       for (let f of set) {
         let [u, v, b, d] = f.map((v) => v / 100),
-          p = lines[idx];
+          p = pathsByType[idx];
         if (idx === 1) {
           const X = (u + b) / 2,
             Y = (v + d) / 2,
@@ -148,6 +183,13 @@ export function createFloor({ tier, mode, filter: F, plans, data, outlines, cont
   return { layers, paths, lines, overlay, planMode, highlight, filter: F, props };
 }
 
+/**
+ * @param {Context} g
+ * @param {Bounds} view
+ * @param {ReturnType<typeof createFloor>} scene
+ * @param {number} zoom
+ * @param {boolean} secrets
+ */
 function drawPaths(g, view, scene, zoom, secrets) {
   const { layers, paths, lines, overlay, planMode, highlight } = scene;
   const { detail } = layers;
@@ -156,6 +198,11 @@ function drawPaths(g, view, scene, zoom, secrets) {
     treads = layers.treads?.(view);
   let ink = '#0d181d';
 
+  /**
+   * @param {Path2D} p
+   * @param {string} color
+   * @param {number} width
+   */
   function pen(p, color, width) {
     g.strokeStyle = color;
     g.lineWidth = width;
@@ -236,10 +283,20 @@ function drawPaths(g, view, scene, zoom, secrets) {
   }
 }
 
+/**
+ * @param {Context} g
+ * @param {ReturnType<typeof createFloor>} scene
+ * @param {Frame} frame
+ */
 export function renderFloor(g, scene, frame) {
   const { width: w, height: h, pad, x, y, zoom, angle, furniture, secrets } = frame;
   const cos = Math.cos(angle),
     sin = Math.sin(angle);
+  /**
+   * @param {number} u
+   * @param {number} v
+   * @returns {[number, number]}
+   */
   const world = (u, v) => [
     ((u - x) * cos + (v - y) * sin) / zoom,
     ((v - y) * cos - (u - x) * sin) / zoom,

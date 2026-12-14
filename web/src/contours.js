@@ -1,5 +1,11 @@
 import { nests } from './foundations.js';
 
+/**
+ * @typedef {import('./viewport.js').Bounds} Bounds
+ * @typedef {CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D} Context
+ * @typedef {Path2D | ((view: Bounds) => Path2D)} Layer
+ */
+/** @param {number[][]} rings */
 export function outlinesPath(rings) {
   const path = new Path2D();
 
@@ -12,6 +18,11 @@ export function outlinesPath(rings) {
   return path;
 }
 
+/**
+ * @param {number} tier
+ * @param {number[][][]} sections
+ * @param {(rings: number[][]) => Layer} [create]
+ */
 export function planDetails(tier, sections, create = outlinesPath) {
   const [rocks, peaks, pockets] = sections.map(create);
   const silk = new Path2D();
@@ -20,6 +31,11 @@ export function planDetails(tier, sections, create = outlinesPath) {
   if (tier === 1) {
     for (const [x, z, u, v] of nests) {
       // Match the irregular mound in the 3D reconstruction.
+      /**
+       * @param {number} depth
+       * @param {number} side
+       * @returns {[number, number]}
+       */
       const at = (depth, side) => [x - depth * u + side * v, z - depth * v - side * u];
       const centre = at(3.8, 0);
       for (let ring = 1; ring <= 4; ring++) {
@@ -48,14 +64,36 @@ export function planDetails(tier, sections, create = outlinesPath) {
   return { rocks, peaks, pockets, silk, folds };
 }
 
+/**
+ * @param {Context} g
+ * @param {ReturnType<typeof planDetails>} detail
+ * @param {number} zoom
+ * @param {boolean} [mini]
+ * @param {Bounds} [view]
+ */
 export function paintContours(g, detail, zoom, mini = false, view) {
   const { silk, folds } = detail;
-  const rocks = view ? detail.rocks(view) : detail.rocks;
-  const peaks = view ? detail.peaks(view) : detail.peaks;
-  const pockets = view ? detail.pockets(view) : detail.pockets;
+
+  /** @param {Layer} layer */
+  function pathFor(layer) {
+    if (typeof layer !== 'function') return layer;
+    if (!view) throw Error('Missing contour bounds');
+
+    return layer(view);
+  }
+
+  const rocks = pathFor(detail.rocks);
+  const peaks = pathFor(detail.peaks);
+  const pockets = pathFor(detail.pockets);
   g.save();
   g.lineJoin = 'round';
 
+  /**
+   * @param {Path2D} path
+   * @param {string} fill
+   * @param {string} edge
+   * @param {number} width
+   */
   function face(path, fill, edge, width) {
     g.fillStyle = fill;
     g.fill(path, 'evenodd');

@@ -11,6 +11,18 @@ import { read, save } from './storage.js';
 import { emptyConfig } from './config.js';
 import { element, click, field, range, armorLabel, options, visit, visitPoint } from './controls.js';
 
+/**
+ * @typedef {{openPage: (page: number) => void}} Actions
+ * @type {{live: import('./gear.js').LiveGear | null, bookWishes: string[], veil?: boolean}}
+ */
+const state = atlasState;
+/** @type {Record<string, number>} */
+const steps = bookSteps;
+
+/**
+ * @param {HTMLElement} root
+ * @param {Actions} actions
+ */
 export function gearPage(root, { openPage }) {
   if (!planClass()) {
     element(root, 'p', translate('Load a hero first.'));
@@ -44,14 +56,16 @@ export function gearPage(root, { openPage }) {
 
   function render() {
     list.replaceChildren();
-    const wanted = read('gear', []),
-      collected = read('collected', []);
+    /** @type {string[]} */
+    const wanted = read('gear', []);
+    /** @type {string[]} */
+    const collected = read('collected', []);
     const rows = shoppingList(
       wanted,
       read('config', {}).armor,
-      atlasState.bookWishes,
+      state.bookWishes,
       collected,
-      atlasState.live,
+      state.live,
     );
     const left = rows.filter((r) => !r.found).length;
     count.textContent = translate('Still needed') + ' · ' + left + ' / ' + rows.length;
@@ -115,9 +129,13 @@ export function gearPage(root, { openPage }) {
 }
 
 function inventorySignature() {
-  return JSON.stringify([atlasState.live?.quest?.items, atlasState.live?.progress?.books]);
+  return JSON.stringify([state.live?.quest?.items, state.live?.progress?.books]);
 }
 
+/**
+ * @param {HTMLElement} root
+ * @param {Actions} actions
+ */
 export function indexPage(root, { openPage }) {
   const head = element(root, 'div', '', 'labRow');
   const search = field(head, translate('Search '));
@@ -152,11 +170,12 @@ export function indexPage(root, { openPage }) {
           : equipment.items.filter((t) => t.category === k);
     const query = normalizeName(search.value.trim());
     for (const t of data) {
-      if (!t.search.includes(query)) continue;
+      if (!t.search?.includes(query)) continue;
       const card = element(list, 'div', '', 'subCard');
       decorate(element(card, 'b', t.name), [t.id]);
       if (k !== 'recipes' && planClass()) {
         const action = click(card, '', () => {
+          /** @type {string[]} */
           const ids = read('gear', []);
           save('gear', ids.includes(t.id) ? ids.filter((id) => id !== t.id) : [...ids, t.id]);
           update();
@@ -172,9 +191,8 @@ export function indexPage(root, { openPage }) {
         update();
       }
 
-      if (atlasState.live?.quest?.items?.includes(t.id))
-        element(card, 'small', translate('✓ In inventory'));
-      if (k === 'armor') {
+      if (state.live?.quest?.items?.includes(t.id)) element(card, 'small', translate('✓ In inventory'));
+      if ('kind' in t) {
         const spec = armorValues(t, 1);
         element(card, 'div', armorLabel(t).split(' · ').slice(1).join(' · '));
         element(card, 'small', translate('Defense on Tier I · ') + range(spec.defense));
@@ -183,7 +201,7 @@ export function indexPage(root, { openPage }) {
             save('config', { ...read('config', emptyConfig()), armor: t.id });
             openPage(0);
           });
-      } else if (k === 'recipes') {
+      } else if ('cost' in t) {
         element(
           card,
           'div',
@@ -225,9 +243,13 @@ export function indexPage(root, { openPage }) {
   return watchInventory(render);
 }
 
+/**
+ * @param {HTMLElement} parent
+ * @param {string} id
+ */
 function locations(parent, id) {
-  if (atlasState.veil) return;
-  const step = bookSteps[id];
+  if (state.veil) return;
+  const step = steps[id];
   if (step !== undefined) click(parent, translate('Show on map'), () => visit(3, step));
   for (const point of itemContainers.get(id) ?? []) {
     click(
@@ -239,6 +261,7 @@ function locations(parent, id) {
   }
 }
 
+/** @param {() => void} render */
 function watchInventory(render) {
   let prev = inventorySignature();
 
