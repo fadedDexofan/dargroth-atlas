@@ -115,7 +115,9 @@ export function recordFrame(
   const moving = last !== undefined && pose.some((n, i) => n !== last[i]);
   previous = pose;
 
-  if (!moving && !ready) {
+  // A turn while the room loads must not finish the first probe at the
+  // upload rate. Once measured, motion includes the cost of streaming.
+  if (!ready && (!moving || probing || badge.dataset.state === 'loading')) {
     if (probing) badge.dataset.state = 'loading';
     probing = false;
     sample();
