@@ -1,4 +1,8 @@
 {
+  "The 3D view now prepares room and container bounds in the background.": "В 3D границы комнат и контейнеров теперь рассчитываются в фоне.",
+  "Fixed lighting on textured surfaces across all four tiers. Five more items on tier I now rest on the ground.": "Исправили освещение поверхностей на всех четырёх ярусах. Ещё пять предметов на I ярусе больше не висят в воздухе.",
+  "When you mark a step in the walkthrough, keyboard focus stays on that step.": "Когда отмечаешь шаг в прохождении, фокус клавиатуры остаётся на этом шаге.",
+  "Live now requests loot right away when you switch characters or tiers, even if the previous request failed. Late replies can no longer bring back old markers.": "При смене героя или яруса Live сразу запрашивает добычу, даже если предыдущий запрос завершился ошибкой. Запоздалые ответы больше не возвращают старые метки.",
   "You can keep using the map while 3D chest and cabinet models load.": "Пока загружаются 3D-модели сундуков и шкафов, картой можно пользоваться.",
   "Fixed a loading issue that could leave the 3D view blank.": "Исправили ошибку, из-за которой при открытии 3D мог остаться пустой экран.",
   "On tier III, 17 items that floated above the floor now rest on a surface.": "На III ярусе 17 предметов больше не висят в воздухе.",
