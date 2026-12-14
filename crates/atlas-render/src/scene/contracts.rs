@@ -255,3 +255,60 @@ fn triangle_matches_integer_half_planes_in_both_windings() {
         }
     }
 }
+
+#[test]
+fn clipping_keeps_a_box_exactly_one_millimetre_outside_the_plane() -> Result<()> {
+    let mut scene = Scene::default();
+    for axis in 0..3 {
+        for sign in [-1., 1.] {
+            // The most favourable corner lies at zero along this axis. The
+            // constant is the exact signed distance, without cancellation.
+            let mut center = [0.; 3];
+            *center.get_mut(axis).ok_or(Buffer)? = -sign;
+            *scene.prepare(1)?.first_mut().ok_or(Buffer)? = box_row(center, 1., SPATIAL);
+            scene.select(&VIEW)?;
+            let boundary = -0.001_f64;
+            for (distance, visible) in [
+                (boundary.next_down(), 0.),
+                (boundary, 1.),
+                (boundary.next_up(), 1.),
+            ] {
+                scene.planes().fill(0.);
+                *scene.planes().get_mut(axis).ok_or(Buffer)? = sign;
+                scene.planes()[3] = distance;
+                scene.clip(VIEW.cut);
+                assert_eq!([scene.rows.first().ok_or(Buffer)?[VISIBLE]], [visible]);
+            }
+        }
+    }
+    Ok(())
+}
+
+#[test]
+fn candidate_range_includes_the_same_roundoff_margin_as_tree_traversal() -> Result<()> {
+    let mut scene = Scene::default();
+    let far = 4_f64;
+    let edge = far + 1e-8;
+    for axis in 0..3 {
+        for sign in [-1., 1.] {
+            let mut direction = [0.; 3];
+            *direction.get_mut(axis).ok_or(Buffer)? = sign;
+            let ray = Ray {
+                origin: [0.; 3],
+                direction,
+                far,
+                cut: VIEW.cut,
+            };
+            // A planar face has zero thickness along the ray.
+            let mut slab = box_row([0.; 3], 1., SPATIAL);
+            for (distance, count) in [(edge.next_down(), 1), (edge, 1), (edge.next_up(), 0)] {
+                for k in [axis, axis + 3] {
+                    *slab.get_mut(k).ok_or(Buffer)? = sign * distance;
+                }
+                *scene.prepare(1)?.first_mut().ok_or(Buffer)? = slab;
+                assert_eq!(scene.intersect(&ray)?, count);
+            }
+        }
+    }
+    Ok(())
+}

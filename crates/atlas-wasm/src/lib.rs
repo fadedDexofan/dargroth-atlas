@@ -340,3 +340,6 @@ pub extern "C" fn ray_cast(
         }
     })
 }
+
+#[cfg(test)]
+mod contracts;

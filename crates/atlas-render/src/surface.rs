@@ -63,6 +63,13 @@ pub struct Frame {
     origin: [f64; 2],
 }
 
+fn frame_pixels(width: usize, height: usize) -> Result<usize> {
+    width
+        .checked_mul(height)
+        .filter(|&n| n > 0 && n <= i32::MAX as usize / 4)
+        .ok_or(Viewport)
+}
+
 impl Frame {
     /// # Errors
     /// Rejects zero dimensions, nonpositive scale and frames that do not fit in memory.
@@ -83,10 +90,7 @@ impl Frame {
             ox,
             oy,
         } = *input;
-        let len = width
-            .checked_mul(height)
-            .filter(|&n| n > 0 && n <= i32::MAX as usize / 4)
-            .ok_or(Viewport)?;
+        let len = frame_pixels(width, height)?;
         if !scale.is_finite() || scale <= 0. {
             return Err(Viewport);
         }

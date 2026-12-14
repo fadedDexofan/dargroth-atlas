@@ -304,3 +304,180 @@ fn stone_edge_distance_is_symmetric_at_half_blocks() {
         }
     }
 }
+
+#[test]
+fn scanline_clipping_is_conservative_under_reflection_and_vertex_exchange() {
+    // At 32 pixels per barycentric unit, an edge at x = 8 expands to
+    // 7.999968 under the raster tolerance. Round *out* to the adjacent
+    // pixel, then let the sample test decide coverage. Reflect about x = 20.
+    for (u, v, ux, vx, first, last) in [
+        (-0.25, 0.25, 1., 0., 7., 33.),
+        (-0.50, 0.75, 1., 0., 15., 25.),
+        (-0.25, 0.75, 1., -1., 7., 25.),
+        (-0.25, 0.00, 1., 1., 7., 21.),
+        (0.125, 0.25, 1., 0., 0., 21.),
+        (-1e-6, 0.25, -1., 0., 0., 0.),
+        // A horizontal component may be -0 when the winding flips.
+        // A parallel edge cannot remove an otherwise covered scanline.
+        (0.25, 0.25, -0., 1., 0., 17.),
+    ] {
+        for (a, b, da, db) in [(u, v, ux / 32., vx / 32.), (v, u, vx / 32., ux / 32.)] {
+            let face = Triangle {
+                ux: da,
+                vx: db,
+                ..FACE
+            };
+            assert_eq!(face.span(40, a, b), Some((first, last)));
+            // A non-dyadic tangent is exact at the origin only.
+            if last > 0. {
+                let reflected = Triangle {
+                    ux: -da,
+                    vx: -db,
+                    ..FACE
+                };
+                assert_eq!(
+                    reflected.span(40, a + da * 40., b + db * 40.),
+                    Some((40. - last, 40. - first))
+                );
+            }
+        }
+    }
+    // On an edge with constant u + v the left endpoint lies exactly at
+    // the inclusive tolerance. Subtracting u and then v from the tolerance
+    // instead rounds slightly below zero, so division by a zero sum is unsafe.
+    let parallel = Triangle {
+        ux: -1. / 32.,
+        vx: 1. / 32.,
+        ..FACE
+    };
+    assert_eq!(parallel.span(40, 1., 1e-6), Some((0., 33.)));
+
+    // The short-span path scans directly. The long-span path can discard
+    // this row because the first possible intersection lies at x = 32.
+    assert_eq!(FACE.span(24, -1., 0.), Some((0., 24.)));
+    assert_eq!(FACE.span(25, -1., 0.), None);
+}
+
+#[test]
+fn level_and_single_slope_faces_apply_height_and_depth_independently() -> Result<()> {
+    let mut frame = Frame::default();
+    // At (42,13) u = 1/4, v = 1/2. The two projected depth gradients
+    // differ in magnitude and sign. Height changes along only one edge.
+    for (ha, hb, hc, expected) in [
+        (0., 0., 0., Some(2000)),
+        (1., 1., 1., Some(2100)),
+        (2., 2., 2., None),
+        (1., 0., 1., Some(2075)),
+        (1., 1., 0., Some(2050)),
+    ] {
+        for (index, pixel) in (0_u32..).zip(frame.begin(&CAMERA)?) {
+            *pixel = index;
+        }
+        frame.triangle(&Triangle {
+            ha,
+            hb,
+            hc,
+            zc: -2.,
+            kind: 0,
+            ..FACE
+        })?;
+        let index = 13 * CAMERA.width + 42;
+        assert_eq!(frame.color.get(index), Some(&expected.unwrap_or_default()));
+        let depth = if expected.is_some() {
+            1.75
+        } else {
+            f32::NEG_INFINITY
+        };
+        assert_eq!(frame.depth().get(index), Some(&depth));
+    }
+    Ok(())
+}
+
+#[test]
+fn stone_joints_and_slope_shading_follow_the_gpu_detail_thresholds() -> Result<()> {
+    let mut frame = Frame::default();
+    // The material pass in relief-gpu.js uses a strict 0.65 pixel band.
+    frame.begin(&Camera {
+        scale: 8.,
+        detail: 8.,
+        x: 0.,
+        y: 0.,
+        ox: 0.,
+        oy: 0.,
+        cos: 1.,
+        sin: 0.,
+        tilt: 1.,
+        rise: 0.,
+        ..CAMERA
+    })?;
+    for block in [1., 2.] {
+        assert_eq!(frame.joint(0.65, 2., 0., block), Ok(1.));
+        assert_eq!(frame.joint(2., 0.65_f64.next_down(), 0., block), Ok(0.85));
+    }
+    for (scale, expected) in [(7., COLOR), (6., shade(COLOR, 0.8)?)] {
+        frame
+            .begin(&Camera {
+                scale,
+                detail: 7.,
+                ..CAMERA
+            })?
+            .fill(COLOR);
+        frame.triangle(&Triangle {
+            kind: 0,
+            slant: 0.8,
+            hb: 0.,
+            ..FACE
+        })?;
+        assert_eq!(frame.color.get(9 * CAMERA.width + 34), Some(&expected));
+    }
+    Ok(())
+}
+
+#[test]
+fn contact_occlusion_starts_strictly_above_the_projected_height_gap() -> Result<()> {
+    let mut frame = Frame::default();
+    let index = CAMERA.width * CAMERA.height - 1;
+    // At a one-pixel offset and scale 8 the threshold is stretch/10
+    // plus 0.34/8. A quarter-depth step contributes 0.2 horizontally,
+    // and another 0.075 vertically. Use the bottom row to check the halo.
+    for (offset, stretch, shadow) in [(1, 1.575, 0xffea_c377), (CAMERA.width, 2.325, 0xffe6_c075)] {
+        for (depth, expected) in [
+            (2.25_f32.next_down(), COLOR),
+            (2.25, COLOR),
+            (2.25_f32.next_up(), shadow),
+        ] {
+            frame.begin(&Camera {
+                scale: 8.,
+                detail: 8.,
+                stretch,
+                ..CAMERA
+            })?;
+            frame.color.fill(COLOR);
+            frame.depth.fill(0.);
+            *frame.depth.get_mut(index).ok_or(Buffer)? = 2.;
+            *frame.depth.get_mut(index - offset).ok_or(Buffer)? = depth;
+            assert_eq!(frame.finish()?.last(), Some(&expected));
+        }
+    }
+    // At the detail cutoff even a tall discontinuity casts no shadow.
+    frame.begin(&Camera {
+        scale: 3.,
+        detail: 3.,
+        ..CAMERA
+    })?;
+    frame.depth.fill(0.);
+    frame.color.fill(COLOR);
+    *frame.depth.get_mut(index - 1).ok_or(Buffer)? = 5.;
+    assert_eq!(frame.finish()?.last(), Some(&COLOR));
+    Ok(())
+}
+
+#[test]
+fn rgba_capacity_is_checked_before_allocating_either_buffer() {
+    // A single RGBA pixel or depth value occupies four bytes. Both buffers
+    // must be addressable as individual slices on the 32-bit target.
+    assert_eq!(frame_pixels(536_870_911, 1), Ok(536_870_911));
+    assert_eq!(frame_pixels(32_768, 16_384), Err(Viewport));
+    assert_eq!(frame_pixels(usize::MAX, 2), Err(Viewport));
+    assert_eq!(frame_pixels(0, 8), Err(Viewport));
+}

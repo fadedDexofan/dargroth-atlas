@@ -245,3 +245,18 @@ fn only_accessible_anchors_can_join_a_group_after_the_last_attempt() -> Result<(
     }
     Ok(())
 }
+
+#[test]
+fn single_axis_offscreen_anchors_never_join_a_visible_edge_group() -> Result<()> {
+    let mut layout = Layout::default();
+    for ([x, y], [outside_x, outside_y]) in [
+        ([15., 60.], [-1., 60.]),
+        ([177., 60.], [193., 60.]),
+        ([60., 15.], [60., -1.]),
+        ([60., 145.], [60., 161.]),
+    ] {
+        let input = markers(HEADER, &[x, y, 0., outside_x, outside_y, 0.]);
+        assert_eq!(layout.run(&input, 2, 0)?, [[0., -1., x, y, x, y]]);
+    }
+    Ok(())
+}
