@@ -132,6 +132,7 @@ Check(Scan().Hero == 2, "New hero not observed");
 registry.Clear();
 Check(sampler.Tick(player, hero, 1, handle, now) == null, "Missing registry advertised as known");
 Console.WriteLine("Loot sampler checks passed.");
+ReloadChecks.Run();
 
 if (Array.IndexOf(args, "--bench") >= 0)
 {

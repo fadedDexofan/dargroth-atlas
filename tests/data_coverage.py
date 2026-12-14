@@ -1,0 +1,264 @@
+"""Recount map evidence. Pass --exports for an independent check against four private 0.4 indices."""
+
+import argparse
+import gzip
+import json
+import math
+import struct
+import subprocess
+import sys
+from collections import Counter, defaultdict
+from pathlib import Path
+from zipfile import ZipFile
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'tools'))
+from build_prefills import ASSEMBLY, DATA
+from import_prefills import join_lists, references
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def read(name):
+    return json.loads((DATA / f'{name}.json').read_text())
+
+
+def route_signals(orders):
+    # A reordering must not move an existing signal to a different objective.
+    js = """
+      import { automaticSteps, signals } from './web/src/story.js';
+      import assert from 'node:assert/strict';
+      for (const [event, id] of Object.entries(signals))
+        assert.deepEqual(automaticSteps([event]), { [id]: true });
+      assert.deepEqual(automaticSteps(['unknown']), {});
+      console.log(JSON.stringify(signals));
+    """
+    signals = json.loads(subprocess.check_output(['node', '--input-type=module', '-e', js], cwd=ROOT))
+    result = {}
+    for event, row in signals.items():
+        tier, index = map(int, row.split('_'))
+        assert 0 <= tier < len(orders) and 0 <= index < len(orders[tier]), event
+        result[event] = orders[tier][index]
+    assert result == {
+        'Page': 'camp',
+        'BellNote': 'bell-letter',
+        'SavedComrade': 'survivor',
+        'AstralColliderActivated': 'collider',
+        'SoolObeliskActivated': 'obelisk',
+        'GreatBellActivated': 'bell',
+        'Paladin': 'paladin',
+        'WarriorAltarOath': 'oath',
+        'AvallorTombRepaired': 'avallor',
+        'YargeeBurried': 'burial',
+        'ForgeHeartActivated': 'forge-heart',
+        'StellarAnvilRepaired': 'anvil',
+        'TeralixorLegacyReceived': 'legacy',
+        'HolyBeaconActivated': 'beacon',
+        'ThreeHeadedBooksSealed': 'seal',
+    }, result
+    return Counter(int(key.split('_')[0]) for key in set(signals.values()))
+
+
+def models(tier, boxes):
+    frames = read(f'containers-{tier}')
+    active = {row[9] for row in boxes if row[6] and not row[5]}
+    assert Counter(frame[0] for frame in frames) == Counter(active), tier
+    with gzip.open(DATA / f'art/containers-{tier}.bin') as source:
+        pack = json.load(source)
+    assert pack['tier'] == tier and pack['version'] == 1
+    owners = set()
+    for owner, mesh, texture, *_ in pack['instances']:
+        assert 0 <= mesh < len(pack['meshes']) and -1 <= texture < len(pack['images'])
+        if owner:
+            owners.add(owner)
+    assert Counter(owners) == Counter(row[9] for row in boxes), tier
+    for key in pack['images'] + list(pack['details'].values()):
+        assert (DATA / 'art' / f'{key}.bin').stat().st_size
+    return len(active), sum(style == 'mounted' for _, style, *_ in frames)
+
+
+def placement(nodes, tid, origin):
+    # Transform the local origin up the Unity hierarchy, scaling before each rotation.
+    a = b = c = 0.0
+    active = True
+    menu = False
+    while tid:
+        tid, name, enabled, (x, y, z, w, px, py, pz, sx, sy, sz) = nodes[tid]
+        menu |= 'StartMenu' in name
+        active = active and enabled
+        a, b, c = a * sx, b * sy, c * sz
+        f = 2 / (x * x + y * y + z * z + w * w)
+        i, j, k = f * (y * c - z * b), f * (z * a - x * c), f * (x * b - y * a)
+        a, b, c = (
+            a + w * i + y * k - z * j + px,
+            b + w * j + z * i - x * k + py,
+            c + w * k + x * j - y * i + pz,
+        )
+    return (a - origin[0], origin[1] - c, b), active, menu
+
+
+def verify_export(folder, tier, points, routes, lamps, edges, lists, known):
+    nodes = {}
+    components = defaultdict(dict)
+    payloads = {}
+    boxes = {}
+    with ZipFile(folder / f'tier-{tier}-index.zip') as archive:
+        report = json.loads(archive.read('report.json'))
+        assert report['assembly'] == ASSEMBLY and report['level'] == tier + 1 and report['version'] == 2
+        with archive.open('links.bin') as source:
+            while header := source.read(12):
+                key, size = struct.unpack('<qI', header)
+                raw = source.read(size)
+                assert len(raw) == size and key not in payloads
+                payloads[key] = raw
+        with archive.open(f'scene-{tier + 1}.jsonl') as source:
+            next(source)
+            for tid, parent, obj, name, enabled, local, parts in map(json.loads, source):
+                assert tid not in nodes
+                nodes[tid] = parent, name, enabled, local
+                for key, kind in parts:
+                    components[kind][key] = tid
+                types = {kind: key for key, kind in parts}
+                if 'BoxAction' in types:
+                    assert {'Container', 'ObjectInteraction', 'SaveableObject'} <= types.keys(), tid
+                    raw = payloads[types['Container']]
+                    assert struct.unpack_from('<iq', raw) == (0, obj), tid
+                    boxes[tid] = references(raw)
+
+    def locate(tid):
+        return placement(nodes, tid, report['origin'])
+
+    errors = {}
+
+    def check_position(tid, expected):
+        position, active, _ = locate(tid)
+        # Retain the direct centimetre-rounding discrepancy count, even at millimetre ties.
+        offsets = [abs(a - b) for a, b in zip(position[: len(expected)], expected, strict=True)]
+        assert all(math.isfinite(delta) and delta <= 0.006 for delta in offsets), (
+            tier,
+            tid,
+            position,
+            expected,
+        )
+        errors[tid] = max(errors.get(tid, 0.0), *offsets)
+        assert all(
+            abs(round(a * 1000) - round(b * 1000)) <= 5
+            for a, b in zip(position[: len(expected)], expected, strict=True)
+        ), (tier, tid, position, expected)
+        return active
+
+    by_kind = {k: set(v.values()) for k, v in components.items()}
+    for row in points:
+        assert row[9] in by_kind[row[7]], (tier, row[9], row[7])
+        assert check_position(row[9], row[1:4]) == row[6], (tier, row[9])
+    for row in routes:
+        check_position(row[5], row[:2])
+    for row in lamps:
+        check_position(row[3], row[:3])
+
+    # Recount the components independently of the mapped rows.
+    for tag in ('OpenHiddenDoor', 'CreatureCallTrigger', 'BoxAction', 'CreatureSpawnPoint'):
+        eligible = {key for key in by_kind[tag] if not locate(key)[2]}
+        assert Counter(eligible) == Counter(row[9] for row in points if row[7] == tag), (tier, tag)
+    mapped = {str(key): refs for key, refs in boxes.items() if not locate(key)[2]}
+    typed = json.loads((folder / 'prefills.json').read_text())[tier - 1]
+    assert join_lists(mapped, typed, known) == lists, tier
+    assert components['Container'].keys() <= payloads.keys()
+
+    # Eight public transform IDs cross the half-centimetre boundary in the 0.4 export.
+    # Require an explicit review for any new discrepancy or correction.
+    boundary = [set(), {269617, 319764, 379460, 453815, 320240}, {271150, 271161, 278340}, set()]
+    outside = {tid for tid, delta in errors.items() if delta > 0.00501}
+    assert outside == boundary[tier - 1], (tier, outside)
+    print(
+        f'Tier {tier} maximum axis offset {max(errors.values()) * 1000:.4f} mm, {len(outside)} above 5.01 mm'
+    )
+    actors = {r[7] for r in points if r[0] == 22}
+    targets = {key: tid for actor in actors for key, tid in components[actor].items()}
+    for source, kind, dest in [
+        ('OpenHiddenDoor', 'paired', components['OpenHiddenDoor']),
+        ('CreatureCallTrigger', 'calls', targets),
+    ]:
+        observed = set()
+        for key, tid in components[source].items():
+            if locate(tid)[2]:
+                continue
+            data = payloads[key]
+            (count,) = struct.unpack_from('<I', data, 32)
+            for index in range(count):
+                file, ref = struct.unpack_from('<iq', data, 36 + index * 12)
+                assert not file
+                if ref:
+                    observed.add((tid, kind, dest[ref]))
+        assert observed == {tuple(edge) for edge in edges if edge[1] == kind}, (tier, kind)
+    print(
+        f'Tier {tier} scanned {len(nodes)} transforms, {len(components["Container"])} containers, {len(boxes)} box actions, {len(boxes) - len(mapped)} in the menu.'
+    )
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        '--exports', type=Path, help='Folder with tier-N-index.zip and typed prefills.json'
+    )
+    args = parser.parse_args()
+    places = read('places')
+    known = read('item-names')['en']
+    signals = route_signals(places['routeOrder'])
+    assert read('art')['models'] is True
+    totals = []
+    tiers = zip(
+        places['poi'],
+        places['routes'],
+        places['routeOrder'],
+        read('interiors'),
+        read('interactions'),
+        read('lights'),
+        read('prefills'),
+        strict=True,
+    )
+    for tier, (poi, routes, order, interior, scene, lamps, lists) in enumerate(tiers, 1):
+        assert len(set(order)) == len(routes) and Counter(order) == Counter(row[6] for row in routes)
+        items = interior['items']
+        assert all(row[0] == 15 and row[6] and not row[5] for row in items)
+        points = poi + items + scene['points']
+        boxes = [row for row in poi if row[0] == 7]
+        active, mounted = models(tier, boxes)
+        assert lists.keys() <= {str(row[9]) for row in boxes}
+        assert all(keys and all(k is None or k in known for k in keys) for keys in lists.values())
+        ids = {row[9] for row in points} | {f'light-{row[3]}' for row in lamps}
+        edges = scene['links']
+        assert all(a in ids and b in ids for a, _, b in edges)
+        doors = {row[9] for row in poi if row[0] == 4}
+        pairs = {(a, b) for a, kind, b in edges if kind == 'paired'}
+        assert all(a != b and a in doors and b in doors and (b, a) in pairs for a, b in pairs)
+        groups = Counter(row[0] for row in points)
+        totals.append(
+            {
+                'Pickup positions': len(items),
+                'Mapped boxes with model IDs': len(boxes),
+                'Active boxes without a placement flag': active,
+                'Mounted compartments in that group': mounted,
+                'Nonempty scene lists': len(lists),
+                'Fully identified lists': sum(all(keys) for keys in lists.values()),
+                'Hidden doors': len(doors),
+                'Doors with a reciprocal link': len({a for a, b in pairs}),
+                'Spawn points': groups[9],
+                'Creature placements': groups[22],
+                'Call zones': groups[23],
+                'Route steps': len(routes),
+                'Steps with a Live signal': signals[tier - 1],
+            }
+        )
+        if args.exports:
+            verify_export(args.exports, tier, points, routes, lamps, edges, lists, known)
+    assert len(totals) == 4
+    guide = (ROOT / 'docs/ROADMAP.md').read_text().splitlines()
+    for label in totals[0]:
+        row = [tier[label] for tier in totals]
+        line = '| ' + ' | '.join(map(str, [label, *row, sum(row)])) + ' |'
+        print(line)
+        assert line in guide, f'Update docs/ROADMAP.md after reviewing {line}'
+
+
+if __name__ == '__main__':
+    main()

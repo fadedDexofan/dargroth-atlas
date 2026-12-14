@@ -1,0 +1,147 @@
+"""Exercise the Live browser with a simulated loopback server and no game process."""
+
+import argparse
+import base64
+import json
+import os
+from pathlib import Path
+from urllib.parse import parse_qs, urlsplit
+
+from playwright.sync_api import Page, Route, expect, sync_playwright
+
+ORIGIN = 'http://127.0.0.1:19747/'
+HERO = 739382
+SECRET = 'private-loot-328174'
+NOTE = 'private-note-568762'
+
+
+def exercise(page: Page, root: Path) -> None:
+    state = dict(
+        live=True,
+        id=HERO,
+        tier=1,
+        frame=0,
+        x=-12.25,
+        y=-1.75,
+        z=14.5,
+        dx=1,
+        dz=0,
+        hp=10,
+        maxHp=24,
+        sp=3,
+        maxSp=4,
+        kills=0,
+        secrets=0,
+        total=10,
+        locks=0,
+        artifacts=1,
+        progress={'class': 'Hunter', 'limit': 3, 'used': 0, 'queued': 0},
+    )
+    errors = []
+    online = True
+    revision = 1
+
+    def serve(route: Route) -> None:
+        state_url = urlsplit(route.request.url)
+        path = state_url.path.lstrip('/') or 'index.html'
+        if path == 'state':
+            if not online:
+                route.abort('connectionfailed')
+                return
+            state['frame'] += 1
+            opted_in = parse_qs(state_url.query).get('loot') == ['1']
+            route.fulfill(json={**state, 'lootRev': revision if opted_in else None})
+        elif path == 'loot':
+            route.fulfill(
+                json={
+                    'id': state['id'],
+                    'tier': state['tier'],
+                    'rev': revision,
+                    'hasLoot': True,
+                    'items': [],
+                    'containers': [[850124, 12.25, -1.75, 14.5, False, [SECRET]]],
+                    'creatures': None,
+                }
+            )
+        else:
+            file = (root / path).resolve()
+            if root in file.parents and file.is_file():
+                route.fulfill(path=file)
+            else:
+                route.fulfill(status=404)
+
+    page.on('pageerror', lambda error: errors.append(str(error)))
+    page.route(ORIGIN + '**', serve)
+    # Shared plans exclude private notes. Private backups must retain them.
+    page.add_init_script(
+        f"localStorage.setItem('sid-live04.{HERO}.notes', JSON.stringify([[1,3,4,'{NOTE}']]))"
+    )
+    page.goto(ORIGIN + '?lang=en')
+    status = page.locator('#status')
+    expect(status).to_contain_text(str(HERO))
+    page.click('#show')
+    boxes = page.locator('#groups [data-group="20"]')
+    boxes.locator('input').check()
+    expect(boxes.locator('button')).to_have_text('1')
+    page.click('#closeLayers')
+    page.click('#sendPlan')
+    link = urlsplit(page.input_value('#shareUrl'))
+    plan = json.loads(base64.urlsafe_b64decode(link.fragment.removeprefix('plan=') + '==='))
+    assert plan['class'] == 'Hunter'
+    assert set(plan) == set('class config format gear goals order pins targets wishes'.split())
+    assert all(value not in json.dumps(plan) for value in [NOTE, SECRET, str(HERO)])
+    page.click('#closeShare')
+    backup = page.evaluate("async () => (await import('./src/profiles.js')).backup()")
+    assert NOTE in json.dumps(backup)
+    assert SECRET not in json.dumps(backup)
+    assert SECRET not in page.evaluate('JSON.stringify(localStorage)')
+    page.click('#show')
+    boxes.locator('button').click()
+    info = page.locator('#info')
+    expect(info).to_contain_text(SECRET)
+
+    # Keep the same revision when the tier or hero changes. A revision alone is not an identity.
+    state.update(tier=3, x=-17.25, z=3.5)
+    expect(status).to_have_attribute('title', 'X -17.25   Y -1.75   Z 3.5')
+    expect(info).to_be_hidden()
+    assert page.locator('#tier').evaluate('el => el.selectedIndex') == 2
+    expect(boxes.locator('button')).to_have_text('1')
+    state.update(id=HERO + 1, tier=4, x=12.25, y=2.5)
+    expect(status).to_contain_text(str(HERO + 1))
+    expect(boxes.locator('button')).to_have_text('1')
+    online = False
+    expect(status).to_have_text('Game disconnected')
+    expect(status).to_have_attribute('title', '')
+    expect(boxes.locator('button')).to_have_text('0')
+    trails = page.evaluate(
+        """ids => ids.map(id => JSON.parse(localStorage.getItem('sid-live04.' + id + '.trail')))""",
+        [HERO, HERO + 1],
+    )
+    assert [[point[0] for point in trail] for trail in trails] == [[1, 3], [4]], trails
+    online = True
+    revision += 1
+    state.update(id=HERO, tier=2)
+    expect(status).to_contain_text(str(HERO))
+    expect(boxes.locator('button')).to_have_text('1')
+    state.update(live=False)
+    expect(status).to_have_text('Waiting for hero')
+    expect(boxes.locator('button')).to_have_text('0')
+    assert SECRET not in page.evaluate('JSON.stringify(localStorage)')
+    assert not errors, errors
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser()
+    parser.add_argument('--web', type=Path, default=Path(__file__).resolve().parents[2] / 'web')
+    args = parser.parse_args()
+    expect.set_options(timeout=15000)
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch(executable_path=os.getenv('CHROMIUM'))
+        page = browser.new_page(service_workers='block')
+        exercise(page, args.web.resolve())
+        browser.close()
+    print('Live tiers, disconnect, resume, menu, per-hero trails and plan privacy passed.')
+
+
+if __name__ == '__main__':
+    main()
