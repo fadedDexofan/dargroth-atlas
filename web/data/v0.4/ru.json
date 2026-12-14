@@ -1,4 +1,10 @@
 {
+  "You can keep using the map while 3D chest and cabinet models load.": "Пока загружаются 3D-модели сундуков и шкафов, картой можно пользоваться.",
+  "Fixed a loading issue that could leave the 3D view blank.": "Исправили ошибку, из-за которой при открытии 3D мог остаться пустой экран.",
+  "On tier III, 17 items that floated above the floor now rest on a surface.": "На III ярусе 17 предметов больше не висят в воздухе.",
+  "On tier IV, open a lift or museum portal marker to jump to the other end of the passage.": "На IV ярусе из карточки портала лифта или музея можно перейти к другому концу прохода.",
+  "Checked all 147 item entries in the map’s chest and crate lists against game version 0.4.0.2. Loot can still vary by run.": "Сверили все 147 позиций в списках содержимого сундуков и ящиков с версией игры 0.4.0.2. В разных забегах добыча может отличаться.",
+  "The camera controls keep working when you switch quickly between 2.5D and 3D.": "Кнопки камеры теперь работают и после быстрого переключения между 2.5D и 3D.",
   "Map updates": "Обновления карты",
   "14 December 2026": "14 декабря 2026 г.",
   "The map now reuses more icons as you pan through rooms with lots of markers.": "В комнатах с множеством меток карта реже перерисовывает значки с нуля.",
