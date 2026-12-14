@@ -435,3 +435,19 @@ Compared with `b4b4a8d` using the same Linux host, Node 22.24.0 and three altern
 All six runs matched the scene digest above. Six Chromium SwiftShader captures matched pixel for pixel. Building the index took less time on all four tiers. Ray queries took longer on three tiers. The WASM module grew from 45,001 to 45,712 bytes.
 
 The four software relief hashes from `node bench/raster.mjs` matched. Median user CPU time rose from 11.872 to 12.989 ms, p95 fell from 22.844 to 22.384 ms and total user CPU time changed from 3.496 to 3.503 s. These results cover the CPU fallback. Safari frame rates still need a physical phone.
+
+## Measuring 0.25.0
+
+[Renderer audit](../.github/workflows/audit.yml) compares the renderers from 0.23.0, 0.24.0 and the current commit on one Linux runner. Each checkout uses the same catalog. The job alternates the order for five rounds. Each scene timing lists p50, p95 and p99 in milliseconds. The upper percentiles of a five-sample index build are both the maximum. Each raster row also includes total user CPU time. The test requires identical scene and raster hashes across all runs.
+
+Run the same comparison with the sites under each checkout's `web/` directory. For 0.23.0, link `web` to `docs` in a temporary copy. Keep benchmark results outside the repository.
+
+```sh
+python bench/compare.py ../v23 ../v24 . --output /tmp/geometry.jsonl
+python bench/journey.py ../v24/web web --tiers 1 > /tmp/frames.jsonl
+python bench/summarize.py /tmp/frames.jsonl
+```
+
+The browser job repeats the last two commands for every tier. It uses Chromium at 390 × 844, software Canvas and SwiftShader, with all marker groups requested. Each pair starts with a new context. The two load times include page navigation and waiting for the route buttons. The second is a reload with the HTTP cache available. Service workers are blocked to keep each renderer on its own revision.
+
+The test sends 26 wheel events per view, discards two warmups and checks that the camera changes. It measures intervals between synchronous draw callbacks and the delay from synthetic input to the end of the draw callback. The 3D counter excludes skipped draws. Neither timing measures display presentation. Entry includes the Playwright click and the wait for a visible canvas or the ready state. The report gives median percentiles across five runs and totals over 16.67 and 33.33 ms. Heap is the largest sampled JS heap across those runs. It excludes textures, GPU memory and native browser allocations. Use a physical device for Safari, touch latency and battery measurements.

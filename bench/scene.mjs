@@ -75,7 +75,7 @@ function time(fn, n = 21) {
 
   samples.sort((a, b) => a - b);
 
-  return [0.5, 0.95].map((q) => +samples[Math.ceil(q * n) - 1].toFixed(3));
+  return [0.5, 0.95, 0.99].map((q) => +samples[Math.ceil(q * n) - 1].toFixed(3));
 }
 
 function measure(tier, x, z) {

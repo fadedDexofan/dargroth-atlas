@@ -67,8 +67,9 @@ for (let i = 1; i <= 4; i++) {
 
 times.sort((a, b) => a - b);
 console.log(
-  'User CPU, microseconds (p50 / p95 / total)',
+  'User CPU, microseconds (p50 / p95 / p99 / total)',
   times[Math.floor(times.length * 0.5)],
   times[Math.floor(times.length * 0.95)],
+  times[Math.ceil(times.length * 0.99) - 1],
   times.reduce((a, b) => a + b, 0),
 );

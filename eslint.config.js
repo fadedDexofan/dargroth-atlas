@@ -25,7 +25,7 @@ export default [
   },
   { files: ['web/sw.js'], languageOptions: { globals: globals.serviceworker } },
   {
-    files: ['tests/**/*.mjs', 'bench/*.mjs', 'tools/check-workspace.mjs'],
+    files: ['tests/**/*.mjs', 'bench/*.mjs', 'tools/*.mjs'],
     languageOptions: { globals: globals.node },
   },
 ];

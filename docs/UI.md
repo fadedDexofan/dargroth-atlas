@@ -41,3 +41,9 @@ The separate Chromium review of this commit sampled 22 interface states in two l
 | Read FPS during motion and at rest, exercise graphics fallback | `tests/frame_stats.py`, `tests/relief_gpu.py` |
 
 The journey list identifies separate checks. A successful screenshot comparison covers only the default poses. It cannot establish that a landmark matches the game, that an input gesture feels natural or that a phone can sustain a given frame rate. In particular, the touch viewport uses Chromium with SwiftShader. Check safe areas, browser chrome, text scaling and landscape controls on a physical device.
+
+## Fixes in 0.25.0
+
+The desktop logo now matches the version in the page title. The map draws connectors and nearby captions before painting route numbers. On the Russian tier I plan at 390 × 844, seven of the fourteen label centres changed after the original paint. The same pixel check now finds zero changes.
+
+`python tests/navigation_empty.py` supplies an empty navigation mesh to the real 3D viewer. Selecting Walk used to pass a missing floor position into the heading calculation. The viewer now disables walking when no triangles are available and can still return to the plan. This is a fault injection test. All four exported tiers contain navigation geometry.

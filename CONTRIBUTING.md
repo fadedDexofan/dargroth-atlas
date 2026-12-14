@@ -32,7 +32,7 @@ Check [Russian](http://127.0.0.1:8080/?lang=ru) and [English](http://127.0.0.1:8
 
 ### Type checking
 
-Use `npm run typecheck` after `npm ci --ignore-scripts`. The strict TypeScript project checks the viewport and frame counter modules with JSDoc and emits no files. Add a module to [tsconfig.json](tsconfig.json) when its inputs and return types are covered. Keep browser imports relative and ending in `.js`. A future move to `.ts` needs one compiled site for the browser tests, Pages and the embedded Live resources.
+Use `npm run typecheck` after `npm ci --ignore-scripts`. The strict TypeScript project checks 19 modules with JSDoc and emits no files. See the [browser inventory](docs/WEB.md) for the scope and remaining work. Add a module to [tsconfig.json](tsconfig.json) when its inputs and return types are covered. Keep browser imports relative and ending in `.js`. A future move to `.ts` needs one compiled site for the browser tests, Pages and the embedded Live resources.
 
 ## Language and data
 

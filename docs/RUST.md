@@ -44,3 +44,7 @@ Install cargo-mutants 27.1.0 and run `task rust:mutants` to exercise four native
 - `records` rejects incomplete rows.
 
 The task checks that each function has matching mutations. Inspect `mutants.out/missed.txt` for survivors and `mutants.out/unviable.txt` for changes that could not compile. Only a failing test on a compiled mutant counts as a detection. List the entire workspace with `cargo mutants --workspace --all-features --list` and run it without `--list` for a full sweep. The native runner does not exercise the JavaScript caller or the compiled WASM interface.
+
+## Full audit
+
+[Renderer audit](../.github/workflows/audit.yml) runs the entire locked workspace inventory across six disjoint shards on changes to the Rust workspace. Each shard preserves its candidate list, outcomes and survivors. Rerun from the Actions tab or locally with `cargo mutants --workspace --all-features --jobs 2`. The reports distinguish survivors from compile errors and timeouts. A complete inventory does not establish correctness. Review each survivor against the contract, add a test when it changes observable behavior, and record equivalent or unresolved cases. The focused mutation suite remains a required check before publication.

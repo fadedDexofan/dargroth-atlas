@@ -1,0 +1,156 @@
+name: Renderer audit
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['crates/**', 'Cargo.*', 'rust-toolchain.toml', '.github/workflows/audit.yml']
+permissions:
+  contents: read
+
+jobs:
+  mutations:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5]
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            crates
+            .cargo
+            .config
+            .github
+      - run: bash .github/install-rust-tests.sh
+      - name: Collect native mutation outcomes
+        env:
+          SHARD: ${{ matrix.shard }}/6
+        run: |
+          set -eu
+          cargo mutants --workspace --all-features --shard "$SHARD" --list > inventory.txt
+          test -s inventory.txt
+          status=0
+          cargo mutants --workspace --all-features --shard "$SHARD" --jobs 2 || status=$?
+          # Exit 2 denotes surviving mutations. Report every one in this audit.
+          # The separate blocking suite still requires zero survivors.
+          if [ "$status" -eq 2 ]; then
+            echo "::warning::$(wc -l < mutants.out/missed.txt) surviving mutants on shard $SHARD"
+          elif [ "$status" -ne 0 ]; then
+            exit "$status"
+          fi
+          test ! -s mutants.out/timeout.txt
+          test "$(cat mutants.out/{caught,missed,unviable}.txt | wc -l)" -eq "$(wc -l < inventory.txt)"
+          wc -l inventory.txt mutants.out/{caught,missed,unviable,timeout}.txt | tee -a "$GITHUB_STEP_SUMMARY"
+          cat mutants.out/missed.txt >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: rust-audit-${{ matrix.shard }}
+          path: |
+            inventory.txt
+            mutants.out/*.txt
+            mutants.out/outcomes.json
+          retention-days: 14
+
+  geometry:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.24.0'
+      - uses: actions/checkout@v6
+        with:
+          ref: b4b4a8df00737f61dabb8fdb07dc47e3cc75e36d
+          path: old
+          sparse-checkout: docs/src
+          persist-credentials: false
+      - uses: actions/checkout@v6
+        with:
+          ref: 27802f6e81c197e26611985a5db8f82d32a61964
+          path: base
+          sparse-checkout: web/src
+          persist-credentials: false
+      - name: Compare the three renderers on the same catalog
+        run: |
+          ln -s docs old/web
+          ln -s "$PWD/web/data" old/docs/data
+          ln -s "$PWD/web/data" base/web/data
+          python3 bench/compare.py old base . --output measurements.jsonl | tee -a "$GITHUB_STEP_SUMMARY"
+        shell: bash
+      - uses: actions/upload-artifact@v6
+        with:
+          name: renderer-measurements
+          path: measurements.jsonl
+          retention-days: 14
+
+  journey:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        tier: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v6
+        with:
+          ref: 27802f6e81c197e26611985a5db8f82d32a61964
+          path: base
+          sparse-checkout: web
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install playwright==1.62.0
+      - run: python -m playwright install --with-deps chromium
+      - name: Measure wheel inputs in each view
+        run: |
+          python bench/journey.py base/web web --tiers ${{ matrix.tier }} > frames.jsonl
+          python bench/summarize.py frames.jsonl | tee -a "$GITHUB_STEP_SUMMARY"
+        shell: bash
+      - uses: actions/upload-artifact@v6
+        with:
+          name: frames-${{ matrix.tier }}
+          path: frames.jsonl
+          retention-days: 14
+
+  camera:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        revision: [27802f6e81c197e26611985a5db8f82d32a61964, current]
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ matrix.revision == 'current' && github.sha || matrix.revision }}
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install playwright==1.62.0
+      - run: python -m playwright install --with-deps chromium
+      - run: python tests/frame_stats.py
+      - run: python tests/explorer.py
+        if: success() || failure()
+      - name: Repeat plan and 3D camera paths on all tiers
+        if: success() || failure()
+        run: |
+          python bench/run.py 2d --size 390x844 --software --frames 24 --runs 5 --extra-layers
+          python bench/run.py 3d --size 390x844 --software --frames 24 --runs 5 --extra-layers
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: camera-${{ matrix.revision }}
+          path: bench-results/*.json
+          retention-days: 14
