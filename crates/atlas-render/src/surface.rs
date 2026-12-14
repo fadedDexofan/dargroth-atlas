@@ -318,7 +318,15 @@ impl Frame {
                     };
                     (offset, above, delta, elevation)
                 });
-                for (x, (&pixel, color)) in line.iter().zip(colors).enumerate() {
+                // In the interior all six samples exist. Handle the clipped
+                // border separately so the common path needs no option checks.
+                let border = if y >= usize::from(radius) {
+                    width.min(usize::from(radius))
+                } else {
+                    width
+                };
+                let (clipped, interior) = colors.split_at_mut(border);
+                for (x, (&pixel, color)) in line.iter().zip(clipped).enumerate() {
                     if !pixel.is_finite() {
                         continue;
                     }
@@ -348,10 +356,68 @@ impl Frame {
                         *color = shade(*color, factor)?;
                     }
                 }
+                shade_interior(line, interior, neighbors, self.tilt)?;
             }
         }
         Ok(&self.color)
     }
+}
+
+// Pixel offset, row above if present, height threshold and camera rise.
+type ShadowPair<'a> = (usize, Option<&'a [f32]>, f64, f64);
+
+fn shade_interior(
+    line: &[f32],
+    interior: &mut [u32],
+    neighbors: [ShadowPair<'_>; 3],
+    tilt: f64,
+) -> Result<()> {
+    if interior.is_empty() {
+        return Ok(());
+    }
+    let [near, middle, far] = neighbors;
+    let near_line = near.1.ok_or(Buffer)?;
+    let middle_line = middle.1.ok_or(Buffer)?;
+    let far_line = far.1.ok_or(Buffer)?;
+    for (i, color) in interior.iter_mut().enumerate() {
+        let x = i + far.0;
+        let pixel = *line.get(x).ok_or(Buffer)?;
+        if !pixel.is_finite() {
+            continue;
+        }
+        let center = f64::from(pixel);
+        let mut factor = 1.;
+        let mut sample = |left: f32, above: f32, delta: f64, elevation: f64| {
+            if (f64::from(left) - center) * tilt > delta {
+                factor -= 0.075;
+            }
+            if (f64::from(above) - center) * tilt + elevation > delta {
+                factor -= 0.09;
+            }
+        };
+        let left = *line.get(x - 1).ok_or(Buffer)?;
+        let above = *near_line.get(x).ok_or(Buffer)?;
+        sample(left, above, near.2, near.3);
+        sample(
+            *line.get(x - middle.0).ok_or(Buffer)?,
+            *middle_line.get(x).ok_or(Buffer)?,
+            middle.2,
+            middle.3,
+        );
+        sample(
+            *line.get(i).ok_or(Buffer)?,
+            *far_line.get(x).ok_or(Buffer)?,
+            far.2,
+            far.3,
+        );
+        if left == f32::NEG_INFINITY || above == f32::NEG_INFINITY {
+            factor *= 0.8;
+        }
+        if factor < 1. {
+            *color = shade(*color, factor)?;
+        }
+    }
+    Ok(())
 }
 
 impl Triangle {

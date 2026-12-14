@@ -613,3 +613,64 @@ fn both_pixel_paths_include_each_edge_up_to_its_tolerance() -> Result<()> {
     }
     Ok(())
 }
+
+#[test]
+fn shadow_pairs_keep_all_six_contributions_in_order() -> Result<()> {
+    // At 10 px/m the last pixel of this 8×8 frame sees every tap.
+    // Exercise all 3^6 combinations of level, raised and missing neighbors.
+    let camera = Camera {
+        width: 8,
+        height: 8,
+        scale: 10.,
+        detail: 10.,
+        tilt: 1.,
+        rise: 0.,
+        ..CAMERA
+    };
+    let rgb = 0xffc8_6428;
+    let mut frame = Frame::default();
+    for pattern in 0..3_u32.pow(6) {
+        frame.begin(&camera)?;
+        frame.color.fill(rgb);
+        frame.depth.fill(0.);
+        let mut states = pattern;
+        let mut edge = false;
+        let mut factor = 1.;
+        for radius in [1, 3, 7] {
+            for (stride, amount) in [(1, 0.075), (8, 0.09)] {
+                let depth = frame.depth.get_mut(63 - radius * stride).ok_or(Buffer)?;
+                if states % 3 == 1 {
+                    *depth = 1.;
+                    factor -= amount;
+                } else if states % 3 == 2 {
+                    *depth = f32::NEG_INFINITY;
+                    edge |= radius == 1;
+                }
+                states /= 3;
+            }
+        }
+        let expected = shade(rgb, if edge { factor * 0.8 } else { factor })?;
+        assert_eq!(frame.finish()?.last(), Some(&expected), "pattern {pattern}");
+    }
+    Ok(())
+}
+
+#[test]
+fn interior_shadow_requires_a_strict_height_difference_after_projection() -> Result<()> {
+    // At half tilt, a depth difference of two is exactly one metre.
+    // The upper row gets an additional half metre from the camera rise.
+    for (left, above, factor) in [(5., 4., 1.), (5.25, 4., 0.925), (5., 4.25, 0.91)] {
+        let line = [3., 3., left, 3.];
+        let previous = [3., 3., 3., above];
+        let mut colors = [COLOR];
+        let flat = [3.; 4];
+        let taps: [ShadowPair<'_>; 3] = [
+            (1, Some(&previous), 1., 0.5),
+            (2, Some(&flat), 2., 1.),
+            (3, Some(&flat), 3., 1.5),
+        ];
+        shade_interior(&line, &mut colors, taps, 0.5)?;
+        assert_eq!(colors, [shade(COLOR, factor)?]);
+    }
+    Ok(())
+}
