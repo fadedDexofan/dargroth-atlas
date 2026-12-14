@@ -51,15 +51,34 @@ def main():
                 expect(page.locator('#exSpeed strong')).to_have_text('3×')
                 page.click('#exHide')
                 page.keyboard.press('l')
+                # Chromium can set pointerLockElement before the app receives
+                # pointerlockchange. Wait for the crosshair before turning.
                 page.wait_for_function(
-                    'document.pointerLockElement===document.querySelector("#exScene")'
+                    'document.pointerLockElement === document.querySelector("#exScene")'
+                    ' && document.querySelector("#explorer").classList.contains("locked")'
                 )
                 heading = page.inner_text('#exCoords')
-                # Headless Chromium sends zero deltas under pointer lock.
-                page.dispatch_event('#exScene', 'mousemove', {'movementX': 600, 'movementY': 0})
+                # A real headless mouse move can report zero movement. Dispatch
+                # the delta on the locked canvas and verify the event as delivered.
+                delta = page.eval_on_selector(
+                    '#exScene',
+                    """canvas => {
+                        let dx;
+                        canvas.addEventListener('mousemove', event => {
+                            if (document.pointerLockElement === canvas) dx = event.movementX;
+                        }, {once: true});
+                        canvas.dispatchEvent(new MouseEvent('mousemove', {
+                            bubbles: true, movementX: 600, movementY: 0
+                        }));
+                        return dx;
+                    }""",
+                )
+                assert delta == 600, delta
                 expect(page.locator('#exCoords')).not_to_have_text(heading)
                 page.keyboard.press('l')
-                page.wait_for_function('!document.pointerLockElement')
+                page.wait_for_function(
+                    '!document.pointerLockElement && !document.querySelector("#explorer.locked")'
+                )
                 page.click('#exGoal')
             initial = page.inner_text('#exCoords')
             page.keyboard.down('w')

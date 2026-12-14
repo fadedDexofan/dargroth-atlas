@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['crates/**', 'Cargo.*', 'rust-toolchain.toml', 'bench/run.py', 'bench/probe.js', '.github/workflows/audit.yml']
+    paths: ['crates/**', 'Cargo.*', 'rust-toolchain.toml', 'bench/run.py', 'bench/probe.js', 'tests/explorer.py', '.github/workflows/audit.yml']
 permissions:
   contents: read
 
