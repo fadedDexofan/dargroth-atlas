@@ -619,6 +619,25 @@ aside .line:first-child {
 aside h2 {
   font-size: 21px;
 }
+#connectLive {
+  display: block;
+  color: var(--mint);
+  background: var(--control-fill);
+  border: 1px solid var(--control-edge);
+  border-radius: var(--control-radius);
+  text-align: center;
+  text-decoration: none;
+  padding: 11px 6px;
+  margin: 6px 0;
+}
+#connectLive:hover {
+  border-color: var(--mint);
+}
+#liveHelp {
+  display: block;
+  margin-bottom: 12px;
+  color: var(--sub);
+}
 aside select {
   width: 100%;
   margin-bottom: 7px;

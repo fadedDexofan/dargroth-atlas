@@ -1,5 +1,5 @@
 export { prefix } from './ui.js';
-import { prefix, atlasState, key } from './ui.js';
+import { profileStorage, prefix, atlasState, key } from './ui.js';
 import { applyPlan } from './planner.js';
 import { routeUI } from './route.js';
 
@@ -7,7 +7,7 @@ const slot = (k) => prefix + 'sid-live04.' + atlasState.profile + '.' + k;
 
 function read(k, def) {
   try {
-    return JSON.parse(localStorage.getItem(slot(k))) ?? def;
+    return JSON.parse(profileStorage().getItem(slot(k))) ?? def;
   } catch {
     return def;
   }
@@ -15,7 +15,7 @@ function read(k, def) {
 
 function save(k, v) {
   try {
-    localStorage.setItem(slot(k), JSON.stringify(v));
+    profileStorage().setItem(slot(k), JSON.stringify(v));
   } catch {
     atlasState.storageAvailable = false;
   }

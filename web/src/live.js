@@ -1,3 +1,4 @@
+import { ended, endSession, hosted, local, readLive, site, webLive } from './bridge.js';
 import { translate } from './language.js';
 import { liveMask } from './map-layers.js';
 import { lootSource } from './live-loot.js';
@@ -11,12 +12,7 @@ import { startPlanner } from './planner.js';
 import { automaticSteps } from './story.js';
 
 const pollLoot = lootSource(
-  async (signal) => {
-    const response = await fetch('./loot', { cache: 'no-store', signal });
-    if (!response.ok) throw Error('Loot unavailable');
-
-    return response.json();
-  },
+  (signal) => readLive('loot', 0, signal),
   (frame, mask) => {
     replaceLoot(frame, mask);
     const status = $('lootStatus');
@@ -251,15 +247,7 @@ async function poll() {
       tm = setTimeout(() => c.abort(), 1800);
     try {
       const mask = liveMask(enabled, atlasState.veil);
-      const params = new URLSearchParams();
-      if (mask & 3) params.set('loot', '1');
-      if (mask & 4) params.set('creatures', '1');
-      let r = await fetch(mask ? './state?' + params : './state', {
-        cache: 'no-store',
-        signal: c.signal,
-      });
-      if (!r.ok) throw Error();
-      update(await r.json());
+      update(await readLive('state', mask, c.signal));
     } finally {
       clearTimeout(tm);
     }
@@ -267,7 +255,7 @@ async function poll() {
     offline(translate('Game disconnected'));
   }
 
-  setTimeout(poll, atlasState.live ? 110 : 950);
+  if (!ended) setTimeout(poll, atlasState.live ? 110 : 950);
 }
 
 function startLive() {
@@ -292,6 +280,18 @@ function startLive() {
     if (atlasState.width !== c.clientWidth || atlasState.height !== c.clientHeight) resize();
   }).observe(c);
   startPlanner();
+  if (hosted) {
+    const connect = $('connectLive');
+    connect.hidden = false;
+    connect.href =
+      (webLive ? site : local + '/connect.html') + '?lang=' + document.documentElement.lang;
+    if (webLive) {
+      connect.textContent = translate('Return to planner');
+      connect.onclick = endSession;
+      window.addEventListener('atlas-disconnected', () => offline(translate('Game disconnected')));
+    } else $('liveHelp').hidden = false;
+  }
+
   if (!standalone) {
     window.addEventListener('atlas-layers', updateLoot);
     $('clear').addEventListener('click', updateLoot);

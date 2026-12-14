@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="referrer" content="no-referrer" />
+    <title>Dargroth Live</title>
+    <link rel="icon" href="./icon.svg" />
+    <script type="module" src="./src/connect.js"></script>
+    <style>
+      :root {
+        color-scheme: dark;
+        font:
+          16px/1.55 system-ui,
+          sans-serif;
+        color: #f5ead4;
+        background: #10191d;
+      }
+      body {
+        margin: 0;
+        padding: 24px;
+        min-height: 100dvh;
+        display: grid;
+        place-items: center;
+        box-sizing: border-box;
+      }
+      main {
+        max-width: 29rem;
+      }
+      header {
+        display: flex;
+        gap: 12px;
+        align-items: center;
+      }
+      h1 {
+        font:
+          26px Georgia,
+          serif;
+        color: #f3cd8f;
+        margin-right: auto;
+      }
+      button {
+        font: inherit;
+        border: 1px solid #506768;
+        border-radius: 8px;
+        padding: 10px 16px;
+        background: #203035;
+        color: inherit;
+        cursor: pointer;
+      }
+      #launchWeb {
+        background: #f3cd8f;
+        color: #10191d;
+        font-weight: 600;
+      }
+      #connection {
+        color: #87dfc4;
+        min-height: 3em;
+      }
+      small {
+        color: #aec0bd;
+        overflow-wrap: anywhere;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <img width="36" height="36" alt="" src="./icon.svg" />
+        <h1>Dargroth Live</h1>
+        <button id="language">RU</button>
+      </header>
+      <small>https://fadeddexofan.github.io/dargroth-atlas/</small>
+      <p>
+        Open the web map in a new tab and let it read your hero’s position, stats and progress. Creature
+        and loot data depend on the layers you enable.
+      </p>
+      <p>
+        The tabs exchange data on this computer. Keep this tab open. Closing it stops the connection.
+      </p>
+      <button id="launchWeb" disabled>Connect and open the map</button>
+      <button id="stopWeb" hidden>Disconnect</button>
+      <p id="connection" role="status"></p>
+    </main>
+  </body>
+</html>

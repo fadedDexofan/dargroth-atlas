@@ -77,7 +77,7 @@ function reachable(name, seen = new Set()) {
   return seen;
 }
 
-const app = reachable('main.js');
+const app = reachable('connect.js', reachable('main.js'));
 const cycles = [];
 const assigned = new Set();
 for (const name of files) {

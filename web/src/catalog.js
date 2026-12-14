@@ -1,3 +1,4 @@
+import { local, webLive } from './bridge.js';
 import { installTerms } from './terms.js';
 import { installArt } from './art.js';
 import { indexInteractions, interactionHint } from './interactions.js';
@@ -122,7 +123,7 @@ export const terrainMask = geometry.map((t) => t.terrainMask);
 
 export { equipment, interiors };
 
-export const standalone = location.origin !== 'http://127.0.0.1:19747';
+export const standalone = location.origin !== local && !webLive;
 
 export function groupAvailable(group, veil) {
   if (isLiveGroup(group)) return !standalone && !veil;

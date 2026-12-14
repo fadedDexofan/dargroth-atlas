@@ -1,3 +1,4 @@
+import { webLive } from './bridge.js';
 import { translate } from './language.js';
 import { snapshot, usePlan as apply } from './profiles.js';
 import { planClass, $, standalone } from './ui.js';
@@ -40,13 +41,15 @@ export function initSharing() {
 
   const dialog = $('share');
   const shareHint = () =>
-    standalone
-      ? translate(
-          'Running locally? Use Export plan to share the file with a friend. To import into Live, load a character of the same class.',
-        )
-      : translate(
-          'This link requires the mod. To share with someone who plays without it, export the plan and open it on the website.',
-        );
+    webLive
+      ? translate('This link opens the planner without connecting to your game.')
+      : standalone
+        ? translate(
+            'Running locally? Use Export plan to share the file with a friend. To import into Live, load a character of the same class.',
+          )
+        : translate(
+            'This link requires the mod. To share with someone who plays without it, export the plan and open it on the website.',
+          );
   $('sendPlan').onclick = () => {
     const plan = snapshot();
     if (!plan) return;

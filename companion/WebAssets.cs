@@ -9,6 +9,8 @@ namespace Dargroth
     {
         readonly Dictionary<string, byte[]> assets = new Dictionary<string, byte[]>(StringComparer.Ordinal);
 
+        public bool WebOnly { get; }
+
         public WebAssets(Assembly source)
         {
             foreach (var name in source.GetManifestResourceNames())
@@ -23,8 +25,13 @@ namespace Dargroth
                     assets.Add(path, output.ToArray());
                 }
             }
-            if (!assets.ContainsKey("/index.html"))
-                throw new InvalidDataException("Atlas index missing");
+            WebOnly = !assets.ContainsKey("/index.html");
+            if (WebOnly)
+            {
+                if (!assets.TryGetValue("/connect.html", out var launcher))
+                    throw new InvalidDataException("Atlas index missing");
+                assets.Add("/index.html", launcher);
+            }
         }
 
         public bool TryRead(string path, out byte[] content, out string mime)

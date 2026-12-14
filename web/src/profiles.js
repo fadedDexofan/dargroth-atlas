@@ -3,7 +3,7 @@ import { validOutcomes } from './story.js';
 import { validGear } from './gear.js';
 import { translate } from './language.js';
 import { read, save } from './storage.js';
-import { prefix, atlasState, standalone, planClass, className } from './ui.js';
+import { profileStorage, prefix, atlasState, standalone, planClass, className } from './ui.js';
 import { applyPlan, validGoals, validOrder, validWishes, selectClass } from './planner.js';
 import { presets, guideData } from './catalog.js';
 import { validConfig, emptyConfig } from './config.js';
@@ -60,7 +60,7 @@ export function usePlan(a) {
         className(a.class) +
         (standalone && namedRun.test(activeRun(a.class))
           ? ' · ' +
-            JSON.parse(localStorage.getItem(prefix + 'sid-live04.' + activeRun(a.class) + '.name'))
+            JSON.parse(profileStorage().getItem(prefix + 'sid-live04.' + activeRun(a.class) + '.name'))
           : '') +
         translate('? Your progress and notes will be kept.'),
     )
@@ -98,7 +98,7 @@ export const shelfKey = prefix + 'atlas.shelf';
 
 export function shelf() {
   try {
-    return JSON.parse(localStorage.getItem(shelfKey) || '[]').filter((x) => validPlan(x.plan));
+    return JSON.parse(profileStorage().getItem(shelfKey) || '[]').filter((x) => validPlan(x.plan));
   } catch {
     return [];
   }
@@ -106,7 +106,7 @@ export function shelf() {
 
 export function updateShelf(list) {
   try {
-    localStorage.setItem(shelfKey, JSON.stringify(list));
+    profileStorage().setItem(shelfKey, JSON.stringify(list));
 
     return true;
   } catch {
@@ -194,8 +194,8 @@ function allowed(k, v) {
 
 function stored() {
   const entries = [];
-  for (let j = 0; j < localStorage.length; j++) {
-    const key = localStorage.key(j);
+  for (let j = 0; j < profileStorage().length; j++) {
+    const key = profileStorage().key(j);
     if (!key.startsWith(prefix)) continue;
     const k = key.slice(prefix.length);
     if (
@@ -204,7 +204,7 @@ function stored() {
       !['atlas04class', 'atlas.shelf'].includes(k)
     )
       continue;
-    const val = localStorage.getItem(key);
+    const val = profileStorage().getItem(key);
     const value = k === 'atlas04class' ? val : JSON.parse(val);
     if (allowed(k, value)) entries.push([k, value]);
   }
@@ -235,7 +235,9 @@ export function restore(data) {
       .filter((parts) => parts[0] === 'sid-live04')
       .map((parts) => parts[1]),
   );
-  const replaced = data.entries.filter(([key]) => localStorage.getItem(prefix + key) !== null).length;
+  const replaced = data.entries.filter(
+    ([key]) => profileStorage().getItem(prefix + key) !== null,
+  ).length;
   const summary = [
     translate('Profiles in backup') + ' · ' + profiles.size,
     translate('Entries to restore') + ' · ' + data.entries.length,
@@ -247,12 +249,12 @@ export function restore(data) {
   try {
     for (const [k, v] of data.entries) {
       const key = prefix + k;
-      if (!old.has(key)) old.set(key, localStorage.getItem(key));
-      localStorage.setItem(key, k === 'atlas04class' ? v : JSON.stringify(v));
+      if (!old.has(key)) old.set(key, profileStorage().getItem(key));
+      profileStorage().setItem(key, k === 'atlas04class' ? v : JSON.stringify(v));
     }
   } catch (e) {
-    for (const [key] of old) localStorage.removeItem(key);
-    for (const [key, value] of old) if (value !== null) localStorage.setItem(key, value);
+    for (const [key] of old) profileStorage().removeItem(key);
+    for (const [key, value] of old) if (value !== null) profileStorage().setItem(key, value);
     throw e;
   }
 

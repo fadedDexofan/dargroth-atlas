@@ -113,12 +113,14 @@ namespace Dargroth
                                                  Stopwatch.GetTimestamp() + 3 * Stopwatch.Frequency);
                         payload = Encoding.UTF8.GetBytes(State);
                     }
-                    else if (req.Url.AbsolutePath.StartsWith("/world/", StringComparison.Ordinal))
+                    else if (!assets.WebOnly &&
+                             req.Url.AbsolutePath.StartsWith("/world/", StringComparison.Ordinal))
                     {
                         SendWorld(req, r);
                         return;
                     }
-                    else if (req.Url.AbsolutePath.StartsWith("/local/", StringComparison.Ordinal))
+                    else if (!assets.WebOnly &&
+                             req.Url.AbsolutePath.StartsWith("/local/", StringComparison.Ordinal))
                     {
                         var name = req.Url.AbsolutePath.Substring(7);
                         if (req.Headers["X-Atlas-Local"] != "1" ||

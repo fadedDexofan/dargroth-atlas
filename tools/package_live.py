@@ -15,12 +15,21 @@ ROOT = Path(__file__).resolve().parents[1]
 PROJECT = ROOT / 'companion' / 'Dargroth.Live.csproj'
 
 
-def build(managed: Path) -> Path:
+def build(managed: Path, web_only: bool = False) -> Path:
     for filename in ('Assembly-CSharp.dll', 'UnityEngine.CoreModule.dll'):
         if not (managed / filename).is_file():
             raise FileNotFoundError(managed / filename)
     subprocess.run(
-        ['dotnet', 'build', str(PROJECT), '-c', 'Release', f'-p:GameManaged={managed.resolve()}'],
+        [
+            'dotnet',
+            'build',
+            '--no-incremental',
+            str(PROJECT),
+            '-c',
+            'Release',
+            f'-p:GameManaged={managed.resolve()}',
+            f'-p:WebOnly={str(web_only).lower()}',
+        ],
         check=True,
     )
     return PROJECT.parent / 'bin' / 'Release' / 'net472' / 'Dargroth.Live.dll'
@@ -54,7 +63,9 @@ def add_world(archive: ZipFile, world: Path) -> str:
     return ''.join(checksums)
 
 
-def package(dll: Path, output: Path, world: Path | None = None) -> Path:
+def package(dll: Path, output: Path, world: Path | None = None, *, web_only: bool = False) -> Path:
+    if web_only and world:
+        raise ValueError('The web edition loads its scenery from Pages')
     version = ElementTree.parse(PROJECT).findtext('.//Version')
     if not version or dll.name != 'Dargroth.Live.dll':
         raise ValueError('Check version and DLL filename')
@@ -68,7 +79,8 @@ def package(dll: Path, output: Path, world: Path | None = None) -> Path:
         'MECHANICS.md': (ROOT / 'docs/MECHANICS.md').read_bytes(),
     }
     output.mkdir(parents=True, exist_ok=True)
-    dest = output / f'Dargroth-Live-{version}-alpha.zip'
+    suffix = '-web' if web_only else ''
+    dest = output / f'Dargroth-Live-{version}-alpha{suffix}.zip'
     with ZipFile(dest, 'w', compression=ZIP_DEFLATED, compresslevel=9) as archive:
         for name, content in entries.items():
             archive.writestr(name, content)
@@ -85,9 +97,16 @@ def main() -> None:
     source.add_argument('--managed', type=Path, help='Build using the game Managed folder')
     source.add_argument('--dll', type=Path, help='Package a prebuilt Dargroth.Live.dll')
     parser.add_argument('--output', type=Path, default=ROOT / 'dist')
-    parser.add_argument('--world', type=Path, help='World directory from build_world.py')
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument(
+        '--web-only', action='store_true', help='Build only the connector for the online map'
+    )
+    mode.add_argument('--world', type=Path, help='World directory from build_world.py')
     args = parser.parse_args()
-    print(package(args.dll or build(args.managed), args.output, args.world))
+    if args.web_only and args.dll:
+        parser.error('--web-only needs --managed to build the connector')
+    dll = args.dll or build(args.managed, args.web_only)
+    print(package(dll, args.output, args.world, web_only=args.web_only))
 
 
 if __name__ == '__main__':

@@ -1,3 +1,4 @@
+import { webLive } from './bridge.js';
 import { routes, standalone } from './catalog.js';
 
 const atlasState = {
@@ -74,4 +75,9 @@ export {
 };
 
 // GitHub Pages projects on one account share a localStorage origin.
-export const prefix = !standalone ? '' : 'dargroth:' + new URL('../', import.meta.url).pathname + ':';
+export const prefix =
+  !standalone && !webLive
+    ? ''
+    : 'dargroth:' + new URL('../', import.meta.url).pathname + (webLive ? ':live:' : ':');
+
+export const profileStorage = () => (webLive ? sessionStorage : localStorage);

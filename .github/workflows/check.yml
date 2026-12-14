@@ -86,6 +86,7 @@ jobs:
           python tests/relief_gpu.py
           python tests/frame_stats.py
           python tests/live/sessions.py
+          python tests/live/web_session.py
           python tests/route_order.py
           python tests/navigation_empty.py
           python bench/live_view.py --check

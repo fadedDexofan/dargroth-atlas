@@ -17,6 +17,15 @@ if __name__ == '__main__':
         dll = folder / 'Dargroth.Live.dll'
         dll.write_bytes(b'test payload')
         (folder / 'Assembly-CSharp.dll').write_bytes(b'private')
+        with ZipFile(package(dll, folder, web_only=True)) as web:
+            assert web.filename.endswith('-web.zip')
+            assert not any(path.startswith('UserData/') for path in web.namelist())
+        try:
+            package(dll, folder, folder, web_only=True)
+        except ValueError:
+            pass
+        else:
+            raise AssertionError('World data accepted for the web edition')
         with ZipFile(package(dll, folder)) as archive:
             assert archive.read('LICENSE') == (ROOT / 'LICENSE').read_bytes()
             notice = archive.read('NOTICE.txt')
