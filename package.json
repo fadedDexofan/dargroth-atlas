@@ -4,6 +4,11 @@
   "version": "0.26.2",
   "type": "module",
   "imports": {
+    "#tests/*": "./tests/*.ts",
+    "#atlas/three": {
+      "types": "./src/three.d.ts",
+      "default": "./web/src/three.js"
+    },
     "#atlas/*": {
       "types": "./src/*.ts",
       "default": "./web/src/*.js"

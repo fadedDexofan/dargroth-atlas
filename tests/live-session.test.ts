@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
-import { lootSource } from '../web/src/live-loot.js';
-import { lootPoints, liveMask } from '../web/src/map-layers.js';
+import { lootSource, type Snapshot } from '#atlas/live-loot';
+import { lootPoints, liveMask } from '#atlas/map-layers';
 
 const hero = { id: 7, tier: 1, lootRev: 5 };
-const snapshot = {
+const snapshot: Snapshot = {
   id: 7,
   tier: 1,
   rev: 5,
@@ -16,8 +16,8 @@ const snapshot = {
 
 test('a tier switch, a reload or a disconnect cancels a pending revision without reviving it', async () => {
   for (const change of [{ ...hero, tier: 3 }, { ...hero, lootRev: null }, null]) {
-    const requests = [];
-    const updates = [];
+    const requests: { signal: AbortSignal; resolve: (value: Snapshot) => void }[] = [];
+    const updates: (Snapshot | null)[] = [];
     const poll = lootSource(
       (signal) => new Promise((resolve) => requests.push({ signal, resolve })),
       (data) => updates.push(data),
@@ -48,7 +48,7 @@ test('all layer combinations project only requested rows and hiding spoilers cle
     [24, [4, 6, 0]],
   ]);
   let requests = 0;
-  let visible = [];
+  let visible: ReturnType<typeof lootPoints> = [];
   const poll = lootSource(
     async () => {
       requests++;
@@ -73,8 +73,8 @@ test('all layer combinations project only requested rows and hiding spoilers cle
 });
 
 test('a failed request clears the last frame and reconnecting can load the same revision', async () => {
-  let next = snapshot;
-  const updates = [];
+  let next: Snapshot | null = snapshot;
+  const updates: (Snapshot | null)[] = [];
   const poll = lootSource(
     async () => {
       if (!next) throw new Error('Disconnected');

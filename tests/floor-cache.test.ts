@@ -1,8 +1,12 @@
 import assert from 'node:assert/strict';
-import { test } from 'vitest';
-import { createFloorCache } from '../web/src/floor-cache.js';
+import { test, vi } from 'vitest';
+import type { TestContext } from 'vitest';
+import type { Frame, Job, Reply } from '#atlas/floor';
+import { floorSource, rasterContext } from '#tests/geometry-fixture';
+import { createFloorCache } from '#atlas/floor-cache';
 
-const frame = {
+const frame: Frame = {
+  pad: 0,
   x: 0,
   y: 0,
   angle: 0,
@@ -14,59 +18,60 @@ const frame = {
   secrets: true,
 };
 
-function setup(t) {
-  const jobs = [],
-    images = [];
-  let worker,
-    paints = 0;
-  const previous = Object.getOwnPropertyDescriptors(globalThis);
-  globalThis.Worker = class {
+function setup(t: TestContext) {
+  const jobs: Job[] = [];
+  const images: CanvasImageSource[] = [];
+  const active: { worker?: TestWorker } = {};
+  let paints = 0;
+  class TestWorker {
+    onmessage?: (event: { data: Reply }) => void;
+    onerror?: () => void;
     constructor() {
-      worker = this;
+      active.worker = this;
     }
-    postMessage(job) {
+    postMessage(job: Job) {
       jobs.push(job);
     }
     terminate() {
-      worker = null;
+      active.worker = undefined;
     }
-  };
-  globalThis.OffscreenCanvas = class {};
+  }
+  function send(data: Reply) {
+    assert.ok(active.worker?.onmessage);
+    active.worker.onmessage({ data });
+  }
+  vi.stubGlobal('Worker', TestWorker);
+  vi.stubGlobal('OffscreenCanvas', class {});
   t.onTestFinished(() => {
-    for (const name of ['Worker', 'OffscreenCanvas']) {
-      if (previous[name]) Object.defineProperty(globalThis, name, previous[name]);
-      else delete globalThis[name];
-    }
+    vi.unstubAllGlobals();
   });
-  const ctx = {
-    save() {},
-    restore() {},
-    translate() {},
-    rotate() {},
-    scale() {},
-    drawImage(image) {
-      images.push(image);
-    },
-  };
+  const ctx = rasterContext(frame.width, frame.height, (image) => images.push(image));
   const cache = createFloorCache(() => paints++);
-  const source = { mode: 0 };
+  const source = floorSource(0);
 
   return {
     jobs,
     images,
-    draw: (changes = {}, layer = source) => cache.draw(ctx, layer, { ...frame, ...changes }),
-    fail: () => worker.onerror(),
-    failImport: () => worker.onmessage({ data: { failed: true } }),
+    draw: (changes: Partial<Frame> = {}, layer = source) => cache.draw(ctx, layer, { ...frame, ...changes }),
+    fail() {
+      assert.ok(active.worker?.onerror);
+      active.worker.onerror();
+    },
+    failImport: () => send({ failed: true, message: '' }),
     finish() {
-      const { frame: view, preview } = jobs.shift();
+      const job = jobs.shift();
+      assert.ok(job);
+      const { frame: view, preview } = job;
       const image = {
+        width: view.width,
+        height: view.height,
         closed: false,
         close() {
           this.closed = true;
         },
       };
       const count = paints;
-      worker.onmessage({ data: { image, view, preview } });
+      send({ image, view, preview });
       assert.equal(paints, count + 1);
 
       return image;
@@ -77,7 +82,7 @@ function setup(t) {
 test('changing tier or hiding secrets discards in-flight and cached images', (t) => {
   const c = setup(t);
   assert.equal(c.draw(), false);
-  const tier = { mode: 0 };
+  const tier = floorSource(0);
   assert.equal(c.draw({}, tier), false);
   assert.equal(c.jobs.length, 1);
   assert.ok(c.finish().closed);

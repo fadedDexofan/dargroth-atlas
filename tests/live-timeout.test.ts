@@ -1,3 +1,4 @@
+import type * as bridge from '#atlas/bridge';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { registerHooks } from 'node:module';
@@ -30,65 +31,73 @@ test(
         return next(url, context);
       },
     });
-    const prompt = new EventTarget(),
-      map = new EventTarget();
-    prompt.top = prompt;
-    map.top = map;
-    map.opener = prompt;
-    prompt.open = () => map;
-    prompt.postMessage = (data, origin, ports) => {
-      assert.equal(origin, local.origin);
-      prompt.dispatchEvent(Object.assign(new Event('message'), { data, origin: site.origin, ports, source: map }));
-    };
+    class Page extends EventTarget {
+      readonly top = this;
+    }
+    const prompt = new Page();
+    const map = Object.assign(new Page(), { opener: prompt });
+    Object.assign(prompt, {
+      open: () => map,
+      postMessage(data: unknown, origin: string, ports: MessagePort[]) {
+        assert.equal(origin, local.origin);
+        prompt.dispatchEvent(Object.assign(new Event('message'), { data, origin: site.origin, ports, source: map }));
+      },
+    });
 
-    const controls = new Map();
-    const previous = Object.getOwnPropertyDescriptors(globalThis);
+    type Control = EventTarget & { onclick?: () => void };
+    const controls = new Map<string, Control>();
+    function click(key: string) {
+      const button = controls.get(key);
+      assert.ok(button?.onclick, key);
+      button.onclick();
+    }
     t.onTestFinished(async () => {
       map.dispatchEvent(new Event('pagehide'));
       prompt.dispatchEvent(new Event('pagehide'));
       // Flush close messages before restoring the browser globals, even on failure.
       await new Promise((resolve) => setImmediate(() => setImmediate(resolve)));
       hooks.deregister();
-      for (const key of ['location', 'window', 'document']) {
-        if (previous[key]) Object.defineProperty(globalThis, key, previous[key]);
-        else delete globalThis[key];
-      }
+      vi.unstubAllGlobals();
     });
-    globalThis.window = prompt;
-    globalThis.location = local;
-    globalThis.document = {
-      getElementById(key) {
+    vi.stubGlobal('window', prompt);
+    vi.stubGlobal('location', local);
+    vi.stubGlobal('document', {
+      getElementById(key: string) {
         if (!controls.has(key)) controls.set(key, new EventTarget());
-
         return controls.get(key);
       },
-    };
-    await import('../web/src/connect.js');
-    controls.get('launchWeb').onclick();
-    globalThis.window = map;
-    globalThis.location = site;
-    const { readLive } = await import(remote.href);
+    });
+    await import('#atlas/connect');
+    click('launchWeb');
+    vi.stubGlobal('window', map);
+    vi.stubGlobal('location', site);
+    const { readLive } = (await import(remote.href)) as typeof bridge;
 
-    let next = Promise.withResolvers();
-    vi.spyOn(globalThis, 'fetch').mockImplementation((path, { signal }) => {
-      const result = Promise.withResolvers();
-      signal.addEventListener('abort', () => result.reject(signal.reason), { once: true });
-      next.resolve({ path, signal, finish: (data) => result.resolve({ ok: true, json: () => data }) });
-
-      return result.promise;
+    type Pending = { path: Parameters<typeof fetch>[0]; signal: AbortSignal; finish: (data: number) => void };
+    let announce: ((pending: Pending) => void) | undefined;
+    vi.spyOn(globalThis, 'fetch').mockImplementation((path, options) => {
+      const signal = options?.signal;
+      assert.ok(signal);
+      return new Promise<Response>((resolve, reject) => {
+        signal.addEventListener('abort', () => reject(signal.reason), { once: true });
+        assert.ok(announce);
+        announce({ path, signal, finish: (data) => resolve(Response.json(data)) });
+      });
     });
 
-    async function request(kind) {
-      next = Promise.withResolvers();
+    async function request(kind: Parameters<typeof readLive>[0]) {
+      const next = new Promise<Pending>((resolve) => {
+        announce = resolve;
+      });
       const controller = new AbortController();
       const reply = readLive(kind, 0, controller.signal);
-      const http = await next.promise;
+      const http = await next;
       assert.equal(http.path, './' + kind);
 
       return { controller, reply, ...http };
     }
 
-    for (const kind of ['state', 'loot']) {
+    for (const kind of ['state', 'loot'] as const) {
       const slow = await request(kind);
       const other = await request(kind === 'state' ? 'loot' : 'state');
       const rejected = assert.rejects(slow.reply, /Live unavailable/);
@@ -114,7 +123,7 @@ test(
     // requests are pending, then reject further polling without reconnecting.
     const state = await request('state');
     const loot = await request('loot');
-    controls.get('stopWeb').onclick();
+    click('stopWeb');
     await Promise.all([state, loot].map(({ reply }) => assert.rejects(reply, /Live unavailable/)));
     assert.ok(state.signal.aborted && loot.signal.aborted);
     await assert.rejects(readLive('state', 0, new AbortController().signal), /Disconnected/);

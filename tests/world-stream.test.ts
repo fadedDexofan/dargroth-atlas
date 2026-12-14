@@ -1,34 +1,44 @@
 import { test, vi } from 'vitest';
 import assert from 'node:assert/strict';
-import { worldMaterials } from '../web/src/world.js';
+import { worldMaterials } from '#atlas/world';
+
+function imageId(image: ImageBitmap) {
+  assert.ok('id' in image && typeof image.id === 'string');
+  return image.id;
+}
 
 test('world textures stream nearest first, share requests and release each resource once', async (t) => {
-  const requested = [];
-  const closed = [];
-  const disposed = [];
-  const oldLocation = globalThis.location;
-  const oldBitmap = globalThis.createImageBitmap;
+  const requested: string[] = [];
+  const closed: string[] = [];
+  const disposed: string[] = [];
   t.onTestFinished(() => {
-    if (oldLocation) globalThis.location = oldLocation;
-    else delete globalThis.location;
-    if (oldBitmap) globalThis.createImageBitmap = oldBitmap;
-    else delete globalThis.createImageBitmap;
+    vi.unstubAllGlobals();
   });
-  globalThis.location = { origin: 'https://example.org' };
+  vi.stubGlobal('location', { origin: 'https://example.org' });
   vi.spyOn(globalThis, 'fetch').mockImplementation(async (url) => {
-    const id = url.pathname.split('/').at(-1)[0];
+    assert.ok(url instanceof URL);
+    const id = url.pathname.split('/').at(-1)?.[0];
+    assert.ok(id);
     requested.push(id);
 
     return new Response(id);
   });
-  globalThis.createImageBitmap = async (blob) => {
+  vi.stubGlobal('createImageBitmap', async (blob: Blob) => {
     const id = await blob.text();
 
     return { id, width: 16, height: 16, close: () => closed.push(id) };
-  };
+  });
 
-  const entries = [...'abcd'].map((id) => [id.repeat(64), null, [1, 1, 0, 0], 0]);
-  const { promise, resolve } = Promise.withResolvers();
+  const entries: Parameters<typeof worldMaterials>[0][number][] = ['a', 'b', 'c', 'd'].map((id) => [
+    id.repeat(64),
+    null,
+    [1, 1, 0, 0],
+    0,
+  ]);
+  let resolve: () => void;
+  const promise = new Promise<void>((done) => {
+    resolve = done;
+  });
   let updates = 0;
   const stream = worldMaterials(
     entries,
@@ -36,10 +46,10 @@ test('world textures stream nearest first, share requests and release each resou
     () => {
       if (++updates === entries.length) resolve();
     },
-    (image) => ({ image, dispose: () => disposed.push(image.id) }),
+    (image) => ({ image, dispose: () => disposed.push(imageId(image)) }),
     (map) => ({
       uniforms: { surfaceMap: { value: map } },
-      dispose: () => disposed.push('shader-' + map.image.id),
+      dispose: () => disposed.push('shader-' + imageId(map.image)),
     }),
   );
   stream.begin();
@@ -60,7 +70,8 @@ test('world textures stream nearest first, share requests and release each resou
   assert.equal(stream.missing, false);
   stream.begin();
   const first = stream.material(3, 1);
-  assert.equal(first.uniforms.surfaceMap.value.image.id, 'd');
+  assert.ok(first);
+  assert.equal(imageId(first.uniforms.surfaceMap.value.image), 'd');
   assert.equal(stream.material(3, 3), first);
   stream.end();
   stream.dispose();

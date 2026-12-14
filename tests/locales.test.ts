@@ -1,18 +1,23 @@
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { resolveLocale, translator } from '../web/src/locales.js';
-import { supplies } from '../web/src/supplies.js';
-import { itemSearch, normalizeName } from '../web/src/item-search.js';
+import { resolveLocale, translator } from '#atlas/locales';
+import { supplies } from '#atlas/supplies';
+import { itemSearch, normalizeName } from '#atlas/item-search';
 
-const data = (name) => JSON.parse(readFileSync('web/data/v0.4/' + name + '.json', 'utf8'));
+import ru from '../web/data/v0.4/ru.json' with { type: 'json' };
+import translations from '../web/data/v0.4/item-names.json' with { type: 'json' };
+import guide from '../web/data/v0.4/items.json' with { type: 'json' };
+import prefills from '../web/data/v0.4/prefills.json' with { type: 'json' };
+
+const names: Record<string, Record<string, string>> = translations;
 
 test('default language, unsupported requests, regional codes and missing labels', () => {
   for (const request of [null, '', 'en', 'en-GB', 'fr', '../../test', 'constructor'])
     assert.equal(resolveLocale(request), 'en');
   for (const request of ['ru', 'ru_RU', 'RU-ru']) assert.equal(resolveLocale(request), 'ru');
-  const translate = translator({ Found: data('ru').Found, Empty: ' ', Bad: [] });
-  assert.equal(translate('Found'), data('ru').Found);
+  const translate = translator({ Found: ru.Found, Empty: ' ', Bad: [] });
+  assert.equal(translate('Found'), ru.Found);
   for (const msg of ['Empty', 'Bad', 'Missing', 'constructor']) assert.equal(translate(msg), msg);
 });
 
@@ -22,7 +27,7 @@ test('all Live counter IDs map to fixed pin slots in both languages', () => {
   const ids = [...source.matchAll(/Count\("([a-zA-Z]+)"/g)].map((m) => m[1]);
   const expected = ['weight', 'coins', 'lockpicks', 'bandages', 'surgicalKitUses', 'crowbarUses', 'days'];
   assert.deepEqual(ids, expected);
-  const tr = translator(data('ru'));
+  const tr = translator(ru);
   for (const [slot, id] of ids.entries()) {
     const rows = supplies({ [id]: 0 });
     assert.equal(rows[0].slot, slot);
@@ -36,8 +41,7 @@ test('all Live counter IDs map to fixed pin slots in both languages', () => {
 });
 
 test('all available game language names resolve to the item ID without changing the label', () => {
-  const names = data('item-names');
-  const items = Object.values(data('items')).flat();
+  const items: Parameters<typeof itemSearch>[0][] = Object.values(guide).flat();
   assert.equal(Object.keys(names).length, 14);
   assert.equal(items.length, 168);
   for (const row of items) {
@@ -53,22 +57,21 @@ test('all available game language names resolve to the item ID without changing 
 });
 
 test('all indexed item names are usable for search, including loot outside the equipment guide', () => {
-  const packs = data('item-names');
-  const keys = Object.keys(packs.en);
+  const keys = Object.keys(names.en);
   assert.equal(keys.length, 283);
-  const scene = new Set(data('prefills').flatMap((tier) => Object.values(tier).flat()));
+  const scene = new Set(prefills.flatMap((tier) => Object.values(tier).flat()));
   for (const key of scene) {
-    assert.ok(packs.en[key] && packs.ru[key], key);
+    assert.ok(names.en[key] && names.ru[key], key);
   }
 
-  for (const [language, pack] of Object.entries(packs)) {
+  for (const [language, pack] of Object.entries(names)) {
     assert.equal(Object.keys(pack).length, language === 'hu' ? 275 : keys.length);
     for (const key of scene) assert.ok(pack[key], language + ' ' + key);
     for (const [key, label] of Object.entries(pack)) {
-      assert.ok(Object.hasOwn(packs.en, key), key);
+      assert.ok(Object.hasOwn(names.en, key), key);
       assert.ok(label.trim() && label === label.trim(), key);
       assert.doesNotMatch(label, /\s{2}|[\r\n<>\uFFFD]/u);
-      assert.ok(itemSearch({ id: key }, packs).includes(normalizeName(label)), language + ' ' + key);
+      assert.ok(itemSearch({ id: key }, names).includes(normalizeName(label)), language + ' ' + key);
     }
   }
 });

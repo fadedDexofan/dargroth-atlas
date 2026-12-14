@@ -1,16 +1,20 @@
 import { test, vi } from 'vitest';
 import assert from 'node:assert/strict';
-import { localBatches } from '../web/src/local-models.js';
+import { localBatches } from '#atlas/local-models';
 
-const bytes = (a) => Buffer.from(a.buffer).toString('base64');
-const mesh = [
+type Pack = Parameters<typeof localBatches>[0];
+type Mesh = Pack['meshes'][number];
+type Instance = Pack['instances'][number];
+
+const bytes = (a: Float32Array | Uint32Array) => Buffer.from(a.buffer).toString('base64');
+const mesh: Mesh = [
   bytes(new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0])),
   bytes(new Float32Array([0, 0, 1, 0, 0, 1])),
   bytes(new Uint32Array([0, 1, 2])),
 ];
 const matrix = [1, 0, 0, 4, 0, 1, 0, 5, 0, 0, -1, 6];
-const instance = (id) => [id, 0, 0, matrix, [2, 1, 0.25, 0]];
-const pack = {
+const instance = (id: number): [number, number, number, number[], number[]] => [id, 0, 0, matrix, [2, 1, 0.25, 0]];
+const pack: Pack = {
   version: 1,
   tier: 1,
   images: ['texture'],
@@ -34,14 +38,14 @@ test('Unity instances retain UV transforms, housing and separate section owners'
 test('other tiers, invalid mesh indices and missing textures cannot enter a batch', () => {
   assert.throws(() => localBatches(pack, 3, new Set([13])));
   assert.throws(() => localBatches({ ...pack, images: [] }, 1, new Set([13])));
-  const broken = [mesh[0], mesh[1], bytes(new Uint32Array([0, 1, 3]))];
+  const broken: Mesh = [mesh[0], mesh[1], bytes(new Uint32Array([0, 1, 3]))];
   assert.throws(() => localBatches({ ...pack, meshes: [broken] }, 1, new Set([13])));
 });
 
 test('world-baked batches keep distinct cells and material passes', () => {
-  const a = [...instance(13), 9, [2, 0, 5]];
-  const b = [...instance(14), 9, [21, 0, 5]];
-  const c = [...instance(15), 10, [2, 0, 5]];
+  const a: Instance = [...instance(13), 9, [2, 0, 5]];
+  const b: Instance = [...instance(14), 9, [21, 0, 5]];
+  const c: Instance = [...instance(15), 10, [2, 0, 5]];
   const selected = new Set([13, 14, 15]);
   const loaded = localBatches({ ...pack, instances: [a, b, c] }, 1, selected);
   assert.deepEqual(
@@ -56,26 +60,27 @@ test('world-baked batches keep distinct cells and material passes', () => {
     [9, [0, 1, NaN]],
     [9, [0]],
     [98, [1, 2, 3]],
-  ]) {
+  ] satisfies [number, number[]][]) {
     assert.throws(() => localBatches({ ...pack, instances: [[...instance(13), ...extra]] }, 1, selected));
   }
 });
 
 test('streamed container packs distinguish a missing body from an empty selection', async (t) => {
-  const { localModels } = await import('../web/src/local-models.js');
-  const { installArt } = await import('../web/src/art.js');
+  const { localModels } = await import('#atlas/local-models');
+  const { installArt } = await import('#atlas/art');
   const { gzipSync } = await import('node:zlib');
   const signal = new AbortController().signal;
-  installArt({ models: true });
+  installArt({ models: true, keys: {}, sprites: [] });
   t.onTestFinished(() => installArt(null));
-  let body = null;
+  let body: BodyInit | null = null;
   const fetch = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => new Response(body));
   assert.equal(await localModels(1, new Set(), signal, true), null);
   assert.equal(fetch.mock.calls.length, 0);
   const ids = new Set([13]);
   await assert.rejects(localModels(1, ids, signal, true));
-  body = gzipSync(JSON.stringify(pack));
+  body = new Uint8Array(gzipSync(JSON.stringify(pack)));
   const result = await localModels(1, ids, signal, true);
+  assert.ok(result && 'textures' in result);
   assert.deepEqual(result.textures, [['texture', undefined]]);
   assert.deepEqual([...result.found], [13]);
   assert.equal(result.images.size, 0);

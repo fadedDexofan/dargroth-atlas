@@ -1,13 +1,36 @@
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { armorValues, compute, grimoireChance, overload, skillCost } from '../web/src/mechanics.js';
+import type { Armor, Loadout } from '#atlas/mechanics';
+import { geometry, objectData, places, record } from '#tests/geometry-fixture';
+import { armorValues, compute, grimoireChance, overload, skillCost } from '#atlas/mechanics';
 
-const json = (name) => JSON.parse(readFileSync(new URL('../web/data/v0.4/' + name + '.json', import.meta.url)));
-const { presets } = json('heroes');
+function armorPiece(value: unknown): value is Armor & { id: string } {
+  return (
+    record(value) &&
+    typeof value.id === 'string' &&
+    Number.isInteger(value.kind) &&
+    Number.isInteger(value.quality) &&
+    Number.isFinite(value.adj) &&
+    (value.rare === undefined || typeof value.rare === 'boolean')
+  );
+}
+
+function spec(value: unknown): value is Parameters<typeof compute>[0][number] {
+  return record(value) && typeof value.id === 'string' && Number.isFinite(value.value);
+}
+
+const { presets } = objectData('heroes');
+assert.ok(record(presets) && record(presets.BlackSmith));
+const { specs } = presets.BlackSmith;
+assert.ok(Array.isArray(specs) && specs.every(spec));
+
+const { armor } = objectData('items');
+assert.ok(Array.isArray(armor) && armor.every(armorPiece));
+const { routes } = places();
 const base = { cargo: 0, floor: 1, location: 2, base: 100, delta: {}, reading: 0 };
-const simulate = (traits = [], changes = {}) => compute(presets.BlackSmith.specs, traits, { ...base, ...changes });
-const close = (a, b) => assert.ok(Math.abs(a - b) < 1e-6, `${a} != ${b}`);
+const simulate = (traits: string[] = [], changes: Partial<Loadout> = {}) =>
+  compute(specs, traits, { ...base, ...changes });
+const close = (a: number, b: number) => assert.ok(Math.abs(a - b) < 1e-6, `${a} != ${b}`);
 test('class and trait projection', () => {
   const v = simulate();
   close(v.hp, 208);
@@ -48,36 +71,41 @@ test('armor generation and quality', () => {
   close(v.defense[0], 9);
   close(v.defense[1], 10.9);
   close(armorValues({ ...item, quality: 2 }, 1).durability[0], 216);
-  for (const a of json('items').armor)
+  for (const a of armor)
     for (const n of [1, 2, 3, 4]) {
       const r = armorValues(a, n);
       assert.ok(r.weight > 0 && r.defense[1] >= r.defense[0] && r.durability[0] > 0);
     }
 });
 test('stable identity and data integrity', () => {
-  const places = json('places');
-  const ids = places.routes.flat().map((x) => x[6]);
+  const ids = routes.flat().map((x) => x[6]);
   assert.equal(new Set(ids).size, 47);
   assert.deepEqual(
-    places.routes.map((rows) => rows.map((x) => x[6])),
-    places.routeOrder,
+    routes.map((rows) => rows.map((x) => x[6])),
+    objectData('places').routeOrder,
   );
-  const { armor } = json('items');
   assert.equal(new Set(armor.map((t) => t.id)).size, armor.length);
   for (let tier = 1; tier <= 4; tier++) {
-    const geo = json('geometry-' + tier);
+    const geo = geometry(tier);
     assert.ok(geo.terrainMask.every((n) => n >= 0 && n < geo.data.length));
   }
 });
 
-import { automaticSteps, checkTexts, questFacts, textChecks } from '../web/src/story.js';
+import { automaticSteps, checkTexts, questFacts, textChecks } from '#atlas/story';
 
 test('story links resolve to catalog records in v0.4', () => {
-  const archive = new Set(json('collections').archiveRows.map(([id]) => id));
-  const routes = json('places').routes;
-  const translations = json('ru');
+  const { archiveRows } = objectData('collections');
+  assert.ok(Array.isArray(archiveRows));
+  const archive = new Set(
+    archiveRows.map((row: unknown) => {
+      assert.ok(Array.isArray(row) && typeof row[0] === 'string');
+      return row[0];
+    }),
+  );
+  const translations = objectData('ru');
   for (const [id, groups] of Object.entries(textChecks)) {
-    const [tier, step] = id.split('_');
+    assert.match(id, /^(?:0|[1-9]\d*)_(?:0|[1-9]\d*)$/);
+    const [tier, step] = id.split('_').map(Number);
     assert.ok(routes[tier][step]);
     for (const [label, keys] of groups) {
       assert.ok(translations[label]);
@@ -86,7 +114,7 @@ test('story links resolve to catalog records in v0.4', () => {
   }
 });
 test('diary, note, series and poem gates distinguish possession from reading', () => {
-  const ready = (step, data) => checkTexts(step, data).map((o) => o.complete);
+  const ready = (step: string, data: Record<string, number> | null) => checkTexts(step, data).map((o) => o.complete);
   assert.deepEqual(ready('1_3', null), [null]);
   assert.deepEqual(ready('1_3', { n115: 2 }), [false]);
   assert.deepEqual(ready('1_3', { n119: 1 }), [true]);

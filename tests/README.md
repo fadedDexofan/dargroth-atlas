@@ -11,7 +11,7 @@ python -m playwright install chromium
 BROWSER=chromium python tests/smoke.py
 ```
 
-Vitest imports the same JavaScript the browser loads. In TypeScript tests, import modules with a path such as `#atlas/rooms`. TypeScript resolves it to `src/rooms.ts` and Node loads `web/src/rooms.js`. Rebuild after editing TypeScript, including when using `npm run test:watch`. To run a single file, use `npm test -- tests/wasm.test.mjs`. Run `npm run test:coverage` to see V8 coverage by module. The [thresholds](../vitest.config.ts) cover all first-party files in `web/src/`, including modules with no unit tests. Geometry and marker logic have higher thresholds. Browser journeys and the service worker run separately and do not contribute to this report.
+Vitest imports the same JavaScript the browser loads. In TypeScript tests, import modules with a path such as `#atlas/rooms`. TypeScript resolves it to `src/rooms.ts` and Node loads `web/src/rooms.js`. Rebuild after editing TypeScript, including when using `npm run test:watch`. Test helpers under `#tests/` resolve directly to TypeScript. To run a single file, use `npm test -- tests/wasm.test.ts`. Run `npm run test:coverage` to see V8 coverage by module. The [thresholds](../vitest.config.ts) cover all first-party files in `web/src/`, including modules with no unit tests. Geometry and marker logic have higher thresholds. Browser journeys and the service worker run separately and do not contribute to this report.
 
 The [smoke test](smoke.py) covers the project URL, offline reload, named runs, plan transfer and private backups. For storage changes, check these three cases.
 
@@ -32,6 +32,7 @@ Run each script as `python tests/<filename>.py`. Use the table to pick a check a
 | Map readability | [visual_layout.py](visual_layout.py) | Check both languages for captions covered by controls, ruler contrast and room to scroll through items on short screens. |
 | Walkthrough | [release_view.py](release_view.py) | In both languages, **Show on map** opens the right tier and centres each step within one CSS pixel on both axes. Completion stays unchanged. |
 | Route numbers | [route_order.py](route_order.py) | At 390 × 844 on tier I in Russian, connectors must leave numbers intact. At 460 × 320, check steps 9 and 12 against the toolbar. |
+| 3D startup | [room_worker.py](room_worker.py), [model benchmark](../bench/models.py) | Delay WASM startup, cancel a queued job and compare container geometry and picking with the main-thread fallback. |
 | Changing views | [view_switch.py](view_switch.py), [compare_view.py](compare_view.py) | Switch from the plan, an inspected point and a comparison. Check the selected point after returning. |
 | Markers | [layers_view.py](layers_view.py), [interaction_view.py](interaction_view.py) | Pick a marker in a cluster, follow a hidden door and return. |
 | Containers | [scene_contents.py](scene_contents.py), [release_view.py](release_view.py) | Search for every scene item in all 14 game languages, check quantities, toggle spoilers and repeat a tap during a resize. |
@@ -41,7 +42,7 @@ Run each script as `python tests/<filename>.py`. Use the table to pick a check a
 
 For a manual container check, search for `205877` on tier I. Switch to **2.5D**, close the inventory and tap the lid again as the map expands. The picker must use the frame still on screen. A floor height in place of the inventory indicates a missed tap. Expect one grindstone and five bolts in the scene data. Live contents can differ.
 
-For relief filtering, look beneath the stairs near step 14 on tier I. A creature helper at X 168, Z 245.6, Y −11.95 m should be hidden. The lower room near X 88, Z 218 and the tower floor near X 247, Z 198 should remain. Compare the lower plan, tilted relief and 3D mini-map. [Platform tests](platforms.test.mjs) also check picking and ground queries.
+For relief filtering, look beneath the stairs near step 14 on tier I. A creature helper at X 168, Z 245.6, Y −11.95 m should be hidden. The lower room near X 88, Z 218 and the tower floor near X 247, Z 198 should remain. Compare the lower plan, tilted relief and 3D mini-map. [Platform tests](platforms.test.ts) also check picking and ground queries.
 
 ## Compare screenshots
 
@@ -72,7 +73,7 @@ Canvas drawings need visual inspection even when DOM bounds pass. On tier III a 
 Run the current tests first. To check an old defect, keep the tests fixed and change only the production modules. Use a checkout with full Git history for the second command block.
 
 ```sh
-npm test -- tests/history.test.mjs tests/wasm.test.mjs tests/floor-cache.test.mjs tests/live-timeout.test.mjs
+npm test -- tests/history.test.ts tests/wasm.test.ts tests/floor-cache.test.ts tests/live-timeout.test.ts
 ```
 
 For example, a timed-out Live request once left the local HTTP fetch running. The following replay should fail with `state remained in flight`. An import error or unrelated failure gives no evidence about cancellation.
@@ -80,14 +81,14 @@ For example, a timed-out Live request once left the local HTTP fetch running. Th
 ```sh
 out=$(mktemp -d)
 mkdir -p "$out/tests" "$out/web/src"
-cp tests/live-timeout.test.mjs "$out/tests/"
+cp tests/live-timeout.test.ts "$out/tests/"
 cp package.json vitest.config.ts "$out/"
 ln -s "$PWD/node_modules" "$out/node_modules"
 for file in connect bridge language
 do
   git show "f97f2aa:web/src/$file.js" > "$out/web/src/$file.js" || exit 1
 done
-(cd "$out" && npm test -- tests/live-timeout.test.mjs)
+(cd "$out" && npm test -- tests/live-timeout.test.ts)
 ```
 
 The test uses a real MessageChannel and substitutes the windows and HTTP listener. It checks that a retry can complete, other requests stay active and disconnecting releases pending requests. Verify timing in Unity separately.

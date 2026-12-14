@@ -1,15 +1,86 @@
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { indexInteractions, interactionHint, sceneLayers, silhouette } from '../web/src/interactions.js';
-import { lightPoint, isLiveGroup, liveMask, refreshStack } from '../web/src/map-layers.js';
+import { data, objectData, places, interiors, numbers, record, row } from '#tests/geometry-fixture';
+import type { Interactions, Vec } from '#atlas/interactions';
+import type { Light, Row } from '#atlas/map-layers';
+import { indexInteractions, interactionHint, sceneLayers, silhouette } from '#atlas/interactions';
+import { lightPoint, isLiveGroup, liveMask, refreshStack } from '#atlas/map-layers';
 
-const data = (name) => JSON.parse(readFileSync(new URL('../web/data/v0.4/' + name + '.json', import.meta.url)));
+function list<T>(value: unknown, valid: (item: unknown) => item is T): value is T[] {
+  return Array.isArray(value) && value.every(valid);
+}
+
+function vector(value: unknown): value is Vec {
+  return numbers(value) && value.length === 3;
+}
+
+function id(value: unknown) {
+  return typeof value === 'string' || Number.isInteger(value);
+}
+
+const relations: Interactions['links'][number][1][] = [
+  'opens',
+  'unlocks',
+  'moves',
+  'activates',
+  'requires',
+  'disarms',
+  'triggers',
+  'paired',
+  'calls',
+  'hatch',
+  'leads',
+];
+function link(value: unknown): value is Interactions['links'][number] {
+  return Array.isArray(value) && value.length === 3 && id(value[0]) && relations.includes(value[1]) && id(value[2]);
+}
+
+function sceneData(value: unknown): value is Interactions & { points: Row[] } {
+  return (
+    record(value) &&
+    list(value.points, row) &&
+    list(value.links, link) &&
+    record(value.anchors) &&
+    Object.values(value.anchors).every(vector) &&
+    record(value.boxes) &&
+    Object.values(value.boxes).every(
+      (shapes) => Array.isArray(shapes) && shapes.every((shape: unknown) => list(shape, vector)),
+    )
+  );
+}
+
+const activation: Light[6][] = [
+  'use',
+  'rest',
+  'statues',
+  'pedestals',
+  'switch',
+  'obelisk',
+  'artifact',
+  'portal',
+  'core',
+  'statue',
+  'unknown',
+];
+function light(value: unknown): value is Light {
+  return (
+    Array.isArray(value) &&
+    value.length === 8 &&
+    value.slice(0, 4).every(Number.isFinite) &&
+    typeof value[4] === 'string' &&
+    ['lit', 'off', 'unknown'].includes(value[5]) &&
+    activation.includes(value[6]) &&
+    (value[7] === null || numbers(value[7]))
+  );
+}
+
 const scenes = data('interactions');
-const { poi } = data('places');
-const items = data('interiors');
+const { poi, mountedRopes } = places();
+const items = interiors();
 const lights = data('lights');
-const ru = data('ru');
+const ru = objectData('ru');
+assert.ok(list(scenes, sceneData) && scenes.length === 4);
+assert.ok(list(lights, (tier): tier is Light[] => list(tier, light)) && lights.length === 4);
 for (const [tier, scene] of scenes.entries()) {
   test('Interaction references resolve within tier ' + (tier + 1), () => {
     const rows = [
@@ -23,8 +94,8 @@ for (const [tier, scene] of scenes.entries()) {
     assert.equal(scene.points.length, [294, 372, 317, 391][tier]);
     for (const [id, kind, to] of scene.links) {
       assert.notEqual(id, to);
-      assert.ok(links.get(id).some((l) => l.row[9] === to && l.kind === kind && ru[l.label]));
-      assert.ok(links.get(to).some((l) => l.row[9] === id && l.kind === kind && ru[l.label]));
+      assert.ok(links.get(id)?.some((l) => l.row[9] === to && l.kind === kind && ru[l.label]));
+      assert.ok(links.get(to)?.some((l) => l.row[9] === id && l.kind === kind && ru[l.label]));
     }
 
     for (const [key, point] of Object.entries(anchors)) {
@@ -63,9 +134,9 @@ test('Fixture directions distinguish keys, linked switches and return passages',
     [211397, 202932, 'Opens', 'Opened by'],
     [181506, 182403, 'Opens together', 'Opens together'],
     [189877, 189881, 'Leads to', 'Leads to'],
-  ]) {
-    assert.equal(links.get(a).find((t) => t.row[9] === b).label, forward);
-    assert.equal(links.get(b).find((t) => t.row[9] === a).label, back);
+  ] as const) {
+    assert.equal(links.get(a)?.find((t) => t.row[9] === b)?.label, forward);
+    assert.equal(links.get(b)?.find((t) => t.row[9] === a)?.label, back);
   }
 });
 
@@ -78,7 +149,9 @@ test('Scene layer toggles are independent of Live and keep the planner selection
   for (const k of [4, 5, 6, 8, 9, 12, 21, 22, 23]) assert.ok(all.has(k) && !isLiveGroup(k));
   assert.equal(liveMask(all, false), 1);
   const row = scenes[0].points[0];
-  assert.equal(refreshStack([row], 0, []).rows[0], row);
+  const stack = refreshStack([row], 0, []);
+  assert.ok(stack);
+  assert.equal(stack.rows[0], row);
 });
 
 test('A projected collider excludes internal corners and never spans the camera plane', () => {
@@ -88,7 +161,7 @@ test('A projected collider excludes internal corners and never spans the camera 
     [1, 1],
     [0, 1],
   ];
-  const points = [...square, [0.2, 0.2], [1, 1], [0.3, 0]];
+  const points = [...square, [0.2, 0.2], [1, 1], [0.3, 0]].map(([x, y]): Vec => [x, y, 0]);
   assert.deepEqual(
     silhouette(points, (x, y) => [x, y]),
     square,
@@ -110,14 +183,13 @@ test('Changing one category keeps partially selected groups and Live choices', (
 });
 
 test('Only confirmed rope pairs start attached, with a hint in both directions', () => {
-  const { mountedRopes } = data('places');
   const expected = [[], [293492], [316365, 445104], [348241, 513013, 548531]];
   assert.deepEqual(mountedRopes, expected);
   const count = [0, 0, 0, 0];
   for (const [tier, rows] of poi.entries()) {
-    const ends = new Set(expected[tier]);
+    const ends = new Set<Row[9]>(expected[tier]);
     for (const key of expected[tier]) {
-      const pair = scenes[tier].links.filter(([a, kind]) => a === key && kind === 'leads');
+      const pair: Interactions['links'] = scenes[tier].links.filter(([a, kind]) => a === key && kind === 'leads');
       assert.equal(pair.length, 1);
       const other = pair[0][2];
       assert.ok(scenes[tier].links.some(([a, kind, b]) => a === other && kind === 'leads' && b === key));
@@ -128,7 +200,12 @@ test('Only confirmed rope pairs start attached, with a hint in both directions',
     for (const row of rows.filter((r) => r[7] === 'RopeTransition')) {
       const destinations = links
         .filter(([a]) => a === row[9])
-        .map(([, kind, to]) => ({ kind, row: rows.find((r) => r[9] === to) }));
+        .map(([, kind, to]) => {
+          const target = rows.find((r) => r[9] === to);
+          assert.ok(target);
+          assert.equal(kind, 'leads');
+          return { kind, row: target, label: 'Leads to' };
+        });
       const hint = interactionHint(row, destinations, mountedRopes[tier]);
       assert.ok(ru[hint]);
       assert.equal(hint.includes('already attached'), ends.has(row[9]));

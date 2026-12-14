@@ -1,0 +1,219 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import type { Container, Furniture } from '#atlas/containers';
+import type { Source } from '#atlas/floor';
+import type { Row } from '#atlas/map-layers';
+import type { Survey, Prop } from '#atlas/surface';
+
+export function data(name: string): unknown {
+  return JSON.parse(readFileSync(new URL('../web/data/v0.4/' + name + '.json', import.meta.url), 'utf8'));
+}
+
+export function record(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+
+export function objectData(name: string) {
+  const value = data(name);
+  assert.ok(record(value), name);
+  return value;
+}
+
+export function numbers(value: unknown): value is number[] {
+  return Array.isArray(value) && value.every(Number.isFinite);
+}
+
+export function rows(value: unknown): value is number[][] {
+  return Array.isArray(value) && value.every(numbers);
+}
+
+function outlines(value: unknown): value is Source['outlines'] {
+  return (
+    Array.isArray(value) &&
+    value.every(
+      (entry: unknown) => Array.isArray(entry) && entry.length === 2 && Number.isFinite(entry[0]) && rows(entry[1]),
+    )
+  );
+}
+
+function plans(value: unknown): value is Source['plans'] {
+  return Array.isArray(value) && outlines(value[0]) && value.slice(1).every(rows);
+}
+
+export function geometry(tier: number) {
+  const g = objectData('geometry-' + tier);
+  assert.ok(rows(g.data) && numbers(g.terrainMask) && numbers(g.serviceFaces));
+  assert.ok(plans(g.plans) && outlines(g.outlines));
+  return {
+    data: g.data,
+    terrainMask: g.terrainMask,
+    serviceFaces: g.serviceFaces,
+    plans: g.plans,
+    outlines: g.outlines,
+  };
+}
+
+function indexed(value: unknown): value is Record<number, number[]> {
+  return record(value) && Object.values(value).every(numbers);
+}
+
+function notes(value: unknown): value is Record<string, string> {
+  return record(value) && Object.values(value).every((note) => typeof note === 'string');
+}
+
+export function survey(tier: number): Survey & { notes: Record<string, string> } {
+  const s = objectData('survey-' + tier);
+  const { clip, slopes, stairs, tiles, deck, walls, caps } = s;
+  assert.ok(indexed(clip) && indexed(slopes));
+  assert.ok(rows(stairs) && rows(tiles) && rows(walls));
+  assert.ok(numbers(deck) && numbers(caps) && notes(s.notes));
+  return { clip, slopes, stairs, tiles, deck, walls, caps, notes: s.notes };
+}
+
+function boxes(value: unknown): value is Container[3] {
+  return rows(value) && value.every((box) => box.length === 6);
+}
+
+function shape(value: unknown): value is Furniture['shapes'][number] {
+  return Array.isArray(value) && value.length === 2 && typeof value[0] === 'string' && boxes(value[1]);
+}
+
+export function furniture(tier: number): Furniture {
+  const { shapes, instances } = objectData('furniture-' + tier);
+  assert.ok(Array.isArray(shapes) && shapes.every(shape) && rows(instances));
+  return { shapes, instances };
+}
+
+function container(value: unknown): value is Container {
+  return (
+    Array.isArray(value) &&
+    value.length === 4 &&
+    Number.isInteger(value[0]) &&
+    typeof value[1] === 'string' &&
+    numbers(value[2]) &&
+    value[2].length === 12 &&
+    boxes(value[3])
+  );
+}
+
+export function containers(tier: number) {
+  const values = data('containers-' + tier);
+  assert.ok(Array.isArray(values) && values.every(container));
+  return values;
+}
+
+export function row(value: unknown): value is Row {
+  return (
+    Array.isArray(value) &&
+    value.length === 10 &&
+    value.slice(0, 4).every(Number.isFinite) &&
+    typeof value[4] === 'string' &&
+    Number.isFinite(value[5]) &&
+    Number.isFinite(value[6]) &&
+    typeof value[7] === 'string' &&
+    typeof value[8] === 'string' &&
+    (typeof value[9] === 'string' || Number.isInteger(value[9]))
+  );
+}
+
+function points(value: unknown): value is Row[] {
+  return Array.isArray(value) && value.every(row);
+}
+
+type Step = [number, number, string, string, string, number | null, string];
+
+function route(value: unknown): value is Step[] {
+  return (
+    Array.isArray(value) &&
+    value.every(
+      (step: unknown) =>
+        Array.isArray(step) &&
+        step.length === 7 &&
+        Number.isFinite(step[0]) &&
+        Number.isFinite(step[1]) &&
+        typeof step[2] === 'string' &&
+        typeof step[3] === 'string' &&
+        typeof step[4] === 'string' &&
+        (step[5] === null || Number.isInteger(step[5])) &&
+        typeof step[6] === 'string',
+    )
+  );
+}
+
+export function places() {
+  const { poi, origins, mountedRopes, routes } = objectData('places');
+  assert.ok(Array.isArray(poi) && poi.every(points) && poi.length === 4);
+  assert.ok(rows(origins) && origins.every((pair): pair is [number, number] => pair.length === 2));
+  assert.ok(rows(mountedRopes) && Array.isArray(routes) && routes.every(route));
+  return { poi, origins, mountedRopes, routes };
+}
+
+export function pointTiers() {
+  return places().poi;
+}
+
+function prop(value: unknown): value is Prop {
+  return (
+    Array.isArray(value) && value.length === 9 && typeof value[0] === 'string' && value.slice(1).every(Number.isFinite)
+  );
+}
+
+export function interiors() {
+  const tiers = data('interiors');
+  assert.ok(Array.isArray(tiers) && tiers.length === 4);
+  return tiers.map((tier: unknown) => {
+    assert.ok(record(tier) && points(tier.items));
+    assert.ok(Array.isArray(tier.props) && tier.props.every(prop));
+    return { items: tier.items, props: tier.props };
+  });
+}
+
+// Node has no canvas. Supply just the operations used by raster, the marker
+// labels and the cached floor. Unsupported drawing methods fail at the call.
+export function rasterContext(width: number, height: number, drawImage: (image: CanvasImageSource) => void = () => {}) {
+  const context: Partial<CanvasRenderingContext2D> = {
+    canvas: { width, height } as HTMLCanvasElement,
+    createImageData(size: number | ImageData, h?: number) {
+      const w = typeof size === 'number' ? size : size.width;
+      const height = typeof size === 'number' ? h : size.height;
+      assert.ok(height);
+      return {
+        width: w,
+        height,
+        data: new Uint8ClampedArray(w * height * 4),
+        colorSpace: 'srgb' as const,
+        pixelFormat: 'rgba-unorm8' as const,
+      };
+    },
+    putImageData() {},
+    save() {},
+    restore() {},
+    translate() {},
+    rotate() {},
+    scale() {},
+    drawImage,
+    beginPath() {},
+    moveTo() {},
+    lineTo() {},
+    stroke() {},
+    setLineDash() {},
+    arc() {},
+    fill() {},
+    fillText() {},
+  };
+  return context as CanvasRenderingContext2D;
+}
+
+export function floorSource(mode: number): Source {
+  return {
+    mode,
+    tier: 0,
+    filter: 0,
+    data: [],
+    outlines: [],
+    plans: [[]],
+    contours: [],
+    props: [],
+    survey: { tiles: [], walls: [], stairs: [] },
+  };
+}

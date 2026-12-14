@@ -1,7 +1,9 @@
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { translator } from '../web/src/locales.js';
+import type { Pixel } from '#atlas/comparison';
+import type { Row } from '#atlas/map-layers';
+import { data, interiors, objectData, pointTiers, rasterContext, record, row } from '#tests/geometry-fixture';
+import { translator } from '#atlas/locales';
 import {
   drawPair,
   placePair,
@@ -12,10 +14,26 @@ import {
   markerSummary,
   elevation,
   closestBadge,
-} from '../web/src/comparison.js';
+} from '#atlas/comparison';
+
+type Location = Parameters<typeof measureLink>[0];
+
+function light(value: unknown): value is [number, number, number, number, ...unknown[]] {
+  return Array.isArray(value) && value.length >= 4 && value.slice(0, 4).every(Number.isFinite);
+}
+
+function link(value: unknown): value is [number, string, number | string] {
+  return (
+    Array.isArray(value) &&
+    value.length === 3 &&
+    Number.isInteger(value[0]) &&
+    typeof value[1] === 'string' &&
+    (Number.isInteger(value[2]) || typeof value[2] === 'string')
+  );
+}
 
 test('North is decreasing Z and measurements keep vertical separation', () => {
-  const start = [4, 1, 2, 3];
+  const start: Location = [4, 1, 2, 3];
   for (const [x, z, direction] of [
     [1, 0, 0],
     [2, 1, 1],
@@ -23,8 +41,8 @@ test('North is decreasing Z and measurements keep vertical separation', () => {
     [1, 4, 4],
     [-1, 2, 6],
     [1, 2, null],
-  ]) {
-    const end = [4, x, z, 7];
+  ] as const) {
+    const end: Location = [4, x, z, 7];
     const link = measureLink(start, end);
     assert.equal(link.direction, direction);
     assert.equal(link.rise, 4);
@@ -34,33 +52,42 @@ test('North is decreasing Z and measurements keep vertical separation', () => {
 });
 
 test('Marker links use localized distances and omit empty bearings and rounded-zero height changes', () => {
-  const origin = [4, 1, 2, 3];
-  const ru = JSON.parse(readFileSync('web/data/v0.4/ru.json', 'utf8'));
+  const origin: Location = [4, 1, 2, 3];
+  const ru = objectData('ru');
+  const { compass } = ru;
+  assert.ok(Array.isArray(compass) && compass.length === 8 && compass.every((s: unknown) => typeof s === 'string'));
   const unit = ru[' m'];
-  const label = (target) => describeLink(origin, target, translator(ru), ru.compass);
+  assert.ok(typeof unit === 'string');
+  const label = (target: Location) => describeLink(origin, target, translator(ru), compass);
   assert.equal(label([4, 1, 2, 7]), `4.0${unit} · ↑ 4.0${unit}`);
-  assert.equal(label([4, 4, 2, -1]), `${ru.compass[2]} · 5.0${unit} · ↓ 4.0${unit}`);
-  assert.equal(label([4, 1, 0, 3.04]), `${ru.compass[0]} · 2.0${unit}`);
+  assert.equal(label([4, 4, 2, -1]), `${compass[2]} · 5.0${unit} · ↓ 4.0${unit}`);
+  assert.equal(label([4, 1, 0, 3.04]), `${compass[0]} · 2.0${unit}`);
 });
 
 test('Both endpoints fit the relief viewport, including tall shafts and coincident markers', () => {
-  const data = (name) => JSON.parse(readFileSync('web/data/v0.4/' + name + '.json', 'utf8'));
-  const poi = data('places').poi,
-    lights = data('lights'),
-    interiors = data('interiors');
-  const ctx = new Proxy({}, { get: () => () => {} });
+  const poi = pointTiers();
+  const items = interiors();
+  const lights = data('lights');
+  const scenes = data('interactions');
+  assert.ok(Array.isArray(lights) && Array.isArray(scenes));
+  const ctx = rasterContext(1280, 640);
   let checked = 0;
-  for (const [tier, scene] of data('interactions').entries()) {
+  for (const [tier, scene] of (scenes as unknown[]).entries()) {
+    assert.ok(record(scene) && Array.isArray(scene.points) && scene.points.every(row));
+    assert.ok(Array.isArray(scene.links) && scene.links.every(link));
+    const sources: unknown = lights[tier];
+    assert.ok(Array.isArray(sources) && sources.every(light));
     const rows = [
       ...poi[tier],
-      ...interiors[tier].items,
+      ...items[tier].items,
       ...scene.points,
-      ...lights[tier].map(([x, z, h, id]) => [16, x, z, h, '', 0, 1, '', '', 'light-' + id]),
+      ...sources.map(([x, z, h, id]): Row => [16, x, z, h, '', 0, 1, '', '', 'light-' + id]),
     ];
     const byId = new Map(rows.map((row) => [row[9], row]));
     for (const [a, , b] of scene.links) {
       const first = byId.get(a),
         second = byId.get(b);
+      assert.ok(first && second, 'missing linked marker ' + a + ' or ' + b);
       for (const [w, h] of [
         [320, 335],
         [480, 169],
@@ -76,14 +103,14 @@ test('Both endpoints fit the relief viewport, including tall shafts and coincide
           const { ox, oy, scale } = pairView(first, second, w, h, yaw, pitch, stretch);
           assert.ok(scale > 0 && scale <= 75);
           const points = [first, second].map(([, u, v, h]) => ({ u, v, h }));
-          const project = (x, z, y) => [
+          const project = (x: number, z: number, y: number): Pixel => [
             w / 2 + scale * ((x - ox) * Math.cos(yaw) - (z - oy) * Math.sin(yaw)),
             h / 2 +
               scale *
                 (((x - ox) * Math.sin(yaw) + (z - oy) * Math.cos(yaw)) * Math.sin(pitch) -
                   y * stretch * Math.cos(pitch)),
           ];
-          const targets = [];
+          const targets: Parameters<typeof drawPair>[4] = [];
           const controls = [
             [-8, 245, 0, 76],
             [w - (h < 250 ? 222 : 78), w, 0, h < 250 ? 76 : 240],
@@ -95,13 +122,14 @@ test('Both endpoints fit the relief viewport, including tall shafts and coincide
             h,
             controls,
           );
-          drawPair(ctx, ...points, project, targets, labels);
+          drawPair(ctx, points[0], points[1], project, targets, labels);
           for (const { x, y } of targets) {
             assert.ok(x >= 22 && x <= w - 22 && y >= 22 && y <= h - 22);
             assert.ok(!controls.some(([l, r, t, d]) => x >= l - 8 && x <= r + 8 && y >= t - 8 && y <= d + 8));
           }
 
           const [A, B] = targets;
+          assert.ok(A.radius !== undefined && B.radius !== undefined);
           assert.ok(
             Math.hypot(A.x - B.x, A.y - B.y) >= A.radius + B.radius,
             'overlapping hit areas for ' + a + ' and ' + b,
@@ -120,21 +148,26 @@ test('Both endpoints fit the relief viewport, including tall shafts and coincide
     }
   }
 
-  assert.equal(checked, 918);
-  const p = [4, 1, 1, 2];
+  assert.equal(checked, 922);
+  const p: Location = [4, 1, 1, 2];
   assert.equal(pairView(p, p, 320, 335, 0, 0.8, 2).scale, 75);
 });
 
 test('marker summaries use same-tier hero distance and never display rounded zero elevation', () => {
-  const tr = (s) => s;
+  const tr = (s: string) => s;
   const live = { tier: 2, point: [2, 6], y: 4 };
   const point = { x: 2, z: 3, y: 0, title: 'Chest' };
-  const summary = (tier, hero) => markerSummary(point, tier, hero, 'Containers', '', tr);
+  const summary = (tier: number, hero: Parameters<typeof markerSummary>[2]) =>
+    markerSummary(point, tier, hero, 'Containers', '', tr);
   assert.equal(summary(1, live), 'Containers · From hero 5.0 m');
   assert.equal(summary(0, live), 'Containers');
-  assert.equal(summary(1, { ...live, y: null }), 'Containers');
+  // External snapshots can lack elevation even though the typed UI expects it.
+  const missingHeight = { ...live };
+  Reflect.set(missingHeight, 'y', null);
+  assert.equal(summary(1, missingHeight), 'Containers');
   assert.equal(summary(1, null), 'Containers');
-  for (const y of [0, -0.01, 0.049, undefined, NaN]) assert.equal(elevation(y, tr), '');
+  for (const y of [0, -0.01, 0.049, NaN]) assert.equal(elevation(y, tr), '');
+  assert.equal(Reflect.apply(elevation, undefined, [undefined, tr]), '');
   assert.equal(elevation(-1.26, tr), 'Height −1.3 m');
   assert.equal(elevation(0.2, tr), 'Height +0.2 m');
   assert.equal(markerSummary({ ...point, step: 0 }, 1, null, '', '', tr), 'Route step 1');
@@ -156,7 +189,7 @@ test('camera labels avoid toolbars and viewport edges without moving reachable p
     [530, 640, 0, 115],
     [0, 128, 252, 362],
   ];
-  const labels = [];
+  const labels: Pixel[] = [];
   for (const [x, y] of [
     [300, 150],
     [630, 18],
@@ -186,7 +219,7 @@ test('label search matches exhaustive columns, including ties and fully covered 
     [312, w, 0, 240],
     [0, 160, h - 52, h],
   ];
-  const labels = [
+  const labels: Pixel[] = [
     [195, 325],
     [225, 355],
     [65, 105],
@@ -217,7 +250,7 @@ test('label search matches exhaustive columns, including ties and fully covered 
         ...rects.flatMap(([, , a, b]) => [a - 1, b + 1]),
         ...labels.flatMap(([, b]) => [b - gap, b + gap]),
       ];
-      const distance = ([a, b]) => (x - a) ** 2 + (y - b) ** 2;
+      const distance = ([a, b]: number[]) => (x - a) ** 2 + (y - b) ** 2;
       const valid = xs
         .flatMap((a) => ys.map((b) => [a, b]))
         .filter(

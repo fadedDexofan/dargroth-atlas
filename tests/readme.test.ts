@@ -3,8 +3,10 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 
-const read = (path) => readFileSync(path, 'utf8');
-const { version } = JSON.parse(read('package.json'));
+const read = (path: string) => readFileSync(path, 'utf8');
+const manifest: unknown = JSON.parse(read('package.json'));
+assert.ok(manifest && typeof manifest === 'object' && 'version' in manifest && typeof manifest.version === 'string');
+const { version } = manifest;
 const readmes = ['README.md', 'README.ru.md'];
 const main = 'https://github.com/fadedDexofan/dargroth-atlas/blob/main/';
 const badgeRoot = '.github/images/badges';
@@ -47,7 +49,7 @@ test('the player guides point to the current Live version', () => {
   }
 });
 
-function links(path) {
+function links(path: string) {
   return Array.from(read(path).matchAll(/(?:\]\(|(?:src|href)=")([^")]+)[")]/g), ([, url]) => url);
 }
 

@@ -1,13 +1,12 @@
 import { test } from 'vitest';
-import { resolve } from 'node:path';
-import fs from 'node:fs';
+import * as current from '#atlas/interiors';
+import type { Pixel } from '#atlas/comparison';
+import { places, interiors } from '#tests/geometry-fixture';
 import assert from 'node:assert/strict';
 import * as old from './reference-layout.mjs';
 
-const current = await import(resolve('web/src/interiors.js'));
-const file = (name) => JSON.parse(fs.readFileSync(resolve('web/data/v0.4/' + name + '.json')));
-const tiers = file('places').poi;
-const items = file('interiors');
+const tiers = places().poi;
+const items = interiors();
 let seed = 312232;
 const rng = () => ((seed = (1664525 * seed + 1013904223) >>> 0) >>> 0) / 4294967296;
 test('WASM preserves projected markers, priority, control clearance and connector visibility', () => {
@@ -23,7 +22,7 @@ test('WASM preserves projected markers, priority, control clearance and connecto
       const point = rows[Math.floor(rows.length * rng())];
       const x = w / 2 - zoom * (cos * point[1] - sin * point[2]),
         y = h / 2 - zoom * (cos * point[2] + sin * point[1]);
-      const project = (u, v, yh = 0) => [
+      const project = (u: number, v: number, yh = 0): Pixel => [
         x + zoom * (cos * u - sin * v),
         y + zoom * (cos * v + sin * u) - (i % 2 ? yh * zoom : 0),
       ];
@@ -33,11 +32,11 @@ test('WASM preserves projected markers, priority, control clearance and connecto
         [left, w, top, h],
         [0, 35, h - 50, h],
       ];
-      const blocked =
+      const blocked: (x: number, y: number) => boolean =
         i % 2
           ? (u, v) => rects.some(([a, b, c, d]) => u >= a && u <= b && v >= c && v <= d)
           : (u, v) => u > left && v > top;
-      const spots = Array.from({ length: 15 }, () => [w * rng(), h * rng()]);
+      const spots: Pixel[] = Array.from({ length: 15 }, (): Pixel => [w * rng(), h * rng()]);
       const first = old.layoutPoints(rows, project, w, h, spots, zoom, blocked);
       const second = current.layoutPoints(
         rows,
@@ -59,27 +58,33 @@ test('dense phone layouts retain selectable points after exhausting spiral posit
   for (const [tier, x0, y0, zoom, ids] of [
     [0, 153.79, 184.58, 6, [272024]],
     [2, 127.65, 109.53, 4, [271441, 321092]],
-  ]) {
+  ] as const) {
     const rows = [...tiers[tier], ...items[tier].items].sort((a, b) => b[0] - a[0]);
     const x = 215 - zoom * x0,
       y = 350 - zoom * y0;
-    const project = (u, v) => [x + zoom * u, y + zoom * v];
-    const args = [rows, project, 430, 700, [[215, 350]], zoom];
-    const bins = current.layoutPoints(...args, [], { left: 330, top: 570, x, y, cos: 1, sin: 0 });
+    const project = (u: number, v: number): Pixel => [x + zoom * u, y + zoom * v];
+    const bins = current.layoutPoints(rows, project, 430, 700, [[215, 350]], zoom, [], {
+      left: 330,
+      top: 570,
+      x,
+      y,
+      cos: 1,
+      sin: 0,
+    });
     for (const id of ids) assert.equal(bins.flatMap((b) => b.rows).filter((r) => r[9] === id).length, 1, 'point ' + id);
   }
 });
 
 test('Tilted views retain crowded points under controls without importing off-screen rows', () => {
   const controls = [[0, 100, 0, 105]];
-  const project = (x, y) => [x, y];
-  const rows = [
-    [2, 5, 5],
-    [5, 9, 9],
-    [15, 6, 4],
-    [4, 120, 90],
-    [6, 210, 80],
-    [4, -1, 50],
+  const project = (x: number, y: number): Pixel => [x, y];
+  const rows: [number, number, number, number][] = [
+    [2, 5, 5, 0],
+    [5, 9, 9, 0],
+    [15, 6, 4, 0],
+    [4, 120, 90, 0],
+    [6, 210, 80, 0],
+    [4, -1, 50, 0],
   ];
   const bins = current.layoutScene(rows, project, 200, 170, [[119, 100]], 2, controls);
   const placed = bins.flatMap((bin) => bin.rows);

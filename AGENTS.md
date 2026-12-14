@@ -9,7 +9,7 @@ Atlas is an unofficial map and run planner for Spark in the Dark 0.4. The public
 | Run the site | `npm ci --ignore-scripts`, `npm run build`, then `python3 start.py` | The default URL, `?lang=en` and `?lang=ru` |
 | Change the interface | [Player guide](docs/GUIDE.md), [UI checks](tests/README.md), [main.ts](src/main.ts) | English source strings, [Russian translations](web/data/v0.4/ru.json), touch and desktop layouts |
 | Edit map data | [Export instructions](tools/README.md), [catalog.ts](src/catalog.ts) | Source build, tier, object IDs and coordinates in all views |
-| Change calculations | [Formulas](docs/MECHANICS.md) and [calculator tests](tests/mechanics.test.mjs) | Game version, evidence, assumptions and boundary cases |
+| Change calculations | [Formulas](docs/MECHANICS.md) and [calculator tests](tests/mechanics.test.ts) | Game version, evidence, assumptions and boundary cases |
 | Verify map coverage | [Scene data and lights](docs/DATA.md), [container lists](docs/LOOT.md) | Check each reference against its tier and game build. Keep unresolved items distinct from empty containers. |
 | Change TypeScript contracts | [Type checking](CONTRIBUTING.md#type-checking), [shared state](types/atlas.d.ts), [control types](types/controls.d.ts) | Regenerate control types when HTML IDs change. Run the strict checks and [relevant journeys](tests/README.md). |
 | Change rendering | [Rust contracts](crates/README.md), [browser modules](CONTRIBUTING.md#type-checking), [benchmarks](bench/README.md) | Geometry, picking, visual fidelity and performance on the same workload before and after |

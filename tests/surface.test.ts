@@ -1,22 +1,29 @@
 import { createHash } from 'node:crypto';
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { terrain, raster } from '../web/src/surface.js';
+import {
+  geometry,
+  interiors as loadInteriors,
+  pointTiers,
+  rasterContext,
+  survey as loadSurvey,
+} from '#tests/geometry-fixture';
+import collections from '../web/data/v0.4/collections.json' with { type: 'json' };
+import type { Surface } from '#atlas/surface';
+import { terrain, raster } from '#atlas/surface';
 
-const read = (name) => JSON.parse(readFileSync(new URL('../web/data/v0.4/' + name + '.json', import.meta.url)));
-import { layoutPoints } from '../web/src/interiors.js';
+import { layoutPoints } from '#atlas/interiors';
 
-const places = read('places');
-const interiors = read('interiors');
-const archive = new Set(read('collections').archiveRows.map(([key]) => key));
+const poi = pointTiers();
+const interiors = loadInteriors();
+const archive = new Set(collections.archiveRows.map(([key]) => key));
 
 for (let n = 1; n <= 4; n++) {
   test('tier ' + n + ' has registered scene data, valid surfaces and journal links', () => {
-    const geo = read('geometry-' + n),
-      survey = read('survey-' + n);
+    const geo = geometry(n),
+      survey = loadSurvey(n);
     for (const [i, heights] of Object.entries(survey.slopes)) {
-      const [average, , ...xy] = geo.data[i];
+      const [average, , ...xy] = geo.data[Number(i)];
       assert.equal(xy.length, 2 * heights.length);
       assert.ok(Math.abs(average - heights.reduce((a, b) => a + b, 0) / heights.length) <= 1);
     }
@@ -24,18 +31,18 @@ for (let n = 1; n <= 4; n++) {
     for (const [rings, indices] of [
       [survey.tiles, survey.deck],
       [survey.walls, survey.caps],
-    ]) {
+    ] as const) {
       const count = rings.flat().length / 2;
       assert.ok(count > 0 && indices.length > 0 && indices.length % 3 === 0);
       assert.ok(indices.every((k) => Number.isInteger(k) && k >= 0 && k < count));
     }
 
-    for (const row of places.poi[n - 1].filter((r) => r[7] === 'Note')) {
+    for (const row of poi[n - 1].filter((r) => r[7] === 'Note')) {
       assert.ok(archive.has(survey.notes[row[9]]));
     }
 
     const { props, items } = interiors[n - 1];
-    const existing = new Set(places.poi[n - 1].map((row) => row[9]));
+    const existing = new Set(poi[n - 1].map((row) => row[9]));
     assert.ok(items.length > 0 && props.length > 0);
     for (const row of items) {
       assert.equal(row[0], 15);
@@ -45,7 +52,7 @@ for (let n = 1; n <= 4; n++) {
       existing.add(row[9]);
     }
 
-    assert.ok(props.every((row) => row.length === 9 && row.slice(4, 7).every((x) => x > 0)));
+    assert.ok(props.every((row) => row.length === 9 && row.slice(4, 7).every((x) => typeof x === 'number' && x > 0)));
     const { xyz, faces, propStart } = terrain(geo.data, geo.terrainMask, survey, props);
     assert.ok(faces.length > propStart);
     assert.ok(xyz.every(Number.isFinite));
@@ -54,11 +61,7 @@ for (let n = 1; n <= 4; n++) {
 }
 
 test('surface picking interpolates slopes, resolves overlapping floors and clips at Y', () => {
-  const ctx = {
-    canvas: { width: 80, height: 80 },
-    createImageData: (w, h) => ({ data: new Uint8ClampedArray(w * h * 4) }),
-    putImageData() {},
-  };
+  const ctx = rasterContext(80, 80);
   const model = terrain(
     [
       [0, 1, 0, 0, 500, 0, 0, 500],
@@ -88,14 +91,14 @@ test('surface picking interpolates slopes, resolves overlapping floors and clips
 });
 
 test('nearby markers remain selectable and leave room for the route and controls', () => {
-  const rows = [
-    [7, 60, 60],
-    [15, 61, 61],
-    [7, 150, 68],
-    [7, 180, 178],
+  const rows: [number, number, number, number][] = [
+    [7, 60, 60, 0],
+    [15, 61, 61, 0],
+    [7, 150, 68, 0],
+    [7, 180, 178, 0],
   ];
-  const project = (x, y) => [x, y];
-  const blocked = (x, y) => x >= 160 && y >= 140;
+  const project = (x: number, y: number): [number, number] => [x, y];
+  const blocked = (x: number, y: number) => x >= 160 && y >= 140;
   const bins = layoutPoints(rows, project, 220, 220, [[60, 31]], 18, [[160, Infinity, 140, Infinity]]);
   assert.equal(bins.length, 3);
   assert.deepEqual(
@@ -110,17 +113,22 @@ test('nearby markers remain selectable and leave room for the route and controls
 });
 
 test('diagonal scanlines keep both windings, clipped edges and picking at preview density', () => {
-  const ctx = {
-    canvas: { width: 128, height: 96 },
-    createImageData: (w, h) => ({ data: new Uint8ClampedArray(w * h * 4) }),
-    putImageData() {},
-  };
+  const ctx = rasterContext(128, 96);
   const xyz = new Float32Array([-20, -10, -2, 150, 80, 2, 150, 90, 2]);
   for (const order of [
     [0, 1, 2],
     [2, 1, 0],
   ]) {
-    const model = { xyz, faces: new Uint32Array([...order, 0]), wallStart: 4, propStart: 4 };
+    const model: Surface = {
+      xyz,
+      faces: new Uint32Array([...order, 0]),
+      floorCount: xyz.length,
+      wallStart: 4,
+      propStart: 4,
+      propVertex: xyz.length / 3,
+      sections: [],
+      frames: new Map(),
+    };
     for (const scale of [1, 0.5, 1]) {
       const pick = raster(
         ctx,
@@ -156,14 +164,12 @@ test('diagonal scanlines keep both windings, clipped edges and picking at previe
 
 test('rendering floors, walls, furniture and shadows keeps reference pixels and isolates tier memory', () => {
   // These RGBA digests come from the 0.19.1 CPU renderer on this synthetic scene.
-  const ctx = {
-    canvas: { width: 96, height: 80 },
-    createImageData: (w, h) => ({ data: new Uint8ClampedArray(w * h * 4) }),
-    putImageData(p) {
-      this.data = p.data;
-    },
+  const ctx = rasterContext(96, 80);
+  let pixels: Uint8ClampedArray | undefined;
+  ctx.putImageData = (image: ImageData) => {
+    pixels = image.data;
   };
-  const floor = (h) =>
+  const floor = (h: number) =>
     terrain(
       [[h, 1, -400, -400, 400, -400, 400, 400, -400, 400]],
       [0],
@@ -176,7 +182,7 @@ test('rendering floors, walls, furniture and shadows keeps reference pixels and 
         caps: [0, 1, 2, 0, 2, 3],
         stairs: [],
       },
-      [['bed', 170, -175, 0, 180, 130, 50, 0]],
+      [['bed', 170, -175, 0, 180, 130, 50, 0, 0]],
     );
   const a = floor(0),
     b = floor(-150);
@@ -193,9 +199,10 @@ test('rendering floors, walls, furniture and shadows keeps reference pixels and 
     scale: 12,
   };
 
-  const render = (model, scale, cut, walls, reference) => {
+  const render = (model: Surface, scale: number, cut: number, walls: boolean, reference: string) => {
     const pick = raster(ctx, model, { ...view, scale, detailScale: 12 }, cut, walls);
-    assert.equal(createHash('sha256').update(ctx.data).digest('hex'), reference);
+    assert.ok(pixels);
+    assert.equal(createHash('sha256').update(pixels).digest('hex'), reference);
 
     return pick;
   };
@@ -205,7 +212,7 @@ test('rendering floors, walls, furniture and shadows keeps reference pixels and 
   const pick = render(a, 6, 10, true, '70ad648376fc1c1e5348971aa3be15a08a5b148a43f7055c376f82a6a73dde27');
   const atCenter = pick(48, 40);
   const lower = render(b, 12, 10, false, 'e0f440494068d1461a84a776d9a9102b3026fd862de4dcac6d5e74190b463d51');
-  assert.equal(lower(48, 40)[2], -1.5);
+  assert.equal(lower(48, 40)?.[2], -1.5);
   assert.deepEqual(pick(48, 40), atCenter);
   render(a, 12, 0.6, true, 'f8e44e9b6212a1798606e322611b2a371c33e6bf29a9837d52ed5e227b8f6c24');
   render(a, 12, 10, true, full);

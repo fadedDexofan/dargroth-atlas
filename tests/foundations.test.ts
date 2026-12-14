@@ -1,13 +1,11 @@
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { foundations, nestSurface } from '../web/src/foundations.js';
-import { terrain } from '../web/src/surface.js';
-import { navigation } from '../web/src/walk.js';
+import { data, geometry, numbers, survey } from '#tests/geometry-fixture';
+import { foundations, nestSurface } from '#atlas/foundations';
+import { terrain } from '#atlas/surface';
+import { navigation } from '#atlas/walk';
 
-const data = (name) => JSON.parse(readFileSync(new URL('../web/data/v0.4/' + name + '.json', import.meta.url)));
-
-function covers(v, x, z) {
+function covers(v: ArrayLike<number>, x: number, z: number) {
   for (let i = 0; i < v.length; i += 9) {
     const ax = v[i],
       az = v[i + 2],
@@ -26,8 +24,8 @@ function covers(v, x, z) {
 }
 
 test('camp sight lines at X109.4 Z243.6: west wall, ground cutouts and east nest', () => {
-  const g = data('geometry-1'),
-    m = terrain(g.data, g.terrainMask, data('survey-1')),
+  const g = geometry(1),
+    m = terrain(g.data, g.terrainMask, survey(1)),
     nav = navigation(m);
   const { stone, mound, core } = foundations(1, m, nav.ground);
   for (const [x, z] of [
@@ -43,8 +41,9 @@ test('camp sight lines at X109.4 Z243.6: west wall, ground cutouts and east nest
 
   // The original lower triangle belongs to the creature pad under the
   // camp. Keep its source height while excluding it from player navigation.
-  const source = navigation(terrain(g.data, [137], data('survey-1')));
-  assert.ok(Math.abs(source.ground(111.15, 244.45, 0) + 11.95) < 0.001);
+  const source = navigation(terrain(g.data, [137], survey(1)));
+  const pad = source.ground(111.15, 244.45, 0);
+  assert.ok(pad !== null && Math.abs(pad + 11.95) < 0.001);
   assert.ok(g.serviceFaces.includes(137));
   assert.ok(!g.terrainMask.includes(137));
   assert.equal(nav.ground(111.15, 244.45, 0), null);
@@ -63,8 +62,8 @@ test('camp sight lines at X109.4 Z243.6: west wall, ground cutouts and east nest
 });
 test('each tier keeps the original height and navigation buffers', () => {
   for (let i = 1; i <= 4; i++) {
-    const g = data('geometry-' + i),
-      m = terrain(g.data, g.terrainMask, data('survey-' + i));
+    const g = geometry(i),
+      m = terrain(g.data, g.terrainMask, survey(i));
     const original = structuredClone(m);
     const { stone, mound, core } = foundations(i, m, navigation(m).ground);
     assert.deepEqual(m, original);
@@ -88,7 +87,8 @@ test('a long wall ending at a drop has no infill over the void or the opposite s
 
 test('structural backing covers both corner gaps and preserves the elevator shaft', () => {
   const v = data('backing-1');
-  const support = [];
+  assert.ok(numbers(v));
+  const support: number[] = [];
   for (let i = 0; i < v.length; i += 2) support.push(v[i] / 100, -0.065, v[i + 1] / 100);
   for (const [x, z] of [
     [116.5, 239.5],

@@ -1,21 +1,20 @@
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { chamber, containerBatches, remainingFurniture } from '../web/src/containers.js';
+import { containers, furniture, geometry, pointTiers, survey } from '#tests/geometry-fixture';
+import { chamber, containerBatches, remainingFurniture } from '#atlas/containers';
 
-const data = (name) => JSON.parse(readFileSync('web/data/v0.4/' + name + '.json', 'utf8'));
-const { poi } = data('places');
+const poi = pointTiers();
 
 for (const [index, points] of poi.entries()) {
   const tier = index + 1;
   test('container placement and triangle selection on tier ' + tier, () => {
-    const rows = data('containers-' + tier);
+    const rows = containers(tier);
     const eligible = points.filter((p) => p[0] === 7 && !p[5] && p[6]);
     assert.deepEqual(
       rows.map((r) => r[0]),
       eligible.map((p) => p[9]),
     );
-    const selectable = new Set();
+    const selectable = new Set<number>();
     for (const [i, row] of rows.entries()) {
       const [id, style, m, parts] = row;
       const [, x, z, y] = eligible[i];
@@ -26,13 +25,14 @@ for (const [index, points] of poi.entries()) {
         continue;
       }
 
+      assert.ok(frame);
       assert.ok(parts.length && parts.every((p) => p.slice(3).every((size) => size > 0)));
       assert.ok([frame.x, frame.y, frame.z, frame.yaw, frame.range, frame.top].every(Number.isFinite));
       assert.equal(frame.id, id);
       selectable.add(id);
     }
 
-    const rendered = new Set();
+    const rendered = new Set<number>();
     for (const batch of containerBatches(rows)) {
       assert.ok(batch.xyz.every(Number.isFinite));
       assert.equal(batch.indices.length, 3 * batch.owners.length);
@@ -41,7 +41,7 @@ for (const [index, points] of poi.entries()) {
     }
 
     assert.deepEqual(rendered, selectable);
-    const proxies = remainingFurniture(data('furniture-' + tier), rows);
+    const proxies = remainingFurniture(furniture(tier), rows);
     const placements = new Set(rows.filter((r) => r[1] === 'chest').map((r) => r[2].join()));
     for (const [shape, ...matrix] of proxies.instances)
       if (proxies.shapes[shape][0] === 'chest') assert.ok(!placements.has(matrix.join()));
@@ -49,11 +49,14 @@ for (const [index, points] of poi.entries()) {
 }
 
 test('the metal straps on chest 181008 stand proud of the wooden lid', () => {
-  const chest = data('containers-1').find(([id]) => id === 181008);
+  const chest = containers(1).find(([id]) => id === 181008);
+  assert.ok(chest);
   const parts = [...containerBatches([chest])];
 
-  function peak(material) {
-    const { xyz } = parts.find((part) => part.material === material);
+  function peak(material: number) {
+    const batch = parts.find((part) => part.material === material);
+    assert.ok(batch);
+    const { xyz } = batch;
 
     return Math.max(...xyz.filter((_, i) => i % 3 === 1));
   }
@@ -62,11 +65,11 @@ test('the metal straps on chest 181008 stand proud of the wooden lid', () => {
 });
 
 test('chest 205877 sits on the rendered floor without changing navigation or a second storey', async () => {
-  const { floorPositions } = await import('../web/src/containers.js');
-  const { terrain } = await import('../web/src/surface.js');
-  const geo = data('geometry-1');
-  const model = terrain(geo.data, geo.terrainMask, data('survey-1'));
-  const rows = data('containers-1');
+  const { floorPositions } = await import('#atlas/containers');
+  const { terrain } = await import('#atlas/surface');
+  const geo = geometry(1);
+  const model = terrain(geo.data, geo.terrainMask, survey(1));
+  const rows = containers(1);
   const original = model.xyz.slice();
   const positions = floorPositions(model, rows);
   let hits = 0;

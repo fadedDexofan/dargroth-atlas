@@ -6,10 +6,11 @@ import { runInNewContext } from 'node:vm';
 test('all resources in the offline install exist inside the project', async () => {
   const scope = 'https://example.org/dargroth-atlas/';
   const root = new URL('../web/', import.meta.url);
-  const handlers = new Map();
-  let installed;
+  type InstallHandler = (event: { waitUntil(promise: Promise<unknown>): void }) => void;
+  const handlers = new Map<string, InstallHandler>();
+  let installed: string[] = [];
   const cache = {
-    addAll(requests) {
+    addAll(requests: Request[]) {
       installed = requests.map((r) => r.url);
     },
   };
@@ -19,11 +20,20 @@ test('all resources in the offline install exist inside the project', async () =
     caches: { open: () => cache },
     self: {
       registration: { scope },
-      addEventListener: (type, handler) => handlers.set(type, handler),
+      addEventListener: (type: string, handler: InstallHandler) => handlers.set(type, handler),
       skipWaiting() {},
     },
   });
-  await handlers.get('install')({ waitUntil: (promise) => promise });
+  const install = handlers.get('install');
+  assert.ok(install);
+  const pending: Promise<unknown>[] = [];
+  install({
+    waitUntil: (promise) => {
+      pending.push(promise);
+    },
+  });
+  assert.ok(pending.length);
+  await Promise.all(pending);
   assert.ok(installed.includes(scope + 'src/core.js'));
   for (const url of installed) {
     assert.ok(url.startsWith(scope), url);

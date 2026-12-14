@@ -1,10 +1,10 @@
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { makeMatcher, englishTerms } from '../web/src/terms.js';
+import russian from '../web/data/v0.4/ru.json' with { type: 'json' };
+import { places } from '#tests/geometry-fixture';
+import { makeMatcher, englishTerms } from '#atlas/terms';
 
-const read = (name) => JSON.parse(readFileSync('web/data/v0.4/' + name + '.json', 'utf8'));
-const ru = read('ru');
+const ru: Record<string, unknown> = russian;
 test('longest known phrase wins, punctuation survives and unrelated words are left alone', () => {
   const match = makeMatcher({
     character: ['Aygred'],
@@ -25,17 +25,20 @@ test('longest known phrase wins, punctuation survives and unrelated words are le
 test('every localized route hint has named landmarks or game terms, with non-overlapping ranges', () => {
   for (const [locale, terms] of [
     ['en', englishTerms],
-    ['ru', ru.gameTerms],
-  ]) {
+    ['ru', russian.gameTerms],
+  ] as const) {
     const match = makeMatcher(terms);
     let count = 0;
-    for (const row of read('places').routes.flat()) {
+    for (const row of places().routes.flat()) {
+      assert.ok(typeof row[4] === 'string');
       const text = locale === 'ru' ? ru[row[4]] : row[4];
+      assert.ok(typeof text === 'string');
       const hits = match(text);
       assert.ok(hits.length, text);
       let previous = 0;
       for (const { start, end, kind } of hits) {
         assert.ok(start >= previous && start < end && end <= text.length);
+        assert.ok(kind);
         assert.ok(Object.hasOwn(terms, kind));
         previous = end;
       }

@@ -1,19 +1,21 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
-import { readFileSync } from 'node:fs';
-import * as surface from '../web/src/surface.js';
-import * as pins from '../web/src/interiors.js';
-import * as camera from '../web/src/spectator.js';
+import type { Container } from '#atlas/containers';
+import { containers, rasterContext } from '#tests/geometry-fixture';
+import * as surface from '#atlas/surface';
+import * as pins from '#atlas/interiors';
+import * as camera from '#atlas/spectator';
 
-const read = (name) => JSON.parse(readFileSync('web/data/v0.4/' + name + '.json'));
-const survey = { slopes: {}, clip: {}, tiles: [], deck: [], walls: [], caps: [], stairs: [] };
-const box = [42, 'chest', [1000, 0, 0, 0, 0, 1000, 0, 0, 0, 0, 1000, 0], [[0, 300, 0, 600, 600, 1200]]];
+const survey: surface.Survey = { slopes: {}, clip: {}, tiles: [], deck: [], walls: [], caps: [], stairs: [] };
+const box: Container = [42, 'chest', [1000, 0, 0, 0, 0, 1000, 0, 0, 0, 0, 1000, 0], [[0, 300, 0, 600, 600, 1200]]];
 const view = { X: 50, Y: 50, cos: 1, sin: 0, tilt: 1, rise: 0, stretch: 1, scale: 50, ox: 0, oy: 0 };
-const ctx = {
-  canvas: { width: 100, height: 100 },
-  createImageData: (w, h) => ({ data: new Uint8ClampedArray(w * h * 4) }),
-  putImageData() {},
-};
+const ctx = rasterContext(100, 100);
+
+function height(pick: ReturnType<typeof surface.raster>, x: number, y: number) {
+  const point = pick(x, y);
+  assert.ok(point);
+  return point[2];
+}
 
 test('schematic keeps navigation intact and only adds surveyed support to the visual floor', () => {
   const floor = [[11, 1, 0, 0, 100, 0, 0, 100]];
@@ -28,7 +30,7 @@ test('schematic keeps navigation intact and only adds surveyed support to the vi
   assert.deepEqual(actual.xyz.slice(0, actual.floorCount), surface.terrain(floor, [0], survey).xyz);
   assert.equal(actual.faces.length, actual.propStart);
   const pick = surface.raster(ctx, actual, view, 10, true);
-  assert.ok(Math.abs(pick(60, 60)[2]) < 0.01);
+  assert.ok(Math.abs(height(pick, 60, 60)) < 0.01);
   assert.ok(pick(40, 60));
   assert.equal(pick(40, 40), null);
 });
@@ -39,7 +41,7 @@ test('chest surface, lid, empty corners, hidden furniture and a higher floor hav
   assert.equal(pick.container(50, 50), 42);
   assert.equal(pick.container(56, 70), 42);
   assert.equal(pick.container(69, 70), null);
-  assert.ok(pick(50, 50)[2] > pick(64, 50)[2]);
+  assert.ok(height(pick, 50, 50) > height(pick, 64, 50));
   assert.equal(surface.raster(ctx, scene, view, 10, true, false).container(50, 50), null);
   const covered = surface.schematic([[200, 1, -100, -100, 100, -100, 0, 100]], [0], survey, [], [box], []);
   assert.equal(surface.raster(ctx, covered, view, 10, true).container(50, 50), null);
@@ -48,7 +50,7 @@ test('chest surface, lid, empty corners, hidden furniture and a higher floor hav
 
 test('all four diagrams use the exported container sections without decorative stacks', () => {
   for (let n = 1; n <= 4; n++) {
-    const rows = read('containers-' + n);
+    const rows = containers(n);
     const scene = surface.schematic([], [], survey, [], rows, []);
     assert.deepEqual(
       [...scene.frames.keys()],
@@ -60,15 +62,15 @@ test('all four diagrams use the exported container sections without decorative s
 });
 
 test('projected chest pins sit on their anchors unless blocked and route badges stay readable', () => {
-  const [pin] = pins.layoutScene([[7, 100, 100]], (x, y) => [x, y], 300, 200, [], 30, []);
+  const [pin] = pins.layoutScene([[7, 100, 100, 0]], (x, y) => [x, y], 300, 200, [], 30, []);
   assert.deepEqual([pin.u, pin.v], [100, 100]);
-  const [shifted] = pins.layoutScene([[7, 100, 100]], (x, y) => [x, y], 300, 200, [[100, 100]], 30, []);
+  const [shifted] = pins.layoutScene([[7, 100, 100, 0]], (x, y) => [x, y], 300, 200, [[100, 100]], 30, []);
   assert.ok(Math.hypot(shifted.u - 100, shifted.v - 100) >= 30);
   assert.equal(shifted.connector, false);
 });
 
 test('relief hits prefer the closest visible icon, then its leader, without stealing empty terrain', () => {
-  const a = { x: 80, y: 40, anchor: [80, 110] },
+  const a = { x: 80, y: 40, anchor: [80, 110] satisfies [number, number] },
     b = { x: 110, y: 40 };
   assert.equal(pins.reliefHit([a, b], 94, 40), a);
   assert.equal(pins.reliefHit([a, b], 96, 40), b);
@@ -84,9 +86,9 @@ test('orbit camera automatic loot depends on projected metres, including in port
 
 test('reopening reuses only static geometry, with independent picking and fresh spoiler settings', () => {
   const open = surface.createSchematicCache();
-  const sources = [[], [], survey, []];
+  const sources: [number[][], number[], surface.Survey, surface.Prop[]] = [[], [], survey, []];
   const boxes = [box];
-  const base = [];
+  const base: number[] = [];
   const first = open(...sources, boxes, base);
   const pick = surface.raster(ctx, first, view, 10, true);
   const second = open(...sources, boxes, base);
@@ -116,5 +118,5 @@ test('viewport and height clipping preserve a crossing triangle with no vertices
   assert.equal(surface.raster(ctx, scene, view, 0.99, true)(50, 50), null);
   const pick = surface.raster(ctx, scene, view, 1, true);
   assert.deepEqual(pick(50, 50), [0, 0, 1]);
-  for (const x of [0, 99]) for (const y of [0, 99]) assert.equal(pick(x, y)[2], 1);
+  for (const x of [0, 99]) for (const y of [0, 99]) assert.equal(height(pick, x, y), 1);
 });

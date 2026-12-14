@@ -2,14 +2,33 @@ import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
-import { terrain } from '../web/src/surface.js';
-import { reliefTile, navigation } from '../web/src/walk.js';
+import { terrain } from '#atlas/surface';
+import { reliefTile, navigation } from '#atlas/walk';
 
-const read = (name) => readFileSync(new URL('../web/data/v0.4/' + name, import.meta.url));
-const data = (name) => JSON.parse(read(name + '.json'));
+import { data, geometry, places, survey } from '#tests/geometry-fixture';
+
+const read = (name: string) => readFileSync(new URL('../web/data/v0.4/' + name, import.meta.url));
+function room(value: unknown): value is [string, number, number, number] {
+  return (
+    Array.isArray(value) && value.length === 4 && typeof value[0] === 'string' && value.slice(1).every(Number.isFinite)
+  );
+}
 
 test('walk follows slopes, slides at the edge and cannot hop to a stacked floor or across a gap', () => {
-  const rect = (left, right, y1, y2) => [left, 0, y1, right, 0, y2, right, 5, y2, left, 5, y1];
+  const rect = (left: number, right: number, y1: number, y2: number) => [
+    left,
+    0,
+    y1,
+    right,
+    0,
+    y2,
+    right,
+    5,
+    y2,
+    left,
+    5,
+    y1,
+  ];
   const nav = navigation({
     xyz: [...rect(0, 4, 0, 2), ...rect(0, 4, 6, 6), ...rect(4.5, 6, 2, 2)],
     floorCount: 36,
@@ -26,14 +45,15 @@ test('walk follows slopes, slides at the edge and cannot hop to a stacked floor 
 for (const tier of [1, 2, 3, 4]) {
   test('tier ' + tier + ' has valid room streams with local indices and walkable route starts', () => {
     const manifest = data('rooms-' + tier);
+    assert.ok(Array.isArray(manifest) && manifest.every(room));
     let count = 0;
     for (const [name, x, z, length] of manifest) {
       if (name === 'relief') {
         assert.equal(length, 0);
-        const src = data('geometry-' + tier);
-        const batches = reliefTile(terrain(src.data, src.terrainMask, data('survey-' + tier)), x, z);
-        assert.ok(batches.get(0).length > 90);
-        assert.ok(batches.get(2).length > 0);
+        const src = geometry(tier);
+        const batches = reliefTile(terrain(src.data, src.terrainMask, survey(tier)), x, z);
+        assert.ok((batches.get(0)?.length ?? 0) > 90);
+        assert.ok((batches.get(2)?.length ?? 0) > 0);
         for (const vertices of batches.values()) {
           assert.equal(vertices.length % 9, 0);
           assert.ok(vertices.every(Number.isFinite));
@@ -64,11 +84,11 @@ for (const tier of [1, 2, 3, 4]) {
     }
 
     assert.ok(count > 0);
-    const geo = data('geometry-' + tier);
-    const nav = navigation(terrain(geo.data, geo.terrainMask, data('survey-' + tier)));
-    for (const [x, z, title] of data('places').routes[tier - 1]) {
+    const geo = geometry(tier);
+    const nav = navigation(terrain(geo.data, geo.terrainMask, survey(tier)));
+    for (const [x, z, title] of places().routes[tier - 1]) {
       const p = nav.snap(x, z);
-      assert.ok(p.every(Number.isFinite), title);
+      assert.ok(p && p.every(Number.isFinite), title);
       assert.ok(nav.ground(p[0], p[2], p[1], 0.1) !== null, title);
       assert.ok(
         manifest.some(([, u, v]) => Math.abs(u + 32 - p[0]) < 43 && Math.abs(v + 32 - p[2]) < 43),

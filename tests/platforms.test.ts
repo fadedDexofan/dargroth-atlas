@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import type { Source } from '#atlas/floor';
+import { geometry, survey as readSurvey, rasterContext } from '#tests/geometry-fixture';
 import { test } from 'vitest';
-import { terrain, schematic, raster } from '../web/src/surface.js';
-import { navigation } from '../web/src/walk.js';
+import { terrain, schematic, raster } from '#atlas/surface';
+import { navigation } from '#atlas/walk';
 
-const read = (kind, tier) => JSON.parse(readFileSync(`web/data/v0.4/${kind}-${tier}.json`));
 const pads = [
   [
     [168, 245.6, -11.95],
@@ -25,9 +25,11 @@ const pads = [
 ];
 
 // Canvas fills the plan paths with the nonzero winding rule, in centimetres.
-function below(rows, x, z) {
+function below(rows: Source['outlines'], x: number, z: number) {
   let winding = 0;
-  for (const ring of rows.find(([kind]) => kind === 2)[1]) {
+  const floor = rows.find(([kind]) => kind === 2);
+  assert.ok(floor);
+  for (const ring of floor[1]) {
     for (let j = 0, i = ring.length - 2; j < ring.length; i = j, j += 2) {
       const a = ring[i + 1],
         b = ring[j + 1],
@@ -39,22 +41,17 @@ function below(rows, x, z) {
   return winding !== 0;
 }
 
-const ctx = {
-  canvas: { width: 20, height: 20 },
-  createImageData: (w, h) => ({ data: new Uint8ClampedArray(w * h * 4) }),
-  putImageData() {},
-};
+const ctx = rasterContext(20, 20);
 for (const [layer, samples] of pads.entries()) {
   const tier = layer + 1;
-  const geometry = read('geometry', tier);
-  const { data, terrainMask, plans, outlines, serviceFaces = [] } = geometry;
-  const survey = read('survey', tier);
+  const { data, terrainMask, plans, outlines, serviceFaces } = geometry(tier);
+  const survey = readSurvey(tier);
   test('tier ' + tier + ' keeps service geometry out of the floor and the 3D minimap', () => {
     const full = terrain(data, terrainMask, survey);
     const relief = schematic(data, terrainMask, survey, [], [], []);
     assert.deepEqual(full.xyz.slice(0, full.floorCount), relief.xyz.slice(0, relief.floorCount));
     const nav = navigation(full);
-    const pick = (ox, oy, h) =>
+    const pick = (ox: number, oy: number, h: number) =>
       raster(
         ctx,
         relief,
@@ -83,8 +80,10 @@ for (const [layer, samples] of pads.entries()) {
       ]) {
         assert.ok(below(plans[0], x, z));
         assert.ok(below(outlines, x, z));
-        assert.ok(Math.abs(nav.ground(x, z, h, 0.4) - h) < 0.001);
-        assert.ok(Math.abs(pick(x, z, h)[2] - h) < 0.001);
+        const ground = nav.ground(x, z, h, 0.4);
+        const hit = pick(x, z, h);
+        assert.ok(ground !== null && Math.abs(ground - h) < 0.001);
+        assert.ok(hit && Math.abs(hit[2] - h) < 0.001);
       }
   });
 }

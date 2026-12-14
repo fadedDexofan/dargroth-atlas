@@ -1,6 +1,6 @@
 # Atlas calculations for Spark in the Dark 0.4
 
-Use **Guide → Calculator** to compare builds. The [calculator](https://github.com/fadedDexofan/dargroth-atlas/blob/main/src/mechanics.ts) uses class presets, item templates and rules from the 0.4 game files. The [tests](https://github.com/fadedDexofan/dargroth-atlas/blob/main/tests/mechanics.test.mjs) check the examples below. A comparison with a running game is still pending.
+Use **Guide → Calculator** to compare builds. The [calculator](https://github.com/fadedDexofan/dargroth-atlas/blob/main/src/mechanics.ts) uses class presets, item templates and rules from the 0.4 game files. The [tests](https://github.com/fadedDexofan/dargroth-atlas/blob/main/tests/mechanics.test.ts) check the examples below. A comparison with a running game is still pending.
 
 [Character](#character) · [Light and darkness](#light-and-darkness) · [Books and rest](#books-and-rest) · [Story checks](#story-checks) · [Armor](#armor)
 

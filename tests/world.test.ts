@@ -1,11 +1,11 @@
-import { buildIndex } from '../web/src/scene-index.js';
+import { buildIndex } from '#atlas/scene-index';
 import { test, vi } from 'vitest';
 import assert from 'node:assert/strict';
-import { worldRoom } from '../web/src/rooms.js';
-import { createRoomLoader } from '../web/src/room-worker.js';
+import { worldRoom } from '#atlas/rooms';
+import { createRoomLoader } from '#atlas/room-worker';
 import { readFileSync } from 'node:fs';
 import { gunzipSync, gzipSync } from 'node:zlib';
-import { worldFile } from '../web/src/world.js';
+import { worldFile } from '#atlas/world';
 
 function tile() {
   const b = new ArrayBuffer(8 + 44 + 40 + 18);
@@ -25,9 +25,10 @@ function tile() {
 
 test('Live world restores Unity coordinates and UVs, indexing only full geometry for picking', async () => {
   const loader = createRoomLoader(3, new AbortController().signal);
-  const [p] = await loader.decode(gzipSync(new Uint8Array(tile())));
+  const [p] = await loader.decode(Uint8Array.from(gzipSync(new Uint8Array(tile()))).buffer);
   assert.deepEqual([p.kind, p.surface, p.small, p.count, p.lod], [2, 410, 1, 6, 3]);
   assert.deepEqual([...p.xyz], [10, -1, 23, 11, -1, 23, 10, -1, 22, 11, -1, 22]);
+  assert.ok(p.st);
   assert.deepEqual([...p.st], [0, 1, 1, 1, 0, 0, 1, 0]);
   assert.deepEqual(Array.from(p.indices.subarray(p.count)), [0, 1, 3]);
   assert.equal(p.spatial.faces.length, 2);
@@ -47,27 +48,28 @@ test('Live world rejects wrong tiers, truncated data and invalid detail indices'
 });
 
 test('published world uses the project path, with no companion files or credentials', async (t) => {
-  const { installArt } = await import('../web/src/art.js');
-  const { readWorld } = await import('../web/src/world.js');
-  const original = globalThis.location;
+  const { installArt } = await import('#atlas/art');
+  const { readWorld } = await import('#atlas/world');
   t.onTestFinished(() => {
     installArt(null);
-    if (original) globalThis.location = original;
-    else delete globalThis.location;
+    vi.unstubAllGlobals();
   });
-  globalThis.location = { origin: 'https://example.org' };
+  vi.stubGlobal('location', { origin: 'https://example.org' });
   const key = 'a'.repeat(64);
-  const requests = [];
+  const requests: [string, HeadersInit | undefined][] = [];
   vi.spyOn(globalThis, 'fetch').mockImplementation(async (url, options) => {
-    requests.push([String(url), options.headers]);
+    assert.ok(options);
+    assert.ok(url instanceof URL);
+    requests.push([url.href, options.headers]);
 
     return Response.json({ version: 1, tiers: [[[key, 16, 32, 245, 16, 2]]], surfaces: {} });
   });
-  installArt({ models: true });
+  installArt({ sprites: [], keys: {}, models: true });
   assert.equal(await readWorld(1), null);
   assert.equal(requests.length, 0);
-  installArt({ models: true, world: true });
+  installArt({ sprites: [], keys: {}, models: true, world: true });
   const world = await readWorld(1);
+  assert.ok(world);
   assert.ok(world.web);
   await worldFile(world.tiles[0][0]);
   await worldFile(key, undefined, true);
@@ -81,9 +83,29 @@ test('published world uses the project path, with no companion files or credenti
   );
 });
 
+function manifest(root: URL) {
+  const data: unknown = JSON.parse(readFileSync(new URL('index.json', root), 'utf8'));
+  assert.ok(data && typeof data === 'object' && 'tiers' in data && 'contacts' in data);
+  const { tiers, contacts } = data;
+  type Cell = [string, number, number, ...number[]];
+  const tile = (v: unknown): v is Cell =>
+    Array.isArray(v) && v.length >= 3 && typeof v[0] === 'string' && v.slice(1).every(Number.isFinite);
+  const tier = (v: unknown): v is Cell[] => Array.isArray(v) && v.every(tile);
+  const rows = (v: unknown): v is number[][] =>
+    Array.isArray(v) && v.every((r: unknown) => Array.isArray(r) && r.length >= 6 && r.every(Number.isFinite));
+  assert.ok(Array.isArray(tiers) && tiers.every(tier));
+  assert.ok(contacts && typeof contacts === 'object');
+  const indexed: Record<string, number[][]> = {};
+  for (const [key, items] of Object.entries(contacts)) {
+    assert.ok(rows(items));
+    indexed[key] = items;
+  }
+  return { tiers, contacts: indexed };
+}
+
 test('static scenery excludes gear attached to hidden character rigs', () => {
   const root = new URL('../web/data/v0.4/world/', import.meta.url);
-  const { tiers } = JSON.parse(readFileSync(new URL('index.json', root)));
+  const { tiers } = manifest(root);
   // Audited 0.4 material slots for ghost gear, player backpack, quiver and bolts.
   // Check only the former rig locations. Other uses of these materials are valid.
   const rigSurfaces = new Set([183, 141, 142, 43]);
@@ -102,7 +124,7 @@ test('static scenery excludes gear attached to hidden character rigs', () => {
       worldRoom(
         bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength),
         tier + 1,
-        (xyz, indices, kind, { surface, count }) => {
+        (_xyz, _indices, _kind, { surface, count }) => {
           assert.ok(!rigSurfaces.has(surface), 'floating gear at ' + [tier + 1, x, z]);
           triangles += count / 3;
         },
@@ -116,19 +138,23 @@ test('static scenery excludes gear attached to hidden character rigs', () => {
 
 test('room loading seats loose models on the nearest surface before building the scene index', async () => {
   const root = new URL('../web/data/v0.4/world/', import.meta.url);
-  const { tiers, contacts } = JSON.parse(readFileSync(new URL('index.json', root)));
+  const { tiers, contacts } = manifest(root);
   const loader = createRoomLoader(1, new AbortController().signal);
   // Two pickups beside omitted bodies. The second is supported by a dish.
   for (const [id, expected] of [
     [205523, 0],
     [208541, 0.099],
   ]) {
-    const [key, rows] = Object.entries(contacts).find(([, items]) => items.some((r) => r[5] === id));
+    const entry = Object.entries(contacts).find(([, items]) => items.some((r) => r[5] === id));
+    assert.ok(entry);
+    const [key, rows] = entry;
     assert.ok(tiers[0].some(([hash]) => hash === key));
     const compressed = readFileSync(new URL(key + '.bin', root));
-    const before = await loader.decode(compressed);
-    const after = await loader.decode(compressed, rows);
-    const [offset, start, count, mat, mm] = rows.find((r) => r[5] === id);
+    const before = await loader.decode(Uint8Array.from(compressed).buffer);
+    const after = await loader.decode(Uint8Array.from(compressed).buffer, rows);
+    const edit = rows.find((r) => r[5] === id);
+    assert.ok(edit);
+    const [offset, start, count, mat, mm] = edit;
     const raw = gunzipSync(compressed);
     let index = 0;
     for (let pos = 8; pos < offset; index++)

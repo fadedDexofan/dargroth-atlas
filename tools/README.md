@@ -158,7 +158,7 @@ uv run --python 3.12 tools/build_interactions.py "$export_dir"
 
 The generator checks the assembly hash and local component types. It follows
 serialized references for switches, pressure plates, lock keys, artifacts,
-paired doors, ladders, ropes, grates and creature calls. A return link in the
+paired doors, ladders, ropes, grates, portals and creature calls. A return link in the
 UI is for inspection. Only an explicit destination is labelled **Leads to**.
 
 The visibility anchor uses ObjectInteraction.CheckPoint. Highlight shapes are
@@ -174,11 +174,11 @@ whether they are alive. CallCreature checks paths. A trigger is neither a
 guaranteed encounter nor a new spawn. The roster includes Creature subclasses
 with placed transforms, excluding menu and background scenes.
 
-Run `npm test -- tests/interactions.test.mjs` to validate the graph and
+Run `npm test -- tests/interactions.test.ts` to validate the graph and
 `python tests/interaction_view.py` to exercise picking and navigation.
 
-The 0.17.0 snapshot has the following inventory. A link counts a directed
-reference once. The interface can also show it on the target card. The ten
+The table includes the four [portal links](../docs/DATA.md#passages-and-geometry)
+on tier IV. Each direction counts once. The interface can also show it on the target card. The ten
 paired references describe five pairs. The 0.4.0.2 indices confirm that the
 other 29 mapped doors have empty `OpenHiddenDoor` reference arrays (4, 8, 5
 and 12 by tier). Run `python3 tests/data_coverage.py --exports "$export_dir"`
@@ -189,10 +189,10 @@ with the [scene lists](#scene-items) to verify each array and destination.
 | I | 10 | 41 | 190 | 63 | 149 |
 | II | 8 | 55 | 249 | 68 | 228 |
 | III | 7 | 30 | 232 | 55 | 205 |
-| IV | 14 | 78 | 268 | 45 | 336 |
-| Total | 39 | 204 | 939 | 231 | 918 |
+| IV | 14 | 78 | 268 | 45 | 340 |
+| Total | 39 | 204 | 939 | 231 | 922 |
 
-Use `npm test -- tests/scene-markers.test.mjs` to check counts, references,
+Use `npm test -- tests/scene-markers.test.ts` to check counts, references,
 group pairs and anchor offsets. These checks establish consistency of the
 export. Confirm trigger conditions in the installed game before reporting
 a specific run. A scene transform can hold two actions. Preserve both its
@@ -324,7 +324,7 @@ python3 "$release/tools/package_live.py" --managed "$managed" --world "$release/
 
 `build_contacts.py` matches loose equipment to vertex ranges in the generated world. It calculates the distance to the first supporting surface after removing skinned bodies and checks the result with neighbouring items in place. It writes only `contacts` in `World/index.json`. Run it after each world rebuild and before packaging. Run `uv run --python 3.12 tests/contact_geometry.py` to check stacked items, ambiguous matches and edge contact without the game. The final ZIP is in `$release/dist/`.
 
-The geometry builder selects active static renderers, omitting skinned meshes, duplicate cabinet parts, helpers and effects. The rig filter also excludes rigid descendants of `GhostStatic_Sith`, `Player` and `InventoryPlayer`. Those attachments can float when their owners are absent. Do not filter by item names or height. Check the 13 affected cells in the checked-in world with `npm test -- tests/world.test.mjs` when updating the scene export or its material IDs. The builder bakes positions and UVs into 16 m tiles and generates lower detail indices for distant surfaces. Full indices remain available for picking and section cuts. The texture pack uses base maps up to 1024 px and normal/gloss maps up to 512 px. Unsupported custom tile materials use map shading. The packager verifies each referenced scenery blob and skips unused ones. To verify an unpacked archive run `shasum -a 256 -c SHA256.txt` at its root.
+The geometry builder selects active static renderers, omitting skinned meshes, duplicate cabinet parts, helpers and effects. The rig filter also excludes rigid descendants of `GhostStatic_Sith`, `Player` and `InventoryPlayer`. Those attachments can float when their owners are absent. Do not filter by item names or height. Check the 13 affected cells in the checked-in world with `npm test -- tests/world.test.ts` when updating the scene export or its material IDs. The builder bakes positions and UVs into 16 m tiles and generates lower detail indices for distant surfaces. Full indices remain available for picking and section cuts. The texture pack uses base maps up to 1024 px and normal/gloss maps up to 512 px. Unsupported custom tile materials use map shading. The packager verifies each referenced scenery blob and skips unused ones. To verify an unpacked archive run `shasum -a 256 -c SHA256.txt` at its root.
 
 ## Hidden navigation platforms
 
@@ -336,6 +336,6 @@ filtered="$(mktemp -d)"
 uv run --python 3.12 tools/filter_platforms.py "$export_dir" --source "$original" --output "$filtered"
 ```
 
-Review the four `geometry-N.json` files before copying them into `web/data/v0.4/`. Run `npm test -- tests/platforms.test.mjs tests/foundations.test.mjs` against the result. Repeating the filter with the same indices is safe. A changed classification requires the original geometry.
+Review the four `geometry-N.json` files before copying them into `web/data/v0.4/`. Run `npm test -- tests/platforms.test.ts tests/foundations.test.ts` against the result. Repeating the filter with the same indices is safe. A changed classification requires the original geometry.
 
 Only active downward navigation cubes and creature call helpers entirely below −1.6 m qualify. The entire footprint must fit within 1 cm of the transformed supports and each vertex within 20 cm of their top planes. The filter preserves row IDs for slopes and clipped faces. It removes matches from the player mask, records the IDs in `serviceFaces` for the raw plan, and trims the lower plan and outlines while protecting overlapping rooms. Height alone never selects a polygon.
