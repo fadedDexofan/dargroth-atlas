@@ -24,15 +24,41 @@ tasks:
       - cargo check --workspace --locked --all-targets --all-features
       - cargo clippy --workspace --locked --all-targets --all-features -- -D warnings
       - cargo clippy --workspace --locked --all-features --target wasm32-unknown-unknown -- -D warnings
+      - task: rust:architecture
+
+  rust:architecture:
+    desc: Check the renderer dependency graph and minimum supported compiler
+    cmds:
       - node tools/check-workspace.mjs
+
+  rust:test:
+    desc: Run native tests with nextest and Cargo, then check documentation examples
+    cmds:
+      - cargo nextest run --locked --workspace --all-targets --all-features --no-tests fail
+      - cargo test --workspace --locked --all-targets --all-features
+      - cargo test -p atlas-render --locked --doc --all-features
+
+  rust:mutants:
+    desc: Test marker, flag, ray and buffer boundaries with cargo-mutants
+    vars:
+      MUTATIONS: '(in |replace )(near|Scene::decode_flags|Ray::cast|records)( ->|$)'
+    preconditions:
+      - sh: cargo mutants --version | grep -Fx 'cargo-mutants 27.1.0'
+        msg: Install cargo-mutants 27.1.0
+    cmds:
+      - |
+        inventory=$(cargo mutants --workspace --all-features --list --re '{{.MUTATIONS}}') || exit 1
+        for function in near Scene::decode_flags Ray::cast records; do
+          echo "$inventory" | grep -Eq "(in |replace )$function( ->|$)" || { echo "Missing mutations for $function"; exit 1; }
+        done
+      - cargo mutants --workspace --all-features --jobs 1 --re '{{.MUTATIONS}}'
 
   rust:all:
     desc: Verify the Rust workspace and the checked-in WebAssembly binary
     cmds:
       - task: rust:check
       - cargo build --workspace --locked --all-targets --all-features
-      - cargo test --workspace --locked --all-targets --all-features
-      - cargo test --workspace --locked --doc --all-features
+      - task: rust:test
       - cmd: cargo doc --workspace --locked --all-features --no-deps
         env:
           RUSTDOCFLAGS: -D warnings

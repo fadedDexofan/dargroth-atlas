@@ -29,3 +29,18 @@ JS asks for storage and fills the returned view synchronously. The lengths are e
 4. Test private invariants in child modules and observable ABI behavior through the built binary. Do not widen visibility for tests. For a changed guard, demonstrate a failing test with the guard broken and a passing one with it restored.
 5. Run `task check` and `task all`. Keep formatting, native and WASM Clippy, tests, doctests and warning-free rustdoc blocking. Fix diagnostics at the source. Any lint suppression or new unsafe operation requires explicit review. Keep the lockfile current and review dependencies with `task rust:dependencies`. The third-party license check applies to published dependencies. Both local crates are private and unpublished.
 6. Compare the same workloads in [PERFORMANCE.md](PERFORMANCE.md). Report changes to output, CPU cost and binary size separately. Test Live with the matching embedded site. Identify simulated checks and device tests separately.
+
+## Testing boundaries
+
+Run `task rust:architecture` to verify the direct production and build dependencies of each crate against Cargo metadata. It also checks the compiler version and the publication settings. This catches a new crate dependency, but cannot detect a misplaced responsibility inside a module.
+
+`task rust:test` runs nextest 0.9.152 with no retries. An empty suite, a flaky success or a process leak fails the run. Cargo repeats the native tests and checks documentation examples in atlas-render separately. Cargo cannot run doctests on the cdylib adapter. Use `task all` for the compiled browser interface, including invalid buffers and repeated calls with a replacement scene.
+
+Install cargo-mutants 27.1.0 and run `task rust:mutants` to exercise four native contracts in CI and locally.
+
+- `near` groups markers strictly inside the radius.
+- `Scene::decode_flags` accepts only valid flag combinations from the scene table.
+- `Ray::cast` preserves the closest hit, breaks ties by face ID and respects the obstruction threshold.
+- `records` rejects incomplete rows.
+
+The task checks that each function has matching mutations. Inspect `mutants.out/missed.txt` for survivors and `mutants.out/unviable.txt` for changes that could not compile. Only a failing test on a compiled mutant counts as a detection. List the entire workspace with `cargo mutants --workspace --all-features --list` and run it without `--list` for a full sweep. The native runner does not exercise the JavaScript caller or the compiled WASM interface.

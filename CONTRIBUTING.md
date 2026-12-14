@@ -73,7 +73,7 @@ The local Three.js subset includes its MIT notice. To regenerate it, run `sh too
 
 ## Renderer and companion tests
 
-Install [Task](https://taskfile.dev/) 3.55.0 and rustup. The repository pins the compiler, components and WebAssembly target. Review the [Rust contracts](docs/RUST.md) and [benchmarks](docs/PERFORMANCE.md) before changing the renderer.
+Install [Task](https://taskfile.dev/) 3.55.0, rustup and [cargo-nextest](https://nexte.st/docs/installation/) 0.9.152. The repository pins the compiler, components and WebAssembly target. Review the [Rust contracts](docs/RUST.md) and [benchmarks](docs/PERFORMANCE.md) before changing the renderer.
 
 ```sh
 npm ci --ignore-scripts
@@ -82,7 +82,7 @@ task all
 dotnet run --project tests/live -c Release
 ```
 
-`task all` rebuilds the WebAssembly module and compares it to the Git index. For an intentional renderer change run `npm run wasm`, review and stage `web/src/layout.wasm` with its sources, then run `task all` again. The browser suite above also runs in CI. Use `task rust:dependencies` after changing Rust dependencies with cargo-shear 1.14.1 and cargo-deny 0.22.3 installed.
+`task all` rebuilds the WebAssembly module and compares it to the Git index. For an intentional renderer change run `npm run wasm`, review and stage `web/src/layout.wasm` with its sources, then run `task all` again. CI also runs the browser suite and `task rust:mutants` with cargo-mutants 27.1.0. Use `task rust:dependencies` after changing Rust dependencies with cargo-shear 1.14.1 and cargo-deny 0.22.3 installed.
 
 The .NET 8 test project uses simulated Unity objects. The game mod still targets .NET Framework 4.7.2.
 

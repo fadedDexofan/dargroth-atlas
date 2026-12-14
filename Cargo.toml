@@ -18,6 +18,7 @@ warnings = "deny"
 [workspace.lints.clippy]
 all = { level = "deny", priority = -1 }
 pedantic = { level = "deny", priority = -1 }
+wildcard_enum_match_arm = "deny"
 perf = { level = "deny", priority = -1 }
 style = { level = "deny", priority = -1 }
 panic = "deny"
@@ -49,3 +50,9 @@ lto = true
 codegen-units = 1
 panic = "abort"
 strip = true
+
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+debug = false

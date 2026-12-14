@@ -14,7 +14,7 @@ The static map includes web/src/layout.wasm. Read docs/RUST.md for changes to Ru
 
 ## Checks
 
-Run from the repository root with Task 3, Node 22 and rustup. No npm dependencies are needed for the site.
+Run from the repository root with Task 3, Node 22, rustup and cargo-nextest 0.9.152. Run task rust:mutants with cargo-mutants 27.1.0 when changing Rust contracts. No npm dependencies are needed for the site.
 
 ```sh
 npm ci --ignore-scripts

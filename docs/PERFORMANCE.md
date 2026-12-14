@@ -420,3 +420,18 @@ All six runs returned 811 hits and the same SHA-256 digest, `a06ad4519b2743934ac
 Rust builds the spatial index in the room worker. During rendering it selects meshes, chooses detail levels, checks the camera and light frusta and intersects rays with batches of triangles. JavaScript still walks the intersected tree branches and packs triangle coordinates. Three.js handles mutable geometry. WebGL 2 renders the scene.
 
 With the counter enabled, each view starts with a short series of real draws. The first stationary 3D sample waits for room geometry and textures. The counter measures at least 500 ms of frames at one pose or in motion, then stops requesting frames. Further movement updates it automatically. After 1.2 seconds without movement the pause icon marks the last reading. Stationary updates from streaming, Live markers and lantern changes cannot dilute it. Turning the counter off and on starts a fresh measurement. A fixed camera may reuse the lamp shadow map, while a turn can require a new one. The two readings describe different workloads.
+
+## Workspace split in 0.24.0
+
+Compared with `b4b4a8d` using the same Linux host, Node 22.24.0 and three alternating pairs of runs. Run `node bench/scene.mjs web` against the new site and pass the old checkout's `docs` directory for the baseline. Times are medians of run medians in milliseconds.
+
+| Tier | Build spatial index | Select 32 views | Cast 256 rays |
+| --- | ---: | ---: | ---: |
+| 1 | 219.484 → 152.451 | 1.139 → 1.105 | 8.354 → 9.673 |
+| 2 | 85.023 → 70.868 | 0.446 → 0.457 | 8.160 → 9.552 |
+| 3 | 249.572 → 221.889 | 1.150 → 1.200 | 13.737 → 11.210 |
+| 4 | 224.173 → 173.196 | 0.856 → 0.812 | 15.532 → 16.037 |
+
+All six runs matched the scene digest above. Six Chromium SwiftShader captures matched pixel for pixel. Building the index took less time on all four tiers. Ray queries took longer on three tiers. The WASM module grew from 45,001 to 45,712 bytes.
+
+The four software relief hashes from `node bench/raster.mjs` matched. Median user CPU time rose from 11.872 to 12.989 ms, p95 fell from 22.844 to 22.384 ms and total user CPU time changed from 3.496 to 3.503 s. These results cover the CPU fallback. Safari frame rates still need a physical phone.

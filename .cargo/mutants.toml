@@ -1,0 +1,3 @@
+gitignore = true
+test_tool = "nextest"
+test_workspace = true

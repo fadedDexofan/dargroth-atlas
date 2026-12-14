@@ -247,6 +247,14 @@ mod tests {
     }
 
     #[test]
+    fn a_marker_on_the_radius_is_outside_the_group() {
+        let center = [8., 11.];
+        assert!(near(center, [11., 15.], 5.01));
+        assert!(!near(center, [11., 15.], 5.));
+        assert!(!near(center, [11., 15.], 4.99));
+    }
+
+    #[test]
     fn earliest_neighbor_matches_brute_force() -> Result<()> {
         let mut grid = Grid::default();
         let mut points = Vec::new();

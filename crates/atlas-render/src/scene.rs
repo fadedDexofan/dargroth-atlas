@@ -310,3 +310,72 @@ impl Ray {
         Ok(best)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const RAY: Ray = Ray {
+        origin: [0., 1., 0.],
+        direction: [0., 0., 1.],
+        far: 6.,
+        cut: 1.,
+    };
+
+    fn face(z: f32, id: u32) -> [u32; 10] {
+        let mut triangle = [-1., 0., z, 1., 0., z, 0., 2., z, 0.].map(f32::to_bits);
+        triangle[9] = id;
+        triangle
+    }
+
+    #[test]
+    fn replacement_validates_flags_before_reusing_candidates() -> Result<()> {
+        let mut scene = Scene::default();
+        for (flags, result) in [
+            (0., Ok(1)),
+            (1.5, Err(Buffer)),
+            (16., Err(Buffer)),
+            (f64::NAN, Err(Buffer)),
+            (1., Ok(0)),
+            (0., Ok(1)),
+        ] {
+            let row = scene.prepare(1)?.first_mut().ok_or(Buffer)?;
+            row[10] = flags;
+            assert_eq!(result, scene.intersect(&RAY), "flags {flags}");
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn near_far_and_height_boundaries_are_inclusive() {
+        let triangles = [face(6., 4)];
+        assert_eq!(
+            Ok(Some((4, [0., 1., 6., 6.]))),
+            RAY.cast(&triangles, 6., 0.)
+        );
+        assert_eq!(Ok(None), RAY.cast(&triangles, 6.5, 0.));
+        assert_eq!(Ok(None), RAY.cast(&[face(7., 4)], 0., 0.));
+        assert_eq!(Ok(None), Ray { cut: 0.5, ..RAY }.cast(&triangles, 0., 0.));
+        assert_eq!(Err(Face), RAY.cast(&[face(4., u32::MAX)], 0., 0.));
+    }
+
+    #[test]
+    fn nearest_hit_and_face_id_survive_reverse_traversal() {
+        let mut faces = [face(4., 1), face(2., 5), face(2., 2)];
+        for _ in 0..faces.len() {
+            assert_eq!(
+                Ok(Some((2, [0., 1., 2., 2.]))),
+                RAY.cast(&faces, 0., 0.),
+                "faces {faces:?}"
+            );
+            faces.rotate_left(1);
+        }
+    }
+
+    #[test]
+    fn obstruction_search_only_stops_strictly_below_the_threshold() {
+        let faces = [face(4., 1), face(2., 2)];
+        assert_eq!(Ok(Some((2, [0., 1., 2., 2.]))), RAY.cast(&faces, 0., 4.));
+        assert_eq!(Ok(Some((1, [0., 1., 4., 4.]))), RAY.cast(&faces, 0., 5.));
+    }
+}
