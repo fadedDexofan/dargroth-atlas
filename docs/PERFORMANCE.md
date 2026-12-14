@@ -1,10 +1,135 @@
-# Reproducing a slow map
+# Measuring Atlas performance
 
-Run from the repository root with Python 3.12, Playwright 1.62.0 and Node 22 or newer. Keep the window in the foreground. On a laptop use the same power mode for both builds. Record the CPU, GPU, display refresh rate, OS and browser. Verify the renderer in the 3D JSON. SwiftShader and a hardware driver are different test environments.
+Start with the view that feels slow. Check the frame interval first. This includes time the browser spends waiting between draws. A short JavaScript callback can still leave you waiting for the GPU.
+
+The desktop target is a frame interval of 16.7 ms or less at p95 on a 60 Hz display. Report misses by tier. The [0.25.0 results](#0250-results) include slow frames on every tier under software rendering. A physical phone is still needed to measure Safari, touch latency and battery use.
+
+## Run a benchmark
+
+Use the repository root, Python 3.12, Playwright 1.62.0 and Node 22.24.0 to match the audit. Record your CPU, GPU, screen refresh rate, OS and browser. Keep the window in the foreground, close other heavy jobs and use the same power mode for both builds. Check the renderer in the 3D JSON. Compare SwiftShader runs separately from hardware runs.
 
 ```sh
 python3 -m pip install playwright==1.62.0
 python3 -m playwright install chromium
+```
+
+Choose a row for a quick check. The Node commands measure CPU work in isolation.
+
+| View | Browser | CPU |
+| --- | --- | --- |
+| 2D | `python3 bench/run.py 2d --headed --output bench-results/2d` | `node bench/layout.mjs` |
+| 2.5D | `python3 bench/relief.py --docs web --output bench-results/relief` | `node bench/raster.mjs` |
+| 3D | `python3 bench/run.py 3d --headed --output bench-results/3d` | `node bench/scene.mjs web` |
+
+Use one copy of the probes for both builds. Pass a checkout containing `web/` to `run.py --root` or the site directory itself to `relief.py --docs`. Choose a fresh output directory for each run. The browser probes block service workers to avoid stale code. The smoke suite checks offline reloads separately. Reserve `run.py --trace` for a separate diagnostic run.
+
+### What each probe measures
+
+`bench/run.py` defaults to 1920 × 1080, four tiers, one discarded warm-up and five runs of 120 animation ticks. The reports include individual observations and nearest-rank p50, p95 and p99 in milliseconds. Add `--extra-layers` to include interactions and potential encounters.
+
+- **2D** enables the original 16 groups, furnishings and automatic loot. The probe finds the busiest 60 × 48 m neighbourhood on each tier, zooms from 4 to 20 pixels per metre and pans. Check that the centres, inputs and group counts match across builds. The layout estimate subtracts marker selection and painting from the marker stage. Paint measures synchronous work, including browser stalls.
+- **2.5D** opens each tier at the route goal. The default sequence uses 16 turns, 16 pans and 16 wheel events. Compare the settled screenshots and target counts before interpreting paint times and frame intervals. See the [matrix workload](#relief-and-marker-placement-in-0192) for runs with notes.
+- **3D** opens the same tier twice, moves and turns at speed, then changes camera modes. Cold and warm refer to those two openings in a fresh context. The probe counts WebGL calls, submitted triangles, uploads and skipped ticks. It records GPU timings when the driver supports queries. Frame time covers the explorer callback and excludes deferred GPU work. Movement uses elapsed time, so paths can diverge when a browser stalls.
+
+Use `python3 tests/lamp.py` to compare identical poses. The test reads WebGL pixels at X 109.365, Z 243.603, Y 9.328 after four abrupt turns. It compares a moving frame with a settled frame at the same pose and checks that disabling the lamp changes the image. It also checks rapid cut changes and times ten visibility rays. This bypasses input scheduling and cannot establish motion-to-photon latency. Run `python3 tests/motion.py` to check drawing resolution during movement.
+
+### Live
+
+The single [Live DLL](../companion/INSTALL.md) embeds the connection page and its dependencies. By default the map comes from GitHub Pages or a local site you choose. Exercise pairing with `python3 tests/live/web_session.py` and check how often 3D redraws during position updates with `python3 bench/live_view.py --check`. Both use simulated game data.
+
+For `python3 bench/run.py 2d --live --tiers 1 --headed`, install the optional offline package with `Map/` and `World/` and load a hero on tier I. The command expects a map at `http://127.0.0.1:19747/`. With the DLL alone that address opens the connection page. The probe enables both loot filters, skips screenshots and disallows traces. Stage timings are unavailable because the probe cannot instrument the files served by the mod. Keep the results private. See [Unity timing](../companion/TIMING.md) for measuring the mod itself.
+
+## Compare builds
+
+### Geometry and software relief
+
+[Renderer audit](../.github/workflows/audit.yml) compares the renderers from 0.23.0, 0.24.0 and the current commit on one Linux runner. Each checkout uses the same catalog. The job alternates the order for five rounds. Each scene timing lists p50, p95 and p99 in milliseconds. The upper percentiles of a five-sample index build are both the maximum. Each raster row also includes total user CPU time. The test requires identical scene and raster hashes across all runs.
+
+Use a checkout with the historical commits available. The commands below extract just the older renderer sources and point both at the current catalog. They leave the working tree untouched.
+
+```sh
+scratch=$(mktemp -d)
+mkdir -p "$scratch/v23" "$scratch/v24"
+git archive b4b4a8d docs/src | tar -x -C "$scratch/v23"
+git archive 27802f6 web/src | tar -x -C "$scratch/v24"
+ln -s docs "$scratch/v23/web"
+ln -s "$PWD/web/data" "$scratch/v23/docs/data"
+ln -s "$PWD/web/data" "$scratch/v24/web/data"
+python3 bench/compare.py "$scratch/v23" "$scratch/v24" . --output "$scratch/geometry.jsonl"
+```
+
+### Browser interaction
+
+Use a complete site for each build, including its own data. This example compares tier I against 0.24.0. The temporary copy contains all web assets and needs substantially more disk space than the geometry check.
+
+```sh
+scratch=$(mktemp -d)
+git archive 27802f6 web | tar -x -C "$scratch"
+python3 bench/journey.py "$scratch/web" web --tiers 1 > "$scratch/frames.jsonl"
+python3 bench/summarize.py "$scratch/frames.jsonl"
+```
+
+The browser job repeats the last two commands for every tier. It uses Chromium at 390 × 844, software Canvas and SwiftShader, with all marker groups requested. Each pair starts with a new context. The two load times include page navigation and waiting for the route buttons. The second is a reload with the HTTP cache available. Service workers are blocked to keep each renderer on its own revision.
+
+The test sends 26 wheel events per view, discards two warmups and checks that the camera changes. It measures intervals between synchronous draw callbacks and the delay from synthetic input to the end of the draw callback. The 3D counter excludes skipped draws. Neither timing measures display presentation. Entry includes the Playwright click and the wait for a visible canvas or the ready state. The report gives median percentiles across five runs and totals over 16.67 and 33.33 ms. Heap is the largest sampled JS heap across those runs. It excludes textures, GPU memory and native browser allocations.
+
+## 0.26.1 checks
+
+For a short comparison with 0.26.0, use the two complete sites from the browser procedure above. Replace the archive revision with `f97f2aa` and run the following command.
+
+```sh
+python3 bench/journey.py "$scratch/web" web --tiers 1234 --pairs 1 --frames 16
+```
+
+This samples 16 intervals per view on each tier. Both p95 and p99 equal the slowest sample. On a shared software renderer the result is sensitive to other browser jobs. Use the full five-pair run on the target device before drawing conclusions about a change in speed.
+
+In both runs of `python3 bench/live_view.py --check`, the 12 overlay updates caused zero additional 3D draws while the camera was stationary. Changing the lamp still triggered a redraw. This check covers when the scene renders. It cannot establish the frame rate during motion.
+
+## 0.25.0 results
+
+[Renderer audit on e4f551f](https://github.com/fadedDexofan/dargroth-atlas/actions/runs/49224720229) ran all three geometry benchmarks on the same runner, with five rounds per version. The scene digest and the four hashes of software pixels and picks matched in every round. Times below use medians of run medians in milliseconds.
+
+| Operation | 0.23.0 | 0.24.0 | 0.25.0 |
+| --- | ---: | ---: | ---: |
+| Index, tiers I–IV | 118.080 / 48.928 / 155.579 / 140.907 | 92.549 / 38.564 / 120.915 / 110.861 | 92.524 / 38.573 / 120.829 / 110.869 |
+| 32 views, tiers I–IV | 0.627 / 0.170 / 0.626 / 0.560 | 0.599 / 0.166 / 0.590 / 0.537 | 0.604 / 0.166 / 0.593 / 0.533 |
+| 256 rays, tiers I–IV | 5.600 / 5.033 / 6.261 / 9.478 | 5.798 / 5.115 / 6.433 / 9.638 | 5.657 / 4.944 / 6.100 / 9.377 |
+| Software raster p50 / p95 / p99 | 7.443 / 12.840 / 15.044 | 7.618 / 12.881 / 15.070 | 7.185 / 11.878 / 14.158 |
+
+The software renderer uses WASM nearest rounding for distance to the nearest stone joint. Both tie choices are exactly half a block away. The ray picker rejects by floor footprint before the clipped vertical span. The median ray batch improved on all four tiers against 0.24.0. The tier I median was still 0.057 ms slower than 0.23.0. Tier IV ray p99 increased from 10.675 to 13.347 ms compared with 0.24.0. With only 21 timed batches per run, p99 is the maximum.
+
+### Browser results
+
+The four journey jobs alternated 0.24.0 and 0.25.0 on the same runner within each tier. Each version has 120 samples per row. Times are p50 / p95 / p99 in milliseconds. The last column counts 0.25.0 samples above 16.67 and 33.33 ms.
+
+| Tier | View | 0.24.0 interval | 0.25.0 interval | 0.25.0 input | Over budget |
+| --- | --- | ---: | ---: | ---: | ---: |
+| 1 | 2D | 16 / 21.7 / 75.7 | 16 / 21.4 / 78.4 | 15.9 / 21.4 / 78.3 | 55 / 5 |
+| 1 | 2.5D | 27 / 42.2 / 54 | 28.2 / 44.1 / 48.3 | 28.1 / 43.9 / 48.3 | 115 / 33 |
+| 1 | 3D | 21 / 866.2 / 1411.7 | 25.1 / 958.2 / 1140.1 | 25 / 958.1 / 1139.6 | 88 / 40 |
+| 2 | 2D | 16.3 / 20.6 / 77.7 | 16.2 / 22.3 / 80.4 | 16.2 / 22.2 / 80.3 | 52 / 5 |
+| 2 | 2.5D | 35.2 / 46.5 / 48.6 | 36.4 / 48.1 / 49 | 36.3 / 47.9 / 48.9 | 120 / 75 |
+| 2 | 3D | 24.8 / 706.7 / 714.3 | 19.1 / 523.6 / 711.1 | 19 / 523.6 / 711 | 82 / 38 |
+| 3 | 2D | 16 / 20.7 / 59.2 | 15.2 / 63.7 / 93.5 | 15.2 / 63.6 / 93.5 | 51 / 9 |
+| 3 | 2.5D | 26 / 34.2 / 37.3 | 25.4 / 37.9 / 41.1 | 25.3 / 37.8 / 41 | 120 / 17 |
+| 3 | 3D | 18.3 / 629.6 / 826.6 | 18.8 / 840.4 / 884.7 | 18.8 / 840.3 / 884.5 | 84 / 45 |
+| 4 | 2D | 16.1 / 19.7 / 76.5 | 16.2 / 19.8 / 79 | 16.1 / 19.8 / 79 | 48 / 5 |
+| 4 | 2.5D | 37.2 / 54.9 / 59.3 | 36.7 / 53.2 / 62.5 | 36.7 / 53.1 / 62.4 | 120 / 80 |
+| 4 | 3D | 64.2 / 1626.9 / 2151.3 | 42.1 / 1536 / 1605.2 | 42.1 / 1535.9 / 1605.1 | 107 / 71 |
+
+The 0.25.0 first load took 273–329 ms per tier and the reload 175–213 ms. Median 3D entry took 3.21–4.44 seconds. The highest sampled JS heap across tiers went from 46.09 to 43.08 MiB in 2D, 76.32 to 76.19 MiB in software relief, and 394.96 to 391.25 MiB in 3D. The 30% memory reduction and 2× CPU targets remain open. These samples cannot establish 60 FPS on a phone.
+
+The camera jobs also measured pans and mode changes with five 24-frame runs per tier, all extra layers enabled. These jobs ran on separate runners, so compare the paired journey jobs for changes across versions. The 0.25.0 camera paths had median intervals of 16.6–16.7 ms in 2D and 47.6–76.3 ms in 3D under SwiftShader.
+
+## Reading the historical runs
+
+The sections below describe the tested releases, including features that later changed. Through 0.23.0, the website lived in `docs/`. It moved to `web/` in 0.24.0. Run historical commands from the **newer checkout in each comparison**, using that checkout’s probes against both sites. For earlier Live builds, the DLL also contained the map. Use the [current Live setup](#live) for new measurements.
+
+## Measurements for 0.16.0
+
+The baseline is 0.15.1 at `a477f65`. Run the following commands from 0.16.0 (`605e787`).
+
+```sh
 git worktree add --detach ../atlas-before a477f65
 node bench/layout.mjs ../atlas-before
 python3 bench/run.py 2d --headed --root ../atlas-before --output bench-results/before
@@ -13,20 +138,32 @@ python3 bench/run.py 3d --headed --root ../atlas-before --output bench-results/b
 python3 bench/run.py 3d --headed --output bench-results/after
 python3 tests/lamp.py --root ../atlas-before
 python3 tests/lamp.py
-python3 tests/motion.py
 ```
 
-Use the same copy of the probes in both runs. The browser workload defaults to 1920 × 1080, four tiers, one discarded warm-up and five runs of 120 animation ticks. The reports include individual observations and nearest-rank p50, p95 and p99 in milliseconds. Run with no other heavy jobs. The target is a 16.7 ms interval or less at p95 on a 60 Hz desktop. Record failed targets by tier.
+The lab had no physical GPU. Chromium 158.0.8127.0 used SwiftShader. The short browser runs below overlapped with other jobs on a shared CPU. They show where to investigate and do not establish desktop FPS. Keep both sets of results if a probe changes.
 
-- **2D** enables the original 16 groups, furnishings and automatic loot. It finds the busiest 60 × 48 m neighbourhood on each tier, zooms from 4 to 20 pixels per metre and pans. The same centres and inputs apply to both versions. Check group counts before comparing timings. The layout estimate subtracts marker selection and painting from the marker stage. Paint measures synchronous work, including browser stalls. The interval includes waiting for the next animation tick.
-- **3D** opens the same tier twice, moves and turns at speed, then changes camera modes. Cold and warm refer to those two openings in a fresh context. The probe counts WebGL calls, submitted triangles, uploads, skipped ticks and GPU timings where the driver supports queries. Frame is the duration of the explorer callback. It excludes deferred GPU work. Movement uses elapsed time, so paths can diverge when a browser stalls. Compare identical poses with the lamp probe.
-- **Lamp** reads WebGL pixels at X 109.365, Z 243.603, Y 9.328 after four abrupt turns. It compares a moving frame with a settled frame at the same pose and checks that disabling the lamp changes the image. It also checks rapid cut changes and times ten visibility rays. This bypasses input scheduling. It cannot establish motion-to-photon latency.
-- **Extra layers** can be tested with `--extra-layers` on the new build. Use `python3 bench/run.py 2d --live --tiers 1 --headed` for a hero on tier I. Live uses the DLL's own site on loopback, turns both loot filters on, and disables screenshots and traces. It cannot wrap the embedded functions for stage timings. Keep results private. See [Unity timing](../companion/TIMING.md) for measuring the mod itself.
-- Use `--trace` for a separate diagnostic run. To check a local edition, pass the extracted directory containing docs to `--root`. Browser probes block service workers to avoid stale code. The smoke suite checks actual offline reloads separately.
+**Placement.** On the same 16 views (four tiers × four scales), all group memberships and positions matched. The Node harness alternates the old linear search and the Rust/WASM implementation. It discards five pairs per view and measures 25, including data transfer. Across 400 pairs the median changed from 5.31 to 0.106 ms and p95 from 19.63 to 0.527 ms. An independent run measured 25.81 and 0.602 ms at p95. The separate phone tests cover cases where the old layout dropped a marker at the edge of a dense cluster.
+
+**Browser.** Reproduce the short runs by adding `--software --frames 20` for 2D or `--software --frames 8 --size 640x400` for 3D and removing `--headed`. The 2D software flag disables accelerated canvas. An earlier run using emulated acceleration stalled for over a minute on one tick and was excluded. Both sides below use the same flags. Each entry is p95 in ms, before → after.
+
+| Tier | 2D layout | 2D paint | 2D interval | 3D callback | 3D interval |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| I | 15.0 → 0.4 | 23.7 → 7.8 | 412 → 275 | 37.3 → 14.7 | 1,028 → 1,181 |
+| II | 12.1 → 0.5 | 22.9 → 8.0 | 430 → 331 | 50.4 → 43.2 | 858 → 2,043 |
+| III | 16.1 → 0.7 | 25.6 → 21.4 | 291 → 1,057 | 365.8 → 16.8 | 1,532 → 1,184 |
+| IV | 6.0 → 2.9 | 11.3 → 16.5 | 177 → 1,171 | 18.5 → 16.4 | 902 → 462 |
+
+Group counts matched across all 400 ticks. Mean absolute colour differences in the four final screenshots were below 0.011 on a 0–255 scale. A separate canvas holds the stonework between nearby views. Markers and hit targets are recalculated for the current transform. After 160 ms at rest the floor repaints at the final scale. PNG export always renders both layers directly.
+
+All 160 measured 3D ticks submitted geometry. A rejected experiment waiting on GPU fences submitted zero draws during continuous input. First-open times were worse in the shared test (7.2 → 9.4, 9.8 → 20.2, 9.5 → 10.4 and 4.1 → 9.7 seconds). The worst changes coincided with other browser suites. These numbers need a quiet hardware run. The 60 Hz goal remains unverified.
+
+**Fixed viewpoints.** The lamp test submitted 239,245 → 167,654, 643,050 → 498,451, 506,665 → 410,348 and 546,723 → 437,017 triangles. It found zero moving-to-settled RGB drift on both versions. The old code already passed this check. A visibly late frame can still occur if the GPU or streaming falls behind. The median cost of ten visibility rays varied from 69.3 to 123.7 ms before and 0.8 to 1.3 ms after in these runs.
+
+**Live.** The .NET fixture uses simulated registry entries. In five simulated 600-update windows the p95 across all callbacks stayed below 0.06 ms. Active-only p95 ranged from 0.35 to 1.64 ms and exceeded 1 ms once. Unity, actual inventories and game saves still require an in-game check.
 
 ## Desktop zoom and camera motion in 0.16.1
 
-Run `python3 bench/run.py 2d --software --frames 20` as above, using commit
+Run `python3 bench/run.py 2d --software --frames 20` from `ae44f8c`, using commit
 `262bc97` for the first checkout. Each tier has 100 measured animation ticks
 in Chromium 158 at 1920 × 1080. Intervals include the browser's compositing
 work. A lower number is better.
@@ -52,29 +189,6 @@ The desktop motion test uses a 1440 × 960 viewport. It checks the actual drawin
 buffers at the same pose with and without motion, including a wheel event on the
 isometric map. The smaller lamp probe alone missed the resolution switch.
 
-## Measurements for 0.16.0
-
-The baseline is 0.15.1 at a477f65. The lab had no physical GPU. Chromium 158.0.8127.0 used SwiftShader. The short browser runs below overlapped with other jobs on a shared CPU. They show where to investigate and do not establish desktop FPS. Keep both sets of results if a probe changes.
-
-**Placement.** On the same 16 views (four tiers × four scales), all group memberships and positions matched. The Node harness alternates the old linear search and the Rust/WASM implementation. It discards five pairs per view and measures 25, including data transfer. Across 400 pairs the median changed from 5.31 to 0.106 ms and p95 from 19.63 to 0.527 ms. An independent run measured 25.81 and 0.602 ms at p95. The separate phone tests cover cases where the old layout dropped a marker at the edge of a dense cluster.
-
-**Browser.** Reproduce the short runs by adding `--software --frames 20` for 2D or `--software --frames 8 --size 640x400` for 3D and removing `--headed`. The 2D software flag disables accelerated canvas. An earlier run using emulated acceleration stalled for over a minute on one tick and was excluded. Both sides below use the same flags. Each entry is p95 in ms, before → after.
-
-| Tier | 2D layout | 2D paint | 2D interval | 3D callback | 3D interval |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| I | 15.0 → 0.4 | 23.7 → 7.8 | 412 → 275 | 37.3 → 14.7 | 1,028 → 1,181 |
-| II | 12.1 → 0.5 | 22.9 → 8.0 | 430 → 331 | 50.4 → 43.2 | 858 → 2,043 |
-| III | 16.1 → 0.7 | 25.6 → 21.4 | 291 → 1,057 | 365.8 → 16.8 | 1,532 → 1,184 |
-| IV | 6.0 → 2.9 | 11.3 → 16.5 | 177 → 1,171 | 18.5 → 16.4 | 902 → 462 |
-
-Group counts matched across all 400 ticks. Mean absolute colour differences in the four final screenshots were below 0.011 on a 0–255 scale. A separate canvas holds the stonework between nearby views. Markers and hit targets are recalculated for the current transform. After 160 ms at rest the floor repaints at the final scale. PNG export always renders both layers directly.
-
-All 160 measured 3D ticks submitted geometry. A rejected experiment waiting on GPU fences submitted zero draws during continuous input. First-open times were worse in the shared test (7.2 → 9.4, 9.8 → 20.2, 9.5 → 10.4 and 4.1 → 9.7 seconds). The worst changes coincided with other browser suites. These numbers need a quiet hardware run. The 60 Hz goal remains unverified.
-
-**Fixed viewpoints.** The lamp test submitted 239,245 → 167,654, 643,050 → 498,451, 506,665 → 410,348 and 546,723 → 437,017 triangles. It found zero moving-to-settled RGB drift on both versions. The old code already passed this check. A visibly late frame can still occur if the GPU or streaming falls behind. The median cost of ten visibility rays varied from 69.3 to 123.7 ms before and 0.8 to 1.3 ms after in these runs.
-
-**Live.** The .NET fixture uses simulated registry entries. In five simulated 600-update windows the p95 across all callbacks stayed below 0.06 ms. Active-only p95 ranged from 0.35 to 1.64 ms and exceeded 1 ms once. Unity, actual inventories and game saves still require an in-game check.
-
 ## Atlas 0.17.0
 
 Compare the [recovered build](https://github.com/fadedDexofan/dargroth-atlas/commit/45646cf) with the [indexed build](https://github.com/fadedDexofan/dargroth-atlas/commit/32655c6) and [floor worker fix](https://github.com/fadedDexofan/dargroth-atlas/commit/a829fa1). For the browser probes above, use 45646cf as the baseline, separate output directories, and repeat with `--extra-layers` to include interactions and potential encounters.
@@ -92,7 +206,7 @@ This measures the selection stage alone. Projection, lighting and drawing are ou
 
 The [baseline](https://github.com/fadedDexofan/dargroth-atlas/actions/runs/49095698372) and [indexed](https://github.com/fadedDexofan/dargroth-atlas/actions/runs/49096607807) software WebGL runs used SwiftShader on separate hosted runners. Some tail intervals increased. For example, tier I with standard layers rose from 530 to 798 ms at p95. Tier IV dropped from 2,157 to 1,721 ms. Movement depends on elapsed time and the runners vary. These runs cannot establish a change in hardware frame rate. Repeat on the same physical GPU before drawing that conclusion.
 
-### Private Live environment pack, 0.19.0
+## Atlas 0.19.0 · Private Live environment pack
 
 Run `node tests/verify-world.mjs "$release"` on the staging tree described in [tools](../tools/README.md). This checks all referenced SHA-256 digests, decodes every tile with the browser parser and compares the full triangle totals and material sets to the converter's per-tier records. In the four 0.4 exports, 714 tiles hold 66,604,016 full triangles. A view selects one index range per batch and streams only its neighbourhood.
 
@@ -113,9 +227,9 @@ During a drag or a sustained series of inputs, the terrain raster uses up to 360
 
 In the 0.19.0 web test, the median frame interval over 192 inputs went from 143.2 ms to 35.7 ms compared with 8fbca47. Median CPU paint went from 130.7 ms to 17.2 ms. Target counts matched for every input and all four settled captures matched pixel for pixel. Linux Chromium 156 used a shared CPU. Slow frames remained, including the transition into a gesture. These results do not establish refresh rates on a hardware GPU.
 
-### Relief and marker placement in 0.19.2
+## Relief and marker placement in 0.19.2
 
-Run the same probes from the new checkout against both sites. The parity probe uses one
+Run the same probes from `eeead8d` against both sites. The parity probe uses one
 set of scene data for both rasterizers. It compares every RGBA byte and the results of
 100 picks in each of 400 views. The views vary position, zoom, pitch, yaw, vertical
 scale, cut height, furniture, walls and motion detail. All comparisons passed against
@@ -125,7 +239,7 @@ scale, cut height, furniture, walls and motion detail. All comparisons passed ag
 git worktree add --detach ../atlas-0191 12386da
 node bench/relief-parity.mjs ../atlas-0191
 python3 bench/relief.py --matrix --docs ../atlas-0191/docs --output bench-results/old
-python3 bench/relief.py --matrix --docs web --output bench-results/new
+python3 bench/relief.py --matrix --docs docs --output bench-results/new
 ```
 
 The matrix enables the static layers and distributes notes among catalog points.
@@ -181,14 +295,15 @@ possible camera position. The pair test in `tests/compare.test.mjs` checks all
 918 catalog links across four canvas sizes and four projections. The browser test
 in `tests/compare_view.py` checks the actual toolbar and marker selections.
 
-### Shared layers in 0.19.3
+## Shared layers in 0.19.3
 
-Run `python tests/layers_view.py` in Chromium with the same setup as the
+The full-tier 3D overview tested here was removed in 0.19.5.
+Run `python3 tests/layers_view.py` from `2742e21` in Chromium with the same setup as the
 other browser checks. The test compares group and object IDs in the full
 relief view with the catalog on each tier. It also clicks a cluster in 3D,
 advances its card and checks that switching cameras preserves layer choices.
 
-At 1120 × 750 with the static layers enabled, the four 3D overviews now
+At 1120 × 750 with the static layers enabled, the four 3D overviews in 0.19.3
 include 982, 1,300, 1,240 and 1,725 catalog objects. The previous overview
 only showed route markers and the Live hero. At the four local starting
 positions, 230 objects were selectable across the four views, up from 43.
@@ -198,7 +313,7 @@ Including projected marker heights in the relief fit restored all 5,247
 catalog objects across the four tiers at this viewport size.
 
 Chromium 156 on a shared Linux CPU ran the 192-input relief workload at
-1280 × 800 against `eeead8d` and `2742e21`. The default settings now follow
+1280 × 800 against `eeead8d` and `2742e21`. The 0.19.3 defaults follow
 the plan's layer choices, so those views differ in density. The second
 comparison enabled all static layers and used the matrix gestures with
 zero notes, one warm-up and two measured runs per tier. Both comparisons
@@ -223,12 +338,12 @@ checkout at `../baseline`. Use the same Chromium executable and device emulation
 The desktop here is a shared Linux worker. Results describe these workloads only.
 
 ```sh
-python bench/search.py --docs ../baseline/docs
-python bench/search.py --docs web
+python3 bench/search.py --docs ../baseline/docs
+python3 bench/search.py --docs docs
 node bench/raster.mjs ../baseline
 node bench/raster.mjs .
-python bench/relief.py --docs ../baseline/docs --output bench-results/before
-python bench/relief.py --docs web --output bench-results/after
+python3 bench/relief.py --docs ../baseline/docs --output bench-results/before
+python3 bench/relief.py --docs docs --output bench-results/after
 ```
 
 - Search enters `205877` one character at a time on tier I at 390 × 844 in Russian.
@@ -246,10 +361,10 @@ python bench/relief.py --docs web --output bench-results/after
   to 72.8 ms. The 60 Hz goal remains open. The long frames occurred on different tiers
   between runs. The CPU benchmark alone cannot explain the browser stalls.
 
-For functional coverage, run `python tests/release_view.py` and `python tests/scene_contents.py`.
+For functional coverage, run `python3 tests/release_view.py` and `python3 tests/scene_contents.py`.
 They check both interface languages, the 76 authored lists, navigation from the walkthrough
 and a reordered route, spoiler controls, and camera actions on small screens. Run
-`BROWSER=chromium python tests/ui_review.py` for the seven-size layout sweep. Real game
+`BROWSER=chromium python3 tests/ui_review.py` for the seven-size layout sweep. Real game
 sessions and physical touch devices still require separate validation.
 
 ## Atlas 0.21.0 release checks
@@ -289,10 +404,10 @@ the five bolts in the selected chest visible. The first opening includes loading
 floor data. The repeat measurement takes the median of eight returns to the same chest.
 
 ```sh
-python bench/relief.py --docs ../baseline/docs --output bench-results/before1
-python bench/reopen.py --docs ../baseline/docs
-python bench/relief.py --docs web --output bench-results/after1
-python bench/reopen.py --docs web
+python3 bench/relief.py --docs ../baseline/docs --output bench-results/before1
+python3 bench/reopen.py --docs ../baseline/docs
+python3 bench/relief.py --docs docs --output bench-results/after1
+python3 bench/reopen.py --docs docs
 ```
 
 The setup timer stops when the open handler finishes. The second timer includes two
@@ -332,10 +447,10 @@ separate output directories. For the normal browser selection omit `--backend`.
 Check the reported backend before interpreting the results.
 
 ```sh
-python bench/relief.py --backend webgl2 --output bench-results/gl1
-python bench/relief.py --docs ../baseline/docs --output bench-results/old1
-python bench/relief.py --backend wasm --output bench-results/fallback
-python tests/relief_gpu.py
+python3 bench/relief.py --backend webgl2 --output bench-results/gl1
+python3 bench/relief.py --docs ../baseline/docs --output bench-results/old1
+python3 bench/relief.py --backend wasm --output bench-results/fallback
+python3 tests/relief_gpu.py
 ```
 
 The WebGL test deliberately permits software GL. The release uses the Rust
@@ -367,17 +482,19 @@ a forced context loss with the same chest still selected.
 
 ## Atlas 0.22.1 · Frame counter and visible geometry
 
+These instructions apply to 0.22.1. Version 0.23.0 changed how the counter handles idle time.
+
 Enable **Show FPS and renderer** in any view. Pan or turn continuously for several seconds. The counter divides the number of frame intervals by elapsed time using animation timestamps over at least 500 ms. A view or backend change, a hidden tab or 1.2 seconds of inactivity resets the sample. The display measures browser draw cadence. It cannot tell when the compositor presented a frame, identify a physical GPU or measure the game. A 3D marker refresh that reuses the previous scene does not count as a new 3D frame.
 
 Use the same scripts from this revision with both site directories. The baseline is `1fd3da2`.
 
 ```sh
-python bench/relief.py --backend webgl2 --phone --docs ../atlas-before/docs --output bench-results/phone-before
-python bench/relief.py --backend webgl2 --phone --docs web --output bench-results/phone-after
-python bench/live_view.py --docs ../atlas-before/docs
-python bench/live_view.py --check
-python tests/frame_stats.py
-python tests/relief_gpu.py
+python3 bench/relief.py --backend webgl2 --phone --docs ../atlas-before/docs --output bench-results/phone-before
+python3 bench/relief.py --backend webgl2 --phone --docs docs --output bench-results/phone-after
+python3 bench/live_view.py --docs ../atlas-before/docs
+python3 bench/live_view.py --check
+python3 tests/frame_stats.py
+python3 tests/relief_gpu.py
 ```
 
 Rust computes bounds for consecutive batches of eight triangles. A projected box can be excluded when it falls entirely outside the view or above the cut. The index list preserves depth ties and container IDs. Wide views keep a contiguous draw when the visible batches cover at least two thirds of a range. For the 16 relief test views, the original full ranges totalled 844,527 triangles. WebGL submitted 134,332 after culling. All 308 interior picks still matched the software path within 2 mm per axis.
@@ -392,16 +509,16 @@ Two further comparisons used the final build, once before and once after the bas
 
 ## Atlas 0.23.0 · 3D geometry and frame sampling
 
-Run these commands from the new checkout with the same World files in both directories. The baseline is `be93b7f`. The benchmark reads the production room decoder, index builder and ray queries. For the baseline it also runs a copy of the visibility loop from `dungeon.js` without material changes. The new version calls the production selector directly.
+Run these commands from `b4b4a8d` with the same World files in both directories. The baseline is `be93b7f`. The benchmark reads the production room decoder, index builder and ray queries. For the baseline it also runs a copy of the visibility loop from `dungeon.js` without material changes. The new version calls the production selector directly.
 
 ```sh
 node bench/scene.mjs ../atlas-before/docs
-node bench/scene.mjs web
+node bench/scene.mjs docs
 node --test tests/scene-index.test.mjs
-python tests/lamp.py --software
-python tests/frame_stats.py
-python tests/relief_gpu.py
-python bench/live_view.py --check
+python3 tests/lamp.py --software
+python3 tests/frame_stats.py
+python3 tests/relief_gpu.py
+python3 bench/live_view.py --check
 ```
 
 The sample covers one area per tier, 32 tiles and 1,418 meshes. Index construction runs once for every loaded mesh in each area. Each visibility batch tests 32 views with alternating ground and aerial cameras. Each ray batch tests 256 rays at different distances and cut heights. These CPU timings exclude downloads, decoding, shader work and GPU draws. They do not predict FPS on a phone.
@@ -434,56 +551,4 @@ Compared with `b4b4a8d` using the same Linux host, Node 22.24.0 and three altern
 
 All six runs matched the scene digest above. Six Chromium SwiftShader captures matched pixel for pixel. Building the index took less time on all four tiers. Ray queries took longer on three tiers. The WASM module grew from 45,001 to 45,712 bytes.
 
-The four software relief hashes from `node bench/raster.mjs` matched. Median user CPU time rose from 11.872 to 12.989 ms, p95 fell from 22.844 to 22.384 ms and total user CPU time changed from 3.496 to 3.503 s. These results cover the CPU fallback. Safari frame rates still need a physical phone.
-
-## Measuring 0.25.0
-
-[Renderer audit](../.github/workflows/audit.yml) compares the renderers from 0.23.0, 0.24.0 and the current commit on one Linux runner. Each checkout uses the same catalog. The job alternates the order for five rounds. Each scene timing lists p50, p95 and p99 in milliseconds. The upper percentiles of a five-sample index build are both the maximum. Each raster row also includes total user CPU time. The test requires identical scene and raster hashes across all runs.
-
-Run the same comparison with the sites under each checkout's `web/` directory. For 0.23.0, link `web` to `docs` in a temporary copy. Keep benchmark results outside the repository.
-
-```sh
-python bench/compare.py ../v23 ../v24 . --output /tmp/geometry.jsonl
-python bench/journey.py ../v24/web web --tiers 1 > /tmp/frames.jsonl
-python bench/summarize.py /tmp/frames.jsonl
-```
-
-The browser job repeats the last two commands for every tier. It uses Chromium at 390 × 844, software Canvas and SwiftShader, with all marker groups requested. Each pair starts with a new context. The two load times include page navigation and waiting for the route buttons. The second is a reload with the HTTP cache available. Service workers are blocked to keep each renderer on its own revision.
-
-The test sends 26 wheel events per view, discards two warmups and checks that the camera changes. It measures intervals between synchronous draw callbacks and the delay from synthetic input to the end of the draw callback. The 3D counter excludes skipped draws. Neither timing measures display presentation. Entry includes the Playwright click and the wait for a visible canvas or the ready state. The report gives median percentiles across five runs and totals over 16.67 and 33.33 ms. Heap is the largest sampled JS heap across those runs. It excludes textures, GPU memory and native browser allocations. Use a physical device for Safari, touch latency and battery measurements.
-
-## 0.25.0 results
-
-[Renderer audit on e4f551f](https://github.com/fadedDexofan/dargroth-atlas/actions/runs/49224720229) ran all three geometry benchmarks on the same runner, with five rounds per version. The scene digest and the four hashes of software pixels and picks matched in every round. Times below use medians of run medians in milliseconds.
-
-| Operation | 0.23.0 | 0.24.0 | 0.25.0 |
-| --- | ---: | ---: | ---: |
-| Index, tiers I–IV | 118.080 / 48.928 / 155.579 / 140.907 | 92.549 / 38.564 / 120.915 / 110.861 | 92.524 / 38.573 / 120.829 / 110.869 |
-| 32 views, tiers I–IV | 0.627 / 0.170 / 0.626 / 0.560 | 0.599 / 0.166 / 0.590 / 0.537 | 0.604 / 0.166 / 0.593 / 0.533 |
-| 256 rays, tiers I–IV | 5.600 / 5.033 / 6.261 / 9.478 | 5.798 / 5.115 / 6.433 / 9.638 | 5.657 / 4.944 / 6.100 / 9.377 |
-| Software raster p50 / p95 / p99 | 7.443 / 12.840 / 15.044 | 7.618 / 12.881 / 15.070 | 7.185 / 11.878 / 14.158 |
-
-The software renderer uses WASM nearest rounding for distance to the nearest stone joint. Both tie choices are exactly half a block away. The ray picker rejects by floor footprint before the clipped vertical span. The median ray batch improved on all four tiers against 0.24.0. The tier I median was still 0.057 ms slower than 0.23.0. Tier IV ray p99 increased from 10.675 to 13.347 ms compared with 0.24.0. With only 21 timed batches per run, p99 is the maximum.
-
-### Browser results
-
-The four journey jobs alternated 0.24.0 and 0.25.0 on the same runner within each tier. Each version has 120 samples per row. Times are p50 / p95 / p99 in milliseconds. The last column counts 0.25.0 samples above 16.67 and 33.33 ms.
-
-| Tier | View | 0.24.0 interval | 0.25.0 interval | 0.25.0 input | Over budget |
-| --- | --- | ---: | ---: | ---: | ---: |
-| 1 | 2D | 16 / 21.7 / 75.7 | 16 / 21.4 / 78.4 | 15.9 / 21.4 / 78.3 | 55 / 5 |
-| 1 | 2.5D | 27 / 42.2 / 54 | 28.2 / 44.1 / 48.3 | 28.1 / 43.9 / 48.3 | 115 / 33 |
-| 1 | 3D | 21 / 866.2 / 1411.7 | 25.1 / 958.2 / 1140.1 | 25 / 958.1 / 1139.6 | 88 / 40 |
-| 2 | 2D | 16.3 / 20.6 / 77.7 | 16.2 / 22.3 / 80.4 | 16.2 / 22.2 / 80.3 | 52 / 5 |
-| 2 | 2.5D | 35.2 / 46.5 / 48.6 | 36.4 / 48.1 / 49 | 36.3 / 47.9 / 48.9 | 120 / 75 |
-| 2 | 3D | 24.8 / 706.7 / 714.3 | 19.1 / 523.6 / 711.1 | 19 / 523.6 / 711 | 82 / 38 |
-| 3 | 2D | 16 / 20.7 / 59.2 | 15.2 / 63.7 / 93.5 | 15.2 / 63.6 / 93.5 | 51 / 9 |
-| 3 | 2.5D | 26 / 34.2 / 37.3 | 25.4 / 37.9 / 41.1 | 25.3 / 37.8 / 41 | 120 / 17 |
-| 3 | 3D | 18.3 / 629.6 / 826.6 | 18.8 / 840.4 / 884.7 | 18.8 / 840.3 / 884.5 | 84 / 45 |
-| 4 | 2D | 16.1 / 19.7 / 76.5 | 16.2 / 19.8 / 79 | 16.1 / 19.8 / 79 | 48 / 5 |
-| 4 | 2.5D | 37.2 / 54.9 / 59.3 | 36.7 / 53.2 / 62.5 | 36.7 / 53.1 / 62.4 | 120 / 80 |
-| 4 | 3D | 64.2 / 1626.9 / 2151.3 | 42.1 / 1536 / 1605.2 | 42.1 / 1535.9 / 1605.1 | 107 / 71 |
-
-The 0.25.0 first load took 273–329 ms per tier and the reload 175–213 ms. Median 3D entry took 3.21–4.44 seconds. The highest sampled JS heap across tiers went from 46.09 to 43.08 MiB in 2D, 76.32 to 76.19 MiB in software relief, and 394.96 to 391.25 MiB in 3D. The 30% memory reduction and 2× CPU targets remain open. These samples cannot establish 60 FPS on a phone.
-
-The camera jobs also measured pans and mode changes with five 24-frame runs per tier, all extra layers enabled. These jobs ran on separate runners, so compare the paired journey jobs for changes across versions. The 0.25.0 camera paths had median intervals of 16.6–16.7 ms in 2D and 47.6–76.3 ms in 3D under SwiftShader.
+The four software relief hashes from `node bench/raster.mjs` matched. For the older checkout, point `web` to `docs` in a temporary copy as in the [geometry comparison](#geometry-and-software-relief). Median user CPU time rose from 11.872 to 12.989 ms, p95 fell from 22.844 to 22.384 ms and total user CPU time changed from 3.496 to 3.503 s. These results cover the CPU fallback. Safari frame rates still need a physical phone.

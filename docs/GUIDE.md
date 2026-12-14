@@ -2,7 +2,9 @@
 
 [Open the map](https://fadeddexofan.github.io/dargroth-atlas/) · [Russian interface](https://fadeddexofan.github.io/dargroth-atlas/?lang=ru) · [Install Live](https://github.com/fadedDexofan/dargroth-atlas/blob/main/companion/INSTALL.md)
 
-The header shows the Atlas version and the game build used to check the map. You can also find them in **Guide**, including in narrow landscape windows. The game version stays the same when Live connects. It does not identify your installed build.
+[Start a run](#start-a-run) · [Search](#find-an-item-or-a-passage) · [Chest contents](#find-containers-by-contents) · [2.5D](#read-the-relief-diagram) · [3D](#explore-in-3d) · [Builds](#plan-a-build) · [Backups](#share-a-plan-or-move-progress) · [Live](#follow-a-character-in-live)
+
+The header and **Guide** show the Atlas version and the game build used to check the map. Connecting Live leaves these labels unchanged. Check your installed game version separately.
 
 ## Start a run
 
@@ -20,7 +22,7 @@ In instructions, italic text highlights books and notes. Other highlighted words
 
 1. Select the magnifying glass or press `/`. Search by name, ID or Unity object name. Search starts on the current tier. Choose **All tiers** to widen it. Turn off **Layers → Fewer spoilers** to reveal hidden items.
 2. Choose **Show on map** and zoom in. Dotted outlines indicate possible locations. A number next to a dot groups nearby markers. Use the arrows on the card to move between them.
-3. Select **3D**. For a reconstructed container, the camera aims at the chest or compartment. Click its body or the pin above it to open the card. A drawer and the door next to it can have separate cards. The models show where to look. Contents and availability depend on the run.
+3. Select **3D**. If you selected a container, the camera aims at the chest or compartment. Click its body or the pin above it to open the card. A drawer and the door next to it can have separate cards. The models show where to look. Contents and availability depend on the run.
 4. Select **2.5D** at the top of the map or 3D viewer to see the room in relief. Drag to rotate and scroll to zoom. Hold Shift or toggle the four-arrow button to pan. On a phone, use two fingers to pan and zoom.
 5. Lower the Y cutoff in the view controls until the lower passage appears. Heights are in metres before vertical exaggeration. Route heights are approximate. Select a point and return to the map to see its location in 2D.
 
@@ -30,9 +32,9 @@ On tier IV, search for `548531` to find the rope near the lift in the Great Libr
 
 ## Find containers by contents
 
-Open **Map search → Containers with scene items**. Search across **All tiers** or stay on one tier. Item names in the game's translations and internal item keys work. Search for `ring_teralixor` to find tier III box 328587. At tier I point 205877 the scene lists one grindstone and five bolts. Follow the card into Relief or 3D to see the same list. **Fewer spoilers** hides the filter and contents.
+Open **Map search → Containers with scene items**. Search across **All tiers** or stay on one tier. Item names in the game's translations and internal item keys work. Search for `ring_teralixor` to find tier III box 328587. At tier I point 205877 the scene lists one grindstone and five bolts. Switch to **2.5D** or **3D** to see the same list. **Fewer spoilers** hides the filter and contents.
 
-**Scene items** lists the starting loot in the level files. A count such as ×5 means five of the same item. **Unidentified item** means we know how many items are in a slot but cannot name them. The contents can change during play.
+**Scene items** lists the starting loot in the level files. A count such as ×5 means five of the same item. **Unidentified item** means there is an item reference in the level file, but Atlas could not match it to a name. The contents can change during play.
 
 In Live, **Containers with scene items** still searches the level files. Use **Live · Container loot** to search the latest game data. When the mod can match the container, its reading takes priority in the card. **Empty** means the mod found no items. **Contents unknown** means it could not read the list.
 
@@ -60,7 +62,7 @@ Explicit layer choices still apply at any distance.
 ## Trace an interaction
 
 In **Layers**, choose **Secret doors**, **Mechanisms**, **Passages** or **Interaction points**.
-Try searching for `181506` on tier 1. Open the door card and follow **Opens together**
+Search for `181506` on tier I. Open the door card and follow **Opens together**
 to see the second panel. A distance on a link is the straight line between the
 two objects. Walls and changes of floor can make the actual walk longer.
 
@@ -96,21 +98,27 @@ Open **3D** from the map or an object card. With the whole tier in view, the cam
 - **Walk** starts on the nearest reachable surface and follows the navigation mesh.
 - Select a pin to open its card. The objective button takes you to the current step. **2D** returns to the plan. In Live, use the hero button in **View and controls** to find your character.
 
-The website displays **Simplified geometry** near the Astral Collider on tier I, the Order altar and Avallor’s tomb on tier II, and beyond 323 m on either horizontal axis. Walls in these areas follow the relief contours.
-
-The viewer uses procedural materials and reconstructed surfaces. WebGL 2 and browser gzip support are required. The website caches room data as you visit it. Offline access lasts until the browser evicts those files. The full offline package and Live include all four tiers.
+The viewer needs WebGL 2 and browser support for gzip. The browser loads 3D scenery as you explore. **Simplified geometry** means the map is using a reconstruction in that area. Cached rooms can disappear when the browser frees up space. For all four tiers without a network connection, use the optional offline package.
 
 ## Check rendering speed
 
 Turn on **Show FPS and renderer** in **Map layers**, **Terrain settings** or **View and controls**. The setting applies to all three views in this browser. The public site and Live save it separately.
 
-Wait for the scene to load. The counter runs a short redraw test at the initial camera position. Pan or turn for a few seconds to measure movement separately. **Ⅱ** marks a saved reading when the view stops changing. Turn the counter off and on again to test the current position. The graphics API and calculation engine appear side by side. All three views use **Rust/WASM** to place markers. In 3D it also selects visible geometry, switches detail levels and checks which object you tapped. The plan uses **Canvas 2D**. Relief shows **WebGL 2** when available. **Rust · WASM** with **CPU** means the software renderer is drawing the relief. The 3D view uses **WebGL 2** and counts scene draws. Updating a marker alone does not count as a new 3D scene. The number describes this browser view, not the running game.
+Wait for the scene to load. Atlas briefly redraws the same view to measure FPS at rest. Pan or turn for a few seconds to measure movement. **Ⅱ** marks the last reading when the view stops changing. To test another position, turn the counter off and on again.
+
+| View | Renderer | What the counter measures |
+| --- | --- | --- |
+| 2D | Canvas 2D | Redraws of the plan |
+| 2.5D | WebGL 2 or Rust · WASM on the CPU | Redraws of the relief |
+| 3D | WebGL 2 | Scene draws. Moving a marker alone does not count. |
+
+The engine label shows which code handles calculations. All three views can use Rust/WASM to place markers. In 3D it also selects visible geometry, switches detail levels and checks which object you tapped. FPS here measures the browser view. The game has its own frame rate.
 
 ## Plan a build
 
 In **Character**, choose up to three regular traits. Nerves of Steel and Marked by Darkness conflict. Enter counters manually without Live. Choose one desired outcome per grimoire. These traits have separate slots. Select a star to pin a stat to the map.
 
-In the calculator under **Guide**, choose armor, its generation tier and the rest of your load. Set the tier for darkness separately. Save the build, adjust the inputs and choose the saved build under **Compare with**. Higher overload and faster darkness accumulation are penalties.
+In the [calculator](MECHANICS.md) under **Guide**, choose armor, its generation tier and the rest of your load. Set the tier for darkness separately. Save the build, adjust the inputs and choose the saved build under **Compare with**. Higher overload and faster darkness accumulation are penalties.
 
 Search **Items** with the in-game name in any of 14 languages. Use English for the eight missing Hungarian names. If names repeat, compare weight and protection. **Item list** includes marked items, armor used in the calculator and selected grimoires. Select **Missing only** to hide the ones you have.
 
@@ -125,7 +133,7 @@ Record conversation outcomes separately from step completion. For additional req
 
 - For Aygred, any one page from the **Diary of the Adept of the Four Towers** counts. Expand the diary to see the nine page IDs. Mark the page you found.
 - For Avallor, check whether the pedestal blessing is active and whether you have all six parts of **Avallor’s Covenant**.
-- For Teralixor, find the **Chief Architect’s Notes** and read all three volumes of **The Great Engineer**.
+- For Teralixor, find the **Chief Architect's Records** (note 3007) and read all three volumes of **The Great Engineer**.
 - Before speaking to the Three-Headed One, read **Forbidden Archive** or **The Last Copy** for an extra reply. **Three Voices** opens a separate topic.
 - If Aygred cursed your character, return Grallion before claiming the five-book reward. This removes the curse and keeps the reward choice open.
 
@@ -133,7 +141,7 @@ Record conversation outcomes separately from step completion. For additional req
 
 ## Share a plan or move progress
 
-A plan includes your class, goals, step order, pinned stats, calculator settings and shopping list. On the website, use **Share → Copy link**. For local copies, use **Download plan** and send the file. The recipient can use **Share → Open plan**. Confirming replaces the plan and keeps progress and notes. Use the latest release on both devices.
+A plan includes your class, goals, step order, pinned stats, calculator settings and shopping list. On the website, use **Share → Copy link**. For local copies, use **Export plan** and send the file. The recipient can use **Share → Import plan**. Confirming replaces the plan and keeps progress and notes. Use the latest release on both devices.
 
 To switch devices, use **Guide → My builds → Download backup**. Restore the backup in the new browser. Matching entries will be overwritten. This private file includes notes and trails across local profiles. Back up each address separately before clearing browser data. Game saves are separate.
 
@@ -143,13 +151,13 @@ Open **Layers**. The three light filters distinguish sources that start lit, lig
 
 ## Follow a character in Live
 
-Run the game and the browser on the same computer. With Live 0.26.0 or later, open **Layers → Connect to Live** on the website. Confirm **Connect and open the map** on the local page. Leave it open and play with the map in the new tab. To stop sharing, use **Disconnect** on the local page. Opening the website alone grants no access.
+Run the game and browser on the same computer. With Live 0.26.1 installed, choose **Layers → Connect to Live** on the website or a local copy of Atlas. Check **Map address** and select **Connect and open the map**. Keep the mod page open while you play in the new tab. Choose **Disconnect** on the mod page to stop sharing.
 
-The connected web tab keeps the hero’s notes and trail in session storage. Save a private backup before closing it. A shared plan opens the ordinary planner and cannot establish a Live connection. The full local edition keeps progress in its own browser storage.
+Before closing the connected tab, save a private backup to keep your notes and trail. A shared plan opens the planner and cannot establish a Live connection. If you installed the offline package, the [offline map](http://127.0.0.1:19747/) connects directly and keeps progress in your browser between sessions.
 
 **Layers → Live · Living creatures** shows the last positions observed in the active scene. **Creature locations** and **Creature call zones** remain independent. A creature can move, disappear or be absent from the registry. The sampler does not determine hostility. Turn off all Live layers or use **Fewer spoilers** to stop scene requests.
 
-In the connected web tab or local map, choose **Layers → Live · Ground items** or **Live · Container loot**. Search for an item to find it in the loaded scene. Select a container to check the quantities. A closed box can already contain items. An unreadable inventory differs from a known empty one. The registry may omit objects and some items require a skill or an event.
+Choose **Layers → Live · Ground items** or **Live · Container loot**. Search for an item to find it in the loaded scene. Select a container to check the quantities. A closed box can already contain items. An unreadable inventory differs from a known empty one. The registry may omit objects and some items require a skill or an event.
 
 Each filter controls what you see. While either loot layer is on, the companion reads both sets of objects to distinguish loose items from stored ones. Turn both off or enable **Fewer spoilers** to stop requesting inventories. The map clears these results when you switch heroes or disconnect. Loot stays out of links and backups.
 

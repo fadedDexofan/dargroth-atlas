@@ -1,11 +1,27 @@
 # Dargroth Atlas roadmap
 
+## Atlas and Live 0.26.1 · Spark in the Dark 0.4.0.2
+
+- **Connect to Live.** The same DLL opens the [public map](https://fadeddexofan.github.io/dargroth-atlas/), a trusted local site or the optional offline map. Start with [Layers → Connect to Live](../companion/INSTALL.md#connect-a-map). A failed request now releases its slot. The [browser test](../tests/live/web_session.py) checks pairing, tab isolation, loot and disconnects. The [server tests](../tests/live/AssetChecks.cs) cover missing, corrupt and incompatible local maps.
+- **3D placement.** Removing hidden bodies left some equipment in midair. Of 222 candidates near those bodies, 180 needed a downward shift. The [contact builder](../tools/build_contacts.py) records 366 vertex ranges in 103 tiles. The [decoder check](../tests/verify-world.mjs) read all 714 tiles on four tiers and verified that horizontal positions stayed fixed. [Two tier I examples](../tests/world.test.mjs) also check the resulting height and the picking index. The correction affects the static model. The game still supplies Live coordinates.
+- **Route and containers.** Step numbers now avoid the actual toolbar bounds in short windows. The [walkthrough check](../tests/release_view.py) covers all 47 destinations in both languages. The [exporter](../tools/build_prefills.py) keeps identifiable items even if another slot has no name. The existing [scene lists](LOOT.md) still have 59 unidentified slots. Resolving them requires the referenced game assets.
+- **Documentation and checks.** Both READMEs put the language links above the logo and all badges together below it. The [documentation tests](../tests/readme.test.mjs) check links and versions. [Strict TypeScript](WEB.md#type-coverage) covers 37 of 60 application modules and the service worker. [Rust checks](RUST.md) compare the mutation inventory before running in a temporary workspace.
+
+### What still needs evidence
+
+The repository had no GitHub issues on 14 December 2026. The list below also draws on [regression history](REGRESSIONS.md), [performance runs](PERFORMANCE.md), [UI checks](UI.md) and [Live tests](LIVE-CHECKS.md). It covers known gaps in those sources.
+
+- Pair the published site with the running game on Windows and macOS. The HTTP checks used the compiled DLL with simulated characters and an intercepted Pages address. Verify tab suspension, a restart and a real tier transition.
+- Compare the corrected pickups, lower rooms and tier IV changes below against a running game. A supporting surface in the exported mesh cannot show how physics settles an item in a particular save.
+- Finish checking the remaining 23 browser modules and the cycle between the map, route and profile modules. [List the outstanding files](WEB.md#type-coverage) before changing their ownership.
+- Confirm redistribution terms with the rights holders. Keep mod packages private. The [code license](../LICENSE) grants no rights to the game's data or artwork.
+
 ## Atlas and Live 0.26.0
 
 - **Map geometry.** The filter excludes 592 helper polygons from the raw plan across tiers I–IV (158, 124, 182, 128). Of those, 132 were still in the relief and navigation masks (123, 2, 7, 0). Checks cover the strip below the tier I stairs and two real lower floors. [Rebuild the filter](../tools/README.md#hidden-navigation-platforms). Compare the remaining lower rooms against a running game before classifying more surfaces.
-- **3D scenery.** Removed 95 attachments belonging to hidden characters across 13 cells. The tier I hall at X 124, Z 197 was checked in Chromium before and after the fix. All remaining batches in the 13 cells match the previous geometry byte for byte. Check real pickups near omitted bodies at X 168.49, Z 209.80 and X 117.05, Z 233.38 in the game. Their scene coordinates are preserved.
+- **3D scenery.** Removed 95 attachments belonging to hidden characters across 13 cells. The tier I hall at X 124, Z 197 was checked in Chromium before and after the fix. All remaining batches in the 13 cells match the previous geometry byte for byte. The two tier I examples at X 168.49, Z 209.80 and X 117.05, Z 233.38 now have placement checks in 0.26.1.
 - **Web Live.** The lightweight DLL serves a local connection prompt. The map loads scenery from Pages. [Browser checks](../tests/live/web_session.py) cover explicit connection, isolation from an unpaired tab, a tier change, loot and disconnection. The local HTTP server was tested with a simulated hero. Verify the published map with a real character on Windows and macOS, including tab suspension and restarting the game.
-- **Documentation.** Both READMEs group the version badges under the logo and list technologies in Development. Six screenshots show the current interface. Recheck the screenshots when controls or map views change.
+- **Documentation.** The 0.26.0 READMEs grouped version badges under the logo and listed technologies in Development. Six screenshots show the current interface. Recheck the screenshots when controls or map views change.
 
 ## Atlas and Live 0.25.2
 

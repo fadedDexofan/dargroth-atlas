@@ -1,26 +1,91 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, statSync } from 'node:fs';
+import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 
 const read = (path) => readFileSync(path, 'utf8');
 const { version } = JSON.parse(read('package.json'));
+const readmes = ['README.md', 'README.ru.md'];
+const main = 'https://github.com/fadedDexofan/dargroth-atlas/blob/main/';
+const badgeRoot = '.github/images/badges';
 
-test('the player guides point to the current Live version and working local links', () => {
-  for (const path of ['README.md', 'README.ru.md', 'companion/INSTALL.md']) {
+test('both READMEs put languages above the logo and every badge in one block below it', () => {
+  const expected = readdirSync(badgeRoot)
+    .filter((file) => file.endsWith('.svg'))
+    .sort();
+  assert.ok(expected.length);
+  for (const path of readmes) {
+    const body = read(path);
+    const [top, rest] = body.split('.github/images/atlas.svg');
+    assert.ok(rest, path);
+    const russian = '\u0420\u0443\u0441\u0441\u043a\u0438\u0439';
+    const active = path === 'README.md' ? 'English' : russian;
+    const alternate = path === 'README.md' ? 'README.ru.md' : 'README.md';
+    assert.ok(top.includes('<strong>' + active + '</strong>'), path);
+    assert.ok(top.includes('href="' + alternate + '"'), path);
+    assert.equal(
+      top
+        .replace(/<[^>]+>/g, '')
+        .replace(/\s+/g, ' ')
+        .split('[!')[0]
+        .trim(),
+      'English · ' + russian,
+    );
+    const block = rest.match(/<p align="center">([\s\S]*?)<\/p>/)?.[1];
+    assert.ok(block, path);
+    const badges = Array.from(
+      block.matchAll(/src="\.github\/images\/badges\/([^"]+\.svg)"/g),
+      ([, file]) => file,
+    );
+    assert.deepEqual(badges.sort(), expected);
+    assert.equal(body.split('src="' + badgeRoot + '/').length - 1, expected.length);
+  }
+});
+
+test('the player guides point to the current Live version', () => {
+  for (const path of [...readmes, 'companion/INSTALL.md', 'docs/GUIDE.md']) {
     const body = read(path);
     assert.ok(body.includes(version), path);
-    for (const [, url] of body.matchAll(/(?:\]\(|(?:src|href)=")([^")]+)[")]/g)) {
-      if (/^https?:/.test(url)) continue;
-      const [file, anchor] = url.split('#');
-      const target = file ? join(dirname(path), file) : path;
+    assert.ok(!body.includes('--web-only'), path);
+  }
+});
+
+function links(path) {
+  return Array.from(read(path).matchAll(/(?:\]\(|(?:src|href)=")([^")]+)[")]/g), ([, url]) => url);
+}
+
+test('Markdown links resolve in the checkout, including repository links and section headings', () => {
+  const files = [...readmes, 'CONTRIBUTING.md', 'AGENTS.md', badgeRoot + '/NOTICES.md'];
+  for (const dir of ['companion', 'docs', 'tools']) {
+    for (const file of readdirSync(dir)) if (file.endsWith('.md')) files.push(join(dir, file));
+  }
+
+  for (const path of files) {
+    for (const url of links(path)) {
+      const repo = url.startsWith(main);
+      if (!repo && /^https?:/.test(url)) continue;
+      const [file, anchor] = (repo ? url.slice(main.length) : url).split('#');
+      const target = file ? join(repo ? '.' : dirname(path), file) : path;
       assert.ok(statSync(target).size > 0, target);
       if (anchor) {
         const headings = Array.from(read(target).matchAll(/^#+ (.+)$/gm), ([, text]) =>
-          text.toLowerCase().replaceAll(' ', '-'),
+          text
+            .toLowerCase()
+            .replace(/[^\p{L}\p{N}_ -]/gu, '')
+            .replaceAll(' ', '-'),
         );
         assert.ok(headings.includes(anchor), path + ' ' + url);
       }
+    }
+  }
+});
+
+test('player guides also work at the root of a Live archive without the source tree', () => {
+  const guides = ['companion/INSTALL.md', 'docs/GUIDE.md', 'docs/MECHANICS.md'];
+  const packaged = ['README.md', 'GUIDE.md', 'MECHANICS.md', 'LICENSE', 'NOTICE.txt', 'SHA256.txt'];
+  for (const path of guides) {
+    for (const url of links(path)) {
+      if (!/^https?:|^#/.test(url)) assert.ok(packaged.includes(url.split('#')[0]), path + ' ' + url);
     }
   }
 });

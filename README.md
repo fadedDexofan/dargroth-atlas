@@ -1,14 +1,25 @@
+<p align="center">
+  <strong>English</strong> ·
+  <a href="README.ru.md">Русский</a>
+</p>
+
 [![Dargroth Atlas](.github/images/atlas.svg)](https://fadeddexofan.github.io/dargroth-atlas/?lang=en)
 
 <p align="center">
-  <a href="https://fadeddexofan.github.io/dargroth-atlas/?lang=en"><img src=".github/images/badges/atlas.svg" alt="Atlas 0.26.0"></a>
+  <a href="https://fadeddexofan.github.io/dargroth-atlas/?lang=en"><img src=".github/images/badges/atlas.svg" alt="Atlas 0.26.1"></a>
   <a href="docs/ROADMAP.md"><img src=".github/images/badges/game.svg" alt="Game 0.4.0.2"></a>
   <a href="LICENSE"><img src=".github/images/badges/code.svg" alt="Code MIT"></a>
+  <br>
+  <a href="docs/RUST.md"><img src=".github/images/badges/rust.svg" alt="Rust 1.100.1"></a>
+  <a href="crates/atlas-wasm"><img src=".github/images/badges/wasm.svg" alt="WebAssembly"></a>
+  <a href="web/src"><img src=".github/images/badges/js.svg" alt="JavaScript"></a>
+  <a href="docs/PERFORMANCE.md"><img src=".github/images/badges/webgl.svg" alt="WebGL 2"></a>
+  <a href="companion"><img src=".github/images/badges/live.svg" alt="C# net472"></a>
+  <a href="https://github.com/LavaGang/MelonLoader/releases/tag/v0.7.3"><img src=".github/images/badges/loader.svg" alt="MelonLoader 0.7.3"></a>
 </p>
 
 <div align="center">
   <a href="https://fadeddexofan.github.io/dargroth-atlas/?lang=en"><strong>Open the map</strong></a> ·
-  <a href="README.ru.md">Russian</a> ·
   <a href="#install-live">Install Live</a> ·
   <a href="docs/GUIDE.md">Player guide</a>
 </div>
@@ -25,7 +36,7 @@ Plan a run across all four tiers, follow the 47-step walkthrough or find a chest
 ## Try the map
 
 1. On tier I, select **Search**, enter `205877` and select **Show on map**. The level files list a **Grindstone** and five **bolts** in this chest. Loot can vary between runs.
-2. Switch to [**2.5D**](.github/images/volume-en.png) to see the room layout, then **3D** to look around. Select **2D** to return to the plan. The same point stays selected. 2.5D uses graphics acceleration when available and also works without it. 3D requires WebGL 2.
+2. Switch to [**2.5D**](.github/images/volume-en.png) to see the room layout, then **3D** to look around. Select **2D** to return to the plan. The same point stays selected. 2.5D can run without graphics acceleration. 3D requires WebGL 2.
 3. Open **Guide → Walkthrough**. Expand a step for instructions or select **Show on map**. Check it off when you finish. To change the order, use the arrows in **Character → Route**.
 
 To check performance, turn on **Show FPS and renderer** in **Map layers** or in the 2.5D or 3D settings. The first reading comes from a short redraw test once the view loads. Pan or turn to measure movement. **Ⅱ** marks the last reading while the view is still. **WebGL 2** draws the 3D scene. **Rust/WASM** handles geometry and markers.
@@ -36,7 +47,7 @@ Want to avoid spoilers? Turn on **Layers → Fewer spoilers**. The current step 
 
 **The web map** lets you compare routes, plan a build, keep notes and track collections. Search accepts item names in 14 game languages. Eight Hungarian names are missing from the game files. Use English for those items.
 
-**Dargroth Live** is an optional MelonLoader mod. The web edition needs just the mod DLL on the computer running the game. The browser loads the map and 3D scenery from GitHub Pages. The mod and map exchange game data directly between browser tabs.
+**Dargroth Live** is an optional MelonLoader mod. One DLL works with the web map and local copies of Atlas. To play with the web map, install only the mod on the computer running the game. Your browser loads the map and 3D scenery from GitHub Pages.
 
 | What you want to see | Map without Live | Map with Live |
 | --- | --- | --- |
@@ -50,14 +61,14 @@ Want to avoid spoilers? Turn on **Layers → Fewer spoilers**. The current step 
 
 ## Install Live
 
-Version **0.26.0** targets the Unity Mono build of Spark in the Dark 0.4.0.2. Live is experimental. Tests use simulated game data. In-game checks on Windows and macOS are still pending.
+Version **0.26.1** targets the Unity Mono build of Spark in the Dark 0.4.0.2. Live is experimental. Tests use simulated game data. In-game checks on Windows and macOS are still pending.
 
-1. Close the game and install [MelonLoader 0.7.3](https://github.com/LavaGang/MelonLoader/releases/tag/v0.7.3). If you don’t have a matching Live package, [build it from this revision](companion/INSTALL.md#build-from-source). The source ZIP alone does not contain the compiled mod.
-2. Copy `Dargroth.Live.dll` from the web package into the game’s `Mods` folder.
-3. Load your character and open the [web map](https://fadeddexofan.github.io/dargroth-atlas/?lang=en) on that computer. Choose **Layers → Connect to Live**. On the [local prompt](http://127.0.0.1:19747/connect.html?lang=en), select **Connect and open the map**.
-4. Keep the prompt open. The new tab shows your hero and tier. Choose the Live layers you want. **Fewer spoilers** hides creature and loot observations.
+1. Close the game and install [MelonLoader 0.7.3](https://github.com/LavaGang/MelonLoader/releases/tag/v0.7.3). Live 0.26.1 has no compiled release yet. [Build the mod from source](companion/INSTALL.md#build-from-source) if you don’t already have the DLL.
+2. Copy `Dargroth.Live.dll` into the game’s `Mods` folder.
+3. Load a character. On the same computer, open the [web map](https://fadeddexofan.github.io/dargroth-atlas/?lang=en) or your local Atlas and choose **Layers → Connect to Live**.
+4. Check **Map address** on the [mod page](http://127.0.0.1:19747/connect.html?lang=en) and select **Connect and open the map**. Keep that page open. The new tab shows your hero and tier. **Fewer spoilers** hides creature and loot observations.
 
-Choose **Disconnect** in the first tab to stop updates. Save a private backup before closing the web Live tab if you want to keep notes or trails. [Local edition, updates and troubleshooting](companion/INSTALL.md)
+Select **Disconnect** on the mod page to stop updates. Save a private backup before closing the connected tab to keep notes and trails. [Offline setup, updates and troubleshooting](companion/INSTALL.md)
 
 ## What the map can tell you
 
@@ -67,21 +78,12 @@ Progress is stored in your browser separately for each address. To run the stand
 
 ## Development
 
-<p align="center">
-  <a href="docs/RUST.md"><img src=".github/images/badges/rust.svg" alt="Rust 1.100.1"></a>
-  <a href="crates/atlas-wasm"><img src=".github/images/badges/wasm.svg" alt="WebAssembly"></a>
-  <a href="web/src"><img src=".github/images/badges/js.svg" alt="JavaScript"></a>
-  <a href="docs/PERFORMANCE.md"><img src=".github/images/badges/webgl.svg" alt="WebGL 2"></a>
-  <a href="companion"><img src=".github/images/badges/live.svg" alt="C# net472"></a>
-  <a href="https://github.com/LavaGang/MelonLoader/releases/tag/v0.7.3"><img src=".github/images/badges/loader.svg" alt="MelonLoader 0.7.3"></a>
-</p>
-
 [Build and test Atlas](CONTRIBUTING.md) · [Renderer benchmarks](docs/PERFORMANCE.md)
 
 ## License and game content
 
-The [MIT license](LICENSE) covers the original code of Dargroth Atlas and Live. It excludes data files, screenshots, artwork, branding and guides. See [third-party notices](web/NOTICE.txt) for the libraries.
+The [MIT license](LICENSE) covers the original code of Dargroth Atlas and Live. It excludes data files, screenshots, artwork, branding and guides. See the [library notices](web/NOTICE.txt) and [badge credits](.github/images/badges/NOTICES.md).
 
-**Spark in the Dark** is a game by **Stellar Fish**. The game’s rights holders retain their rights to its content, including the models, textures, icons and text used here. Atlas cannot grant permission to redistribute game materials in `web/data/`, the Live DLL or the World folder. This is an independent fan project.
+**Spark in the Dark** is a game by **Stellar Fish**. The game’s rights holders retain their rights to its content, including the models, textures, icons and text used here. Atlas cannot grant permission to redistribute game materials in `web/data/`, the mod package or the optional `Map` and `World` folders. This is an independent fan project.
 
 [Report a problem](https://github.com/fadedDexofan/dargroth-atlas/issues) · [Loot coverage](docs/LOOT.md) · [Formulas](docs/MECHANICS.md) · [Known limitations](docs/ROADMAP.md)

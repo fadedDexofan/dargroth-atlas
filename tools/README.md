@@ -1,17 +1,49 @@
 # Rebuilding map data on macOS
 
-The atlas runs without a game export. These tools rebuild Spark in the Dark 0.4 layers using the existing `geometry-*.json` and `places.json`. Run commands from the repository root with [uv](https://docs.astral.sh/uv/).
+You can [use the map](../README.md) or [install Live](../companion/INSTALL.md) without exporting the game. This guide is for rebuilding the map or mod. Run the commands from the repository root in the same shell. Keep raw game files, exports and private builds outside Git.
 
-Check the SHA-256 of your assembly against `ASSEMBLY` in `build_survey.py`. Builds labelled 0.4 can differ.
+| Task | Inputs |
+| --- | --- |
+| [Package Live](#package-live) | The game's `Managed` directory and the checked-in map |
+| [Rebuild container contents](#scene-items) | Four scene indices and `prefills.json` |
+| [Rebuild survey, rooms and interactions](#rebuild-layers) | Four pairs of scene indices and geometry archives, plus the existing `geometry-*.json` and `places.json` |
+| [Preview local container models](#local-container-models) | An audited installation and a private copy of the map |
+| [Export models, textures and icons](#selective-map-and-icon-export) | An audited installation |
+| [Rebuild the Live environment](#build-a-private-live-environment-pack) | Full map and icon export, four scene indices and `Managed` |
+
+## Check the game build
+
+Replace the first path with your copy of **Spark in the Dark**. Install [uv](https://docs.astral.sh/uv/) for the scripts with Python dependencies.
 
 ```sh
 game="/path/to/sid.app"
-shasum -a 256 "$game/Contents/Resources/Data/Managed/Assembly-CSharp.dll"
-grep "^ASSEMBLY =" tools/build_survey.py
-uv run --python 3.12 tools/sid_export.py --data "$game"
+data="$game/Contents/Resources/Data"
+managed="$data/Managed"
+shasum -a 256 "$managed/Assembly-CSharp.dll"
+grep -E '^(ASSEMBLY|HOTFIX_0402) =' tools/build_prefills.py
 ```
 
+Two builds carry the 0.4 label. The survey, local model and artwork tools require the original `ASSEMBLY` hash. The scene item and hidden platform tools also support `HOTFIX_0402` (0.4.0.2). Keep all inputs to each export from one build.
+
+## Package Live
+
+Install the .NET SDK and Python 3.10 or later. The first build restores NuGet packages. Use either command to build the same `Dargroth.Live.dll` from the same checkout. Both read `Assembly-CSharp.dll` and `UnityEngine.CoreModule.dll` from `Managed` without including them in the ZIP.
+
+```sh
+# Launcher for the public site
+python3 tools/package_live.py --managed "$managed"
+
+# Launcher plus the local map and scenery
+python3 tools/package_live.py --managed "$managed" --world web/data/v0.4/world
+```
+
+Find the ZIP in `dist/`. The DLL embeds the launcher and the map manifest digest. The `-offline.zip` package also includes `Map/` and `World/` under `UserData/DargrothAtlas/`. Rebuild the DLL whenever you change the local map. To verify either archive after extracting it, run `shasum -a 256 -c SHA256.txt` at its root.
+
 ## Export files
+
+```sh
+uv run --python 3.12 tools/sid_export.py --data "$game"
+```
 
 Each tier (scenes level2 through level5) produces two files in a new `~/Desktop/sid-atlas-…` directory.
 
@@ -20,14 +52,21 @@ Each tier (scenes level2 through level5) produces two files in a new `~/Desktop/
 
 Use `--tier 1` for a trial run. Resume with `--resume "$export_dir"` using the same game build and export mode. Completed ZIP files with valid CRCs are skipped. A `.partial` file is incomplete. Keep all exports outside Git.
 
-Use `--colliders-only` to omit render meshes. For indices alone, Python 3.10+ can run `python3 tools/sid_export.py --lite --data "$game"`. The default geometry export selects architecture by name. Use `--all-renderers` for every enabled MeshRenderer with a MeshFilter.
+The default geometry export selects architecture by name. Use `--all-renderers` for every enabled MeshRenderer with a MeshFilter. Use `--colliders-only` to omit render meshes. A full survey requires render meshes.
 
-## Rebuild layers
+For [scene items](#scene-items) alone, skip the geometry export and run `python3 tools/sid_export.py --lite --data "$game"` with Python 3.10 or later. Choose one mode per directory.
 
-Set the directory to the one containing all four matching index and geometry pairs.
+Set `export_dir` to the directory printed by the exporter. Replace `EXAMPLE` below.
 
 ```sh
 export_dir="$HOME/Desktop/sid-atlas-EXAMPLE"
+```
+
+## Rebuild layers
+
+The following builders update files in `web/data/v0.4/`. Start with all four index and geometry pairs.
+
+```sh
 uv run --python 3.12 tools/build_survey.py "$export_dir"
 uv run --python 3.12 tools/build_interiors.py "$export_dir"
 ```
@@ -39,6 +78,10 @@ In `interiors.json`, each `props` row describes the largest suitable collider pe
 The `items` coordinates use metres. Entries require SaveableObject, ObjectInteraction and a known type. The filter excludes duplicates, inactive nodes, apparent generators, inventories and test branches. Actual availability varies by run.
 
 ## Lighting
+
+```sh
+uv run --python 3.12 tools/build_lights.py "$export_dir"
+```
 
 See [light controls and coverage](../docs/LIGHTS.md) for the four-index rebuild and native emitter audit. Use a fresh export for the native lights and container records.
 
@@ -66,11 +109,20 @@ Build ATX1 surfaces and room manifests before furniture. `model_support.py` samp
 ## High-detail local build
 
 ```sh
-uv run --python 3.12 tools/build_precise.py "$export_dir" "$HOME/Desktop/Atlas-Precise"
-python3 "$HOME/Desktop/Atlas-Precise/start.py" --port 8130
+precise="$HOME/Desktop/Atlas-Precise"
+uv run --python 3.12 tools/build_precise.py "$export_dir" "$precise"
+python3 - "$precise/web/data/v0.4/art.json" <<'END'
+from pathlib import Path
+import json, sys
+path = Path(sys.argv[1])
+art = json.loads(path.read_bytes())
+art['world'] = False
+path.write_text(json.dumps(art), encoding='utf-8')
+END
+python3 "$precise/start.py" --port 8130
 ```
 
-Use a new directory outside this repository and keep the result private. ATX2 tiles cover 32 m and store float32 coordinates in metres. After resolving transforms and static batches, the builder keeps every face of selected surfaces. The website uses compact ATX1 tiles.
+Choose a new directory outside this repository and keep the result private. The map normally loads the bundled ATW1 world first. The command above switches only the private copy to the rebuilt rooms. ATX2 tiles cover 32 m and store float32 coordinates in metres. After resolving transforms and static batches, the builder keeps every face of selected surfaces. The website uses compact ATX1 tiles as a fallback.
 
 The activity and object filters in `build_explorer.py` still apply. Runtime spawns, animations, textures and game materials are excluded. Select **View and controls → Game meshes only** to hide backing surfaces, reconstructed furniture, container panels and section caps. Raise the manual cutoff above the room to inspect it without clipping. **Full tier** fits the plan or relief to the screen.
 
@@ -81,8 +133,8 @@ After changing contours or stairs, run `uv run --python 3.12 tools/build_foundat
 Run the following commands from the repository root with your own Spark 0.4 exports.
 
 ```sh
-uv run --python 3.12 tools/build_contours.py /path/to/exports
-python3 tools/build_item_names.py /path/to/Data/sharedassets0.assets
+uv run --python 3.12 tools/build_contours.py "$export_dir"
+python3 tools/build_item_names.py "$data/sharedassets0.assets"
 ```
 
 The floor plan and flight mini-map share two rock sections at 1.1 and 2.25 metres. Their outlines are simplified for drawing. Wall cavities use the same bounds as the 3D backing. None of these overlays affects picking or pathfinding.
@@ -93,8 +145,12 @@ The 0.4 index has 271 English keys across 14 language packs. Eight Hungarian ent
 
 ## Interaction graph
 
-After building lights and interiors, run `uv run tools/build_interactions.py EXPORT_DIR`.
-Supply the four paired scene indices and geometry archives from the same build.
+Build [lights](#lighting) and [interiors](#rebuild-layers) first. Use all four pairs of scene indices and geometry archives from the same build.
+
+```sh
+uv run --python 3.12 tools/build_interactions.py "$export_dir"
+```
+
 The generator checks the assembly hash and local component types. It follows
 serialized references for switches, pressure plates, lock keys, artifacts,
 paired doors, ladders, ropes, grates and creature calls. A return link in the
@@ -118,8 +174,10 @@ Run `node --test tests/interactions.test.mjs` to validate the graph and
 
 The 0.17.0 snapshot has the following inventory. A link counts a directed
 reference once. The interface can also show it on the target card. The ten
-paired references describe five pairs. There is no pairing evidence in this
-data for the other 29 doors.
+paired references describe five pairs. The 0.4.0.2 indices confirm that the
+other 29 mapped doors have empty `OpenHiddenDoor` reference arrays (4, 8, 5
+and 12 by tier). Run `python3 tests/data_coverage.py --exports "$export_dir"`
+with the [scene lists](#scene-items) to verify each array and destination.
 
 | Tier | Hidden doors | Additional interactions | Creature placements | Call zones | References |
 | --- | ---: | ---: | ---: | ---: | ---: |
@@ -137,20 +195,55 @@ group and ID when navigating from the directory.
 
 ## Scene items
 
-The container tools accept the original audited build and hotfix 0.4.0.2. The importer checks the assembly hash in all four reports and rejects mixed builds. Generate the item lists from the same installation. Geometry and texture exporters retain their own build checks.
-
-Keep raw exports outside the repository. Start with four fresh version 2 index ZIPs in `$export_dir` from the same audited Spark 0.4 Mono installation. No geometry pass is required. Generate the complete lists beside the indices, then validate the references and rebuild the public data.
+Use four fresh version 2 index ZIPs from [the index-only export](#export-files) and the same installation to generate `prefills.json`. These tools support the original 0.4 Mono build and hotfix 0.4.0.2. The importer checks all four reports and rejects mixed builds.
 
 ```sh
 uv run --python 3.12 tools/build_prefills.py --data "$game" --out "$export_dir/prefills.json"
-python3 tools/import_prefills.py "$export_dir"
+python3 tools/import_prefills.py "$export_dir" --out "$export_dir/catalog.json"
 ```
 
-For an existing export containing all five files, run just the second command. Use `--out /tmp/catalog.json` on the importer for a dry run outside the map. The importer verifies assembly digest, level, archive integrity, component ownership, creature components, item keys and slot counts. It reuses exact references only within the same scene. Unknown entries retain their positions as null. The four output maps use scene transform IDs as keys. See [coverage](../docs/LOOT.md#scene-lists). Refresh the offline cache after publishing catalog changes.
+The second command writes a preview outside the checkout. To update the map from an export containing all five files, run the following commands.
+
+```sh
+python3 tools/import_prefills.py "$export_dir"
+python3 tests/data_coverage.py --exports "$export_dir"
+```
+
+The extractor requires `--out`. Keep its private `prefills.json` beside the ZIPs. It records the assembly digest and the file index, path ID and item key for every slot, even if the key is unknown. The importer checks the digest, level, archive integrity, component ownership, creature components, item keys, slot counts and reference order. It warns when reading the original names-only export, which lacks a digest and slot references.
+
+The public catalog uses scene transform IDs as keys. Only identical references in the same scene can share a name. Unidentified entries retain their positions as `null`. See [coverage](../docs/LOOT.md#scene-lists). Refresh the offline cache after publishing catalog changes.
+
+## Stage a private copy
+
+Run this block once per private build. It copies the web app and packaging tools without the bundled models, scenery or old build output. The script disables both flags in the copy so local imports and room tiles can load. It keeps the item icons. The checked-in map keeps both flags enabled.
+
+```sh
+release="$(mktemp -d)"
+cp LICENSE start.py "$release/"
+python3 - "$release" <<'END'
+from pathlib import Path
+import json, shutil, sys
+out = Path(sys.argv[1])
+for folder in ('web', 'docs', 'companion', 'tools'):
+    shutil.copytree(folder, out / folder,
+                    ignore=shutil.ignore_patterns('art', 'world', 'bin', 'obj', '__pycache__'))
+path = out / 'web/data/v0.4/art.json'
+art = json.loads(path.read_bytes())
+art.update(models=False, world=False)
+path.write_text(json.dumps(art), encoding='utf-8')
+END
+```
 
 ## Local container models
 
-Use `uv run --python 3.12 tools/game_models.py --data "/path/to/sid.app"`. The default path is the macOS Steam installation. The same tool accepts a Unity Mono data directory with the matching audited assembly. Use `--tier 1` for a single tier. Keep the four generated gzip files under `~/.dargroth-atlas/v0.4/` and out of Git. The companion and the standalone server only serve these four names over loopback to requests with the local header. The public site has no access to these files.
+[Stage a private copy](#stage-a-private-copy) first. Bundled models take precedence over local imports.
+
+```sh
+uv run --python 3.12 tools/game_models.py --data "$game"
+python3 "$release/start.py" --port 8131
+```
+
+The default path is the macOS Steam installation. The same tool accepts a Unity Mono data directory with the matching audited assembly. Use `--tier 1` for a single tier. Keep the four generated gzip files `containers-N.bin` under `~/.dargroth-atlas/v0.4/` and out of Git. The companion and the standalone server serve these four names over loopback only to requests with the local header. The public site has no access to these files.
 
 The importer starts from all 745 group 7 transforms. It checks positions against the scene origins, includes active descendants and reads MeshFilter and MeshRenderer references, static batches, UV0, material scale and offset, and supported base-colour textures. Textures are converted to JPEG at up to 2048 pixels per side. It skips illustrative fill meshes, shares cabinet bodies across sections, and keeps owners for the individual doors. It does not reproduce animation, game lighting, normal maps, equipment state or shader-specific effects. A material without a recognised texture uses Atlas shading. A counted owner has at least one mesh. Check the messages for missing parts and texture failures.
 
@@ -161,14 +254,17 @@ By default the map shows only 672 unflagged active locations. Opening 3D for a c
 Run this independent script against the audited 0.4 Mono installation. It defaults to the Steam copy of `sid.app` on macOS. Use `--data "$game"` to select another installation. It reads local files and never sends the output anywhere. Keep it outside the repository. Check redistribution rights before sharing game artwork.
 
 ```sh
-uv run --python 3.12 tools/atlas_export.py
-uv run --python 3.12 tools/atlas_export.py --verify "$HOME/Desktop/Atlas-Map"
+pack="$HOME/Desktop/Atlas-Map"
+uv run --python 3.12 tools/atlas_export.py --data "$game" --out "$pack"
+uv run --python 3.12 tools/atlas_export.py --verify "$pack"
 uv run --python 3.12 tests/atlas_export_checks.py
 ```
 
 The default writes to `~/Desktop/Atlas-Map`. Use `--containers-only` for container geometry and all linked icons in `~/Desktop/Atlas-Containers`, or `--icons-only` for icons in `~/Desktop/Atlas-Icons`. Set `--size 512`, `1024` (default) or `2048` for the maximum surface texture edge. Icons are cropped from sprites and capped at 512 pixels. Changing settings, build or script requires a new destination via `--out`.
 
 Repeat the same command to resume. Leave `.state` in place. Successful stages with matching inputs and SHA-256 hashes are reused. Only ZIP files listed in `Atlas-report.json` belong to the current run. A complete report means all requested stages ran. Check each stage's counts, issues and samples for missing content. Issues produce a nonzero exit code. Verification checks file sizes, hashes and ZIP CRCs. Each ZIP is at most 24 MiB. Concatenate any member fragments ending in `.part0001`, `.part0002` and so on in order before decoding.
+
+### Archive contents
 
 - `01-icons` contains PNGs and `icons/index.json.gz`. Links map a group, key and field to a Unity reference. Each reference identifies its source file and path ID. Items use Image when Icon is unset. Only selected fields on serialized items, characters, effects, notes, books and traps are scanned. Runtime-only links can be absent.
 - `02-tier-N` contains a scene hierarchy for enabled renderers in levels 2–5. It filters helpers and decorative fill samples and keeps inactive variants under selected interactive objects. Each transform row contains the transform ID, parent ID, GameObject ID, name, active flag, quaternion xyzw, translation xyz and scale xyz. Each renderer row contains the transform ID, mesh key, material keys, batch basis transform (zero for world space), first submesh, count (zero for all), inactive flag, skinned flag and enclosing BoxAction transform ID or zero. The box count can include objects outside the map's curated marker list. Check `unlinked_boxes` before assuming coverage. World coordinates map to x minus origin x, origin z minus z, and height y.
@@ -179,12 +275,10 @@ This is an intermediate format. No game code, full asset files, saves or animati
 
 ### Build a private copy with embedded models
 
-Use the full selective export. The builder checks ZIP sizes, SHA-256 and CRC, joins split members, verifies selected asset digests and matches every container transform against the map. Work in a fresh copy outside the repository to avoid committing art. From the repository root run
+[Stage a private copy](#stage-a-private-copy) and use the full selective export. The builder checks ZIP sizes, SHA-256 and CRC, joins split members, verifies selected asset digests and matches every container transform against the map.
 
 ```sh
-release="$(mktemp -d)"
-cp -R web start.py "$release/"
-uv run --python 3.12 tools/build_art.py "$HOME/Desktop/Atlas-Map" "$release/web/data/v0.4"
+uv run --python 3.12 tools/build_art.py "$pack" "$release/web/data/v0.4"
 python3 "$release/start.py"
 ```
 
@@ -192,25 +286,27 @@ The output supplements the existing rooms with original containers, shared cabin
 
 ### Build a private Live environment pack
 
-Use the same verified export for both builders. Use a fresh staging directory outside the checkout and a matching 0.4 Managed directory. The output is for the local companion. Keep the archive and staging tree private.
+Start with a [fresh private copy](#stage-a-private-copy), the full verified [map and icon export](#selective-map-and-icon-export), [four scene indices](#export-files) and the matching 0.4 `Managed` directory. Keep the archive and staging tree private.
 
 ```sh
-release="$(mktemp -d)"
-pack="$HOME/Desktop/Atlas-Map"
-cp -R LICENSE web docs companion tools "$release/"
 uv run --python 3.12 tools/build_art.py "$pack" "$release/web/data/v0.4"
 uv run --python 3.12 tools/build_world.py "$pack" "$release"
+uv run --python 3.12 tools/build_contacts.py "$pack" "$export_dir" "$release/World"
 node tests/verify-world.mjs "$release"
-python3 "$release/tools/package_live.py" --managed "$MANAGED" --world "$release/World"
+python3 "$release/tools/package_live.py" --managed "$managed" --world "$release/World"
 ```
 
-The geometry builder selects active static renderers, omitting skinned meshes, duplicate cabinet parts, helpers and effects. The rig filter also excludes rigid descendants of `GhostStatic_Sith`, `Player` and `InventoryPlayer`. Those attachments can float when their owners are absent. Do not filter by item names or height. Check the 13 affected cells with `node --test tests/world.test.mjs` when updating the scene export or its material IDs. The builder bakes positions and UVs into 16 m tiles and generates lower detail indices for distant surfaces. Full indices remain available for picking and section cuts. The texture pack uses base maps up to 1024 px and normal/gloss maps up to 512 px. Unsupported custom tile materials use map shading. The packager verifies each referenced blob and excludes stale files. To verify an unpacked archive run `shasum -a 256 -c SHA256.txt` at its root.
+`build_contacts.py` matches loose equipment to vertex ranges in the generated world. It calculates the distance to the first supporting surface after removing skinned bodies and checks the result with neighbouring items in place. It writes only `contacts` in `World/index.json`. Run it after each world rebuild and before packaging. Run `uv run --python 3.12 tests/contact_geometry.py` to check stacked items, ambiguous matches and edge contact without the game. The final ZIP is in `$release/dist/`.
+
+The geometry builder selects active static renderers, omitting skinned meshes, duplicate cabinet parts, helpers and effects. The rig filter also excludes rigid descendants of `GhostStatic_Sith`, `Player` and `InventoryPlayer`. Those attachments can float when their owners are absent. Do not filter by item names or height. Check the 13 affected cells in the checked-in world with `node --test tests/world.test.mjs` when updating the scene export or its material IDs. The builder bakes positions and UVs into 16 m tiles and generates lower detail indices for distant surfaces. Full indices remain available for picking and section cuts. The texture pack uses base maps up to 1024 px and normal/gloss maps up to 512 px. Unsupported custom tile materials use map shading. The packager verifies each referenced scenery blob and skips unused ones. To verify an unpacked archive run `shasum -a 256 -c SHA256.txt` at its root.
 
 ## Hidden navigation platforms
 
 Run this after rebuilding the survey from the same four indices as the geometry. Start with the original geometry and survey files in a separate directory. The filter checks the build before reading scene transforms.
 
 ```sh
+original="/path/to/original-geometry-and-surveys"
+filtered="$(mktemp -d)"
 uv run --python 3.12 tools/filter_platforms.py "$export_dir" --source "$original" --output "$filtered"
 ```
 

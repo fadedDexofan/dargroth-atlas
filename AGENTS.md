@@ -1,20 +1,29 @@
 # Dargroth Atlas
 
-This repository contains an unofficial map and run planner for Spark in the Dark 0.4. Verify the current website version against the successful Pages deployment and web/index.html on main. Check the release tag before describing a published Live build. See README.md for setup, docs/GUIDE.md for player features, docs/MECHANICS.md for formulas and assumptions, and docs/ROADMAP.md for remaining work.
+Atlas is an unofficial map and run planner for Spark in the Dark 0.4. The public site must work without the game, a login or a backend.
 
-## Project layout
+## Where to start
 
-- GitHub Actions publishes web/ from main under /dargroth-atlas/. Run python3 start.py to serve web/ on loopback. Use relative paths so the site works under a project subdirectory. Keep CSS, ES modules and game data separate. Add any new offline resource to web/sw.js and check that companion/WebAssets.cs can serve its type.
-- web/src/main.js starts the app. web/src/catalog.js loads versioned JSON. Write English source copy. Keep web/data/v0.4/ru.json in sync. Check the default URL, ?lang=en and ?lang=ru.
-- web/src/profiles.js separates public plans from private backups. Support only the current plan, backup and Live formats. Do not add migrations or compatibility aliases. Shared plans must never include notes, hero IDs, trails, private progress or counters.
-- The standalone planner must work without the game and without a backend. Live reads the optional companion on loopback. Keep the HTTP same-origin checks. Only the window launched from the local connection prompt may exchange state and loot with it over a MessageChannel. Rebuild both the web connector and the full embedded site after UI changes.
-- Keep raw Unity exports, game DLLs, saves and user logs outside the public repository. Versioned navigation data is approximate. Rebuilding the geometry uses the exports described in tools/README.md. Avoid inferring exact wall or stair positions from navigation polygons alone.
+| Task | Entry points | What to check |
+| --- | --- | --- |
+| Run the site | `python3 start.py` from the repository root | The default URL, `?lang=en` and `?lang=ru` |
+| Change the interface | [Player guide](docs/GUIDE.md), [UI checks](docs/UI.md), [main.js](web/src/main.js) | English source strings, [Russian translations](web/data/v0.4/ru.json), touch and desktop layouts |
+| Edit map data | [Export instructions](tools/README.md), [catalog.js](web/src/catalog.js) | Source build, tier, object IDs and coordinates in all views |
+| Change calculations | [Formulas](docs/MECHANICS.md) and [calculator tests](tests/mechanics.test.mjs) | Game version, evidence, assumptions and boundary cases |
+| Change rendering | [Rust contracts](docs/RUST.md), [browser modules](docs/WEB.md), [benchmarks](docs/PERFORMANCE.md) | Geometry, picking, visual fidelity and performance on the same workload before and after |
+| Change the mod | [Installation](companion/INSTALL.md), [Live checks](docs/LIVE-CHECKS.md), [loot](docs/LOOT.md) | Pages, a trusted loopback site and the optional offline package with the same DLL |
 
-The static map includes web/src/layout.wasm. Read docs/RUST.md for changes to Rust, the ABI or manifests. Rebuild from crates/atlas-wasm with npm run wasm using rust-toolchain.toml. Keep the pure renderer in crates/atlas-render independent of the browser. Check docs/PERFORMANCE.md for renderer measurements. Keep Live loot out of local storage, share links and backups.
+## Contracts
+
+- GitHub Actions publishes `web/` under `/dargroth-atlas/`. Use relative URLs. Keep styles, modules and game data separate. Register new offline assets in [sw.js](web/sw.js) and check the file types in [WebAssets.cs](companion/WebAssets.cs) and [package_live.py](tools/package_live.py).
+- [profiles.js](web/src/profiles.js) separates shareable plans from private backups. Test round trips for the current formats. Shared plans must exclude notes, hero IDs, trails, private progress and counters. Support only current plan, backup and Live formats. Do not add migrations or compatibility aliases.
+- Keep Live HTTP requests same-origin. Only the window launched from the mod’s connection page may exchange state and loot over its MessageChannel. Check both the window and its origin. Keep loot out of storage, share links and backups. Rebuild the mod and the offline package after UI changes.
+- Keep raw Unity exports, game DLLs, saves and logs outside the repository. Navigation polygons approximate the walkable area. They cannot establish exact wall or stair positions. Preserve the difference between missing data and a confirmed negative result, including story and loot checks.
+- Keep `crates/atlas-render` independent of the browser. Rebuild [layout.wasm](web/src/layout.wasm) from `crates/atlas-wasm` with `npm run wasm` and the pinned [toolchain](rust-toolchain.toml). Review the Rust contracts before changing the ABI or manifests.
 
 ## Checks
 
-Run from the repository root with Task 3, Node 22, rustup and cargo-nextest 0.9.152. Run task rust:mutants with cargo-mutants 27.1.0 when changing Rust contracts. No npm dependencies are needed for the site.
+Run from the repository root with Task 3, Node 22, rustup and cargo-nextest 0.9.152. The website runs without npm dependencies. The checks need them.
 
 ```sh
 npm ci --ignore-scripts
@@ -25,12 +34,10 @@ python -m playwright install chromium
 BROWSER=chromium python tests/smoke.py
 ```
 
-The smoke test starts its own HTTP server and verifies offline loading and profile transfer. GitHub Actions also checks Firefox and WebKit. For manual review use `python -m http.server 8080 --bind 127.0.0.1 --directory web`. Report real game verification separately from simulated state or browser tests. Live on macOS and Windows still needs in-game validation.
+The smoke test starts its own HTTP server and checks offline loading and profile transfer. CI also checks Firefox and WebKit. Use `task rust:mutants` with cargo-mutants 27.1.0 when changing Rust contracts. For platform-specific commands and targeted tests, see [Contributing](CONTRIBUTING.md#checks).
 
-## Maintenance
+## Before publishing
 
-Use Conventional Commits with a concise English subject and optional scope. Split unrelated changes into separate commits. Update the relevant guides and docs/ROADMAP.md as behavior, verification results or open tasks change. Keep past benchmark results tied to the measured revision. Follow the release checklist in CONTRIBUTING.md when changing version numbers or screenshots.
-
-Review unverified story branches, translation gaps in Live and progression edge cases. Keep missing data distinct from confirmed negative conditions. Add tests for current profile round trips when changing persistence. When extending a formula, document the game version, evidence, limits and boundary cases in docs/MECHANICS.md.
-
-For each change, check correctness, visual fidelity and performance together. Use the same workloads before and after and report limits of the measurements.
+- Use Conventional Commits with a concise English subject and an optional scope. Split unrelated changes into separate commits. Update the affected guides and [roadmap](docs/ROADMAP.md). Keep previous measurements tied to the revision tested.
+- Follow the [release checklist](CONTRIBUTING.md#release-checklist). Check the successful Pages deployment against `web/index.html` on `main`. Check the release tag and assets before describing a Live binary as published.
+- Report browser simulations separately from in-game results. Live still needs verification with a real character on Windows and macOS. Record any unverified story branch, missing Live translation or progression edge case with steps to reproduce it.

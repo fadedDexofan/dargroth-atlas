@@ -37,4 +37,6 @@ ln -s "$PWD/node_modules" "$audit/node_modules"
 grep 'error TS' "$audit/errors" | grep -v 'web/src/three.js(' | cut -d '(' -f1 | sort | uniq -c
 ```
 
+Using the 0.26.1 compiler settings and dependencies for both versions, the full-tree audit reported 2,829 application diagnostics at `f97f2aa` and 2,123 at `5df3ac0`. This excludes 3,597 diagnostics from the old bundled Three.js file. A diagnostic can be a consequence of another one. These counts measure progress toward strict checking. They cannot tell us how many runtime bugs remain.
+
 The remaining 23 modules include the shared UI state, controller code and the eight-module dependency cycle. Even a module without local diagnostics can import code that fails strict checks. Keep the browser module URLs stable while adding types. Moving to `.ts` files requires a build step shared by Pages, browser tests and Live.

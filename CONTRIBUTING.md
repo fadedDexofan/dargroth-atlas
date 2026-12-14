@@ -1,5 +1,7 @@
 # Working on Dargroth Atlas
 
+[Run the site](#website) · [Run tests](#checks) · [Build Live](#build-live) · [Release checklist](#release-checklist)
+
 ## Code and game content
 
 Submit only code you can contribute under the [MIT license](LICENSE). Keep new game exports, DLLs, textures, models, saves and logs out of commits and issue attachments. For a data correction, include the game version, tier, marker ID and a description of what you observed. See the [scope and third-party notices](web/NOTICE.txt).
@@ -25,7 +27,7 @@ Submit only code you can contribute under the [MIT license](LICENSE). Keep new g
 
 ## Website
 
-Use Python 3.9+ and Node.js 22. No frontend build or npm install is required.
+Use Python 3.9 or later to serve the site. You only need Node.js 22 for development and tests.
 
 ```sh
 git clone https://github.com/fadedDexofan/dargroth-atlas.git
@@ -39,21 +41,21 @@ Check [Russian](http://127.0.0.1:8080/?lang=ru) and [English](http://127.0.0.1:8
 - The relief mesh comes from `crates/atlas-render/src/mesh.rs`. Rebuild with `npm run wasm`. Run `python tests/relief_gpu.py` to compare both renderers and exercise context loss under SwiftShader.
 - `catalog.js` loads `web/data/v0.4/`. Write UI and catalog content in English and update `ru.json` for Russian. [Rebuild scene layers](tools/README.md) only when the underlying data changes.
 - `profiles.js` separates shareable plans from private backups. Test the current plan and backup formats. Only the latest release is supported. Do not add compatibility shims or migrations.
-- List new web assets in `web/sw.js`. Check their content types in `companion/WebAssets.cs` and rebuild Live after UI changes.
+- Register new offline assets in `web/sw.js`. Check their content types in `companion/WebAssets.cs` and the packaging rules in `tools/package_live.py`. Rebuild Live after UI changes.
 
 ### Type checking
 
-Use `npm run typecheck` after `npm ci --ignore-scripts`. The strict TypeScript project checks 19 modules with JSDoc and emits no files. See the [browser inventory](docs/WEB.md) for the scope and remaining work. Add a module to [tsconfig.json](tsconfig.json) when its inputs and return types are covered. Keep browser imports relative and ending in `.js`. A future move to `.ts` needs one compiled site for the browser tests, Pages and the embedded Live resources.
+Use `npm run typecheck` after `npm ci --ignore-scripts`. The strict TypeScript project checks JavaScript modules with JSDoc and emits no files. See the [browser inventory](docs/WEB.md) for the scope and remaining work. Use [tsconfig.json](tsconfig.json) for page modules and [tsconfig.worker.json](tsconfig.worker.json) for workers. Keep browser imports relative and ending in `.js`. A future move to `.ts` needs one compiled site for the browser tests, Pages and the offline Live package.
 
 ## Language and data
 
-Write source code, comments, test fixtures and documentation in English. Keep Russian text in localization data and `README.ru.md` only. The English page works without a translation file. A missing message or an unsupported locale falls back to English. Keep labels out of the Live protocol. For example, `journal.supplies.coins` always carries a number. The tracker chooses the label. Preserve the slot order in `supplies.js` so missing readings cannot shift pinned counters.
+Write source code, comments, test fixtures and documentation in English. Keep Russian text in localization data and `README.ru.md`, apart from the language link at the top of `README.md`. The English page works without a translation file. A missing message or an unsupported locale falls back to English. Keep labels out of the Live protocol. For example, `journal.supplies.coins` always carries a number. The tracker chooses the label. Preserve the slot order in `supplies.js` so missing readings cannot shift pinned counters.
 
 For an additional UI language, register its code in `locales.js`, add its dictionary next to `ru.json`, register it in the offline cache and extend the browser tests. Use the English message as a dictionary key. Object IDs, saved profiles and links must work across locales. The item search index is independent of interface translations.
 
 ## Checks
 
-From the repository root, with [uv](https://docs.astral.sh/uv/) installed, run
+Install [uv](https://docs.astral.sh/uv/) and Node.js 22, then run these checks from the repository root.
 
 ```sh
 npm ci --ignore-scripts
@@ -63,6 +65,9 @@ uv run --with-requirements requirements-dev.txt ruff check .
 uv run --with-requirements requirements-dev.txt ruff format --check .
 uv run --with-requirements requirements-dev.txt clang-format --dry-run --Werror companion/*.cs
 python3 tests/export_message.py
+python3 tests/data_coverage.py
+python3 tests/package_notices.py
+npm run badges -- --check
 uv run --with playwright==1.62.0 python -m playwright install chromium firefox webkit
 for browser in chromium firefox webkit
 do
@@ -72,19 +77,25 @@ done
 
 Use `npm run format` for web sources, `ruff format .` for Python and `clang-format -i companion/*.cs` for the mod. Generated map data and the bundled Three.js distribution use their own build tools.
 
-Run `python tests/shared_points.py` with each browser for the search, layer and spoiler checks. Run `python tests/interaction_view.py` in Chromium to click a secret wall outside its marker and follow the paired door back to the plan. Run `python tests/layers_view.py` in Chromium to check shared filters, compare every tier I object ID with the 3D overview and cycle a group by clicking its counter. For a CPU-only differential check of marker order, run `node bench/candidates.mjs`.
+### Targeted browser tests
 
-The browser suite starts a local server under a subpath and covers offline reload, plan transfer, backups and simulated Live data. Set `CHROMIUM` to use a local Chromium executable.
+The browser suite starts its own server and checks offline reloads, plan transfer, backups and simulated Live data. Set `CHROMIUM` to choose a local Chromium executable. For example, run `uv run --with playwright==1.62.0 python tests/explorer.py` to check 3D. Use the same command with another script from the table.
 
-For a layout review, run `BROWSER=webkit uv run --with playwright==1.62.0 python tests/ui_review.py > review.jsonl`. Repeat with Chromium and Firefox. Inspect `issues`, `clips` and any Russian text in English views across seven widths. The language picker keeps its native label.
+| What changed | Script | Browser |
+| --- | --- | --- |
+| Search, layers or spoilers | `tests/shared_points.py` | Run once per browser with `BROWSER` set as above |
+| Hidden doors | `tests/interaction_view.py` | Chromium |
+| Marker filters, grouping or IDs across views | `tests/layers_view.py` | Chromium |
+| Movement, container selection, offline loading or touch controls | `tests/explorer.py` | Chromium with SwiftShader |
+| Live connection and tab isolation | `tests/live/web_session.py` | Chromium |
 
-Run `uv run --with playwright==1.62.0 python tests/explorer.py` for the Chromium WebGL journeys. These cover movement on four tiers, a container round trip, offline reopening and touch input. The automated tests use SwiftShader.
+For a layout review, run `BROWSER=webkit uv run --with playwright==1.62.0 python tests/ui_review.py > review.jsonl`. Repeat with Chromium and Firefox. Inspect `issues`, `clips` and any Russian text in English views across seven widths. The language picker retains the native language name. To compare marker order without a GPU, run `node bench/candidates.mjs`.
 
 The local Three.js subset includes its MIT notice. To regenerate it, run `sh tools/build_three.sh` from the repository root with npm installed. Keep the generated module in Git so the site needs no CDN. When changing room packs, bump the cache version in `web/sw.js`.
 
 ## Renderer and companion tests
 
-Install [Task](https://taskfile.dev/) 3.55.0, rustup and [cargo-nextest](https://nexte.st/docs/installation/) 0.9.152. The repository pins the compiler, components and WebAssembly target. Review the [Rust contracts](docs/RUST.md) and [benchmarks](docs/PERFORMANCE.md) before changing the renderer.
+Install the .NET 8 SDK for the companion tests. For the renderer, install [Task](https://taskfile.dev/) 3.55.0, rustup and [cargo-nextest](https://nexte.st/docs/installation/) 0.9.152. The repository pins the compiler, components and WebAssembly target. Review the [Rust contracts](docs/RUST.md) and [benchmarks](docs/PERFORMANCE.md) before changing the renderer.
 
 ```sh
 npm ci --ignore-scripts
@@ -99,12 +110,12 @@ The .NET 8 test project uses simulated Unity objects. The game mod still targets
 
 ## Build Live
 
-For the web connector, run `python3 tools/package_live.py --managed "/path/to/sid.app/Contents/Resources/Data/Managed" --web-only`. Check that the DLL serves the prompt, that the public map loads its own scenery and that only the authorized tab receives updates. Run `python tests/live/web_session.py` for the simulated browser flow. Keep the HTTP endpoint checks intact.
-
-For the self-contained build, use the .NET SDK and the Managed directory from your own Unity Mono installation of Spark in the Dark 0.4.
+Build from the checkout you intend to release. Install the .NET SDK and use the Managed directory from your own Unity Mono installation of Spark in the Dark 0.4.
 
 ```sh
-python3 tools/package_live.py --managed "/path/to/sid.app/Contents/Resources/Data/Managed" --world web/data/v0.4/world
+python3 tools/package_live.py --managed "/path/to/sid.app/Contents/Resources/Data/Managed"
 ```
 
-Build from the checkout you intend to release. The optional `--dll` flag packages a prebuilt binary under the checkout’s version without verifying its contents. Use it only for a verified build of that same revision. Omit `--world web/data/v0.4/world` for the basic reconstruction. The ZIP in `dist/` includes the DLL, instructions and checksums. Follow the [installation guide](companion/INSTALL.md) to test in game. Keep game binaries, scene exports, logs and saves out of Git.
+The ZIP in `dist/` contains the DLL, instructions and checksums. Use `--dll` in place of `--managed` only for a prebuilt DLL from the same checkout. The mod checks the map manifest against a digest embedded during the build. Append `--world web/data/v0.4/world` to bundle the offline map and scenery with the same DLL. Keep game binaries, scene exports, logs and saves out of Git.
+
+Run `python tests/live/web_session.py` for the simulated browser flow. Check that both Pages and a trusted local site can connect, that only the confirmed tab receives updates and that the HTTP endpoints enforce same-origin access. Test the offline package separately with the game running. See the [installation guide](companion/INSTALL.md).

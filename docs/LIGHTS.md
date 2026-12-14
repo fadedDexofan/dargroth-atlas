@@ -1,12 +1,12 @@
 # Lighting in Spark in the Dark 0.4
 
-The light layers show scene defaults. A lamp marked **Initially lit** can be out in a save, damaged or too far from the hero for the game to draw it. A **Light to activate** can require a puzzle, a nearby switch or a rest. An **Other light source** has a confirmed lighting controller but no verified starting state. These markers do not track live brightness.
+Light markers show the starting state recorded in the level files. A lamp marked **Initially lit** can be out in a save, damaged or too far from the hero for the game to draw it. A **Light to activate** can require a puzzle, a nearby switch or a rest. An **Other light source** has a confirmed lighting controller but no verified starting state. These markers do not track live brightness.
 
 To try a remote switch, find lamp 482873 on tier IV. Its switch is at X 17.97, Z 295.28, Y 1.79. The lamp is roughly 16 metres away. A lamp can have both a switch and a local interaction. Atlas shows the switch when it can verify the link.
 
 ## Coverage
 
-The counts below cover the four scene indices for assembly SHA-256 `61bb0c529a355f12894f2c51b85a4981018abd20d7b477d4e505b8e798cebfad`. The unit is one controller with a scene transform. Several emitters can belong to one controller.
+These counts come from the original four scene indices. The builder checks for assembly SHA-256 `61bb0c529a355f12894f2c51b85a4981018abd20d7b477d4e505b8e798cebfad`. The unit is one controller with a scene transform. Several emitters can belong to one controller.
 
 | Tier | Candidates | Excluded | Mapped | Lit | To activate | Unknown | Linked switches |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -30,7 +30,9 @@ The candidate set contains 296 `StaticLampAction`, 69 `Bonfire`, 24 `StaticLight
 
 ## Verify against a fresh export
 
-The updated exporter includes native `UnityEngine.Light` components, lighting controllers and `Container` payloads. A fresh index is enough. Leave the existing geometry archives alone. From the repository root on macOS run
+Check the game build first. The light builder uses the [assembly digest in build_survey.py](../tools/build_survey.py) and rejects the 0.4.0.2 hotfix. The byte offsets above apply to the original build. A new export from the hotfix alone cannot verify them.
+
+For the original build, export all four indices with `--lite`. This includes native `UnityEngine.Light` components and lighting controllers. You can keep the existing geometry archives. From the repository root on macOS run
 
 ```sh
 game="$HOME/Library/Application Support/Steam/steamapps/common/Spark in the Dark/sid.app"
@@ -44,6 +46,6 @@ uv run --python 3.12 tools/build_lights.py "$HOME/Desktop/sid-atlas-EXAMPLE"
 node --test tests/map-layers.test.mjs
 ```
 
-The builder rewrites the local marker catalog and lists active native lights without a mapped ancestor for inspection. Check whether each belongs to scenery, a moving object, an effect or an existing puzzle before publishing any additional markers. Keep the index archives private.
+The builder rewrites `web/data/v0.4/lights.json` and lists active native lights without a mapped ancestor for inspection. Check whether each belongs to scenery, a moving object, an effect or an existing puzzle before publishing any additional markers. Keep the index archives private.
 
 For an in-game check, use a new character. Compare each tier before any interactions, then try a linked switch, rest and load a save. Record the tier, controller ID and observed state for any mismatch. A changed lamp in an existing save does not establish its initial state.
