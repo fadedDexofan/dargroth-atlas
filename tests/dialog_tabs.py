@@ -48,6 +48,59 @@ def check_tabs(page, opener, selector, panel_id, count):
     expect(page.locator('#' + opener)).to_be_focused()
 
 
+def check_character(page, width):
+    page.click('#showTracker')
+    tabs = page.locator('#tabsLive button')
+    tabs.nth(3).click()
+    cards = page.locator('#cards article')
+    expect(cards).to_have_count(5)
+    expect(cards.locator('.count')).to_have_text(['10', '5', '5', '9', '4'])
+    rects = cards.evaluate_all('els => els.map(e => e.getBoundingClientRect())')
+    if width >= 850:
+        assert len({r['top'] for r in rects}) == 1, 'The five attributes should share one row'
+        assert page.locator('#tracker').bounding_box()['height'] < 460
+    else:
+        assert len({r['top'] for r in rects}) == 5
+    assert cards.locator('.row > b:not(.count)').evaluate_all("""labels =>
+        labels.length===5 && labels.every(el=>{
+          const text=document.createRange();
+          text.selectNodeContents(el);
+          return text.getClientRects().length===1 && el.scrollWidth<=el.clientWidth+1;
+        })"""), (width, 'Attribute name wraps or overflows')
+    expect(cards.locator('.detail')).to_have_count(0)
+    pin = cards.first.locator('[data-pin]')
+    pin.focus()
+    page.keyboard.press('Space')
+    expect(pin).to_have_attribute('aria-pressed', 'true')
+    expect(pin).to_be_focused()
+    page.keyboard.press('Escape')
+    page.locator('#pins [data-target="c/Strength"]').click()
+    expect(pin).to_be_focused()
+    pin.tap()
+    expect(pin).to_have_attribute('aria-pressed', 'false')
+    tabs.nth(1).click()
+    expect(cards).to_have_count(6)
+    expect(cards.locator('.outcome')).to_have_count(12)
+    assert cards.evaluate_all("""els=>els.every(el=>{
+        const title=el.querySelector('.row');
+        return parseFloat(getComputedStyle(title).borderBottomWidth)>0 &&
+          el.scrollWidth<=el.clientWidth+1;
+    })""")
+    if width >= 1000:
+        for i in (0, 1):
+            tops = [cards.nth(j).locator('.pick').nth(i).bounding_box()['y'] for j in range(3)]
+            assert max(tops) - min(tops) <= 1, tops
+    picks = cards.first.locator('.pick')
+    for i in (0, 1, 1):
+        picks.nth(i).focus()
+        page.keyboard.press('Enter')
+        expect(picks.nth(i)).to_be_focused()
+        expect(picks.nth(1 - i)).to_have_attribute('aria-pressed', 'false')
+    expect(picks.nth(1)).to_have_attribute('aria-pressed', 'false')
+    assert page.locator('#cards').evaluate('el=>el.scrollWidth<=el.clientWidth+1')
+    page.keyboard.press('Escape')
+
+
 def check(browser, url, lang):
     page = browser.new_page(has_touch=True, service_workers='block')
     page.set_default_timeout(6000)
@@ -60,10 +113,13 @@ def check(browser, url, lang):
     expect(target).to_be_focused(timeout=1500)
     expect(target).to_have_value('2')
     page.keyboard.press('Escape')
+    page.set_viewport_size({'width': 850, 'height': 700})
+    check_character(page, 850)
     for width, height in [(1280, 760), (320, 568), (568, 320)]:
         page.set_viewport_size({'width': width, 'height': height})
         check_tabs(page, 'labButton', 'labTabs', 'labBody', 5)
         check_tabs(page, 'showTracker', 'tabsLive', 'cards', 5)
+        check_character(page, width)
         check_tabs(page, 'journalBtn', 'libSections', 'libRows', 3)
         page.click('#directory')
         expect(page.locator('#libSections')).to_be_hidden()

@@ -718,8 +718,22 @@ def test_live(page: Page) -> None:
     expect(card.locator('button[data-entry]')).to_have_count(0)
     page.click('#labClose')
     expect(page.locator('#steps input').nth(3)).not_to_be_checked()
-    frame['progress'] = {'class': 'Hunter', 'limit': 3, 'used': 0, 'queued': 0}
+    frame['progress'] = {
+        'class': 'Hunter',
+        'limit': 3,
+        'used': 0,
+        'queued': 0,
+        'specs': [
+            {'id': 'Strength', 'value': 7, 'base': 6, 'max': 12},
+            {'id': 'Will', 'value': 5, 'base': 5},
+        ],
+    }
     page.click('#showTracker')
+    page.locator('#tabsLive button').nth(3).click()
+    expect(page.locator('#cards .count')).to_have_text(['7', '5'])
+    expect(page.locator('#cards article').first).to_contain_text('Base 6')
+    expect(page.locator('#cards article').first).to_contain_text('Maximum 12')
+    expect(page.locator('#cards article').last).not_to_contain_text('undefined')
     page.locator('#tabsLive button').nth(7).click()
     expect(page.locator('#cards')).to_contain_text('Coins')
     frame['journal']['supplies'] = {'bandages': 3, 'coins': 12}

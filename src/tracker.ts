@@ -139,10 +139,12 @@ function initTracker() {
     bar.replaceChildren();
     const old = grid.scrollTop,
       focused = document.activeElement,
+      outcome = focused?.getAttribute('data-outcome'),
       skill = focused instanceof HTMLSelectElement ? focused.dataset.skill : undefined,
       focus = focused?.getAttribute('data-pin');
     grid.replaceChildren();
     grid.classList.toggle('order', tab === 6);
+    grid.classList.toggle('attributes', tab === 3);
     if (!p) {
       top.textContent = translate('Hero journal');
       hint.textContent = atlasState.live
@@ -199,13 +201,14 @@ function initTracker() {
       };
 
       el(line, 'b', title, page === 1 ? 'bookName' : '');
-      el(line, 'b', val, 'count');
+      // In the planner every book has the same status. Keep it on map pins only.
+      if (page !== 1 || !standalone) el(line, 'b', val, 'count');
       if (row?.goal && row.goal > 0 && row.value != null) {
         const track = el(c, 'div', null, 'meter');
         el(track, 'div').style.width = Math.min(100, Math.max(0, (100 * row.value) / row.goal)) + '%';
       }
 
-      if (badge) el(c, 'span', badge, negative ? 'red' : 'accent');
+      if (badge) el(page === 1 ? line : c, 'span', badge, negative ? 'red' : 'accent');
       if (detail) emphasize(el(c, 'div', detail, 'detail'));
 
       return c;
@@ -317,6 +320,7 @@ function initTracker() {
         t.negative,
       );
       if (tile) {
+        tile.classList.add('trait');
         const selected = atlasState.goals.includes(t.id),
           next = selected ? atlasState.goals.filter((x) => x !== t.id) : [...atlasState.goals, t.id];
         const button = el(
@@ -389,27 +393,35 @@ function initTracker() {
           .filter(Boolean)
           .join(' · '),
       );
-      if (c && !atlasState.veil && Object.hasOwn(bookSteps, b.id)) {
-        el(c, 'button', translate('Show on map'), 'bookMap').onclick = () => visit(3, bookSteps[b.id], d);
+      if (!c) continue;
+      c.classList.add('grimoire');
+      for (const t of outcomes) {
+        const section = el(c, 'div', null, 'outcome');
+        const title = standalone ? t.name : (t.state === 'owned' ? '✓ ' : '') + t.name + ' · ' + label(t);
+        el(section, 'b', title, t.negative ? 'red' : 'accent');
+        emphasize(el(section, 'div', t.description, 'detail'));
+        const chosen = atlasState.bookWishes.includes(t.id);
+        const pick = el(
+          section,
+          'button',
+          chosen ? translate('✓ Desired outcome') : translate('Choose outcome'),
+          'pick' + (chosen ? ' chosen' : ''),
+        );
+        pick.dataset.outcome = t.id;
+        pick.ariaLabel = pick.textContent + ' · ' + t.name;
+        pick.setAttribute('aria-pressed', String(chosen));
+        pick.onclick = () => {
+          atlasState.bookWishes = atlasState.bookWishes.filter((x) => x !== b.success && x !== b.failure);
+          if (!chosen) atlasState.bookWishes.push(t.id);
+          save('wishes', atlasState.bookWishes);
+          paint(true);
+        };
       }
-
-      if (c)
-        for (const t of outcomes) {
-          el(c, 'div', (t.state === 'owned' ? '✓ ' : '') + t.name + ' · ' + label(t), t.negative ? 'red' : 'accent');
-          emphasize(el(c, 'div', t.description, 'detail'));
-          const chosen = atlasState.bookWishes.includes(t.id);
-          el(
-            c,
-            'button',
-            chosen ? translate('✓ Desired outcome') : translate('Choose outcome'),
-            'pick' + (chosen ? ' chosen' : ''),
-          ).onclick = () => {
-            atlasState.bookWishes = atlasState.bookWishes.filter((x) => x !== b.success && x !== b.failure);
-            if (!chosen) atlasState.bookWishes.push(t.id);
-            save('wishes', atlasState.bookWishes);
-            paint(true);
-          };
-        }
+      if (!atlasState.veil && Object.hasOwn(bookSteps, b.id)) {
+        const locate = el(c, 'button', translate('Show on map'), 'bookMap');
+        locate.ariaLabel = locate.textContent + ' · ' + (books[b.id] || b.id);
+        locate.onclick = () => visit(3, bookSteps[b.id], d);
+      }
     }
 
     for (const t of p.skills) {
@@ -448,7 +460,7 @@ function initTracker() {
         'c/' + t.id,
         t.name,
         t.value,
-        standalone ? translate('Start') : translate('Base ') + t.base + translate('   · Maximum ') + t.max,
+        standalone ? '' : translate('Base ') + (t.base ?? '—') + translate('   · Maximum ') + (t.max ?? '—'),
       );
     for (const [id, v] of Object.entries(p.stats || {}))
       card(4, 'l/' + id, stats[id] || id, typeof v === 'boolean' ? (v ? translate('Yes') : translate('No')) : v);
@@ -463,6 +475,10 @@ function initTracker() {
       }
 
     if (d.open && !grid.childElementCount) el(grid, 'article', translate('No entries yet'));
+    if (outcome)
+      grid
+        .querySelector<HTMLButtonElement>('[data-outcome="' + CSS.escape(outcome) + '"]')
+        ?.focus({ preventScroll: true });
     if (focus)
       Array.from(grid.querySelectorAll('button'))
         .find((x) => x.dataset.pin === focus)

@@ -194,3 +194,142 @@
   background: var(--control-fill);
   border: 1px solid var(--control-edge);
 }
+
+/* Keep the tab strip stationary when switching to the shorter summary. */
+#tracker:has(#cards.attributes) {
+  height: fit-content;
+  max-height: min(94dvh, 830px);
+  margin-block-start: max(3dvh, 50dvh - 415px);
+}
+#cards.attributes {
+  flex: 0 1 auto;
+  grid-template-columns: 1fr;
+  gap: 6px;
+}
+#cards.attributes article {
+  padding: 6px 10px;
+}
+#cards.attributes article:has([aria-pressed='true']) {
+  border-color: var(--selected-edge);
+  background: var(--selected-fill);
+}
+#cards.attributes .row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  grid-template-areas: 'name value pin';
+  gap: 12px;
+}
+#cards.attributes .row > b:not(.count) {
+  grid-area: name;
+}
+#cards.attributes [data-pin] {
+  grid-area: pin;
+}
+#cards.attributes .count {
+  grid-area: value;
+  font-size: 22px;
+  line-height: 1.15;
+  color: var(--gold);
+}
+#cards.attributes .detail {
+  white-space: normal;
+  margin-block: 4px;
+}
+@media (max-width: 650px) {
+  #tracker:has(#cards.attributes) {
+    max-height: 98dvh;
+    margin-block-start: 1dvh;
+  }
+}
+@media (max-height: 600px) {
+  #cards.attributes article {
+    padding-block: 2px;
+  }
+}
+@media (min-width: 850px) {
+  #cards.attributes {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 10px;
+  }
+  #cards.attributes article {
+    padding: clamp(10px, 1.3vw, 14px);
+  }
+  #cards.attributes .row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      'value pin'
+      'name name';
+    font-size: clamp(14px, 1.5vw, 16px);
+    gap: 8px;
+  }
+  #cards.attributes .count {
+    margin-left: 0;
+    text-align: left;
+    font-size: 32px;
+  }
+  #cards.attributes .detail {
+    margin-block: 10px 0;
+    padding-top: 8px;
+    border-top: 1px solid var(--card-edge);
+  }
+}
+
+#cards .trait,
+#cards .outcome {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+}
+#cards :is(.trait, .outcome) .detail {
+  flex: 1;
+}
+#cards :is(.trait, .outcome) .pick {
+  align-self: start;
+}
+#cards .trait .count {
+  flex: none;
+  white-space: nowrap;
+}
+#cards .grimoire {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  row-gap: 12px;
+}
+#cards .grimoire > .row {
+  border-bottom: 4px solid #0c191c;
+  padding-bottom: 12px;
+}
+#cards .grimoire .count {
+  max-width: 10ch;
+  overflow-wrap: break-word;
+}
+#cards .grimoire .row:has(span) {
+  flex-wrap: wrap;
+}
+#cards .grimoire .row:has(span) .bookName {
+  flex: 1;
+}
+#cards .grimoire .row > span {
+  width: 100%;
+  margin: 0;
+}
+#cards .outcome > b {
+  margin: 0 0 4px;
+  font-size: 14px;
+}
+#cards .outcome + .outcome {
+  border-top: 1px solid var(--card-edge);
+  padding-top: 12px;
+}
+#cards .grimoire .bookMap {
+  margin: 0;
+  justify-self: start;
+}
+/* Match titles and choice buttons across adjacent books, even when one
+   description wraps. Live can also supply a separate inventory status. */
+@supports (grid-template-rows: subgrid) {
+  #cards .grimoire {
+    grid-row: span 4;
+    grid-template-rows: subgrid;
+  }
+}
