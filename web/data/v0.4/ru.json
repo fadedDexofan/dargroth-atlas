@@ -1,4 +1,5 @@
 {
+  "Enter a run name of up to 42 characters.": "Введи название забега длиной до 42 символов.",
   "Use × or Esc to close a window. You can also click outside it, except when managing runs.": "Окна закрываются крестиком или клавишей Esc. Ещё можно нажать на фон. Окно «Забеги» при этом останется открытым.",
   "When search finds one match, press Enter to show it on the map. On small screens the search results leave more room for the keyboard.": "Если в поиске одно совпадение, нажми Enter, чтобы увидеть его на карте. На маленьком экране над клавиатурой теперь видно больше результатов.",
   "Search now recognises more German and Turkish item names in uppercase. Restored 86 missing armour icons.": "Поиск теперь распознаёт больше немецких и турецких названий, набранных заглавными буквами. Вернули 86 иконок брони.",
