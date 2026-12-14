@@ -634,7 +634,7 @@ export function dungeon(canvas, tier, terrain, invalidate, status, ground, conta
       const r = world ? await worldFile(tile.name, stop.signal) : await get(tile.name);
       const payload = await r.arrayBuffer();
       if (stop.signal.aborted || !wanted.includes(tile)) return;
-      const batches = await loader.decode(payload);
+      const batches = await loader.decode(payload, world?.contacts?.[tile.name]);
       if (stop.signal.aborted || !wanted.includes(tile)) return;
       tile.staged = true;
       pendingUploads.push({ tile, batches, index: 0 });

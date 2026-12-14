@@ -35,9 +35,11 @@ export function rooms(buffer, tier, add) {
 /**
  * @param {ArrayBuffer} buffer
  * @param {number} tier
+ * @param {number[][]} [contacts] Sorted batch offsets and vertex spans from the world manifest.
  * @param {(xyz: Float32Array, indices: Uint16Array, kind: number, material: Material) => void} add
  */
-export function worldRoom(buffer, tier, add) {
+export function worldRoom(buffer, tier, add, contacts = []) {
+  let next = 0;
   const data = new DataView(buffer);
   if (data.getUint32(0) !== 0x41545731 || data.getUint32(4, true) !== tier)
     throw Error('Invalid world tile');
@@ -83,10 +85,34 @@ export function worldRoom(buffer, tier, add) {
       st[i * 2 + 1] = v + unit * values[i * 5 + 4];
     }
 
+    // Rigged bodies are absent from static scenery. The offline contact pass
+    // records the first surface under each loose model, in millimetres.
+    // Apply once before picking, section cuts and both detail levels share xyz.
+    let end = 0;
+    while (next < contacts.length && contacts[next][0] === pos - 44) {
+      const [, start, length, material, mm] = contacts[next++];
+      if (
+        !Number.isInteger(start) ||
+        !Number.isInteger(length) ||
+        start < end ||
+        length < 1 ||
+        start + length > n ||
+        material !== surface ||
+        !Number.isInteger(mm) ||
+        mm < 1 ||
+        mm > 1250
+      )
+        throw Error('Invalid model contact');
+      end = start + length;
+      for (let i = start; i < end; i++) xyz[3 * i + 1] -= mm / 1000;
+    }
+
     pos += 10 * n;
     const indices = new Uint16Array(buffer, pos, count + lod);
     for (let i = 0; i < indices.length; i++) if (indices[i] >= n) throw Error('Invalid world index');
     pos += indices.byteLength;
     add(xyz, indices, kind, { st, surface, small, count, lod });
   }
+
+  if (next !== contacts.length) throw Error('Unmatched model contact');
 }

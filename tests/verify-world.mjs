@@ -22,6 +22,8 @@ function verified(key) {
   return data;
 }
 
+const pending = new Set(Object.keys(world.contacts ?? {}));
+let spans = 0;
 for (const [index, rows] of world.tiers.entries()) {
   const tier = index + 1;
   const meta = JSON.parse(file('tier' + tier + '.json'));
@@ -33,15 +35,36 @@ for (const [index, rows] of world.tiers.entries()) {
     const data = verified(key);
     assert.equal(data.length, size);
     const bytes = gunzipSync(data);
+    const buffer = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
+    const contacts = world.contacts?.[key] ?? [];
+    const original = [];
+    if (contacts.length) {
+      assert(pending.delete(key));
+      spans += contacts.length;
+      worldRoom(buffer, tier, (xyz) => original.push(xyz));
+    }
+
+    let batch = 0;
     worldRoom(
-      bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength),
+      buffer,
       tier,
       (xyz, indices, kind, { st, surface, count, lod }) => {
         assert(xyz.every(Number.isFinite) && st.every(Number.isFinite));
+        if (contacts.length) {
+          const raw = original[batch++];
+          for (let i = 0; i < xyz.length; i += 3) {
+            assert.equal(xyz[i], raw[i]);
+            assert.equal(xyz[i + 2], raw[i + 2]);
+            const drop = raw[i + 1] - xyz[i + 1];
+            assert(drop >= 0 && drop <= 1.25001);
+          }
+        }
+
         if (surface !== 65535) materials.add(surface);
         full += count / 3;
         far += (lod || count) / 3;
       },
+      contacts,
     );
   }
 
@@ -53,6 +76,8 @@ for (const [index, rows] of world.tiers.entries()) {
   console.log({ tier, tiles: rows.length, triangles: full, distantTriangles: far });
 }
 
+assert.deepEqual([...pending], []);
+console.log({ contactRanges: spans });
 const images = new Set();
 for (const [base, detail] of Object.values(world.surfaces)) {
   images.add(base);

@@ -32,7 +32,7 @@ export async function readWorld(tier, signal) {
     : await fetch(file('index.json'), { signal });
   if (r.status === 204) throw Error('Missing world pack');
   if (!r.ok) throw Error('World manifest unavailable');
-  /** @type {{version: number, tiers: Tile[][], surfaces: Surfaces}} */
+  /** @type {{version: number, tiers: Tile[][], surfaces: Surfaces, contacts?: Record<string, number[][]>}} */
   const data = await r.json();
   const tiles = data.tiers?.[tier - 1];
   if (
@@ -61,7 +61,7 @@ export async function readWorld(tier, signal) {
   )
     throw Error('Invalid world manifest');
 
-  return { tiles, surfaces: data.surfaces, web: !live() };
+  return { tiles, surfaces: data.surfaces, contacts: data.contacts, web: !live() };
 }
 
 /**

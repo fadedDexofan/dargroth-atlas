@@ -1,3 +1,4 @@
+import { buildIndex } from '../web/src/scene-index.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { worldRoom } from '../web/src/rooms.js';
@@ -111,4 +112,54 @@ test('static scenery excludes gear attached to hidden character rigs', () => {
 
     assert.equal(remaining.size, 0);
   }
+});
+
+test('room loading seats loose models on the nearest surface before building the scene index', async () => {
+  const root = new URL('../web/data/v0.4/world/', import.meta.url);
+  const { tiers, contacts } = JSON.parse(readFileSync(new URL('index.json', root)));
+  const loader = createRoomLoader(1, new AbortController().signal);
+  // Two pickups beside omitted bodies. The second is supported by a dish.
+  for (const [id, expected] of [
+    [205523, 0],
+    [208541, 0.099],
+  ]) {
+    const [key, rows] = Object.entries(contacts).find(([, items]) => items.some((r) => r[5] === id));
+    assert.ok(tiers[0].some(([hash]) => hash === key));
+    const compressed = readFileSync(new URL(key + '.bin', root));
+    const before = await loader.decode(compressed);
+    const after = await loader.decode(compressed, rows);
+    const [offset, start, count, mat, mm] = rows.find((r) => r[5] === id);
+    const raw = gunzipSync(compressed);
+    let index = 0;
+    for (let pos = 8; pos < offset; index++)
+      pos +=
+        44 +
+        10 * raw.readUInt32LE(pos + 4) +
+        2 * (raw.readUInt32LE(pos + 8) + raw.readUInt32LE(pos + 12));
+    const mesh = after[index];
+    assert.equal(mesh.surface, mat);
+    let min = Infinity;
+    for (let v = 3 * start; v < 3 * (start + count); v += 3) {
+      assert.equal(mesh.xyz[v], before[index].xyz[v]);
+      assert.equal(mesh.xyz[v + 2], before[index].xyz[v + 2]);
+      assert.ok(Math.abs(before[index].xyz[v + 1] - mesh.xyz[v + 1] - mm / 1000) < 0.00001);
+      min = Math.min(min, mesh.xyz[v + 1]);
+    }
+
+    assert.ok(Math.abs(min - expected) < 0.001);
+    assert.deepEqual(mesh.indices, before[index].indices);
+    assert.deepEqual(mesh.spatial, buildIndex(mesh.xyz, mesh.indices.subarray(0, mesh.count)));
+  }
+});
+
+test('contact ranges cannot spill into another object or shift it twice', () => {
+  const row = [8, 0, 2, 410, 90, 17];
+  for (const edits of [
+    [row, row],
+    [[8, 0, 5, 410, 90]],
+    [[8, 0, 2, 409, 90]],
+    [[9, 0, 2, 410, 90]],
+    [[8, 0, 2, 410, 8000]],
+  ])
+    assert.throws(() => worldRoom(tile(), 3, () => {}, edits), /model contact/);
 });
