@@ -129,7 +129,11 @@ The engine label shows which code handles calculations. All three views can use 
 
 In **Character**, choose up to three regular traits. Nerves of Steel and Marked by Darkness conflict. Enter counters manually without Live. In **Grimoires**, pick one outcome per book to plan your build. Pick it again to clear it. These traits have separate slots. If the book has a known location, select **Show on map** below the two outcomes.
 
-**Attributes** shows the five starting values for your class. With Live, the large number is the current value. Base and maximum appear below it. A dash means the game did not supply a value. Select a star to pin a stat to the map. Select the pinned stat to return to its card.
+Open **Skills** to set a target level next to a skill. A check mark in the menu means you’ve reached that level. Select **No target** to clear the goal. Perks have no level selector. With Live, the bar shows progress toward the next level.
+
+**Attributes** shows the five starting values for your class. With Live, the large number is the current value. Base and maximum appear below it. A dash means the game did not supply a value. Select a star to pin a stat to the map. Select the pinned stat to return to its card. Press **Esc** to return to the pin. If you removed it, focus moves to a nearby pin or to **Character**.
+
+If **Character** reports a storage error, your last change did not take effect. Allow the browser to store site data or free up space, then try again. Back up your runs before clearing site data.
 
 In the [calculator](MECHANICS.md) under **Guide**, choose armor, its generation tier and the rest of your load. Set the tier for darkness separately. Save the build, adjust the inputs and choose the saved build under **Compare with**. Higher overload and faster darkness accumulation are penalties.
 
@@ -166,7 +170,7 @@ Open **Layers**. The three light filters distinguish sources that start lit, lig
 
 ## Follow a character in Live
 
-Run the game and browser on the same computer. With Live 0.26.9 installed, choose **Layers → Connect to Live** on the website or a local copy of Atlas. Check **Map address** and select **Connect and open the map**. Keep the mod page open while you play in the new tab. Choose **Disconnect** on the mod page to stop sharing.
+Run the game and browser on the same computer. With Live 0.26.10 installed, choose **Layers → Connect to Live** on the website or a local copy of Atlas. Check **Map address** and select **Connect and open the map**. Keep the mod page open while you play in the new tab. Choose **Disconnect** on the mod page to stop sharing.
 
 Before closing the connected tab, save a private backup to keep your notes and trail. A shared plan opens the planner and cannot establish a Live connection. If you installed the offline package, the [offline map](http://127.0.0.1:19747/) connects directly and keeps progress in your browser between sessions.
 
