@@ -14,7 +14,10 @@ run = "npm run build"
 run = ["mise run build", "uv run --locked python start.py"]
 
 [tasks.typecheck]
-run = "npm run typecheck"
+run = [
+  "npm run typecheck",
+  "node tools/source-check.ts",
+]
 
 [tasks.lint]
 run = ["npm run lint", "uv run --locked ruff check ."]

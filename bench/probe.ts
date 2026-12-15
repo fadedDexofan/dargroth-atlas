@@ -1,7 +1,9 @@
 // Injected as a classic script before the page loads. Keep its dynamic imports relative to the site.
+import type { Row } from '#atlas/map-layers';
+
 type Sample = Record<string, number>;
 type TimerExtension = { TIME_ELAPSED_EXT: number; GPU_DISJOINT_EXT: number };
-type Report = {
+type CameraReport = {
   cx: number;
   cz: number;
   rows: number;
@@ -92,10 +94,10 @@ async function runBench(mode: string, tier: number, runs: number, frames: number
   const { poi } = await import('./src/catalog.js');
   const map = await import('./src/map.js');
   const rows = poi[tier].filter((r) => r[0] < 16);
-  const density = (p: (typeof rows)[number]) =>
+  const density = (p: Row) =>
     rows.reduce((n, r) => n + Number(Math.abs(r[1] - p[1]) < 30 && Math.abs(r[2] - p[2]) < 24), 0);
   const [, cx, cz] = rows.map((row) => [density(row), row[1], row[2]]).sort((a, b) => b[0] - a[0])[0];
-  const result: Report = {
+  const result: CameraReport = {
     cx,
     cz,
     rows: rows.length,

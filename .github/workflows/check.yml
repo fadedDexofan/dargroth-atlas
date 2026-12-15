@@ -14,15 +14,16 @@ jobs:
         with:
           version: '2026.11.0'
       - run: mise run setup
-      - name: Verify source formatting and types
+      - name: Audit exact optional properties and index access
         run: |
-          status=0
-          mise run format && git diff --exit-code || status=1
-          npm run typecheck || status=1
-          npm run lint || status=1
-          git ls-files '*.js' '*.mjs' '*.cjs'
-          git grep -nE 'Taskfile|requirements-dev|bench/.*\.mjs|tools/.*\.mjs|tests/.*\.mjs|git archive ' -- ':!web' ':!*.lock' ':!.github/workflows/check.yml' || test $? -eq 1
-          exit "$status"
+          for flags in '--exactOptionalPropertyTypes' '--noUncheckedIndexedAccess --exactOptionalPropertyTypes'; do
+            echo "$flags"
+            status=0
+            node_modules/.bin/tsc -p tsconfig.json --pretty false $flags > "$RUNNER_TEMP/report" || status=$?
+            if [ "$status" -ne 0 ] && ! grep -q 'error TS' "$RUNNER_TEMP/report"; then cat "$RUNNER_TEMP/report"; exit "$status"; fi
+            if [ "$flags" = '--exactOptionalPropertyTypes' ]; then cat "$RUNNER_TEMP/report"; fi
+            awk -F'[(]' '/error TS/ {count[$1]++; total++} END {for (f in count) print f, count[f]; print "Total diagnostics", total+0}' "$RUNNER_TEMP/report" | sort
+          done
       - run: mise run check
       - run: mise run test:data
       - run: mise run format && git diff --exit-code

@@ -1,9 +1,9 @@
 // Run from the repository root after npm run build. Names with no static importer still need a
 // search in dynamic consumers, tests, benchmarks and planned work.
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
-import { execFileSync } from 'node:child_process';
-import { execPath, stdout } from 'node:process';
-import { dirname, resolve } from 'node:path';
+import { checkedFiles } from './checked-files.ts';
+import { stdout } from 'node:process';
+import { resolve } from 'node:path';
 import { parseSync, Visitor, type Span } from 'oxc-parser';
 
 const root = 'web/src/';
@@ -147,23 +147,6 @@ const candidates = files.flatMap((name) =>
 );
 const duplicateBodies = [...bodies.values()].filter((group) => group.length > 1);
 const unreachable = files.filter((name) => !app.has(name));
-
-function checkedFiles(project: string) {
-  const config = execFileSync(execPath, ['node_modules/typescript/bin/tsc', '--showConfig', '-p', project], {
-    encoding: 'utf8',
-  });
-
-  const parsed: unknown = JSON.parse(config);
-  if (!parsed || typeof parsed !== 'object' || !('files' in parsed) || !Array.isArray(parsed.files))
-    throw Error('Missing file list for ' + project);
-  const paths = new Set<string>();
-  for (const path of parsed.files) {
-    if (typeof path !== 'string') throw Error('Invalid path in ' + project);
-    paths.add(resolve(dirname(project), path));
-  }
-
-  return paths;
-}
 
 const checked = checkedFiles('tsconfig.json');
 const outsideProject = sources.filter((name) => !checked.has(resolve('src', name)));
