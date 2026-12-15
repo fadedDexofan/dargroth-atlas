@@ -3,6 +3,7 @@
 import json
 import subprocess
 import sys
+from base64 import b64encode
 from hashlib import sha256
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -11,14 +12,57 @@ from zipfile import ZipFile
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'tools'))
 from package_live import LAUNCHER, WEB, main, map_manifest, package, sidecar, verify_public, version
+from private_cache import refresh_worker
 
 ROOT = Path(__file__).resolve().parents[1]
+
+
+def check_private_worker(web):
+    public = (WEB / 'sw.js').read_text(encoding='utf-8')
+    strict, header, body = public.split('\n', 2)
+    assert strict == "'use strict';"
+    expected = json.loads(header.removeprefix('const atlasInstall = ').removesuffix(';'))
+    assert expected['namespace'] == 'dargroth'
+    worker = web / 'sw.js'
+    data = web / 'data/v0.4'
+    data.mkdir(parents=True)
+    rooms = [data / f'rooms-{tier}.json' for tier in range(1, 5)]
+    for prefix, changed in [('private', []), ('precise', rooms)]:
+        worker.write_text(public, encoding='utf-8')
+        manifest = expected['files'].copy()
+        for path in [data / 'art.json', *changed]:
+            path.write_bytes(json.dumps([path.name]).encode())
+            digest = b64encode(sha256(path.read_bytes()).digest()).decode('ascii')
+            manifest[path.relative_to(web).as_posix()] = 'sha256-' + digest
+        refresh_worker(web, changed)
+        result = worker.read_text(encoding='utf-8')
+        first, line, rest = result.split('\n', 2)
+        assert first == strict and rest == body
+        install = json.loads(line.removeprefix('const atlasInstall = ').removesuffix(';'))
+        revision = sha256(json.dumps(manifest, separators=(',', ':')).encode()).hexdigest()
+        assert install == dict(namespace=f'dargroth-{prefix}', revision=revision, files=manifest)
+        refresh_worker(web, changed)
+        assert worker.read_text(encoding='utf-8') == result
+
+    for invalid in (
+        public.replace(expected['revision'], '0' * 64),
+        public.replace('"files":{', '"files":{"./":"duplicate",'),
+    ):
+        worker.write_text(invalid, encoding='utf-8')
+        try:
+            refresh_worker(web)
+        except ValueError:
+            assert worker.read_text(encoding='utf-8') == invalid
+        else:
+            raise AssertionError('Accepted a corrupt offline manifest')
+
 
 if __name__ == '__main__':
     assert 'data/v0.4/connect-ru.json' in LAUNCHER
     assert 'data/v0.4/ru.json' not in LAUNCHER
     with TemporaryDirectory() as directory:
         folder = Path(directory)
+        check_private_worker(folder / 'private-web')
         # Updating only the website must not rename an existing DLL or its ZIP.
         release = version()
         (folder / 'package.json').write_text(json.dumps({'version': '9.9.9'}))

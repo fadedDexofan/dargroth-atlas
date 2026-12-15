@@ -16,6 +16,7 @@ from tempfile import TemporaryDirectory
 import numpy as np
 from build_explorer import surfaces
 from build_survey import ROOT
+from private_cache import refresh_worker
 
 REPO = ROOT.parents[2]
 SIDE = 32
@@ -80,7 +81,8 @@ def pack(folder, out, tier):
             files.append([name, x * SIDE, z * SIDE, (out / name).stat().st_size, SIDE])
         if written != expected or not files:
             raise ValueError('Incomplete tier')
-        (out / f'rooms-{tier}.json').write_text(json.dumps(files, separators=(',', ':')) + '\n')
+        manifest = out / f'rooms-{tier}.json'
+        manifest.write_text(json.dumps(files, separators=(',', ':')) + '\n')
         print(
             tier,
             written,
@@ -91,6 +93,7 @@ def pack(folder, out, tier):
             'bytes',
             flush=True,
         )
+        return manifest
 
 
 def main():
@@ -103,14 +106,15 @@ def main():
     shutil.copytree(REPO / 'web', args.output / 'web', ignore=shutil.ignore_patterns('rooms-*'))
     shutil.copy(REPO / 'docs/GUIDE.md', args.output)
     shutil.copy(REPO / 'start.py', args.output)
-    worker = args.output / 'web/sw.js'
-    worker.write_text(
-        worker.read_text().replace(
-            "const cacheKey = 'dargroth:'", "const cacheKey = 'dargroth-precise:'"
-        )
-    )
-    for tier in range(1, 5):
-        pack(args.folder, args.output / 'web/data/v0.4', tier)
+    web = args.output / 'web'
+    data = web / 'data/v0.4'
+    rooms = [pack(args.folder, data, tier) for tier in range(1, 5)]
+    # The bundled world would otherwise take precedence over the new tiles.
+    path = data / 'art.json'
+    art = json.loads(path.read_bytes())
+    art['world'] = False
+    path.write_bytes((json.dumps(art, separators=(',', ':')) + '\n').encode())
+    refresh_worker(web, rooms)
 
 
 if __name__ == '__main__':

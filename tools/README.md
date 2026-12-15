@@ -158,18 +158,10 @@ Build ATX1 surfaces and room manifests before furniture. `model_support.py` samp
 ```sh
 precise="$HOME/Desktop/Atlas-Precise"
 uv run --python 3.12 tools/build_precise.py "$export_dir" "$precise"
-python3 - "$precise/web/data/v0.4/art.json" <<'END'
-from pathlib import Path
-import json, sys
-path = Path(sys.argv[1])
-art = json.loads(path.read_bytes())
-art['world'] = False
-path.write_text(json.dumps(art), encoding='utf-8')
-END
 python3 "$precise/start.py" --port 8130
 ```
 
-Choose a new directory outside this repository and keep the result private. The map normally loads the bundled ATW1 world first. The command above switches only the private copy to the rebuilt rooms. ATX2 tiles cover 32 m and store float32 coordinates in metres. After resolving transforms and static batches, the builder keeps every face of selected surfaces. The website uses compact ATX1 tiles as a fallback.
+Choose a new directory outside this repository and keep the result private. The builder switches the private copy to the rebuilt rooms and updates the offline checksums. The website keeps its bundled ATW1 world. ATX2 tiles cover 32 m and store float32 coordinates in metres. After resolving transforms and static batches, the builder keeps every face of selected surfaces. The website uses compact ATX1 tiles as a fallback.
 
 The activity and object filters in `build_explorer.py` still apply. Runtime spawns, animations, textures and game materials are excluded. Select **View and controls → Game models only** to hide backing surfaces, reconstructed furniture, container panels and section caps. Choose **Height cutoff → No cutoff** to see the whole room. **Full tier** fits the plan or relief to the screen.
 
@@ -331,6 +323,7 @@ cp LICENSE start.py "$release/"
 python3 - "$release" <<'END'
 from pathlib import Path
 import json, shutil, sys
+from tools.private_cache import refresh_worker
 out = Path(sys.argv[1])
 for folder in ('web', 'docs', 'companion', 'tools'):
     shutil.copytree(folder, out / folder,
@@ -339,6 +332,7 @@ path = out / 'web/data/v0.4/art.json'
 art = json.loads(path.read_bytes())
 art.update(models=False, world=False)
 path.write_text(json.dumps(art), encoding='utf-8')
+refresh_worker(out / 'web')
 END
 ```
 
@@ -421,10 +415,16 @@ This is an intermediate format. No game code, full asset files, saves or animati
 
 ```sh
 uv run --python 3.12 tools/build_art.py "$pack" "$release/web/data/v0.4"
+python3 - "$release/web" <<'END'
+from pathlib import Path
+import sys
+from tools.private_cache import refresh_worker
+refresh_worker(Path(sys.argv[1]))
+END
 python3 "$release/start.py"
 ```
 
-The output supplements the existing rooms with original containers, shared cabinet parts, albedo maps and selected normal and gloss maps. It uses only the selected submeshes from static batches. The layered Living 021ATL surfaces use the matching baked 021ATL atlas. Materials without an exported base texture use map shading. The unchanged room geometry, dynamic actors and runtime effects are outside this build step. The optional art manifest only maps unambiguous item, buff and creature keys to sprites. The checked-in manifest includes game sprites. Keep exports private unless redistribution is authorized. Use separate release directories for different packs. When replacing an existing deployment, change the service worker cache version so different model packs cannot share an old cache.
+The output supplements the existing rooms with original containers, shared cabinet parts, albedo maps and selected normal and gloss maps. It uses only the selected submeshes from static batches. The layered Living 021ATL surfaces use the matching baked 021ATL atlas. Materials without an exported base texture use map shading. The unchanged room geometry, dynamic actors and runtime effects are outside this build step. The optional art manifest only maps unambiguous item, buff and creature keys to sprites. The checked-in manifest includes game sprites. Keep exports private unless redistribution is authorized. Use separate release directories for different packs. The worker checks the updated icon index during installation. If you replace only model binaries and keep the same index, clear the site cache or use a different port to avoid reusing old models.
 
 ### Build a private Live environment pack
 
