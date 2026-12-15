@@ -67,6 +67,7 @@ const assets = [
     'explore',
     'dungeon',
     'overview',
+    'scenery',
     'world',
     'spectator',
     'sections',

@@ -127,6 +127,8 @@ Compare these positions with the game before changing any heights. Start with `2
 
 The [overview builder](../tools/build_overview.py) reads each verified ATW1 room tile. It keeps the distant floor and stair triangles on a shared 2 cm grid. Across the four tiers, 296,029 distinct floor triangles remain after rounding and removing duplicates and collapsed faces. Cave surfaces use a 16 cm grid. The renderer blends these models into the detailed rooms over 17–22 m in Orbit. The distant view uses material colours and directional light. Walking and collision queries continue to use the detailed scene.
 
+The full-tier overview omits the start menu set on tier I and the detached `TransitionWay` on each tier. The game builds those passages separately from the fixed map. Their centres are more than 46 m from the nearest navigation polygon vertex. [Scene checks](../tests/scenery.test.ts) verify the excluded triangles against the 0.4.0.2 data. The Deep Tower, its shaft and the detached playable rooms remain visible.
+
 The [terrain builder](../tools/build_terrain.py) fills gaps left by missing Unity Terrain on all four tiers. It clips gently sloping navigation triangles to the main floor, subtracts existing floor panels and preserves the slope of the remaining pieces. These surfaces are recessed to avoid flicker. They use the map’s stone shading. They do not add routes or change the game’s collision data.
 
 At the tier I camp, the main floor needs a separate outline around the lift and two spider nests. Two narrow gaps there use 196 triangles clipped from the navigation surface and the checked backing around it. The lift shaft stays open. The reconstructed patch approximates the ground level. It cannot recover the original texture or exact relief.

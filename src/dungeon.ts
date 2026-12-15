@@ -589,7 +589,7 @@ export function dungeon(
   async function readTerrain() {
     try {
       const response = await get('terrain-' + tier + '.bin');
-      return await loader.decode(await response.arrayBuffer());
+      return await loader.scenery(await response.arrayBuffer());
     } catch {
       missingTerrain = true;
       return [];
@@ -600,7 +600,7 @@ export function dungeon(
     status('loading');
     try {
       const file = await get('overview-' + tier + '.bin');
-      const parts = await loader.decode(await file.arrayBuffer());
+      const parts = await loader.scenery(await file.arrayBuffer());
       if (!parts.length) throw Error('Empty overview');
       if (!stop.signal.aborted) distant = overview([...parts, ...patches], loader, stop.signal, repaint);
     } catch {
