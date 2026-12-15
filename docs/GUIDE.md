@@ -2,7 +2,7 @@
 
 [Open the map](https://fadeddexofan.github.io/dargroth-atlas/) · [Russian interface](https://fadeddexofan.github.io/dargroth-atlas/?lang=ru) · [Install Live](https://github.com/fadedDexofan/dargroth-atlas/blob/main/companion/INSTALL.md)
 
-[Start a run](#start-a-run) · [Search](#find-an-item-or-a-passage) · [Chest contents](#find-containers-by-contents) · [2.5D](#read-the-relief-diagram) · [3D](#explore-in-3d) · [Builds](#plan-a-build) · [Backups](#share-a-plan-or-move-progress) · [Live](#follow-a-character-in-live)
+[Start a run](#start-a-run) · [Search](#find-an-item-or-a-passage) · [Rest and water](#find-a-bed-or-water) · [Chest contents](#find-containers-by-contents) · [2.5D](#read-the-relief-diagram) · [3D](#explore-in-3d) · [Builds](#plan-a-build) · [Backups](#share-a-plan-or-move-progress) · [Live](#follow-a-character-in-live)
 
 The header and **Guide** show the Atlas version and the game build used to check the map. Connecting Live leaves these labels unchanged. Check your installed game version separately.
 
@@ -38,6 +38,16 @@ Use **Layers** to hide furnishings, disable automatic item markers, filter by he
 
 On tier IV, search for `548531` to find the rope near the lift in the Great Librarium. The other end is `303052`. In game version 0.4.0.2 the rope is already attached when you start a new run. An existing save can keep its previous state.
 
+## Find a bed or water
+
+Open **Rest, water and hazards** in **Layers** (2D) or **Terrain settings** (2.5D). Turn off **Fewer spoilers** to see these layers. You can select a bed or tap even with **Markers** off.
+
+- **Safe rest with doors closed** marks beds with green circles. Select one and follow **Close for safe rest** to each door. Close all of them in the game. On tier II, try `#273263` to find a bed with two doors. A lit lamp alone does not make a bed safe.
+- **Risky rest** marks beds with orange triangles. There’s always a risk at these beds. Shading shows the room when its outline is known.
+- **Water taps** marks reservoirs with blue drops. Bring an empty flask. If the handle is missing, search nearby containers. On tier I, search for `#247129` or its handle `#246273` to find the same tap.
+
+**Curses at the start of a run** marks locations with crosses. The range of each curse is unknown, and a curse may have lifted in your save. **Secret rooms** shades known floor tiles in purple. Turn on **Secret doors** separately to find entrances.
+
 ## Find containers by contents
 
 Open **Map search → Scene items**. Search across **All tiers** or stay on one tier. Item names in the game's translations and internal item keys work. Search for `ring_teralixor` to find tier III box 328587. At tier I point 205877 the scene lists one grindstone and five bolts. Switch to **2.5D** or **3D** to see the same list. **Fewer spoilers** hides the filter and contents.
@@ -49,6 +59,10 @@ Open **Map search → Scene items**. Search across **All tiers** or stay on one 
 In Live, **Scene items** still searches the level files. Use **Live · Container loot** to search the latest game data. When the mod can match the container, its reading takes priority in the card. **Empty** means the mod found no items. **Contents unknown** means it could not read the list.
 
 ## Read the relief diagram
+
+On the 2D plan, enable **Layers → Hatch outside walkable areas**. Hatching starts where the game’s navigation mesh ends. **All heights** combines stacked floors, so choose one height range to check a particular passage. A closed door can still block a clear path.
+
+On tier I, search for `#308259` and switch to **2.5D**. The Great Bell hangs above an open shaft. Its switch is beside the support at `#352892`.
 
 Blue surfaces are below the main floor. The diagram omits hidden platforms used to position creatures. The room beneath the storehouse and the lower tower floor remain visible. A gap in the diagram does not establish that the character can jump or fall through it.
 
@@ -92,7 +106,7 @@ without usable bounds have a marker only.
 
 **Layers** shares your choices across the map, Relief and 3D. A dash in a
 category means some of its layers are on. Open the layer list to select them
-individually. **Markers** hides the overlay and remembers the layer selection.
+individually. **Markers** hides regular pins and remembers the layer selection. The rest, water and hazard layers have their own switches.
 **Show items on zoom** adds items at close range. Select a layer explicitly
 to keep it in the whole-tier view. In 3D, pick a numbered group with a dot
 and press the counter in the card to browse the other objects. In Walk mode,
@@ -113,12 +127,12 @@ The number beside the arrow counts possible locations across all tiers. For exam
 
 ## Explore in 3D
 
-Open **3D** from the map or an object card. With the whole tier in view, the camera starts near your current objective.
+Open **3D** from the map or an object card. From the full plan, the camera starts near your current objective.
 
 - **Fly** passes through walls. Press **L** for mouse look and **Esc** to release the cursor. Move with **WASD**, rise or descend with **E/Q** and hold **Shift** to accelerate. Change **Flight speed** in **View and controls**. On a phone, move with the joystick and drag with another finger to look around.
 - Click the floor or the mini-map to move the camera. For a distant room, select it in **2D** or **2.5D** and switch to **3D**. Your character stays put.
 - Opening **?** in **View and controls** stops the camera. Close help and press a movement key again to continue.
-- In **Orbit**, drag to rotate and scroll or pinch to zoom. Pan with the right mouse button, two fingers or WASD.
+- In **Orbit**, drag to rotate and scroll or pinch to zoom. Pan with the right mouse button, two fingers or WASD. Zoom all the way out to frame the tier. Click a room and zoom in to inspect it. The first time you zoom out, the browser downloads about 1.9 MB for that tier. At a distance, the map simplifies walls and furniture and lights the whole floor. Move closer to see the original surfaces and lamp light.
 - **Walk** starts on the nearest reachable surface and follows the navigation mesh.
 - Select a pin to open its card. The objective button takes you to the current step. **2D** returns to the plan. In Live, use the hero button in **View and controls** to find your character.
 
@@ -154,6 +168,8 @@ On a phone, expand **Character and run settings** to change base health, the tie
 
 Select **Save build**, adjust the inputs and pick the saved build under **Compare with**. The armor table appears when either build has armor. A signed number beside a stat shows how much it changed. Higher overload and faster Darkness gain are penalties. **Never** means Darkness won’t reach 80% under the selected conditions.
 
+To use a saved build, open **Guide → My builds** and select **Apply**. Check the class and run in the prompt. Once you confirm, **Calculator** shows the new stats. Your notes and progress stay with the run. If two builds share a name, their numbers in **My builds** match those in **Compare with**. The saved names stay the same.
+
 In **Guide → Items**, change **Armor** to **All items** to browse the full catalog. Search with the in-game name in any of 14 languages. Use English for the eight missing Hungarian names. If names repeat, compare armor weight and defense or use the item key. Some entries have only a name and an icon. With one known container, the map button opens its marker. For several containers, select **Locations** and choose a row by tier, coordinates or ID. Press **Esc** to return to the item. **Possible loot** means that the game can choose a subset. The outline of a breastplate stands in for a missing armor icon. Select **Add to list** on an item card, then open the **Item list** tab in **Guide**. It includes marked items, armor used in the calculator and selected grimoires. Select **Missing only** to hide the ones you have.
 
 ## Collections and story
@@ -187,7 +203,7 @@ Open **Layers**. The three light filters distinguish sources that start lit, lig
 
 ## Follow a character in Live
 
-Run the game and browser on the same computer. With Live 0.28.1 installed, choose **Layers → Connect to Live** on the website or a local copy of Atlas. Check **Map address** and select **Connect and open the map**. Keep the mod page open while you play in the new tab. Choose **Disconnect** on the mod page to stop sharing.
+Run the game and browser on the same computer. With Live 0.29.0 installed, choose **Layers → Connect to Live** on the website or a local copy of Atlas. Check **Map address** and select **Connect and open the map**. Keep the mod page open while you play in the new tab. Choose **Disconnect** on the mod page to stop sharing.
 
 Before closing the connected tab, save a private backup to keep your notes and trail. A shared plan opens the planner and cannot establish a Live connection. If you installed the offline package, the [offline map](http://127.0.0.1:19747/) connects directly and keeps progress in your browser between sessions.
 

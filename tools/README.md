@@ -8,6 +8,7 @@ You can [use the map](../README.md) or [install Live](../companion/INSTALL.md) w
 | [Verify 59 external item references](#verify-external-item-references) | Spark 0.4.0.2 and uv |
 | [Rebuild container contents](#scene-items) | Four scene indices and `prefills.json` |
 | [Rebuild survey, rooms and interactions](#rebuild-layers) | Four pairs of scene indices and geometry archives, plus the existing `geometry-*.json` and `places.json` |
+| [Rebuild rest areas, secret floors and curse markers](#rest-areas-secret-floors-and-curse-markers) | Four 0.4.0.2 scene indices, `geometry-*.json` and `places.json` |
 | [Preview local container models](#local-container-models) | An audited installation and a private copy of the map |
 | [Export models, textures and icons](#selective-map-and-icon-export) | An audited installation |
 | [Rebuild the Live environment](#build-a-private-live-environment-pack) | Full map and icon export, four scene indices and `Managed` |
@@ -24,7 +25,7 @@ shasum -a 256 "$managed/Assembly-CSharp.dll"
 grep -E '^(ASSEMBLY|HOTFIX_0402) =' tools/build_prefills.py
 ```
 
-Two builds carry the 0.4 label. The survey, local model and artwork tools require the original `ASSEMBLY` hash. The scene item and hidden platform tools also support `HOTFIX_0402` (0.4.0.2). Keep all inputs to each export from one build.
+Two builds carry the 0.4 label. The survey, local model and artwork tools require the original `ASSEMBLY` hash. The scene item, rest site and hidden platform tools also support `HOTFIX_0402` (0.4.0.2). Keep all inputs to each export from one build.
 
 ## Package Live
 
@@ -79,6 +80,21 @@ uv run --python 3.12 tools/build_interiors.py "$export_dir"
 In `interiors.json`, each `props` row describes the largest suitable collider per Transform. Fields are type, right, down, bottom Y, width, depth, height, angle in degrees and ID. Lengths are in centimetres. Details and shadows are illustrative.
 
 The `items` coordinates use metres. Entries require SaveableObject, ObjectInteraction and a known type. The filter excludes duplicates, inactive nodes, apparent generators, inventories and test branches. Actual availability varies by run.
+
+## Rest areas, secret floors and curse markers
+
+Use the four **0.4.0.2** scene indices with the checked-in plans and markers. The following commands compare a rebuild without replacing the map data.
+
+```sh
+uv run --python 3.12 tools/build_zones.py "$export_dir" --output "$export_dir/zones.json"
+cmp "$export_dir/zones.json" web/data/v0.4/zones.json
+```
+
+Omit `--output` to update the map. Each tier in `zones.json` contains three sets of data.
+
+- `rooms` maps a bed's transform ID to the estimated outline of its room in centimetres. The outline comes from walls and doorways on the plan. An unenclosed bed keeps its marker.
+- `secrets` contains 28 intact floor tiles in nine named rooms across all four tiers. Each polygon stores alternating X and Z coordinates in centimetres. The builder projects the four corners of the 4 × 4 m mesh through the full transform chain. Recheck the mesh dimensions and floor height against the renderer export before adding another tile type. Approaches, broken floors and unverified areas behind hidden doors are excluded.
+- `curses` stores X, Z and Y in metres for active, enabled `CursedLocation` objects on the tier. The four separate `TransitionWay` objects belong to passages between tiers. These points cannot establish the extent of a curse or which locations a Beacon has cleared during play.
 
 ## Lighting
 
@@ -156,6 +172,16 @@ Build [lights](#lighting) and [interiors](#rebuild-layers) first. Use all four p
 uv run --python 3.12 tools/build_interactions.py "$export_dir"
 ```
 
+To refresh rest sites and tap handles without rebuilding geometry, point `$export_dir` at the four **0.4.0.2** indices.
+
+```sh
+uv run --python 3.12 tools/build_interactions.py --refresh-actions "$export_dir"
+```
+
+The 0.4.0.2 scenes contain 63 interactive rest sites. At 36, close every listed door before resting. Two sites have two doors each. The other 27 have empty door lists and always carry a risk. The generator skips inactive beds and leaves a site unclassified if a door reference cannot be resolved.
+
+For each active `ReservoirTapAction`, resolve the serialized `TapItem` reference to a `HandItem` in the same tier. The nine pairs are stored in `interactions.json` under `tapHandles`. Keep the original item rows in `interiors.json`. The catalog uses them as search aliases and omits only those static pins. See [the IDs and counts](../docs/DATA.md#rest-water-and-hazards).
+
 The generator checks the assembly hash and local component types. It follows
 serialized references for switches, pressure plates, lock keys, artifacts,
 paired doors, ladders, ropes, grates, portals and creature calls. A return link in the
@@ -186,17 +212,33 @@ with the [scene lists](#scene-items) to verify each array and destination.
 
 | Tier | Hidden doors | Additional interactions | Creature placements | Call zones | References |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| I | 10 | 41 | 190 | 63 | 149 |
-| II | 8 | 55 | 249 | 68 | 228 |
-| III | 7 | 30 | 232 | 55 | 205 |
-| IV | 14 | 78 | 268 | 45 | 340 |
-| Total | 39 | 204 | 939 | 231 | 922 |
+| I | 10 | 41 | 190 | 63 | 158 |
+| II | 8 | 55 | 249 | 68 | 240 |
+| III | 7 | 30 | 232 | 55 | 214 |
+| IV | 14 | 78 | 268 | 45 | 348 |
+| Total | 39 | 204 | 939 | 231 | 960 |
 
 Use `npm test -- tests/scene-markers.test.ts` to check counts, references,
 group pairs and anchor offsets. These checks establish consistency of the
 export. Confirm trigger conditions in the installed game before reporting
 a specific run. A scene transform can hold two actions. Preserve both its
 group and ID when navigating from the directory.
+
+## Rest and secret room outlines
+
+After refreshing the interaction graph, use the same four 0.4.0.2 indices and the published plans.
+
+```sh
+uv run --python 3.12 tools/build_zones.py "$export_dir"
+npm run build
+npm test -- tests/zones.test.ts tests/catalog.test.ts tests/interactions.test.ts
+```
+
+`zones.json` stores one record per tier. Room polygons are keyed by bed ID. Both room and secret polygons use alternating X and Z coordinates in centimetres. Curse points use X, Z and Y in metres. The exporter excludes menu, background and transition scenes.
+
+[build_rest.py](build_rest.py) first checks for a single enclosed cell around a bed on the main floor. In seven rooms with gaps in the plan, it joins 190 wooden floor pieces checked against the mesh export. The pieces must share a room with the bed and a linked door, and form a single floor without holes. Leave a bed as a point when neither method works.
+
+[build_zones.py](build_zones.py) projects active, intact `Floor4m_Atl002` tiles in nine named hidden rooms. It verifies the floor height and preserves tile rotation. Check new tile shapes against their renderer meshes before extending the list.
 
 ## Verify external item references
 
@@ -325,6 +367,20 @@ python3 "$release/tools/package_live.py" --managed "$managed" --world "$release/
 `build_contacts.py` matches loose equipment to vertex ranges in the generated world. It calculates the distance to the first supporting surface after removing skinned bodies and checks the result with neighbouring items in place. It writes only `contacts` in `World/index.json`. Run it after each world rebuild and before packaging. Run `uv run --python 3.12 tests/contact_geometry.py` to check stacked items, ambiguous matches and edge contact without the game. The final ZIP is in `$release/dist/`.
 
 The geometry builder selects active static renderers, omitting skinned meshes, duplicate cabinet parts, helpers and effects. The rig filter also excludes rigid descendants of `GhostStatic_Sith`, `Player` and `InventoryPlayer`. Those attachments can float when their owners are absent. Do not filter by item names or height. Check the 13 affected cells in the checked-in world with `npm test -- tests/world.test.ts` when updating the scene export or its material IDs. The builder bakes positions and UVs into 16 m tiles and generates lower detail indices for distant surfaces. Full indices remain available for picking and section cuts. The texture pack uses base maps up to 1024 px and normal/gloss maps up to 512 px. Unsupported custom tile materials use map shading. The packager verifies each referenced scenery blob and skips unused ones. To verify an unpacked archive run `shasum -a 256 -c SHA256.txt` at its root.
+
+## Rebuild distant 3D scenery
+
+After updating the world tiles and their contact corrections, run the following from the repository root.
+
+```sh
+uv run --python 3.12 tools/build_overview.py
+uv run --python 3.12 tools/build_terrain.py
+mise run build
+npm test -- tests/overview.test.ts tests/spectator.test.ts
+DISTANT_TIERS=1234 uv run --locked python tests/distant.py
+```
+
+Both builders accept tier numbers to update a subset. Run them after updating contacts. The terrain builder writes ATX2 patches from the published navigation and world data. The overview builder needs a C++ compiler if uv has to build meshoptimizer from source. It checks tile hashes and writes one compressed ATX1 file per tier. Keep each file under 3.5 MB and 400,000 triangles. See [geometry and lighting](../docs/DATA.md#distant-3d-scenery) for simplification limits.
 
 ## Hidden navigation platforms
 

@@ -26,9 +26,38 @@ Run `python tests/data_coverage.py` with Node.js 22 to check these counts agains
 | Route steps | 14 | 9 | 8 | 16 | 47 |
 | Steps with a Live signal | 6 | 4 | 3 | 2 | 15 |
 
+Pickup positions count raw scene records. Atlas shows 742 static item markers (202, 162, 216 and 162 by tier). The other nine items are [tap handles](#rest-water-and-hazards) that can move when the game starts.
+
 The four indices contain 3,263 `Container` components and 755 box actions. The ten extra box actions, one extra hidden door and seven extra call zones on tier I belong to the start menu. The 3D packs include game models for all 745 mapped boxes. The default view selects 672 of them before spoiler filters. The fallback geometry supplies bodies or panels for 658 and keeps existing housings for the 14 mounted compartments. A cabinet can contain several points.
 
 The private check compares 4,913 catalog rows with their scene components, active state and coordinates. It also checks 334 light positions and 47 route locations. At eight tier II and III points, one coordinate differs by more than 5.01 mm from the transformed scene origin. The largest difference is 5.061 mm. All differences are at most 5 mm after rounding both positions to millimetres. These checks cover transform origins. A player's interaction target can be elsewhere on the same object.
+
+## Rest, water and hazards
+
+| Record | I | II | III | IV | Total |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Beds with doors to close | 9 | 11 | 8 | 8 | 36 |
+| Door links | 9 | 12 | 9 | 8 | 38 |
+| Beds where rest always carries a risk | 6 | 12 | 6 | 3 | 27 |
+| Beds with room outlines, both types | 14 | 14 | 10 | 7 | 45 |
+| Water taps | 1 | 3 | 2 | 3 | 9 |
+| Curse locations on the map | 0 | 26 | 37 | 1 | 64 |
+| Verified secret floor tiles | 12 | 7 | 2 | 7 | 28 |
+
+**Rest.** In 0.4.0.2, `SleepingPlace.Activate` checks the doors assigned to each bed. Beds **273263** (II) and **275860** (III) each require two closed doors. An empty list means risky rest. Inactive bed **299451** (I) is excluded. Nearby enemies, nightmares or a cooldown can still prevent rest. The separate `SafeLocationDetector` flag affects lamp behaviour. It does not decide whether rest is safe.
+
+Room outlines come from enclosed plan walls or verified wooden floors. They cover 34 of the 36 beds with doors. Beds **208811** and **208816** (I) share a room and door **195999**. The cave beds **404681** (III) and **464221** (IV) have linked doors but lack complete floor outlines, so only their markers appear.
+
+**Water.** Search by reservoir ID or handle ID. Each pair below comes from the reservoir’s `TapItem` reference. When the game initializes the tap, it can move the handle into a nearby container. The map links both IDs to the reservoir. Live can still show a handle observed in the game.
+
+| Tier | Reservoir → handle |
+| --- | --- |
+| I | 247129 → 246273 |
+| II | 285344 → 283760 · 325936 → 324797 · 392432 → 287591 |
+| III | 331112 → 329714 · 361135 → 450334 |
+| IV | 407670 → 530790 · 469229 → 311336 · 525925 → 523667 |
+
+**Curses and secrets.** Of 68 active `CursedLocation` components, four belong to off-map transitions. Each cross marks a scene position. The files give no affected radius. Nine named hidden rooms contain 28 intact 4 × 4 m tiles at Y = 0. The overlay covers these tiles only. A hidden door can lead to a passage without a known room outline. See [how to rebuild the layers](../tools/README.md#rest-and-secret-room-outlines).
 
 ## Bestiary and item guide
 
@@ -61,9 +90,13 @@ On tier IV, the lift portals **396239** and **544412** point to each other. So d
 
 The relief contains 1,537 stair tread outlines from the earlier geometry export. The script checks their count and polygon structure. Navigation polygons alone cannot confirm exact tread or wall positions.
 
+The **2D hatching** follows the union of the navigation triangles in the selected height range. With all heights visible, one floor can cover a gap on another. The height filter uses each source polygon’s mean height. Hatching cannot predict the state of doors or moving platforms.
+
+The **Great Bell** on tier I (**308259**, X 129.50, Z 242.50) hangs over a shaft. Its root sits at Y 0.05 m. The model rotates around the `Bell_Body` pivot at Y 3.29 m, where the cameras aim. Switch **352892** sits at Y 1.33 m. Drawing the supports and axle leaves the shaft open on the navigation mesh.
+
 ## Map checks in the game
 
-- Compare the same rooms across runs. The 751 pickup positions passed the placement filters in [build_interiors.py](../tools/build_interiors.py). Their persistence is unverified.
+- Compare the same rooms across runs. Check the 742 static item markers against actual pickups. The [placement filter](../tools/build_interiors.py) cannot predict each run.
 - Check cabinet compartments, shelves and chests for heights, clearances and camera angles. A missing list gives no evidence that a box is empty. Tier IV has no authored list in this export.
 - Compare overlapping stairways, door links and keys with the game. Five pairs of hidden doors have reciprocal references. The planner cannot determine whether a passage is open.
 - Check call zones and possible creature positions across runs, including the effect of a blocked path. A creature placement does not establish a live spawn or hostility.
@@ -72,7 +105,9 @@ The relief contains 1,537 stair tread outlines from the earlier geometry export.
 
 The [plan filter](../tools/README.md#hidden-navigation-platforms) excludes 592 helper polygons. Of those, 132 also appeared in the relief and navigation masks. A lower floor can be reachable. Check a questionable surface against the game before excluding it.
 
-The static scene omits hidden characters and their 95 attachments. The map lowers 202 pickup models whose supporting characters are missing, including five in nested groups on tier I. The [contact builder](../tools/build_contacts.py) records 397 vertex ranges in 112 tiles. Run `uv run --python 3.12 tests/world_contacts.py` to check the gap to the nearest supporting surface in the published geometry. All 202 corrected models are within 2 mm of a surface. The [decoder check](../tests/verify-world.ts) verified that the horizontal positions stayed fixed across all 714 tiles. The adjustment changes only how the model appears on the map.
+The static scene omits hidden characters and their 95 attachments. Atlas lowers 207 pickup models that would otherwise float above the scenery. There are 74 on tier I, 37 on tier II and 96 on tier III. These include five pickups in nested groups on tier I. The [contact builder](../tools/build_contacts.py) checks for an omitted character in the same group before adjusting a model. It records 403 vertex ranges in 114 tiles.
+
+On tier I the researcher's note moves down 35 mm, the bell ringer’s note 136 mm and a coin bag 74 mm. On tier II a flask moves down 95 mm and a backpack 31 mm. These changes affect only the 3D drawing. The [decoder check](../tests/verify-world.ts) verifies that the horizontal positions stay fixed across all 714 tiles. Run `uv run --python 3.12 tests/world_contacts.py` to verify that all 207 corrected models are within 2 mm of a surface in the published geometry.
 
 Five other pickups share groups with scenery and hidden characters. Their transform IDs, parents and local transforms match in the original export and the 0.4.0.2 index. The table shows the smallest vertical gap to a surface in the full-detail Atlas tiles, rounded to the nearest millimetre. X and Z locate the original scene pivot in metres.
 
@@ -87,6 +122,16 @@ Five other pickups share groups with scenery and hidden characters. Their transf
 Run `uv run --python 3.12 tests/world_contacts.py WorldContacts.test_documented_gaps` to reproduce the measurements using only the repository. The test decodes nine vertex ranges matched to the exported meshes and excludes each pickup's own triangles when checking surfaces below it. It applies the published adjustments to neighbouring models.
 
 Compare these positions with the game before changing any heights. Start with `214183`, which has the largest gap. For `216250`, use the coordinates because the pickup has no entry in the map's item layer. A character or prop omitted from Atlas may support the object in the game.
+
+## Distant 3D scenery
+
+The [overview builder](../tools/build_overview.py) reads each verified ATW1 room tile. It keeps the distant floor and stair triangles on a shared 2 cm grid. Across the four tiers, 296,029 distinct floor triangles remain after rounding and removing duplicates and collapsed faces. Cave surfaces use a 16 cm grid. The renderer blends these models into the detailed rooms over 17–22 m in Orbit. The distant view uses material colours and directional light. Walking and collision queries continue to use the detailed scene.
+
+The [terrain builder](../tools/build_terrain.py) fills gaps left by missing Unity Terrain on all four tiers. It clips gently sloping navigation triangles to the main floor, subtracts existing floor panels and preserves the slope of the remaining pieces. These surfaces are recessed to avoid flicker. They use the map’s stone shading. They do not add routes or change the game’s collision data.
+
+At the tier I camp, the main floor needs a separate outline around the lift and two spider nests. Two narrow gaps there use 196 triangles clipped from the navigation surface and the checked backing around it. The lift shaft stays open. The reconstructed patch approximates the ground level. It cannot recover the original texture or exact relief.
+
+For 30 materials without a diffuse texture, the renderer chooses the surface colour from the material ID. This keeps details such as bronze trim and cobwebs distinct from the wall or furniture they belong to. These colour choices do not change wall cuts or collision checks.
 
 ## Lighting
 

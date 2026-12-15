@@ -12,6 +12,8 @@ Use `uv run --locked python` for individual scripts or activate the project envi
 
 Vitest imports the same JavaScript the browser loads. In TypeScript tests, import modules with a path such as `#atlas/rooms`. TypeScript resolves it to `src/rooms.ts` and Node loads `web/src/rooms.js`. Rebuild after editing TypeScript, including when using `mise run test:watch`. Test helpers under `#tests/` resolve directly to TypeScript. To run a single file, use `npm test -- tests/wasm.test.ts`. Run `mise run test:coverage` to see V8 coverage by module. The [thresholds](../vitest.config.ts) cover all first-party files in `web/src/`, including modules with no unit tests. Geometry and marker logic have higher thresholds. Browser journeys and the service worker run separately and do not contribute to this report.
 
+Run `uv run --locked python tests/rest_sites.py` to check bed and door links, taps and hidden rooms. Use `DISTANT_TIERS=1234 DISTANT_CAPTURES=/tmp/atlas-orbit uv run --locked python tests/distant.py` for zoom, exposure and the return to Fly in Chromium. Set `DISTANT_DELAY=1` to check panning while the distant scenery loads. Run `uv run --locked python tests/lamp.py --software` to check lighting transitions with SwiftShader.
+
 The [smoke test](smoke.py) covers the project URL, offline reload, named runs, plan transfer and private backups. For storage changes, check these three cases.
 
 - Share a plan. The recipient should get the build without private progress or notes.
