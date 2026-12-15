@@ -20,7 +20,7 @@ import numpy as np
 from build_art import Export, coordinates, encoded
 from build_world import PASS, RIG_ROOTS, SKIP
 
-EQUIPMENT = {'Shield', 'Weapon', 'Armor', 'Book', 'Item', 'Consumable'}
+EQUIPMENT = {'Shield', 'Weapon', 'Armor', 'Book', 'Note', 'Bottle', 'Item', 'Consumable'}
 # Tier III prefixes some DeadHuman and Corpse groups with a group number.
 # The parent must still contain a skinned DeadCreature omitted from the world.
 BODY = re.compile(r'^(?:G[0-9]+_)?(?:Dead|Corpse)|.*?Skeleton', re.I)
@@ -87,7 +87,12 @@ def equipment(src, indices, tier, materials):
             continue
         chain = list(ancestry(tid))
         root = next((i for i in chain if 'ObjectInteraction' in scripts[i]), None)
-        if not root or not EQUIPMENT.intersection(scripts[root]):
+        if not root:
+            continue
+        # Bags can rest on a body too. Keep room fixtures such as chests
+        # and cupboards out of the contact solver even in a corpse group.
+        bag = 'Container' in scripts[root] and nodes[root][3].startswith(('Backpack_', 'BagOfCoins'))
+        if not bag and not EQUIPMENT.intersection(scripts[root]):
             continue
         parent = nodes[root][1]
         if not parent or parent not in bodies:

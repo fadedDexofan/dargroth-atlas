@@ -171,9 +171,27 @@ class WorldContacts(unittest.TestCase):
                         (4, 'model', [], 4, 0, 0, False, False, None),
                     ],
                 }
-                scripts = {1: set(), 2: set(), 3: {'DeadCreature'}, 4: {'Book', 'ObjectInteraction'}}
-                with patch('build_contacts.components', return_value=scripts):
-                    self.assertEqual(set(equipment(source, None, 1, {})), expected)
+                for component, name in (
+                    ('Book', 'Book'),
+                    ('Note', 'BellRinger_note'),
+                    ('Bottle', 'Flask_04'),
+                    ('Container', 'BagOfCoins (8)'),
+                    ('Container', 'Backpack_4'),
+                    ('Container', 'Chest_04'),
+                ):
+                    source.json.return_value['transforms'][-1][3] = name
+                    scripts = {
+                        1: set(),
+                        2: set(),
+                        3: {'DeadCreature'},
+                        4: {component, 'ObjectInteraction'},
+                    }
+                    with (
+                        self.subTest(name=name),
+                        patch('build_contacts.components', return_value=scripts),
+                    ):
+                        found = set(equipment(source, None, 1, {}))
+                        self.assertEqual(found, set() if name == 'Chest_04' else expected)
 
     def test_documented_gaps(self):
         # Check only the measured gaps in the shipped map. The correct pose
@@ -198,6 +216,15 @@ class WorldContacts(unittest.TestCase):
             if tier == 1:
                 nested = {214201, 212444, 205537, 230889, 332014}
                 self.assertFalse(nested - gaps.keys(), nested - gaps.keys())
+                # The researcher's and bell ringer's notes and a coin bag
+                # rested on omitted bodies. Keep neighbouring pages in place.
+                loose = {288000, 320914, 256252}
+                self.assertFalse(loose - gaps.keys(), loose - gaps.keys())
+                self.assertTrue({191346, 191347, 191348, 235331}.isdisjoint(gaps))
+            if tier == 2:
+                flask_and_pack = {253193, 274733}
+                self.assertFalse(flask_and_pack - gaps.keys(), flask_and_pack - gaps.keys())
+                self.assertTrue({252404, 466309}.isdisjoint(gaps))
             if tier == 3:
                 self.assertFalse(GROUPED - gaps.keys(), GROUPED - gaps.keys())
             for root, gap in gaps.items():
