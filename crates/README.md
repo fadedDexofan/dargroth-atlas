@@ -68,9 +68,11 @@ Review survivors separately from compile failures and timeouts. Add a test for e
 
 ### Reading a mutation report
 
-The [0.30.0 audit](https://github.com/fadedDexofan/dargroth-atlas/actions/runs/49490533797) tested 1,174 changes. The tests caught 988, 147 failed to compile and 39 survived. A survivor needs a counterexample or a reason the caller cannot observe a difference. Reproduce it on the audited revision before changing the tests.
+The [0.30.1 audit](https://github.com/fadedDexofan/dargroth-atlas/actions/runs/49507464711) tested 1,239 changes. The tests caught 1,040, 156 failed to compile and 43 survived. Replaying the 43 changes with the new tests caught 28 more. The remaining 15 include one case where the numerical bound below depends on the projection.
 
-For example, an older short-span optimisation treated some sloping terrain as a solid colour. Place the cut above all three vertices and check the visible colours against the height ramp. A test of depth alone misses that error. The [scanline tests](atlas-render/src/surface/contracts/scanlines.rs) cover cut height, the 24-pixel boundary and the sign of zero.
+For a picking failure, start with a 2,048 × 1,024 frame. Multiplying the depth buffer length by the width instead of dividing by it wraps the row limit to zero on wasm32. Even a visible pixel fails the hit test. The [native regression](atlas-render/src/surface/contracts/picking.rs) also checks the opposite failure, where an invalid row could wrap onto a valid pixel.
+
+An older short-span optimisation treated some sloping terrain as a solid colour. Place the cut above all three vertices and check the visible colours against the height ramp. A test of depth alone misses that error. The [scanline tests](atlas-render/src/surface/contracts/scanlines.rs) cover cut height, the 24-pixel boundary and the sign of zero.
 
 The following arguments apply only under the stated bounds. Recheck them when changing the [scene](../src/scene-index.ts), [marker](../src/interiors.ts) or [software relief](../src/surface.ts) caller.
 
@@ -81,5 +83,8 @@ The following arguments apply only under the stated bounds. Recheck them when ch
 | `in_view` | 3 | Changing `> 0` to `>= 0` on any of the three axes selects the opposite bound only for a zero plane coefficient. With finite bounds either product is numerically zero. Its sign cannot affect the visibility comparison against −0.001. |
 | `shade` | 3 | Rust clamps slope shading to [0.72, 1]. Stone and joint tones are in [0.85, 1]. At most three shadow taps subtract 0.075 and 0.09 each before an optional factor of 0.8. Each scaled channel fits in eight bits. No bits overlap between channels or the alpha mask, so XOR and OR pack the same word. |
 | `layout`, `scene_ray` | 2 | Changing the sign of the fallback for a failed length conversion is unobservable on wasm32. Rust vectors hold at most 2,147,483,647 bytes. A 48-byte placement limits the length to 44,739,242. A successful scene query checks the output slice of four-byte IDs, limiting the count to 536,870,911. Both fit in an i32. This bound does not hold for 64-bit hosts. |
+| `Frame::triangle` palette thresholds | 3 | With finite coordinates and valid tone indices, looking up one of the nine precomputed shades gives the same result as shading a level face at each pixel. Even adding the top and bottom rows fits in a wasm32 index because the maximum frame area is i32::MAX / 4. |
+| `Frame::triangle` row shortcut | 1 | Skipping the shortcut preserves the depth comparisons and the order of the samples. The palette argument applies to level stone. Without joints, faces that bypass height sampling are already below the cut and use a constant colour. |
+| `Frame::triangle` height sampling | 1 | An extra height check on a flat face uses the same constant. On other solid faces it only applies when the cut exceeds the highest vertex by more than the full height range. This is sufficient for well-conditioned triangles, assuming each recomputed barycentric weight differs from the stepped weight by less than 0.1 and height rounding stays below 0.1 of the range. Extremely ill-conditioned projections remain unresolved. |
 
 The adapter tests call the exported functions directly. They compare returned buffer addresses with the owners and inspect data through safe references. The browser tests independently read WASM memory. The frame size test checks the last legal pixel count and the next one without allocating a two-gigabyte buffer.

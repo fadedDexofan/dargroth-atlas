@@ -61,6 +61,42 @@ fn rotated_stone_joints_only_appear_at_rest() -> Result<()> {
 }
 
 #[test]
+fn preview_shades_a_ramp_equally_in_both_directions() -> Result<()> {
+    let mut frame = Frame::default();
+    // From above the ramp rises 2 m across 32 pixels at 8 px/m.
+    // Both sloping sides contribute to the horizontal gradient of 0.5.
+    for (bx, cx) in [(18., 50.), (50., 18.)] {
+        frame
+            .begin(&Camera {
+                scale: 8.,
+                detail: 10.,
+                tilt: 1.,
+                rise: 0.,
+                cut: 2.,
+                ..CAMERA
+            })?
+            .fill(COLOR);
+        frame.triangle(&Triangle {
+            kind: 0,
+            bx,
+            by: 17.,
+            cx,
+            hb: 0.,
+            hc: 2.,
+            zb: -2.,
+            zc: 2.,
+            ..FACE
+        })?;
+        // The material pass applies 1 - 0.24 × 0.5 before contact shadows.
+        assert_eq!(
+            frame.color.get(13 * CAMERA.width + 34),
+            Some(&shade(COLOR, 0.88)?)
+        );
+    }
+    Ok(())
+}
+
+#[test]
 fn contact_shadows_use_world_heights_and_skip_missing_neighbors() -> Result<()> {
     let mut frame = Frame::default();
     // At ten pixels per metre the three taps lie one, three and seven
@@ -132,6 +168,8 @@ fn stone_joints_and_slope_shading_follow_the_gpu_detail_thresholds() -> Result<(
         ..CAMERA
     })?;
     for block in [1., 2.] {
+        // Two joints meet at (2 m, 2 m). Their intersection is still grout.
+        assert_eq!(frame.joint(16., 16., 0., block), Ok(0.85));
         assert_eq!(frame.joint(0.65, 2., 0., block), Ok(1.));
         assert_eq!(frame.joint(2., 0.65_f64.next_down(), 0., block), Ok(0.85));
     }

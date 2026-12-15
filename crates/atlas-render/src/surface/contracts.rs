@@ -1,4 +1,5 @@
 mod lighting;
+mod picking;
 mod scanlines;
 mod walls;
 

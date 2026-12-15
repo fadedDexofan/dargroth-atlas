@@ -185,14 +185,105 @@ fn both_pixel_paths_include_each_edge_up_to_its_tolerance() -> Result<()> {
 }
 
 #[test]
+fn a_single_pixel_at_the_clipped_tip_is_still_covered() -> Result<()> {
+    // At (0, 0) the first weight is exactly -1e-6. All three projected
+    // positions are representable in f32. No other pixel on this row fits.
+    let mut frame = Frame::default();
+    frame.begin(&Camera {
+        tilt: 1.,
+        rise: 0.,
+        ..CAMERA
+    })?;
+    frame.triangle(&Triangle {
+        left: 0,
+        right: 32,
+        top: 0,
+        bottom: 16,
+        ax: -1. / 16_384.,
+        ay: 0.,
+        bx: -1_000_001. / 16_384.,
+        by: 0.,
+        cx: 32.,
+        cy: 16.,
+        za: 0.,
+        zb: 0.,
+        zc: 0.,
+        ha: 0.,
+        hb: 0.,
+        hc: 0.,
+        ..FACE
+    })?;
+    assert_eq!(frame.finish()?.first(), Some(&COLOR));
+    assert_eq!(frame.depth().first(), Some(&0.));
+    Ok(())
+}
+
+#[test]
+fn the_later_fragment_wins_at_a_shared_vertex_on_a_wide_face() -> Result<()> {
+    // Viewed from above, the slope meets the level face at (30, 10).
+    // Accumulating from x = 0 through 30 steps of 1/30 can turn the
+    // equal depth there into a small negative value and hide the slope.
+    let mut frame = Frame::default();
+    frame.begin(&Camera {
+        width: 31,
+        height: 11,
+        tilt: 1.,
+        rise: 0.,
+        stretch: 1.,
+        cut: 2.,
+        ..CAMERA
+    })?;
+    let floor = Triangle {
+        left: 0,
+        right: 30,
+        top: 0,
+        bottom: 10,
+        ax: 0.,
+        ay: 0.,
+        bx: 30.,
+        by: 0.,
+        cx: 30.,
+        cy: 10.,
+        ha: 0.,
+        hb: 0.,
+        hc: 0.,
+        za: 0.,
+        zb: 0.,
+        zc: 0.,
+        solid: 0xff33_4455,
+        ..FACE
+    };
+    frame.triangle(&floor)?;
+    frame.triangle(&Triangle {
+        ha: -1.,
+        za: -1.,
+        zb: 1.,
+        zc: 1.,
+        solid: COLOR,
+        ..floor
+    })?;
+    assert_eq!(frame.finish()?.last(), Some(&COLOR));
+    Ok(())
+}
+
+#[test]
 fn short_spans_preserve_signed_depth_at_the_first_sample() -> Result<()> {
     // The public depth buffer exposes the sign of zero. Along the bottom
     // edge from (24, 0) to (0, 0), the first barycentric weight is -0.
     // Adding a zero horizontal offset can turn that weight into +0.
     let mut frame = Frame::default();
-    for detail in [CAMERA.detail, 10.] {
+    // Include settled stone with visible joints as well as a preview.
+    for (scale, detail) in [
+        (CAMERA.scale, CAMERA.detail),
+        (CAMERA.scale, 10.),
+        (10., 10.),
+    ] {
         for right in [23, 24] {
-            frame.begin(&Camera { detail, ..CAMERA })?;
+            frame.begin(&Camera {
+                scale,
+                detail,
+                ..CAMERA
+            })?;
             frame.triangle(&Triangle {
                 left: 0,
                 right,
@@ -214,7 +305,7 @@ fn short_spans_preserve_signed_depth_at_the_first_sample() -> Result<()> {
             assert_eq!(
                 first.to_bits(),
                 (-0_f32).to_bits(),
-                "span {right}, detail {detail}"
+                "span {right}, scale {scale}, detail {detail}"
             );
         }
     }

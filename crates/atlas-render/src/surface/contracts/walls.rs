@@ -559,3 +559,60 @@ fn short_faces_in_motion_keep_the_cut_and_slope_shading() -> Result<()> {
     );
     Ok(())
 }
+
+#[test]
+fn moving_the_wall_and_cut_together_preserves_the_visible_rows() -> Result<()> {
+    // A 75 cm wall spans twelve pixels. The cut is one row below the
+    // crest, including when the base lies below the tier's zero datum.
+    for base in [-1., -0.25, 0., 1.] {
+        let top = base + 0.75;
+        let wall = [[0., 4., top], [16., 4., top], [16., 16., base]];
+        let cut = f64::from(top) - 1. / 16.;
+        for row in 4..=16 {
+            check_wall_cut_at(10., wall, (16, row), row >= 5, cut)?;
+        }
+    }
+    Ok(())
+}
+
+#[test]
+fn a_horizontal_projection_can_cross_the_cut_along_its_length() -> Result<()> {
+    // The diagonal connects a lower left corner to an upper right one.
+    // Both project to row 4, but height still increases by 1/16 m per column.
+    let wall = [[16., 4., 1.], [0., 4., 0.], [0., -4., 1.]];
+    for x in 0..=16 {
+        check_wall_cut_at(5., wall, (x, 4), x <= 8, 0.5)?;
+    }
+    Ok(())
+}
+
+#[test]
+fn a_level_crest_at_the_cut_has_no_single_pixel_gaps() -> Result<()> {
+    // The crest starts between pixels and stays at the same elevation
+    // across its full length, including heights rounded by the f32 mesh.
+    let height = 0.1_f32;
+    let wall = [[0.05, 2., height], [21., 2., height], [21., 10., -0.9]];
+    let cut = f64::from(height);
+    for x in 1..=21 {
+        check_wall_cut_at(5., wall, (x, 2), true, cut)?;
+        check_wall_cut_at(5., wall, (x, 2), false, cut.next_down())?;
+    }
+    Ok(())
+}
+
+#[test]
+fn horizontal_camera_motion_preserves_cut_height_on_a_front_facing_wall() -> Result<()> {
+    // The top is at y=0 and the bottom at y=32 across the entire wall.
+    // A tiny pan moves the left edge by one f64 spacing at camera centre
+    // x=9, while the right edge still rounds to 32 in the f32 projection.
+    for left in [0., 2_f32.powi(-49)] {
+        let wall = [[32., 32., -1.], [left, 0., 0.], [left, 32., -1.]];
+        // The original diagonal pixels stay on or just inside this face.
+        for row in 1_usize..=32 {
+            let cut = -row.to_f64().ok_or(Coordinate)? / 32.;
+            check_wall_cut_at(20., wall, (row, row), true, cut)?;
+            check_wall_cut_at(20., wall, (row, row), false, cut.next_down())?;
+        }
+    }
+    Ok(())
+}
