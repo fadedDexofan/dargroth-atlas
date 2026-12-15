@@ -1,16 +1,20 @@
 // Isolate the explorer's CPU selection stage from rasterization and streaming.
-// Keep the pre-index scan as a differential oracle (45646cf, explore.js).
-import { readFileSync } from 'node:fs';
+// Use a full scan to verify priority and clipping independently of the index.
 import { strict as assert } from 'node:assert';
 import { pathToFileURL } from 'node:url';
-import { lightPoint } from '../web/src/map-layers.js';
+import { lightPoint } from '#atlas/map-layers';
+import { places } from '#tests/geometry-fixture';
+import { scenes, lights, poi, loot } from '#tests/marker-fixture';
+import type { Marker, Query, markerQuery as selectMarkers } from '#atlas/interactions';
 
-function scan(points) {
+type Point = Marker & { step?: number; hero?: boolean };
+
+function scan(points: Point[]): Query<Point> {
   return (p, radius, cut, wide, goal, destination, live, waypoint) => {
     let items = live ? [live, ...points] : points;
     if (waypoint) items = [waypoint, ...items];
-    const distance = (a) => Math.hypot(a.x - p.x, a.y - p.y, a.z - p.z);
-    const focused = (a) => a.group != null && a.group === destination?.group && a.id === destination.id;
+    const distance = (a: Point) => Math.hypot(a.x - p.x, a.y - p.y, a.z - p.z);
+    const focused = (a: Point) => a.group != null && a.group === destination?.group && a.id === destination.id;
 
     return items
       .filter((a) => a.y <= cut && (wide ? a.step != null || a.hero : distance(a) < radius))
@@ -23,13 +27,9 @@ function scan(points) {
   };
 }
 
-const read = (name) => JSON.parse(readFileSync(new URL('../web/data/v0.4/' + name + '.json', import.meta.url)));
-const { poi, routes } = read('places');
-const scenes = read('interactions');
-const loot = read('interiors');
-const lights = read('lights');
+const { routes } = places();
 
-export function cases(tier, select) {
+export function cases(tier: number, select: typeof selectMarkers) {
   const rows = [
     ...poi[tier],
     ...loot[tier].items,
@@ -37,10 +37,10 @@ export function cases(tier, select) {
     ...scenes[tier].points,
   ].sort((a, b) => b[0] - a[0]);
   const steps = routes[tier].map(([x, z], step) => ({ x, y: 0, z, step }));
-  const points = [...steps, ...rows.map(([group, x, z, y, , , , , , id]) => ({ group, x, z, y, id }))];
+  const points: Point[] = [...steps, ...rows.map(([group, x, z, y, , , , , , id]) => ({ group, x, z, y, id }))];
   const expected = scan(points);
   const actual = select(points, steps);
-  const queries = Array.from({ length: 600 }, (_, i) => {
+  const queries = Array.from({ length: 600 }, (_, i): Parameters<Query<Point>> => {
     const pivot = points[(i * 67) % points.length];
     const p = { x: pivot.x + Math.sin(i) * 4, y: pivot.y, z: pivot.z + Math.cos(i) * 4 };
     const live = i % 3 ? null : { ...p, hero: true };
@@ -62,12 +62,12 @@ export function cases(tier, select) {
   return { actual, expected, queries, count: points.length };
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const { markerQuery } = await import('../web/src/interactions.js');
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const { markerQuery } = await import('#atlas/interactions');
   const reports = [];
   for (let tier = 0; tier < 4; tier++) {
     const { actual, expected, queries, count } = cases(tier, markerQuery);
-    const times = [[], []];
+    const times: number[][] = [[], []];
     const selectors = [expected, actual];
     for (let run = -2; run < 7; run++) {
       for (const k of run % 2 ? [0, 1] : [1, 0]) {

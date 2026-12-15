@@ -1,14 +1,22 @@
-import { readFileSync } from 'node:fs';
+import { places } from '#tests/geometry-fixture';
+import { scenes, lights, poi, loot } from '#tests/marker-fixture';
+import type { Pixel } from '#atlas/comparison';
+import { layoutScene } from '#atlas/interiors';
 import assert from 'node:assert/strict';
 import { pathToFileURL } from 'node:url';
-import { lightPoint } from '../web/src/map-layers.js';
+import { lightPoint } from '#atlas/map-layers';
 
 // Compare marker CPU time on the same catalog and verify the full layout before timing.
 // Run from the candidate tree with a baseline checkout as the first argument.
-const previous = await import(pathToFileURL(process.argv[2] + '/web/src/interiors.js'));
-const current = await import('../web/src/interiors.js');
+assert.ok(process.argv[2], 'Pass a release checkout');
+const previous: unknown = await import(pathToFileURL(process.argv[2] + '/web/src/interiors.js').href);
+function scene(value: unknown): value is { layoutScene: typeof layoutScene } {
+  return !!value && typeof value === 'object' && 'layoutScene' in value && typeof value.layoutScene === 'function';
+}
+assert.ok(scene(previous));
+assert.notEqual(previous.layoutScene, layoutScene);
 const timer = () => performance.now() * 1000;
-const stats = (times) => {
+const stats = (times: number[]) => {
   times.sort((a, b) => a - b);
   return [
     times.length,
@@ -16,16 +24,12 @@ const stats = (times) => {
     Math.round(times.reduce((sum, t) => sum + t, 0)),
   ];
 };
-const read = (name) => JSON.parse(readFileSync('web/data/v0.4/' + name + '.json'));
-const { poi, routes } = read('places');
-const scenes = read('interactions');
-const loot = read('interiors');
-const lights = read('lights');
+const { routes } = places();
 for (const [w, h] of [
   [390, 650],
   [1280, 650],
 ]) {
-  const times = [[], []];
+  const times: number[][] = [[], []];
   for (let tier = 0; tier < 4; tier++) {
     const rows = [
       ...poi[tier],
@@ -48,17 +52,17 @@ for (const [w, h] of [
           sin = Math.sin(yaw),
           tilt = Math.sin(pitch),
           rise = Math.cos(pitch);
-        const project = (u, v, y = 0) => [
+        const project = (u: number, v: number, y = 0): Pixel => [
           w / 2 + scale * ((u - ox) * cos - (v - oy) * sin),
           h / 2 + scale * (((u - ox) * sin + (v - oy) * cos) * tilt - y * 1.5 * rise),
         ];
         const reserved = routes[tier]
           .map(([u, v]) => project(u, v))
           .filter(([x, y]) => x >= 0 && x <= w && y >= 0 && y <= h);
-        const args = [rows, project, w, h, reserved, scale, controls];
-        if (round === -2) assert.deepEqual(current.layoutScene(...args), previous.layoutScene(...args));
+        const args: Parameters<typeof layoutScene> = [rows, project, w, h, reserved, scale, controls];
+        if (round === -2) assert.deepEqual(layoutScene(...args), previous.layoutScene(...args));
         const counts = [];
-        const fns = [previous.layoutScene, current.layoutScene];
+        const fns = [previous.layoutScene, layoutScene];
         for (const q of (i + round) % 2 ? [0, 1] : [1, 0]) {
           const start = timer();
           const bins = fns[q](...args);

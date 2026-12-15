@@ -2,8 +2,8 @@ name: Renderer audit
 on:
   workflow_dispatch:
   push:
-    branches: [main]
-    paths: ['crates/**', 'Cargo.*', 'rust-toolchain.toml', 'bench/run.py', 'bench/probe.js', 'bench/compare.py', 'bench/scene.mjs', 'bench/layout.mjs', 'bench/marker-motion.mjs', 'bench/projected-markers.mjs', 'tools/compare-markers.sh', 'tools/latest-pages.sh', 'tests/explorer.py', '.github/workflows/audit.yml']
+    branches: [main, 'codex/atlas-0.27-tooling']
+    paths: ['crates/**', 'Cargo.*', 'rust-toolchain.toml', 'bench/run.py', 'bench/probe.js', 'bench/compare.py', 'bench/scene.mjs', 'bench/layout.ts', 'bench/marker-motion.ts', 'bench/projected-markers.ts', 'tools/compare-markers.sh', 'tools/latest-pages.sh', 'tests/explorer.py', '.github/workflows/audit.yml']
 permissions:
   contents: read
 
@@ -29,6 +29,7 @@ jobs:
           echo "Compare $GITHUB_SHA against Pages $sha" >> "$GITHUB_STEP_SUMMARY"
 
   mutations:
+    if: github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     strategy:
@@ -107,6 +108,7 @@ jobs:
           retention-days: 14
 
   journey:
+    if: github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch'
     needs: release
     runs-on: ubuntu-24.04
     timeout-minutes: 20
@@ -144,6 +146,7 @@ jobs:
           retention-days: 14
 
   camera:
+    if: github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch'
     needs: release
     runs-on: ubuntu-24.04
     timeout-minutes: 15

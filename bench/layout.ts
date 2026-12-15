@@ -1,20 +1,26 @@
 import { resolve } from 'node:path';
-import { readFileSync } from 'node:fs';
+import { interiors, places } from '#tests/geometry-fixture';
+import type { Pixel } from '#atlas/comparison';
+import type { Row } from '#atlas/map-layers';
 import { pathToFileURL } from 'node:url';
 import assert from 'node:assert/strict';
-import { layoutPoints } from '../web/src/interiors.js';
+import { layoutPoints } from '#atlas/interiors';
 
 const root = resolve('web');
 assert(process.argv[2], 'Pass the release checkout as the first argument');
 const release = resolve(process.argv[2], 'web');
 assert.notEqual(release, root);
-const { layoutPoints: previous } = await import(pathToFileURL(resolve(release, 'src/interiors.js')).href);
-const { poi } = JSON.parse(readFileSync(resolve(root, 'data/v0.4/places.json')));
-const interiors = JSON.parse(readFileSync(resolve(root, 'data/v0.4/interiors.json')));
-for (const [i, layer] of interiors.entries()) poi[i].push(...layer.items);
-const all = [[], []];
+const module: unknown = await import(pathToFileURL(resolve(release, 'src/interiors.js')).href);
+function layout(value: unknown): value is { layoutPoints: typeof layoutPoints } {
+  return !!value && typeof value === 'object' && 'layoutPoints' in value && typeof value.layoutPoints === 'function';
+}
+assert.ok(layout(module));
+const previous = module.layoutPoints;
+const { poi } = places();
+for (const [i, layer] of interiors().entries()) poi[i].push(...layer.items);
+const all: number[][] = [[], []];
 
-function stats(values) {
+function stats(values: number[]) {
   const sorted = values.slice().sort((a, b) => a - b);
 
   return {
@@ -27,16 +33,17 @@ function stats(values) {
 const samples = [];
 for (const [tier, points] of poi.entries()) {
   const rows = points.filter((row) => row[0] < 16).sort((a, b) => b[0] - a[0]);
-  const density = (p) => rows.reduce((n, r) => n + (Math.abs(r[1] - p[1]) < 30 && Math.abs(r[2] - p[2]) < 24), 0);
-  const [, cx, cz] = rows.map((row) => [density(row), ...row.slice(1, 3)]).sort((a, b) => b[0] - a[0])[0];
-  const reserved = [
+  const density = (p: Row) =>
+    rows.reduce((n, r) => n + Number(Math.abs(r[1] - p[1]) < 30 && Math.abs(r[2] - p[2]) < 24), 0);
+  const [, cx, cz] = rows.map((row) => [density(row), row[1], row[2]]).sort((a, b) => b[0] - a[0])[0];
+  const reserved: Pixel[] = [
     [960, 540],
     [720, 720],
   ];
   for (const zoom of [4, 6, 12, 20]) {
     const x = 960 - zoom * cx,
       y = 540 - zoom * cz;
-    const project = (u, v) => [x + zoom * u, y + zoom * v];
+    const project = (u: number, v: number): Pixel => [x + zoom * u, y + zoom * v];
     const view = {
       left: 1800,
       top: 840,
@@ -50,7 +57,7 @@ for (const [tier, points] of poi.entries()) {
     const expected = baseline();
     const actual = run();
     assert.deepEqual(actual, expected, 'Placement mismatch tier ' + (tier + 1) + ' zoom ' + zoom);
-    const times = [[], []];
+    const times: number[][] = [[], []];
     const workloads = [baseline, run];
     for (let i = 0; i < 30; i++) {
       for (const q of i % 2 ? [0, 1] : [1, 0]) {

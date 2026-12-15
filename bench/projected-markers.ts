@@ -1,28 +1,41 @@
 // Fly/Walk: 96 poses per tier with every layer on. No DOM, GL or visibility rays.
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { places, containers } from '#tests/geometry-fixture';
+import { scenes, lights, poi, loot } from '#tests/marker-fixture';
+import type { Pixel } from '#atlas/comparison';
+import type { Marker, Query } from '#atlas/interactions';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { createHash } from 'node:crypto';
-import { PerspectiveCamera, Vector3 } from '../web/src/three.js';
-import { attachGeometry, markerQuery, projectedMarkers } from '../web/src/interactions.js';
-import { lightPoint } from '../web/src/map-layers.js';
-import { chamber } from '../web/src/containers.js';
-import { fov } from '../web/src/spectator.js';
+import { PerspectiveCamera, Vector3 } from '#atlas/three';
+import { attachGeometry, indexInteractions, markerQuery, projectedMarkers } from '#atlas/interactions';
+import { lightPoint } from '#atlas/map-layers';
+import { chamber } from '#atlas/containers';
+import { fov } from '#atlas/spectator';
 
 assert(process.argv[2], 'Pass the release web directory as the first argument');
 const release = resolve(process.argv[2]);
 assert.notEqual(release, resolve('web'));
-const reference = await import(pathToFileURL(resolve(release, 'src/interactions.js')).href);
-const data = (name) => JSON.parse(readFileSync(new URL('../web/data/v0.4/' + name + '.json', import.meta.url)));
-const { poi, routes } = data('places');
-const scenes = data('interactions');
-const loot = data('interiors');
-const lights = data('lights');
+const reference: unknown = await import(pathToFileURL(resolve(release, 'src/interactions.js')).href);
+type Queries = { markerQuery: typeof markerQuery; projectedMarkers: typeof projectedMarkers };
+function queries(value: unknown): value is Queries {
+  return (
+    !!value &&
+    typeof value === 'object' &&
+    'markerQuery' in value &&
+    typeof value.markerQuery === 'function' &&
+    'projectedMarkers' in value &&
+    typeof value.projectedMarkers === 'function'
+  );
+}
+assert.ok(queries(reference));
+const { projectedMarkers: projectRelease } = reference;
+const { routes } = places();
+type Pin = Marker & { step?: number; anchor?: Marker; frame?: Marker | null | undefined };
 const digest = [createHash('sha256'), createHash('sha256')];
 
 for (const [tier, scene] of scenes.entries()) {
-  const frames = new Map(data('containers-' + (tier + 1)).map((row) => [row[0], chamber(row)]));
+  const frames = new Map(containers(tier + 1).map((row) => [row[0], chamber(row)]));
   const rows = [
     ...poi[tier],
     ...loot[tier].items,
@@ -30,10 +43,14 @@ for (const [tier, scene] of scenes.entries()) {
     ...lights[tier].map((r) => lightPoint(r, (x) => x)),
   ];
   const steps = routes[tier].map(([x, z], step) => ({ x, z, y: 0, step }));
-  const points = [
+  const index = indexInteractions(scene, rows);
+  const points: Pin[] = [
     ...steps,
     ...rows.map(([group, x, z, y, , , , , , id]) =>
-      attachGeometry({ group, x, z, y, id, frame: group === 7 ? frames.get(id) : null }, scene),
+      attachGeometry(
+        { group, x, z, y, id, frame: group === 7 && typeof id === 'number' ? frames.get(id) : null },
+        index,
+      ),
     ),
   ];
   const old = reference.markerQuery(points);
@@ -47,14 +64,14 @@ for (const [tier, scene] of scenes.entries()) {
     camera.position.set(origin.x, fly ? 8 : 1.53, origin.z);
     camera.rotation.set(fly ? -0.6 : -0.12, -i * 0.47, 0, 'YXZ');
     camera.updateMatrixWorld();
-    const project = (x, y, z) => {
+    const project = (x: number, y: number, z: number): Pixel | null => {
       const p = new Vector3(x, y, z).project(camera);
       if (p.z < 0 || p.z > 1 || Math.abs(p.x) > 1 || Math.abs(p.y) > 1) return null;
 
       return [((p.x + 1) * width) / 2, ((1 - p.y) * height) / 2];
     };
 
-    const projectPin = (a) => {
+    const projectPin = (a: Pin) => {
       const target = a.frame || a.anchor;
 
       return target
@@ -62,17 +79,26 @@ for (const [tier, scene] of scenes.entries()) {
         : project(a.x, a.y + (a.step != null ? 1.1 : a.group === 22 || a.group === 24 ? 0.9 : 0.48), a.z);
     };
 
-    const args = [{ ...origin, y: fly ? 6.47 : 0 }, 120, fly ? 2.8 : 70, false, steps[0], origin, null, null];
+    const args: Parameters<Query<Pin>> = [
+      { ...origin, y: fly ? 6.47 : 0 },
+      120,
+      fly ? 2.8 : 70,
+      false,
+      steps[0],
+      origin,
+      null,
+      null,
+    ];
 
     return { args, projectPin };
   });
-  const perPose = [];
+  const perPose: number[] = [];
 
-  function run(candidate, record) {
+  function run(candidate: boolean, record: boolean) {
     let count = 0;
     let pose = 0;
     for (const { args, projectPin } of poses) {
-      const projected = (candidate ? projectedMarkers : reference.projectedMarkers)(projectPin);
+      const projected = (candidate ? projectedMarkers : projectRelease)(projectPin);
       const use = (candidate ? query : old)(...args, projected.accept);
       if (record) {
         const visible = query(...args).filter((point) => projectPin(point));
@@ -98,7 +124,7 @@ for (const [tier, scene] of scenes.entries()) {
   const total = run(false, true);
   assert.equal(run(true, true), total);
   assert.ok(total > 0);
-  const times = [[], []];
+  const times: number[][] = [[], []];
   for (let i = -3; i < 21; i++) {
     for (const candidate of i % 2 ? [true, false] : [false, true]) {
       const t = performance.now();
