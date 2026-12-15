@@ -746,12 +746,6 @@ export function raster(
     const top = Math.max(0, Math.ceil(Math.min(ay, by, cy))),
       bottom = Math.min(h - 1, Math.floor(Math.max(ay, by, cy)));
     if (left > right || top > bottom) continue;
-    const det = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax);
-    if (Math.abs(det) < 1e-6) continue;
-    const ux = (cy - ay) / det,
-      uy = (ax - cx) / det,
-      vx = (ay - by) / det,
-      vy = (bx - ax) / det;
     const za = required(screen[a + 2]),
       zb = required(screen[b + 2]) - za,
       zc = required(screen[c + 2]) - za;
@@ -764,7 +758,6 @@ export function raster(
     const light = side ? 0.68 + 0.32 * Math.abs(dx / (Math.hypot(dx, dy) || 1)) : 1;
     const material = model.diagram && kind === 4 ? required(ramp[2000]) : required(materials[kind]);
     const solid = side ? shade(material, light) : material;
-    const slant = kind === 0 ? Math.max(0.72, 1 - 0.24 * Math.abs(ux * (hb - ha) + vx * (hc - ha)) * scale) : 1;
     const rendered = core.triangle(
       left,
       right,
@@ -772,10 +765,10 @@ export function raster(
       bottom,
       ax,
       ay,
-      ux,
-      uy,
-      vx,
-      vy,
+      bx,
+      by,
+      cx,
+      cy,
       za,
       zb,
       zc,
@@ -784,7 +777,6 @@ export function raster(
       hc,
       kind,
       solid,
-      slant,
     );
     if (rendered === 0) throw RangeError('Invalid relief triangle');
   }
@@ -830,19 +822,38 @@ export function raster(
           c = required(faces[i + 2]) * 3;
         const ax = required(screen[a]),
           ay = required(screen[a + 1]),
-          bx = required(screen[b]) - ax,
-          by = required(screen[b + 1]) - ay,
-          cx = required(screen[c]) - ax,
-          cy = required(screen[c + 1]) - ay;
-        const det = bx * cy - by * cx;
-        if (Math.abs(det) < 1e-6) continue;
-        const u = ((x - ax) * cy - (y - ay) * cx) / det,
-          v = ((y - ay) * bx - (x - ax) * by) / det;
-        if (u < -1e-6 || v < -1e-6 || u + v > 1.000001) continue;
-
-        const at = (buf: Float32Array) =>
-          required(buf[a + 2]) * (1 - u - v) + required(buf[b + 2]) * u + required(buf[c + 2]) * v;
-        if (at(xyz) <= cut && Math.abs(at(screen) - z) < 0.00005) return id;
+          bx = required(screen[b]),
+          by = required(screen[b + 1]),
+          cx = required(screen[c]),
+          cy = required(screen[c + 1]);
+        if (
+          x < Math.min(ax, bx, cx) ||
+          x > Math.max(ax, bx, cx) ||
+          y < Math.min(ay, by, cy) ||
+          y > Math.max(ay, by, cy)
+        )
+          continue;
+        // Only the handful of faces under the pointer cross the WASM boundary.
+        // The renderer tests their height against exactly the same cut as the draw.
+        if (
+          core.hit_triangle(
+            x,
+            y,
+            ax,
+            ay,
+            required(xyz[a + 2]),
+            required(screen[a + 2]),
+            bx,
+            by,
+            required(xyz[b + 2]),
+            required(screen[b + 2]),
+            cx,
+            cy,
+            required(xyz[c + 2]),
+            required(screen[c + 2]),
+          )
+        )
+          return id;
       }
     }
 

@@ -29,10 +29,10 @@ pub struct Triangle {
     pub bottom: usize,
     pub ax: f64,
     pub ay: f64,
-    pub ux: f64,
-    pub uy: f64,
-    pub vx: f64,
-    pub vy: f64,
+    pub bx: f64,
+    pub by: f64,
+    pub cx: f64,
+    pub cy: f64,
     pub za: f64,
     pub zb: f64,
     pub zc: f64,
@@ -41,7 +41,6 @@ pub struct Triangle {
     pub hc: f64,
     pub kind: u32,
     pub solid: u32,
-    pub slant: f64,
 }
 
 #[derive(Default)]
@@ -127,6 +126,7 @@ impl Frame {
 }
 
 const SHORT_SPAN: usize = 24;
+const EDGE: f64 = 1e-6;
 // Eight stone tones (0.5% apart) and the grout.
 const TONES: [f64; 9] = [1., 0.995, 0.99, 0.985, 0.98, 0.975, 0.97, 0.965, 0.85];
 
@@ -171,12 +171,8 @@ impl StoneGrid {
         let ty = (self.origin[1] - u * self.sin + v * self.cos) / block;
         // Only distance to the nearest joint matters. At a half block either
         // rounding direction gives the same distance. WASM has a native nearest.
-        let edge = (tx - tx.round_ties_even())
-            .abs()
-            .min((ty - ty.round_ties_even()).abs())
-            * block
-            * detail;
-        if edge < 0.65 {
+        let joint = |coord: f64| (coord - coord.round_ties_even()).abs() * block * detail < 0.65;
+        if joint(tx) || joint(ty) {
             return Ok(8);
         }
         let noise = (tx.floor().to_i32().ok_or(Coordinate)?.wrapping_mul(3457)
@@ -187,7 +183,13 @@ impl StoneGrid {
 }
 
 impl Frame {
-    fn solid_face(&mut self, input: &Triangle, left_px: f64, solid: u32) -> Result<()> {
+    fn solid_face(
+        &mut self,
+        input: &Triangle,
+        gradient: &Gradient,
+        left_px: f64,
+        solid: u32,
+    ) -> Result<()> {
         let Triangle {
             top,
             bottom,
@@ -198,7 +200,7 @@ impl Frame {
         let width = self.width;
         for y in top..=bottom {
             let row = y.to_f64().ok_or(Coordinate)?;
-            let [mut u, mut v] = input.start(left_px, row);
+            let [mut u, mut v] = gradient.start(left_px - input.ax, row - input.ay);
             let segment = y * width + left..=y * width + right;
             for (depth, color) in self
                 .depth
@@ -209,14 +211,13 @@ impl Frame {
             {
                 if Triangle::inside(u, v) {
                     let depth_value = input.depth_at(u, v);
-                    let height = input.height_at(u, v);
-                    if depth_value >= f64::from(*depth) && height <= self.cut {
+                    if depth_value >= f64::from(*depth) {
                         *depth = depth_value.to_f32().ok_or(Coordinate)?;
                         *color = solid;
                     }
                 }
-                u += input.ux;
-                v += input.vx;
+                u += gradient.ux;
+                v += gradient.vx;
             }
         }
 
@@ -233,9 +234,10 @@ struct Scanline {
 }
 
 impl Frame {
-    fn level_line(
+    fn solid_line(
         &mut self,
         input: &Triangle,
+        gradient: &Gradient,
         y: usize,
         line: Scanline,
         solid: u32,
@@ -250,7 +252,7 @@ impl Frame {
         let width = self.width;
         let row = y.to_f64().ok_or(Coordinate)?;
         let v0 = ((row - self.center[1]) / self.scale) * self.tilt;
-        if input.ha > self.cut || start > end {
+        if start > end {
             return Ok(());
         }
         let span = y * width + start..=y * width + end;
@@ -280,8 +282,8 @@ impl Frame {
                     };
                 }
             }
-            u += input.ux;
-            v += input.vx;
+            u += gradient.ux;
+            v += gradient.vx;
         }
 
         Ok(())
@@ -289,6 +291,41 @@ impl Frame {
 }
 
 impl Frame {
+    /// Test a container face against the displayed pixel. Each vertex
+    /// holds screen x, screen y, world height and projected depth.
+    #[must_use]
+    pub fn hits(
+        &self,
+        [x, y]: [usize; 2],
+        [[ax, ay, ha, za], [bx, by, hb, zb], [cx, cy, hc, zc]]: [[f64; 4]; 3],
+    ) -> bool {
+        if x >= self.width
+            || y >= self.depth.len() / self.width
+            || !ha.is_finite()
+            || !hb.is_finite()
+            || !hc.is_finite()
+            || (ha > self.cut && hb > self.cut && hc > self.cut)
+        {
+            return false;
+        }
+        let Some(&depth) = self.depth.get(y * self.width + x) else {
+            return false;
+        };
+        let (Some(px), Some(py)) = (x.to_f64(), y.to_f64()) else {
+            return false;
+        };
+        let vertices = [[ax, ay, ha], [bx, by, hb], [cx, cy, hc]];
+        let Some(gradient) = Gradient::new(&vertices) else {
+            return false;
+        };
+        let [u, v] = gradient.start(px - ax, py - ay);
+        let hit_depth = za + u * (zb - za) + v * (zc - za);
+        // The frame stores f32 depth. A tap recomputes it in f64.
+        Triangle::inside(u, v)
+            && (hit_depth - f64::from(depth)).abs() < 0.000_05
+            && gradient.pixel_height(&vertices, px, py) <= self.cut
+    }
+
     /// # Errors
     /// Rejects spans outside the frame, nonfinite heights and unrepresentable coordinates.
     pub fn triangle(&mut self, input: &Triangle) -> Result<()> {
@@ -296,6 +333,10 @@ impl Frame {
         let (top, bottom) = (input.top, input.bottom);
         let width = self.width;
         input.validate(width, self.depth.len())?;
+        let vertices = input.vertices();
+        let Some(gradient) = Gradient::new(&vertices) else {
+            return Ok(());
+        };
         let left_px = left.to_f64().ok_or(Coordinate)?;
         let span = right - left;
 
@@ -312,31 +353,28 @@ impl Frame {
         if input.ha > self.cut && input.hb > self.cut && input.hc > self.cut {
             return Ok(());
         }
-        let clipped =
-            !level && (input.ha >= self.cut || input.hb >= self.cut || input.hc >= self.cut);
-        // In the overview most walls and props span a few pixels. No
-        // horizontal clipping, palette or per-pixel ramp is needed here.
-        if !joints && span <= SHORT_SPAN && (level || input.kind != 0) && !self.preview && !clipped
-        {
-            return self.solid_face(input, left_px, solid);
+
+        let sample_height = !level && (input.kind == 0 || input.near_cut(self.cut));
+        if !joints && span <= SHORT_SPAN && !self.preview && !sample_height {
+            return self.solid_face(input, &gradient, left_px, solid);
         }
         // Level stone has one base colour. Only build the nine shades
         // for larger triangles, where the table pays for itself.
-        let flat = level && input.slant.to_bits() == 1_f64.to_bits();
-        let palette = if flat && joints && span >= 8 && bottom - top >= 3 {
+        let slant = gradient.slant(input, self.scale);
+        let palette = if level && joints && span >= 8 && bottom - top >= 3 {
             Some(stone_palette(solid)?)
         } else {
             None
         };
         for y in top..=bottom {
             let row = y.to_f64().ok_or(Coordinate)?;
-            let [mut u, mut v] = input.start(left_px, row);
+            let [mut u, mut v] = gradient.start(left_px - input.ax, row - input.ay);
             let (start, end) = if span > SHORT_SPAN {
-                let Some((first, last)) = input.span(span, u, v) else {
+                let Some((first, last)) = gradient.span(span, u, v) else {
                     continue;
                 };
-                u += input.ux * first;
-                v += input.vx * first;
+                u += gradient.ux * first;
+                v += gradient.vx * first;
                 (
                     left + first.to_usize().ok_or(Coordinate)?,
                     left + last.to_usize().ok_or(Coordinate)?,
@@ -344,9 +382,10 @@ impl Frame {
             } else {
                 (left, right)
             };
-            if flat && (!joints || palette.is_some()) {
-                self.level_line(
+            if !sample_height && (!joints || palette.is_some()) {
+                self.solid_line(
                     input,
+                    &gradient,
                     y,
                     Scanline { start, end, u, v },
                     solid,
@@ -359,10 +398,10 @@ impl Frame {
                     let pixel_index = y * width + x;
                     let depth_value = input.depth_at(u, v);
                     if depth_value >= f64::from(*self.depth.get(pixel_index).ok_or(Buffer)?) {
-                        let height = if clipped {
-                            input.cut_height(x.to_f64().ok_or(Coordinate)?, row, self.cut)
+                        let height = if sample_height {
+                            gradient.pixel_height(&vertices, x.to_f64().ok_or(Coordinate)?, row)
                         } else {
-                            input.height_at(u, v)
+                            input.ha
                         };
                         if height <= self.cut {
                             *self.depth.get_mut(pixel_index).ok_or(Buffer)? =
@@ -376,7 +415,7 @@ impl Frame {
                                 let block = if input.kind == 3 { 1. } else { 2. };
                                 rgb = shade(
                                     rgb,
-                                    input.slant
+                                    slant
                                         * self.joint(
                                             x.to_f64().ok_or(Coordinate)?,
                                             row,
@@ -384,15 +423,15 @@ impl Frame {
                                             block,
                                         )?,
                                 )?;
-                            } else if self.preview && input.slant.to_bits() != 1_f64.to_bits() {
-                                rgb = shade(rgb, input.slant)?;
+                            } else if self.preview && slant.to_bits() != 1_f64.to_bits() {
+                                rgb = shade(rgb, slant)?;
                             }
                             *self.color.get_mut(pixel_index).ok_or(Buffer)? = rgb;
                         }
                     }
                 }
-                u += input.ux;
-                v += input.vx;
+                u += gradient.ux;
+                v += gradient.vx;
             }
         }
         Ok(())
@@ -568,55 +607,99 @@ impl Triangle {
     }
 
     fn inside(u: f64, v: f64) -> bool {
-        u >= -1e-6 && v >= -1e-6 && u + v <= 1.000_001
+        u >= -EDGE && v >= -EDGE && u + v <= 1. + EDGE
     }
 
-    fn height_at(&self, u: f64, v: f64) -> f64 {
-        self.ha + u * (self.hb - self.ha) + v * (self.hc - self.ha)
+    // Coverage can extend a little past a side. Skip solid-face
+    // clipping only when the cut clears the top by a full face height.
+    fn near_cut(&self, cut: f64) -> bool {
+        let hi = self.ha.max(self.hb).max(self.hc);
+        let lo = self.ha.min(self.hb).min(self.hc);
+        hi + (hi - lo) >= cut
     }
 
-    // Repeated horizontal steps can drift across an inclusive cut.
-    // Evaluate the height at the pixel independently of scan direction.
-    fn cut_height(&self, x: f64, y: f64, cut: f64) -> f64 {
-        let [u, v] = self.start(x, y);
-        let height = self.height_at(u, v);
-        if height <= cut {
-            return height;
-        }
-        // A vertex or edge on the plane is inclusive. For normal f64
-        // products the determinant uses two rounding stages (products,
-        // difference), each weight three (division, products, sum). Unit
-        // roundoff is EPSILON/2. Six units cover these five stages and
-        // using rounded magnitudes. Allow two more for the sum at BC.
-        // This bounds coefficient arithmetic, never the cut height.
-        let magnitude = |horizontal: f64, vertical: f64| {
-            (horizontal * (x - self.ax)).abs() + (vertical * (y - self.ay)).abs()
-        };
-        let mag_u = magnitude(self.ux, self.uy);
-        let mag_v = magnitude(self.vx, self.vy);
-        let at_cut = |h: f64| h.partial_cmp(&cut) == Some(std::cmp::Ordering::Equal);
-        let zero_u = u.abs() <= 3. * f64::EPSILON * mag_u;
-        let zero_v = v.abs() <= 3. * f64::EPSILON * mag_v;
-        let boundary = match (at_cut(self.ha), at_cut(self.hb), at_cut(self.hc)) {
-            (true, true, false) => zero_v,
-            (true, false, true) => zero_u,
-            (false, true, true) => (1. - (u + v)).abs() <= 4. * f64::EPSILON * (mag_u + mag_v),
-            (false, true, false) => zero_v && (1. - u).abs() <= 3. * f64::EPSILON * mag_u,
-            (false, false, true) => zero_u && (1. - v).abs() <= 3. * f64::EPSILON * mag_v,
-            _ => false,
-        };
-        if boundary { cut } else { height }
+    fn vertices(&self) -> [[f64; 3]; 3] {
+        [
+            [self.ax, self.ay, self.ha],
+            [self.bx, self.by, self.hb],
+            [self.cx, self.cy, self.hc],
+        ]
     }
 
     fn depth_at(&self, u: f64, v: f64) -> f64 {
         self.za + u * self.zb + v * self.zc
     }
+}
 
-    fn start(&self, left: f64, row: f64) -> [f64; 2] {
-        [
-            self.ux * (left - self.ax) + self.uy * (row - self.ay),
-            self.vx * (left - self.ax) + self.vy * (row - self.ay),
-        ]
+fn edge_height([ax, ay, ha]: [f64; 3], [bx, by, hb]: [f64; 3], x: f64, y: f64) -> f64 {
+    let equal = |a: f64, b: f64| a.partial_cmp(&b) == Some(std::cmp::Ordering::Equal);
+    let (pos, lo, hi) = if (bx - ax).abs() > (by - ay).abs() {
+        (x, ax, bx)
+    } else {
+        (y, ay, by)
+    };
+    if equal(ha, hb) || equal(pos, lo) {
+        return ha;
+    }
+    if equal(pos, hi) {
+        return hb;
+    }
+    (ha * (hi - pos) + hb * (pos - lo)) / (hi - lo)
+}
+
+struct Gradient {
+    ux: f64,
+    uy: f64,
+    vx: f64,
+    vy: f64,
+}
+
+impl Gradient {
+    fn new(&[[ax, ay, _], [bx, by, _], [cx, cy, _]]: &[[f64; 3]; 3]) -> Option<Self> {
+        let det = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax);
+        (det.abs() >= 1e-6).then(|| Self {
+            ux: (cy - ay) / det,
+            uy: (ax - cx) / det,
+            vx: (ay - by) / det,
+            vy: (bx - ax) / det,
+        })
+    }
+
+    // Along an edge, the two adjoining faces must agree even when
+    // their third vertices or their winding differ.
+    #[inline]
+    fn pixel_height(&self, &[first, second, third]: &[[f64; 3]; 3], x: f64, y: f64) -> f64 {
+        let [ax, ay, ha] = first;
+        let [bx, by, hb] = second;
+        let [cx, cy, hc] = third;
+        let edge = |ax: f64, ay: f64, bx: f64, by: f64| {
+            ((x - ax) * (by - ay)).partial_cmp(&((y - ay) * (bx - ax)))
+                == Some(std::cmp::Ordering::Equal)
+        };
+        if edge(ax, ay, bx, by) {
+            return edge_height(first, second, x, y);
+        }
+        if edge(bx, by, cx, cy) {
+            return edge_height(second, third, x, y);
+        }
+        if edge(cx, cy, ax, ay) {
+            return edge_height(third, first, x, y);
+        }
+        let [u, v] = self.start(x - ax, y - ay);
+        ha + u * (hb - ha) + v * (hc - ha)
+    }
+
+    fn slant(&self, input: &Triangle, scale: f64) -> f64 {
+        if input.kind == 0 {
+            let slope = self.ux * (input.hb - input.ha) + self.vx * (input.hc - input.ha);
+            (1. - 0.24 * slope.abs() * scale).max(0.72)
+        } else {
+            1.
+        }
+    }
+
+    fn start(&self, dx: f64, dy: f64) -> [f64; 2] {
+        [self.ux * dx + self.uy * dy, self.vx * dx + self.vy * dy]
     }
 
     fn span(&self, span: usize, u: f64, v: f64) -> Option<(f64, f64)> {
@@ -627,19 +710,19 @@ impl Triangle {
         let mut last = span.to_f64()?;
         if span > SHORT_SPAN {
             if ux > 0. {
-                first = f64::max(first, (-1e-6 - u) / ux);
+                first = f64::max(first, (-EDGE - u) / ux);
             } else if ux < 0. {
-                last = last.min((-1e-6 - u) / ux);
+                last = last.min((-EDGE - u) / ux);
             }
             if vx > 0. {
-                first = f64::max(first, (-1e-6 - v) / vx);
+                first = f64::max(first, (-EDGE - v) / vx);
             } else if vx < 0. {
-                last = last.min((-1e-6 - v) / vx);
+                last = last.min((-EDGE - v) / vx);
             }
             if sum > 0. {
-                last = last.min((1.000_001 - u - v) / sum);
+                last = last.min((1. + EDGE - u - v) / sum);
             } else if sum < 0. {
-                first = first.max((1.000_001 - u - v) / sum);
+                first = first.max((1. + EDGE - u - v) / sum);
             }
             first = first.floor();
             last = last.ceil();

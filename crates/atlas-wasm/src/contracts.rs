@@ -66,7 +66,7 @@ fn frame_reports_invalid_spans_and_returns_depth_and_color() -> Result<(), Rende
     let begin = |width| begin_frame(width, 2, 10., 1., 1., 1., 1., 0., 1., 0., 0., 0., 0., 0.);
     let draw = |right| {
         triangle(
-            0, right, 0, 1, 0., 0., 1., 0., 0., 1., 4., 0., 0., 1., 1., 1., 2, 42, 1.,
+            0, right, 0, 1, 0., 0., 1., 0., 0., 1., 4., 0., 0., 1., 1., 1., 2, 42,
         )
     };
     assert!(finish_frame().is_null());
@@ -188,7 +188,7 @@ fn frame_rejects_nan_cut_and_nonfinite_triangle_heights() {
     let begin = |cut| begin_frame(2, 2, cut, 1., 1., 1., 1., 0., 1., 0., 0., 0., 0., 0.);
     let draw = |a, b, c| {
         triangle(
-            0, 1, 0, 1, 0., 0., 1., 0., 0., 1., 4., 0., 0., a, b, c, 2, 42, 1.,
+            0, 1, 0, 1, 0., 0., 1., 0., 0., 1., 4., 0., 0., a, b, c, 2, 42,
         )
     };
     assert!(begin(f64::NAN).is_null());
@@ -201,4 +201,24 @@ fn frame_rejects_nan_cut_and_nonfinite_triangle_heights() {
         }
         assert_eq!(draw(0., 0., 0.), 1);
     }
+}
+
+#[test]
+fn taps_use_the_same_projected_vertices_and_cut_as_the_draw() {
+    let tap = |x, y, zb| hit_triangle(x, y, 0., 0., 1., 0., 14., 0., 0., zb, 14., 14., 0., 2.);
+    assert!(!begin_frame(15, 15, 0., 1., 1., 1., 1., 0., 1., 0., 0., 0., 0., 0.).is_null());
+    assert_eq!(tap(14, 2, 1.), 0);
+    assert_eq!(
+        triangle(
+            0, 14, 0, 14, 0., 0., 14., 0., 14., 14., 0., 1., 2., 1., 0., 0., 6, 42
+        ),
+        1
+    );
+    assert!(!finish_frame().is_null());
+    for y in 0..=14 {
+        assert_eq!(tap(14, y, 1.), 1);
+        assert_eq!(tap(13, y, 1.), 0);
+        assert_eq!(tap(15, y, 1.), 0);
+    }
+    assert_eq!(tap(14, 2, 1.1), 0);
 }

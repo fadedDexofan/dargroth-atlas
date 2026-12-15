@@ -123,10 +123,10 @@ pub extern "C" fn triangle(
     bottom: usize,
     ax: f64,
     ay: f64,
-    ux: f64,
-    uy: f64,
-    vx: f64,
-    vy: f64,
+    bx: f64,
+    by: f64,
+    cx: f64,
+    cy: f64,
     za: f64,
     zb: f64,
     zc: f64,
@@ -135,7 +135,6 @@ pub extern "C" fn triangle(
     hc: f64,
     kind: u32,
     solid: u32,
-    slant: f64,
 ) -> u32 {
     FRAME.with_borrow_mut(|frame| {
         u32::from(
@@ -147,10 +146,10 @@ pub extern "C" fn triangle(
                     bottom,
                     ax,
                     ay,
-                    ux,
-                    uy,
-                    vx,
-                    vy,
+                    bx,
+                    by,
+                    cx,
+                    cy,
                     za,
                     zb,
                     zc,
@@ -159,10 +158,35 @@ pub extern "C" fn triangle(
                     hc,
                     kind,
                     solid,
-                    slant,
                 })
                 .is_ok(),
         )
+    })
+}
+
+#[must_use]
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn hit_triangle(
+    x: usize,
+    y: usize,
+    ax: f64,
+    ay: f64,
+    ha: f64,
+    za: f64,
+    bx: f64,
+    by: f64,
+    hb: f64,
+    zb: f64,
+    cx: f64,
+    cy: f64,
+    hc: f64,
+    zc: f64,
+) -> u32 {
+    FRAME.with_borrow(|frame| {
+        u32::from(frame.hits(
+            [x, y],
+            [[ax, ay, ha, za], [bx, by, hb, zb], [cx, cy, hc, zc]],
+        ))
     })
 }
 

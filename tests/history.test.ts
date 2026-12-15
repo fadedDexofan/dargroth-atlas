@@ -261,7 +261,7 @@ test('afda1b5 inclusive triangle bounds stay inside the frame', async () => {
   const core = createCore();
   assert.notEqual(core.begin_frame(2, 3, 10, 1, 1, 1, 1, 0, 1, 0, 0, 0, 0, 0), 0);
   const draw = (...box: [number, number, number, number]) =>
-    core.triangle(...box, 0, 0, 1, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 2, 0);
+    core.triangle(...box, 0, 0, 1, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 2);
   for (const box of [
     [0, 2, 0, 1],
     [0, 1, 0, 3],

@@ -126,6 +126,37 @@ test('viewport and height clipping preserve a crossing triangle with no vertices
   for (const x of [0, 99]) for (const y of [0, 99]) assert.equal(height(pick, x, y), 1);
 });
 
+test('every visible pixel of a container edge at the cut can be selected', () => {
+  // A sloping face meets the cut along the 14-pixel edge BC. Computing
+  // the weight of A as 1 - u - v used to reject taps at y=2,3,6 and 12.
+  const camera = { ...view, X: 0, Y: 0, scale: 1 };
+  for (const height of [-1, 1]) {
+    for (const [a, b, c] of [
+      [0, 1, 2],
+      [1, 2, 0],
+      [2, 0, 1],
+      [0, 2, 1],
+      [1, 0, 2],
+      [2, 1, 0],
+    ] as const) {
+      const scene: surface.Surface = {
+        ...surface.terrain([], [], survey),
+        xyz: new Float32Array([0, 0, height, 14, 0, 0, 14, 14, 0]),
+        faces: new Uint32Array([a, b, c, 6]),
+        sections: [[42, 0, 4]],
+      };
+      for (const cut of [0, -Number.MIN_VALUE, 0.5]) {
+        const pick = surface.raster(ctx, scene, camera, cut, true);
+        for (let y = 0; y <= 14; y++) {
+          const msg = JSON.stringify({ height, a, b, c, cut, y });
+          assert.equal(!!pick(14, y), cut >= 0, msg);
+          assert.equal(pick.container(14, y), cut >= 0 ? 42 : null, msg);
+        }
+      }
+    }
+  }
+});
+
 test('nearest floor height always picks the first equal-distance vertex, including across cells', () => {
   // The first two vertices tie from x=4. The last vertex is scenery.
   const xyz = new Float32Array([5, -1, 3, 3, -1, -7, 5, -1, 8, 4, -1, 77]);

@@ -24,10 +24,10 @@ const FACE: Triangle = Triangle {
     bottom: 17,
     ax: 34.,
     ay: 9.,
-    ux: 0.03125,
-    uy: 0.,
-    vx: 0.,
-    vy: 0.125,
+    bx: 66.,
+    by: 9.,
+    cx: 34.,
+    cy: 17.,
     za: 2.,
     zb: 3.,
     zc: -1.,
@@ -36,8 +36,20 @@ const FACE: Triangle = Triangle {
     hc: 1.,
     kind: 3,
     solid: COLOR,
-    slant: 1.,
 };
+
+// Move all three vertices together to preserve the 32 × 8 basis.
+fn face_at(ax: f64, ay: f64) -> Triangle {
+    Triangle {
+        ax,
+        ay,
+        bx: ax + 32.,
+        by: ay,
+        cx: ax,
+        cy: ay + 8.,
+        ..FACE
+    }
+}
 
 #[test]
 fn invalid_frames_and_partial_spans_are_rejected() -> Result<()> {
@@ -77,14 +89,12 @@ fn depth_ties_and_cut_height_apply_to_single_pixels_in_both_paths() -> Result<()
     for varying in [false, true] {
         frame.begin(&CAMERA)?;
         let first = Triangle {
-            ax: 69.,
-            ay: 18.,
             left: 69,
             right: 69,
             top: 18,
             bottom: 18,
             hb: if varying { 0. } else { 1. },
-            ..FACE
+            ..face_at(69., 18.)
         };
         frame.triangle(&first)?;
         for (depth, height, color, expected) in [
@@ -123,19 +133,25 @@ fn clipped_scanlines_match_direct_barycentric_sampling() -> Result<()> {
         (-1., 1., 1., 1.),
     ] {
         for right in [26, 27, 67] {
-            for varying in [false, true] {
-                let ramp = frame.begin(&CAMERA)?;
+            // A narrow slope needs the height ramp even when the whole
+            // face is below the cut and no pixels are clipped by height.
+            for (varying, cut) in [(false, CAMERA.cut), (true, CAMERA.cut), (true, 4.)] {
+                let ramp = frame.begin(&Camera { cut, ..CAMERA })?;
                 assert_eq!(ramp.len(), 4001);
                 for (idx, pixel) in (0_u32..).zip(ramp) {
                     *pixel = idx;
                 }
+                // Invert the two test gradients to place B and C. The oracle
+                // below still samples the original weights independently.
+                let ax = if right == 67 { 34. } else { 14. };
+                let det = ux * vy - uy * vx;
                 let face = Triangle {
                     right,
-                    ax: if right == 67 { 34. } else { 14. },
-                    ux: ux / 32.,
-                    uy: uy / 8.,
-                    vx: vx / 32.,
-                    vy: vy / 8.,
+                    ax,
+                    bx: ax + 32. * vy / det,
+                    by: FACE.ay - 8. * vx / det,
+                    cx: ax - 32. * uy / det,
+                    cy: FACE.ay + 8. * ux / det,
                     kind: 0,
                     hb: if varying { 3. } else { 1. },
                     hc: if varying { -1. } else { 1. },
@@ -158,7 +174,7 @@ fn clipped_scanlines_match_direct_barycentric_sampling() -> Result<()> {
                         && u >= 0.
                         && v >= 0.
                         && u + v <= 1.
-                        && height <= 1.
+                        && height <= cut
                     {
                         assert_eq!(
                             rgb,
@@ -239,12 +255,16 @@ fn rotated_stone_joints_only_appear_at_rest() -> Result<()> {
             right: 22,
             top: 8,
             bottom: 8,
-            ax: 22.,
-            ay: 8.,
+            // A one-metre drop over 0.96 m produces a 0.75 light factor.
+            bx: 22. + 0.96 * scale,
+            hb: if kind == 0 { 0. } else { 1. },
             kind,
-            slant,
-            ..FACE
+            ..face_at(22., 8.)
         };
+        let actual = Gradient::new(&face.vertices())
+            .ok_or(Coordinate)?
+            .slant(&face, scale);
+        assert_eq!(actual, slant);
         frame.triangle(&face)?;
         assert_eq!(frame.color.get(8 * 70 + 22), Some(&shade(COLOR, factor)?));
     }
@@ -306,7 +326,8 @@ fn stone_edge_distance_is_symmetric_at_half_blocks() {
 }
 
 #[test]
-fn scanline_clipping_is_conservative_under_reflection_and_vertex_exchange() {
+fn scanline_clipping_is_conservative_under_reflection_and_vertex_exchange() -> Result<()> {
+    let unit = Gradient::new(&FACE.vertices()).ok_or(Coordinate)?;
     // At 32 pixels per barycentric unit, an edge at x = 8 expands to
     // 7.999968 under the raster tolerance. Round *out* to the adjacent
     // pixel, then let the sample test decide coverage. Reflect about x = 20.
@@ -322,18 +343,18 @@ fn scanline_clipping_is_conservative_under_reflection_and_vertex_exchange() {
         (0.25, 0.25, -0., 1., 0., 17.),
     ] {
         for (a, b, da, db) in [(u, v, ux / 32., vx / 32.), (v, u, vx / 32., ux / 32.)] {
-            let face = Triangle {
+            let face = Gradient {
                 ux: da,
                 vx: db,
-                ..FACE
+                ..unit
             };
             assert_eq!(face.span(40, a, b), Some((first, last)));
             // A non-dyadic tangent is exact at the origin only.
             if last > 0. {
-                let reflected = Triangle {
+                let reflected = Gradient {
                     ux: -da,
                     vx: -db,
-                    ..FACE
+                    ..unit
                 };
                 assert_eq!(
                     reflected.span(40, a + da * 40., b + db * 40.),
@@ -345,17 +366,18 @@ fn scanline_clipping_is_conservative_under_reflection_and_vertex_exchange() {
     // On an edge with constant u + v the left endpoint lies exactly at
     // the inclusive tolerance. Subtracting u and then v from the tolerance
     // instead rounds slightly below zero, so division by a zero sum is unsafe.
-    let parallel = Triangle {
+    let parallel = Gradient {
         ux: -1. / 32.,
         vx: 1. / 32.,
-        ..FACE
+        ..unit
     };
     assert_eq!(parallel.span(40, 1., 1e-6), Some((0., 33.)));
 
     // The short-span path scans directly. The long-span path can discard
     // this row because the first possible intersection lies at x = 32.
-    assert_eq!(FACE.span(24, -1., 0.), Some((0., 24.)));
-    assert_eq!(FACE.span(25, -1., 0.), None);
+    assert_eq!(unit.span(24, -1., 0.), Some((0., 24.)));
+    assert_eq!(unit.span(25, -1., 0.), None);
+    Ok(())
 }
 
 #[test]
@@ -422,12 +444,20 @@ fn stone_joints_and_slope_shading_follow_the_gpu_detail_thresholds() -> Result<(
                 ..CAMERA
             })?
             .fill(COLOR);
-        frame.triangle(&Triangle {
+        let face = Triangle {
             kind: 0,
-            slant: 0.8,
+            // A one-metre drop over 1.2 m gives the same 0.8 factor at both zooms.
+            bx: FACE.ax + 1.2 * scale,
             hb: 0.,
             ..FACE
-        })?;
+        };
+        assert_eq!(
+            Gradient::new(&face.vertices())
+                .ok_or(Coordinate)?
+                .slant(&face, scale),
+            0.8
+        );
+        frame.triangle(&face)?;
         assert_eq!(frame.color.get(9 * CAMERA.width + 34), Some(&expected));
     }
     Ok(())
@@ -497,10 +527,8 @@ fn unoccluded_pixel_keeps_the_supplied_palette_word() -> Result<()> {
         right: 0,
         top: 0,
         bottom: 0,
-        ax: 0.,
-        ay: 0.,
         kind: 0,
-        ..FACE
+        ..face_at(0., 0.)
     };
     for detail in [3., 4.] {
         let camera = Camera {
@@ -618,20 +646,35 @@ fn both_pixel_paths_include_each_edge_up_to_its_tolerance() -> Result<()> {
             (0.25, f64::NAN, false),
             (f64::NAN, 0.25, false),
         ] {
-            // At the origin, unit gradients make the weights exactly (u, v).
-            frame.begin(&camera)?;
-            frame.triangle(&Triangle {
+            // A unit span rounds 1 + 1e-6 back below the edge on subtraction.
+            // A 1000-pixel basis preserves both neighbours of each boundary.
+            let ax = -1000. * u;
+            let ay = -1000. * v;
+            let face = Triangle {
                 left: 0,
                 right: 0,
                 top: 0,
                 bottom: 0,
-                ax: -u,
-                ay: -v,
-                ux: 1.,
-                vy: 1.,
+                ax,
+                ay,
+                bx: ax + 1000.,
+                by: ay,
+                cx: ax,
+                cy: ay + 1000.,
                 hb,
                 ..FACE
-            })?;
+            };
+            assert_eq!(Triangle::inside(u, v), inside);
+            if u.is_finite() && v.is_finite() {
+                assert_eq!(
+                    Gradient::new(&face.vertices())
+                        .ok_or(Coordinate)?
+                        .start(-ax, -ay),
+                    [u, v]
+                );
+            }
+            frame.begin(&camera)?;
+            frame.triangle(&face)?;
             assert_eq!(frame.finish()?, &[if inside { COLOR } else { 0 }]);
         }
     }
@@ -715,10 +758,11 @@ fn short_spans_preserve_signed_depth_at_the_first_sample() -> Result<()> {
                 bottom: 0,
                 ax: 24.,
                 ay: 0.,
-                ux: 0.,
-                uy: -1.,
-                vx: -1. / 24.,
-                vy: 0.,
+                bx: 24.,
+                by: -1.,
+                cx: 0.,
+                // With negative winding this gives ux = +0, preserving u = -0.
+                cy: -0.,
                 za: -0.,
                 zb: 1.,
                 zc: -0.,
@@ -757,13 +801,11 @@ fn level_stone_matches_row_at_a_time_for_each_material_and_zoom() -> Result<()> 
                 full.begin(&camera)?.fill(COLOR);
                 rows.begin(&camera)?.fill(COLOR);
                 let face = Triangle {
-                    ax: 2.,
-                    ay: top.to_f64().ok_or(Coordinate)?,
-                    top,
                     right,
+                    top,
                     bottom,
                     kind,
-                    ..FACE
+                    ..face_at(2., top.to_f64().ok_or(Coordinate)?)
                 };
                 full.triangle(&face)?;
                 for y in top..=bottom {
@@ -802,10 +844,10 @@ fn narrow_wall_cut_keeps_only_rows_at_or_below_the_plane() -> Result<()> {
         bottom: 8,
         ax: 0.,
         ay: 0.,
-        ux: 1. / 16.,
-        uy: -1. / 8.,
-        vx: 0.,
-        vy: 1. / 8.,
+        bx: 16.,
+        by: 0.,
+        cx: 16.,
+        cy: 8.,
         za: 1.2,
         zb: 0.,
         zc: -1.2,
@@ -845,10 +887,10 @@ fn sloping_wall(right: usize) -> Result<Triangle> {
         bottom: 10,
         ax: 0.,
         ay: 0.,
-        ux: 10. / (8. * w),
-        uy: -1. / 8.,
-        vx: -2. / (8. * w),
-        vy: 1. / 8.,
+        bx: w,
+        by: 2.,
+        cx: w,
+        cy: 10.,
         za: 1.2,
         zb: 8. / 15.,
         zc: -2. / 3.,
@@ -891,10 +933,10 @@ fn sloping_wall_wins_the_depth_tie_where_it_meets_the_floor() -> Result<()> {
         bottom: 18,
         ax: 0.,
         ay: 10.,
-        ux: 1. / 50.,
-        uy: 0.,
-        vx: 0.,
-        vy: 1. / 8.,
+        bx: 50.,
+        by: 10.,
+        cx: 0.,
+        cy: 18.,
         za: 0.,
         zb: 0.,
         zc: 32. / 15.,
@@ -941,10 +983,10 @@ fn a_cut_clips_each_corner_of_a_sloped_surface() -> Result<()> {
             bottom: 8,
             ax: 0.,
             ay: 0.,
-            ux: 1. / 16.,
-            uy: 0.,
-            vx: 0.,
-            vy: 1. / 8.,
+            bx: 16.,
+            by: 0.,
+            cx: 0.,
+            cy: 8.,
             ha,
             hb,
             hc,
@@ -968,7 +1010,6 @@ fn an_oblique_face_keeps_the_viewport_corner_in_both_windings() -> Result<()> {
     // A(1.25,1.25), B(11.5,9.25), C(0,0). The projected position of
     // the floor corner is exact but its computed weight rounds below one.
     let mut frame = Frame::default();
-    let det = -2.8125;
     let face = Triangle {
         left: 0,
         right: 11,
@@ -976,19 +1017,19 @@ fn an_oblique_face_keeps_the_viewport_corner_in_both_windings() -> Result<()> {
         bottom: 9,
         ax: 1.25,
         ay: 1.25,
-        ux: -1.25 / det,
-        uy: 1.25 / det,
-        vx: -8. / det,
-        vy: 10.25 / det,
+        bx: 11.5,
+        by: 9.25,
+        cx: 0.,
+        cy: 0.,
         hc: 0.,
         kind: 2,
         ..FACE
     };
     let reverse = Triangle {
-        ux: face.vx,
-        uy: face.vy,
-        vx: face.ux,
-        vy: face.uy,
+        bx: face.cx,
+        by: face.cy,
+        cx: face.bx,
+        cy: face.by,
         hb: face.hc,
         hc: face.hb,
         zb: face.zc,
@@ -1018,10 +1059,10 @@ fn edge_coverage_does_not_extend_the_height_cut() -> Result<()> {
         bottom: 7,
         ax: 23.,
         ay: 0.,
-        ux: -1. / 23.,
-        uy: 0.,
-        vx: 1e-7,
-        vy: 1. / 7.,
+        bx: 0.,
+        by: 23. * 7e-7,
+        cx: 23.,
+        cy: 7.,
         ha: 0.,
         hb: 0.,
         hc: -1.,
@@ -1050,10 +1091,10 @@ fn tier_one_wall_edge_stays_visible_only_at_the_inclusive_cut() -> Result<()> {
             bottom: 0,
             ax: 0.,
             ay: top,
-            ux: 1. / width,
-            uy: 0.,
-            vx: -1. / width,
-            vy: -1. / top,
+            bx: width,
+            by: 0.,
+            cx: 0.,
+            cy: 0.,
             za: 0.,
             zb: 0.,
             zc: 0.,
@@ -1086,8 +1127,6 @@ fn narrow_prop_faces_keep_the_depth_test_and_partial_height_cut() -> Result<()> 
         for (depth, solid) in [(1., 1), (1., 2), (0., 3)] {
             frame.triangle(&Triangle {
                 right,
-                ax: 2.,
-                ay: 1.,
                 ha: 0.,
                 hb: 2.,
                 hc: 0.,
@@ -1096,7 +1135,7 @@ fn narrow_prop_faces_keep_the_depth_test_and_partial_height_cut() -> Result<()> 
                 zc: 0.,
                 solid,
                 kind: 6,
-                ..FACE
+                ..face_at(2., 1.)
             })?;
         }
         for (index, (&color, &depth)) in frame.color.iter().zip(frame.depth()).enumerate() {
@@ -1150,10 +1189,9 @@ fn nonfinite_vertex_heights_never_modify_the_frame() -> Result<()> {
                     hb,
                     hc,
                     right,
-                    ax: 2.,
                     solid: 42,
                     za: 9.,
-                    ..FACE
+                    ..face_at(2., FACE.ay)
                 };
                 assert_eq!(frame.triangle(&face), Err(Coordinate));
                 assert_eq!(frame.color, color);
@@ -1169,14 +1207,24 @@ fn nonfinite_vertex_heights_never_modify_the_frame() -> Result<()> {
 // as surface.ts. Test both windings against the same geometric answer.
 fn check_wall_cut(
     scale: f64,
+    points: [[f32; 3]; 3],
+    pixel: (usize, usize),
+    visible: bool,
+) -> Result<()> {
+    check_wall_cut_at(scale, points, pixel, visible, 0.)
+}
+
+fn check_wall_cut_at(
+    scale: f64,
     [origin, b, c]: [[f32; 3]; 3],
     (x, y): (usize, usize),
     visible: bool,
+    cut: f64,
 ) -> Result<()> {
     let camera = Camera {
         scale,
         detail: scale,
-        cut: 0.,
+        cut,
         height: 70,
         ..WALL_CAMERA
     };
@@ -1188,7 +1236,6 @@ fn check_wall_cut(
     for [second, third] in [[b, c], [c, b]] {
         let [bx, by, hb] = second.map(f64::from);
         let [cx, cy, hc] = third.map(f64::from);
-        let det = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax);
         let za = depth(ay, ha);
         frame.begin(&camera)?;
         frame.triangle(&Triangle {
@@ -1210,10 +1257,10 @@ fn check_wall_cut(
             bottom: ay.max(by).max(cy).floor().to_usize().ok_or(Coordinate)?,
             ax,
             ay,
-            ux: (cy - ay) / det,
-            uy: (ax - cx) / det,
-            vx: (ay - by) / det,
-            vy: (bx - ax) / det,
+            bx,
+            by,
+            cx,
+            cy,
             za,
             zb: depth(by, hb) - za,
             zc: depth(cy, hc) - za,
@@ -1270,5 +1317,234 @@ fn a_wall_crossing_the_viewport_keeps_its_floor_vertex() -> Result<()> {
     check_wall_cut(61.25, [upper, floor, [-49., -49., 1.]], (49, 49), true)?;
     check_wall_cut(61.25, [upper, floor, [-49., 49., 0.]], (49, 49), true)?;
     check_wall_cut(61.25, [upper, floor, [-49., 49., 0.]], (49, 48), false)?;
+    Ok(())
+}
+
+#[test]
+fn either_half_of_a_wall_keeps_its_single_vertex_on_the_cut() -> Result<()> {
+    // Two vertical sides project to y=0..8 and y=3..11. The diagonal
+    // connects the lower left to the upper right. Winding stays fixed.
+    let mut frame = Frame::default();
+    let lower = [0., 8., 0., 0.];
+    let upper = [20., 3., 1., 2.];
+    for (mut points, [x, y], cut, top, bottom, depth) in [
+        ([lower, upper, [0., 0., 1., 1.2]], [0, 8], 0., 0, 8, 0.),
+        ([lower, [20., 11., 0., 0.8], upper], [20, 3], 1., 3, 11, 2.),
+    ] {
+        for _ in 0..3 {
+            let [[ax, ay, ha, za], [bx, by, hb, zb], [cx, cy, hc, zc]] = points;
+            frame.begin(&Camera { cut, ..WALL_CAMERA })?;
+            frame.triangle(&Triangle {
+                left: 0,
+                right: 20,
+                top,
+                bottom,
+                ax,
+                ay,
+                bx,
+                by,
+                cx,
+                cy,
+                ha,
+                hb,
+                hc,
+                za,
+                zb: zb - za,
+                zc: zc - za,
+                kind: 2,
+                ..FACE
+            })?;
+            let pixel = y * CAMERA.width + x;
+            assert_eq!(frame.color.get(pixel), Some(&COLOR), "{points:?}");
+            assert_eq!(frame.depth().get(pixel), Some(&depth), "{points:?}");
+            points.rotate_left(1);
+        }
+    }
+    Ok(())
+}
+
+#[test]
+fn changing_the_cut_preserves_the_colour_of_a_visible_slope() -> Result<()> {
+    // The ramp descends 2.25 m in 150 pixels. At x=107 the elevation
+    // is exactly -1.605 m, halfway between two distinct colour bands.
+    let mut frame = Frame::default();
+    for cut in [0., 0.5, 10.] {
+        let camera = Camera {
+            width: 152,
+            height: 16,
+            x: 76.,
+            y: 8.,
+            tilt: 1.,
+            rise: 0.,
+            scale: 5.,
+            detail: 5.,
+            stretch: 1.,
+            cut,
+            ..CAMERA
+        };
+        for (index, slot) in (0_u32..).zip(frame.begin(&camera)?) {
+            *slot = index;
+        }
+        frame.triangle(&Triangle {
+            left: 0,
+            right: 150,
+            top: 8,
+            bottom: 13,
+            ax: 0.,
+            ay: 8.,
+            bx: 150.,
+            by: 8.,
+            cx: 0.,
+            cy: 13.,
+            za: 0.,
+            zb: -2.25,
+            zc: 0.,
+            ha: 0.,
+            hb: -2.25,
+            hc: 0.,
+            kind: 0,
+            ..FACE
+        })?;
+        let pixel = 8 * camera.width + 107;
+        assert_eq!(frame.color.get(pixel), Some(&1840), "cut {cut}");
+        assert_eq!(frame.depth().get(pixel), Some(&-1.605_f32));
+    }
+    Ok(())
+}
+
+#[test]
+fn raising_the_cut_past_a_wall_never_hides_its_top_corner() -> Result<()> {
+    // Both the narrow solid path and long spans used to overshoot the top.
+    for (width, y) in [(20, 8.), (40, 3.), (49, 3.)] {
+        let x = width.to_f32().ok_or(Coordinate)?;
+        let wall = [[0., y, 0.], [x, 11., 0.], [x, 3., 1.]];
+        for cut in [1., 1_f64.next_up(), 1.5, 1_f64.next_down()] {
+            check_wall_cut_at(5., wall, (width, 3), cut >= 1., cut)?;
+        }
+    }
+    Ok(())
+}
+
+#[test]
+fn an_inclined_edge_respects_the_exact_midpoint_cut() -> Result<()> {
+    let wall = [[0., 0., 1.], [7., 29., 0.], [7., 21., 1.]];
+    for cut in [0.5, 0.5_f64.next_down(), 0.5_f64.next_up()] {
+        check_wall_cut_at(5., wall, (7, 25), cut >= 0.5, cut)?;
+    }
+
+    // The one vertex below the plane must survive early face rejection.
+    let mut vertices = wall;
+    for _ in 0..3 {
+        check_wall_cut_at(5., vertices, (7, 29), true, 0.5)?;
+        vertices.rotate_left(1);
+    }
+    Ok(())
+}
+
+#[test]
+fn a_nearly_edge_on_slope_does_not_snap_to_the_higher_vertex() -> Result<()> {
+    let d = f32::EPSILON;
+    let wall = [
+        [-3., -3., -2.],
+        [0., 3. * d, -2.],
+        [1. + d, 1. + d, 0.5 + d / 2.],
+    ];
+    check_wall_cut_at(5., wall, (1, 1), true, 0.5)?;
+    let narrower = [
+        [-5., -5., -5.],
+        [0., 3. * d, -5.],
+        [1. + d, 1. + d, 0.5 + d / 2.],
+    ];
+    check_wall_cut_at(5., narrower, (1, 1), true, 0.5)
+}
+
+#[test]
+fn a_sloping_edge_has_the_same_height_on_both_faces() -> Result<()> {
+    for h in [0., 1.] {
+        let mut face = [[0., 0., h], [7., 29., 0.], [7., 21., 1.]];
+        for _ in 0..3 {
+            for cut in [0.5, 0.5_f64.next_up(), 0.5_f64.next_down()] {
+                check_wall_cut_at(5., face, (7, 25), cut >= 0.5, cut)?;
+            }
+            face.rotate_left(1);
+        }
+    }
+    Ok(())
+}
+
+#[test]
+fn taps_require_both_the_visible_height_and_the_front_depth() -> Result<()> {
+    // B and C sit on the cut. A lies above it. A second face covers
+    // the entire frame at the same depth, so depth alone is ambiguous.
+    let face = [[0., 0., 1., 1.], [14., 0., 0., 3.], [14., 14., 0., 5.]];
+    let mut frame = Frame::default();
+    assert!(!frame.hits([0, 0], face));
+    frame.begin(&Camera {
+        width: 16,
+        height: 16,
+        cut: 0.,
+        ..CAMERA
+    })?;
+    assert!(!frame.hits([14, 14], face));
+    for (i, z) in frame.depth.iter_mut().enumerate() {
+        *z = 1. + (i % 16 + i / 16).to_f32().ok_or(Coordinate)? / 7.;
+    }
+    for x in 0..16 {
+        for y in 0..16 {
+            assert_eq!(frame.hits([x, y], face), x == 14 && y <= 14, "{x} {y}");
+        }
+    }
+    for pixel in [[16, 0], [0, 16], [usize::MAX, usize::MAX]] {
+        assert!(!frame.hits(pixel, face));
+    }
+    let [a, b, c] = face;
+    assert!(!frame.hits([14, 4], [b, b, c]));
+    assert!(!frame.hits([14, 4], [a, b, [14., 14., 0., 5.001]]));
+    assert!(!frame.hits([14, 4], [a, b, [14., 14., 0., 4.999]]));
+    for h in [f64::NAN, f64::NEG_INFINITY, f64::INFINITY] {
+        assert!(!frame.hits([14, 4], [[0., 0., h, 1.], b, c]));
+        assert!(!frame.hits([14, 4], [a, [14., 0., h, 3.], c]));
+        assert!(!frame.hits([14, 4], [a, b, [14., 14., h, 5.]]));
+    }
+    Ok(())
+}
+
+#[test]
+fn edge_on_projections_have_no_pick_or_visible_area() -> Result<()> {
+    let mut frame = Frame::default();
+    for (extent, visible) in [
+        (1e-6_f64.next_down(), false),
+        (1e-6, true),
+        (1e-6_f64.next_up(), true),
+    ] {
+        for direction in [-1., 1.] {
+            frame.begin(&CAMERA)?;
+            frame.triangle(&Triangle {
+                left: 0,
+                right: 1,
+                top: 0,
+                bottom: 1,
+                ax: 0.,
+                ay: 0.,
+                bx: 1.,
+                by: 0.,
+                cx: 0.,
+                cy: extent * direction,
+                ..FACE
+            })?;
+            assert_eq!(frame.depth.first().is_some_and(|z| z.is_finite()), visible);
+            assert_eq!(
+                frame.hits(
+                    [0, 0],
+                    [
+                        [0., 0., 1., 2.],
+                        [1., 0., 1., 5.],
+                        [0., extent * direction, 1., 1.]
+                    ]
+                ),
+                visible
+            );
+        }
+    }
     Ok(())
 }
