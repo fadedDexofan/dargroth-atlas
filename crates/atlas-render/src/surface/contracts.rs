@@ -1163,3 +1163,112 @@ fn nonfinite_vertex_heights_never_modify_the_frame() -> Result<()> {
     }
     Ok(())
 }
+
+// A screen vertex contains the map's f32 projection (x, y) and elevation.
+// Recover depth for the orthographic camera and use the same determinant
+// as surface.ts. Test both windings against the same geometric answer.
+fn check_wall_cut(
+    scale: f64,
+    [origin, b, c]: [[f32; 3]; 3],
+    (x, y): (usize, usize),
+    visible: bool,
+) -> Result<()> {
+    let camera = Camera {
+        scale,
+        detail: scale,
+        cut: 0.,
+        height: 70,
+        ..WALL_CAMERA
+    };
+    let depth = |row: f64, h: f64| {
+        ((row - camera.y) * camera.rise / scale + h * camera.stretch) / camera.tilt
+    };
+    let [ax, ay, ha] = origin.map(f64::from);
+    let mut frame = Frame::default();
+    for [second, third] in [[b, c], [c, b]] {
+        let [bx, by, hb] = second.map(f64::from);
+        let [cx, cy, hc] = third.map(f64::from);
+        let det = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax);
+        let za = depth(ay, ha);
+        frame.begin(&camera)?;
+        frame.triangle(&Triangle {
+            left: ax
+                .min(bx)
+                .min(cx)
+                .ceil()
+                .max(0.)
+                .to_usize()
+                .ok_or(Coordinate)?,
+            right: ax.max(bx).max(cx).floor().to_usize().ok_or(Coordinate)?,
+            top: ay
+                .min(by)
+                .min(cy)
+                .ceil()
+                .max(0.)
+                .to_usize()
+                .ok_or(Coordinate)?,
+            bottom: ay.max(by).max(cy).floor().to_usize().ok_or(Coordinate)?,
+            ax,
+            ay,
+            ux: (cy - ay) / det,
+            uy: (ax - cx) / det,
+            vx: (ay - by) / det,
+            vy: (bx - ax) / det,
+            za,
+            zb: depth(by, hb) - za,
+            zc: depth(cy, hc) - za,
+            ha,
+            hb,
+            hc,
+            kind: 2,
+            ..FACE
+        })?;
+        let pixel = y * camera.width + x;
+        assert_eq!(
+            frame.depth().get(pixel).ok_or(Buffer)?.is_finite(),
+            visible,
+            "pixel ({x},{y}) of {origin:?}, {second:?}, {third:?}"
+        );
+        assert_eq!(
+            frame.color.get(pixel),
+            Some(&(if visible { COLOR } else { 0 }))
+        );
+    }
+    Ok(())
+}
+
+#[test]
+fn a_sloping_floor_edge_includes_its_midpoint_but_not_the_wall_above() -> Result<()> {
+    // Projected wall height 12 px. (11,11) is the exact midpoint of AC.
+    let wall = [[0., 10., 0.], [22., 0., 1.], [22., 12., 0.]];
+    check_wall_cut(7.5, wall, (11, 11), true)?;
+    check_wall_cut(7.5, wall, (11, 10), false)?;
+
+    // At d=0 the floor edge runs through (1,1). Move A and C by one
+    // spacing below 2 in f32. The signed area at (1,1) is now exactly
+    // (2+d) - (1+d)(2-d) = d² > 0, on the wall side of the cut.
+    for delta in [0., f32::EPSILON] {
+        let adjacent = 2. - delta;
+        check_wall_cut(
+            7.5,
+            [[0., -delta, 0.], [adjacent, -10., 1.], [adjacent, 2., 0.]],
+            (1, 1),
+            delta == 0.,
+        )?;
+    }
+    Ok(())
+}
+
+#[test]
+fn a_wall_crossing_the_viewport_keeps_its_floor_vertex() -> Result<()> {
+    // A metre projects to 98 pixels. The first wall crosses the left
+    // edge of the viewport, the second crosses the top. The lower right
+    // vertex belongs to the floor on both walls.
+    let floor = [49., 49., 0.];
+    let upper = [49., -49., 1.];
+    check_wall_cut(61.25, [[-49., 49., 1.], floor, upper], (49, 49), true)?;
+    check_wall_cut(61.25, [upper, floor, [-49., -49., 1.]], (49, 49), true)?;
+    check_wall_cut(61.25, [upper, floor, [-49., 49., 0.]], (49, 49), true)?;
+    check_wall_cut(61.25, [upper, floor, [-49., 49., 0.]], (49, 48), false)?;
+    Ok(())
+}
