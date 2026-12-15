@@ -48,6 +48,50 @@ function matches(value: unknown, state: Hero, mask: number): value is Snapshot {
   );
 }
 
+export const pollInterval = 110;
+
+// A long 3D frame can queue a reply and its timer together. If the timer
+// itself missed a full poll interval, discard that reply and ask once for
+// fresh data. Timely timeouts, network errors and cancelled sessions still fail.
+export async function readSnapshot(
+  timeout: number,
+  request: (signal: AbortSignal) => Promise<unknown>,
+  current: () => boolean,
+  task = { controller: new AbortController() },
+) {
+  for (let retry = false; ; retry = true) {
+    const { controller } = task;
+    const deadline = performance.now() + timeout;
+    // Check once just before expiry. A blocked renderer can miss this
+    // check even when the timeout itself is only a few milliseconds late.
+    let scheduled = deadline - pollInterval;
+    let stalled = false;
+    const checkDeadline = () => {
+      const now = performance.now();
+      if (now < deadline) {
+        scheduled = deadline;
+        timer = setTimeout(checkDeadline, Math.ceil(deadline - now));
+        return;
+      }
+      stalled = now - scheduled >= pollInterval;
+      controller.abort();
+    };
+    let timer = setTimeout(checkDeadline, timeout - pollInterval);
+    try {
+      const data = await request(controller.signal);
+      // A queued reply can also run before the overdue timer.
+      if (!controller.signal.aborted && performance.now() > deadline) checkDeadline();
+      controller.signal.throwIfAborted();
+      return data;
+    } catch (error) {
+      if (retry || !stalled || !current()) throw error;
+      task.controller = new AbortController();
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+}
+
 export function lootSource(
   request: (signal: AbortSignal) => Promise<unknown>,
   publish: (data: Snapshot | null, mask: number) => void,
@@ -95,11 +139,10 @@ export function lootSource(
     retry = null;
     const task = { key, mask, controller: new AbortController() };
     pending = task;
-    const timer = setTimeout(() => task.controller.abort(), 2500);
     try {
-      const data = await request(task.controller.signal);
+      const data = await readSnapshot(2500, request, () => pending === task, task);
       if (pending !== task) return;
-      if (task.controller.signal.aborted || !matches(data, state, mask)) throw Error('Invalid loot snapshot');
+      if (!matches(data, state, mask)) throw Error('Invalid loot snapshot');
       current = { key, data };
       loadedMask = mask;
       publish(data, mask);
@@ -109,7 +152,6 @@ export function lootSource(
         retry = { key, mask, until: Date.now() + 750 };
       }
     } finally {
-      clearTimeout(timer);
       if (pending === task) pending = null;
     }
   };

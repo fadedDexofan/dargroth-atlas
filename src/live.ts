@@ -4,7 +4,7 @@ import type { Hero } from './ui.js';
 import { ended, endSession, hosted, connectUrl, readLive, mapRoot, webLive } from './bridge.js';
 import { translate } from './language.js';
 import { liveMask } from './map-layers.js';
-import { lootSource } from './live-loot.js';
+import { lootSource, pollInterval, readSnapshot } from './live-loot.js';
 import { origins, localizeProgress, replaceLoot } from './catalog.js';
 import { atlasState, $, g, dist, c, standalone, enabled } from './ui.js';
 import { build, fit, focus, project, draw, resize } from './map.js';
@@ -302,23 +302,19 @@ function disconnected() {
 async function poll() {
   if (ended) return;
   try {
-    const c = new AbortController(),
-      tm = setTimeout(() => c.abort(), 1800);
-    try {
-      const mask = liveMask(enabled, atlasState.veil);
-      const state = await readLive('state', mask, c.signal);
-      if (ended) return;
-      c.signal.throwIfAborted();
-      update(state as State);
-      if (webLive) $('liveHelp').hidden = true;
-    } finally {
-      clearTimeout(tm);
-    }
+    const state = await readSnapshot(
+      1800,
+      (signal) => readLive('state', liveMask(enabled, atlasState.veil), signal),
+      () => !ended && !!atlasState.live,
+    );
+    if (ended) return;
+    update(state as State);
+    if (webLive) $('liveHelp').hidden = true;
   } catch {
     disconnected();
   }
 
-  if (!ended) setTimeout(poll, atlasState.live ? 110 : 950);
+  if (!ended) setTimeout(poll, atlasState.live ? pollInterval : 950);
 }
 
 function startLive() {

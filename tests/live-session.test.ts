@@ -186,3 +186,33 @@ test('switching to creatures and reconnecting drops a delayed mixed snapshot eve
   assert.equal(updates.length, 5);
   assert.equal(requests.length, 4);
 });
+
+test('a late loot timer retries without clearing the last verified inventory', async (t) => {
+  vi.useFakeTimers();
+  const clock = vi.spyOn(performance, 'now').mockReturnValue(0);
+  t.onTestFinished(() => {
+    clock.mockRestore();
+    vi.useRealTimers();
+  });
+  let calls = 0;
+  const updates: (Snapshot | null)[] = [];
+  const fresh = { ...snapshot, rev: 6 };
+  const poll = lootSource(
+    async (signal) => {
+      if (++calls === 1) return snapshot;
+      if (calls === 2) {
+        await new Promise<void>((resolve) => signal.addEventListener('abort', () => resolve()));
+        return { ...fresh, items: [] };
+      }
+      return fresh;
+    },
+    (value) => updates.push(value),
+  );
+  await poll(hero, 7);
+  const reading = poll({ ...hero, lootRev: 6 }, 7);
+  clock.mockReturnValue(2900);
+  await vi.advanceTimersByTimeAsync(2500);
+  await reading;
+  assert.deepEqual(updates, [snapshot, fresh]);
+  assert.equal(calls, 3);
+});

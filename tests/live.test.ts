@@ -268,3 +268,53 @@ test('clearing the trail never suppresses the backup hint on connection failure 
   assert.match(hint.textContent, /Download backup/);
   assert.equal(backup.mock.calls.length, 0);
 });
+
+test('a late state timer retries once without closing the hero or accepting stale data', async () => {
+  const { http } = await start(current);
+  const clock = vi.spyOn(performance, 'now').mockReturnValue(0);
+  const delayed: typeof fetch = (_, options) =>
+    new Promise((resolve) => {
+      options?.signal?.addEventListener('abort', () => resolve(Response.json({ ...current, id: 9 })));
+    });
+  try {
+    http.mockImplementationOnce(delayed).mockResolvedValueOnce(Response.json({ ...current, frame: 2 }));
+    await vi.advanceTimersByTimeAsync(110);
+    clock.mockReturnValue(2200);
+    await vi.advanceTimersToNextTimerAsync();
+    assert.equal(atlasState.live?.frame, 2);
+    assert.equal(atlasState.profile, '7');
+
+    // A second late timeout must not keep a disconnected game on screen.
+    http.mockImplementationOnce(delayed).mockImplementationOnce(delayed);
+    await vi.advanceTimersByTimeAsync(110);
+    clock.mockReturnValue(4400);
+    await vi.advanceTimersToNextTimerAsync();
+    assert.equal(atlasState.live?.frame, 2);
+    clock.mockReturnValue(6600);
+    await vi.advanceTimersToNextTimerAsync();
+    assert.equal(atlasState.live, null);
+    assert.equal($('status').textContent, 'Game disconnected');
+    assert.equal(http.mock.calls.length, 5);
+  } finally {
+    clock.mockRestore();
+  }
+});
+
+test('a state reply preceding an overdue timer cannot switch heroes', async () => {
+  const { http } = await start(current);
+  const clock = vi.spyOn(performance, 'now').mockReturnValue(0);
+  try {
+    http
+      .mockImplementationOnce(() => {
+        clock.mockReturnValue(1810);
+        return Promise.resolve(Response.json({ ...current, id: 9 }));
+      })
+      .mockResolvedValueOnce(Response.json({ ...current, frame: 2 }));
+    await vi.advanceTimersByTimeAsync(110);
+    assert.equal(atlasState.profile, '7');
+    assert.equal(atlasState.live?.frame, 2);
+    assert.equal(http.mock.calls.length, 3);
+  } finally {
+    clock.mockRestore();
+  }
+});

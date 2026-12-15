@@ -211,3 +211,19 @@ export function failNextWrite(suffix: string) {
     write.call(this, key, value);
   };
 }
+
+// The test server answers /state but holds this synchronous request so
+// the renderer cannot process the response or the poll timer during a frame.
+export function stallNextState() {
+  const request = window.fetch;
+  window.fetch = (input, init) => {
+    const reply = request(input, init);
+    if (typeof input === 'string' && input.startsWith('./state')) {
+      window.fetch = request;
+      const frame = new XMLHttpRequest();
+      frame.open('GET', './frame-delay', false);
+      frame.send();
+    }
+    return reply;
+  };
+}

@@ -47,6 +47,7 @@ def exercise(page: Page, root: Path) -> None:
     loot = creatures = False
     containers = [[850124, 12.25, -1.75, 14.5, False, [SECRET]]]
     observations = [[73, -7, 2, 21, 'SpiderController']]
+    blocked: list[Route] = []
 
     def serve(route: Route) -> None:
         nonlocal loot, creatures
@@ -61,6 +62,8 @@ def exercise(page: Page, root: Path) -> None:
             loot = query.get('loot') == ['1']
             creatures = query.get('creatures') == ['1']
             route.fulfill(json={**state, 'lootRev': revision if loot or creatures else None})
+        elif path == 'frame-delay':
+            blocked.append(route)
         elif path == 'loot':
             route.fulfill(
                 json={
@@ -363,9 +366,26 @@ def exercise(page: Page, root: Path) -> None:
     containers = [[850124, 12.25, -1.75, 14.5, True, []]]
     revision += 1
     expect(meta).to_contain_text('Live · Open')
+    # An expensive frame can stall the event loop past the 1800 ms poll
+    # deadline even though the game replied on time.
+    with page.expect_request(ORIGIN + 'frame-delay'):
+        page.evaluate(script('tests/session-probes.ts', 'stallNextState'))
+    page.wait_for_timeout(2200)
+    state.update(y=1.5)
+    blocked.pop().fulfill(status=204)
+    expect(status).to_have_attribute('title', 'X 12.25   Y 1.5   Z 3.5')
+    expect(meta).to_be_visible()
     page.click('#exPlan')
     expect(info.locator('details')).to_contain_text('#container-850124')
     expect(info.locator('.itemReturn')).to_have_count(0)
+
+    # A real disconnect still closes the live card and removes the reading.
+    info.locator('.objectsBar button').last.click()
+    expect(meta).to_be_visible()
+    online = False
+    expect(status).to_have_text('Game disconnected')
+    expect(page.locator('#exCard')).to_be_hidden()
+    expect(boxes.locator('button')).to_have_text('0')
     assert not errors, errors
 
 
