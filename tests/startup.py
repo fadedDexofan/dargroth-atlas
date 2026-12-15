@@ -248,19 +248,32 @@ def check_failed_install(browser):
         server.offline = True
         page.context.set_offline(True)
         expect(badge).to_have_text('Offline')
-        page.goto(url + '?lang=ru#from-cache')
+        response = page.goto(url + '?lang=ru#from-cache')
+        assert response and response.from_service_worker
+        assert response.body() == (ROOT / 'index.html').read_bytes()
         expect(page.locator('#status')).to_have_text(RU['Planner'], timeout=15000)
         expect(page.locator('header[inert], #wrap[inert], #startup')).to_have_count(0)
-        expect(badge).to_have_text(RU['Offline'])
-        page.context.set_offline(False)
-        expect(badge).to_have_text(RU['Available offline'])
+        # Headless Shell 151 resets navigator.onLine on navigation even while
+        # requests stay blocked. Check the new document, then drive both states
+        # without navigating. The origin stays down throughout these checks.
+        network = script('tests/startup-probes.ts', 'controlledNetwork')
+
+        def check_connection(online):
+            expect(page.locator('#connectionWarning')).to_have_text('' if online else RU['Offline'])
+            expect(badge).to_have_text(RU['Available offline' if online else 'Offline'])
+            assert page.evaluate(network) is online
+
+        check_connection(page.evaluate(network))
+        for online in (True, False, True):
+            page.context.set_offline(not online)
+            check_connection(online)
 
         # A server outage leaves navigator.onLine true. A fresh HTTP-cached translation
         # from the rejected update must not leak into the previous offline page.
         response = page.goto(url + 'index.html?lang=ru#server-down')
         assert response and response.from_service_worker
         assert response.body() == (ROOT / 'index.html').read_bytes()
-        assert page.evaluate(script('tests/startup-probes.ts', 'controlledOnline'))
+        assert page.evaluate(network) is True
         expect(page.locator('#status')).to_have_text(RU['Planner'], timeout=15000)
         expect(page.locator('header[inert], #wrap[inert], #startup')).to_have_count(0)
         # Simulate an idle worker restart after fallback. When the server returns with

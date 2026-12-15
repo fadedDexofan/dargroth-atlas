@@ -30,8 +30,9 @@ export async function updateResult() {
   throw Error('Inconsistent update state');
 }
 
-export function controlledOnline() {
-  return navigator.onLine && navigator.serviceWorker.controller?.state === 'activated';
+export function controlledNetwork() {
+  if (navigator.serviceWorker.controller?.state !== 'activated') throw Error('No active service worker');
+  return navigator.onLine;
 }
 
 export async function tierFourBackingLength() {
