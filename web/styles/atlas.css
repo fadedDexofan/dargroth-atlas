@@ -772,13 +772,12 @@ aside h2 {
 }
 #liveHelp a,
 #helpDialog a {
-  color: var(--mint);
-  text-underline-offset: 0.2em;
-}
-#liveHelp a {
   display: flex;
   align-items: center;
-  min-height: 36px;
+  width: fit-content;
+  min-height: var(--control-height);
+  color: var(--mint);
+  text-underline-offset: 0.2em;
 }
 #liveHelp #retryLive {
   font-size: 14px;

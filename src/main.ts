@@ -110,6 +110,12 @@ for (const section of document.querySelectorAll<HTMLElement>('[data-live-help]')
 }
 
 const help = $('helpDialog');
+for (const topic of help.querySelectorAll('details')) {
+  topic.ontoggle = () => {
+    if (help.open && topic.open) topic.scrollIntoView({ block: 'nearest' });
+  };
+}
+
 for (const button of document.querySelectorAll<HTMLButtonElement>('button[data-help]')) {
   button.onclick = () => {
     for (const section of help.querySelectorAll('details')) {

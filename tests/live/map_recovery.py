@@ -83,17 +83,24 @@ def recovery(context: BrowserContext, root: Path) -> None:
         expect(launcher.locator('#mapAddress')).to_have_value(site)
         assert len(context.pages) == 1 and not calls and not errors, errors
 
+    launcher.set_viewport_size({'width': 390, 'height': 744})
     launcher.goto(SITE + '?lang=en')
     launcher.click('#showHelp')
     topic = launcher.locator('[data-topic=live]')
     topic.locator('summary').click()
     expect(topic.locator('a')).to_be_visible()
+    expect(topic.locator('summary')).to_be_in_viewport(ratio=0.99)
+    expect(topic.locator('a')).to_be_in_viewport(ratio=0.99, timeout=3000)
+    help_link = topic.locator('a').bounding_box()
+    assert help_link and help_link['height'] >= 44, help_link
     assert 'Connect to Live' in topic.inner_text() and 'Map address' in topic.inner_text()
     launcher.click('#closeHelp')
     launcher.click('#show')
     expect(launcher.locator('#retryLive')).to_be_hidden()
     install = launcher.locator('#liveHelp a[target="_blank"]')
     expect(install).to_be_visible()
+    layer_link = install.bounding_box()
+    assert layer_link and layer_link['height'] >= 44, layer_link
     expect(install).to_have_attribute('rel', 'noreferrer')
     url = install.get_attribute('href')
     assert url.startswith(RELEASE)
