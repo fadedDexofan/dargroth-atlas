@@ -1209,7 +1209,8 @@
   "Shield-Bearer": "Щитоносец",
   "Shields": "Щиты",
   "Shots from shadows": "Выстрелы из тени",
-  "Show items on zoom": "Предметы при приближении",
+  "On zoom": "Вблизи",
+  "Show items on zoom": "Предметы и сундуки вблизи",
   "Show on map": "На карте",
   "Showing ": "Показано ",
   "Side rooms": "Боковые комнаты",
@@ -1538,7 +1539,7 @@
   "You stepped into a trap and died of blood loss": "Вы ступили в капкан и умерли от кровопотери",
   "Zoom in": "Приблизить",
   "Zoom in for items and containers. Some may be missing in your run.": "Приблизь карту, чтобы увидеть предметы и контейнеры. В твоём забеге их может не быть.",
-  "Chests and cupboards appear too.": "В том числе сундуки и шкафы.",
+  "Uncheck a layer to hide it. Check it again to show it at any zoom.": "Сними галочку, чтобы скрыть слой. Поставь её снова, чтобы видеть слой при любом масштабе.",
   "Zoom out": "Отдалить",
   "compass": [
     "С",

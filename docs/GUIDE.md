@@ -109,8 +109,7 @@ without usable bounds have a marker only.
 **Layers** shares your choices across the map, Relief and 3D. A dash in a
 category means some of its layers are on. Open the layer list to select them
 individually. **Markers** hides regular pins and remembers the layer selection. The rest, water and hazard layers have their own switches.
-**Show items on zoom** adds items at close range. Select a layer explicitly
-to keep it in the whole-tier view. In 3D, pick a numbered group with a dot
+**Show items on zoom** marks close-range layers with a check and **On zoom**. Clear the check to hide that layer at every distance. Check it again to see it even in the whole-tier view. In 3D, pick a numbered group with a dot
 and press the counter in the card to browse the other objects. In Walk mode,
 walls can obscure nearby objects.
 

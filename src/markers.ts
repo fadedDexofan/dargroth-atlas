@@ -26,7 +26,7 @@ $('show').onclick = (event) => {
 
 $('clear').onclick = () => {
   enabled.clear();
-  $('autoLoot').checked = false;
+  zoomLayers.clear();
   sync();
   draw();
 };
@@ -34,7 +34,7 @@ $('clear').onclick = () => {
 $('furniture').onchange = draw;
 
 function sync() {
-  $('autoLoot').disabled = $('furniture').disabled = !!atlasState.veil;
+  $('furniture').disabled = !!atlasState.veil;
   routeUI();
 
   info.hidden = true;
@@ -59,7 +59,12 @@ function sync() {
     icon.ariaHidden = 'true';
     label.append(box, icon, name);
     el.append(label);
-    box.checked = enabled.has(j);
+    if (layerSets.Loot.includes(j)) {
+      const mode = document.createElement('small');
+      mode.className = 'zoomOnly';
+      mode.textContent = translate('On zoom');
+      label.append(mode);
+    }
 
     const change = (event: Event) => {
       const field = event.currentTarget;
@@ -93,7 +98,7 @@ function sync() {
       if (!arr.length) return;
       cycle[key] = ((cycle[key] ?? -1) + 1) % arr.length;
       const pt = entry(arr, cycle[key]);
-      enabled.add(j);
+      toggleLayer(j, true);
       showPins(true);
       $('heightFilter').selectedIndex = 0;
       build();
@@ -134,15 +139,22 @@ window.addEventListener('atlas-loot', () => {
 });
 
 const selectionCache: Map<number, { signature: string; rows: Row[] }> = new Map();
-// An explicit uncheck wins over automatic detail until zoom items are re-enabled.
-const excluded: Set<number> = new Set();
+// A layer can be on at every scale, on at close range, or off.
+// Both the menu and the renderer read the same choices.
+const zoomLayers = new Set(layerSets.Loot);
+
+function selected(id: number) {
+  return enabled.has(id) || (!atlasState.veil && zoomLayers.has(id));
+}
 
 export const detailZoom = 6;
 
-function visible(zoom = atlasState.zoom, tier = atlasState.tier, auto = $('autoLoot').checked, layers = enabled) {
-  const detail = zoom >= detailZoom && auto && !atlasState.veil;
+function visible(zoom = atlasState.zoom, tier = atlasState.tier) {
+  const detail = zoom >= detailZoom && zoomLayers.size > 0 && !atlasState.veil;
   const F = $('heightFilter').selectedIndex;
-  const signature = [poiRevision, F, detail, !!atlasState.veil, excluded.has(7), excluded.has(15), ...layers].join('/');
+  const signature = [poiRevision, F, detail, !!atlasState.veil, zoomLayers.has(7), zoomLayers.has(15), ...enabled].join(
+    '/',
+  );
   const cached = selectionCache.get(tier);
   if (cached?.signature === signature) return cached.rows;
 
@@ -150,7 +162,7 @@ function visible(zoom = atlasState.zoom, tier = atlasState.tier, auto = $('autoL
     .filter(
       ([j, , , Y, , chance, active]) =>
         groupAvailable(j, atlasState.veil) &&
-        (layers.has(j) || (detail && (j === 7 || j === 15) && !excluded.has(j) && active && !chance)) &&
+        (enabled.has(j) || (detail && zoomLayers.has(j) && active && !chance)) &&
         (!F || F === (Y < -1.6 ? 2 : Y > 1.6 ? 3 : 1)),
     )
     .sort((a, b) => b[0] - a[0]);
@@ -177,17 +189,13 @@ for (const prefix of ['iso', 'ex']) {
         if (groupAvailable(id, atlasState.veil)) toggleLayer(id, next.has(id));
       }
 
-      if (name === 'Loot' && !box.checked) $('autoLoot').checked = false;
       applyLayers(box.checked);
     };
   }
 }
 
 function toggleLayer(id: number, value: boolean) {
-  if (layerSets.Loot.includes(id)) {
-    if (value) excluded.delete(id);
-    else excluded.add(id);
-  }
+  zoomLayers.delete(id);
 
   if (value) enabled.add(id);
   else enabled.delete(id);
@@ -213,20 +221,24 @@ function reflectLayers() {
 
   const veil = atlasState.veil;
   for (const id of autoBoxes) {
-    $(id).checked = $('autoLoot').checked;
-    $(id).disabled = !!veil;
+    $(id).checked = !veil && zoomLayers.size > 0;
+    $(id).disabled = !!veil || layerSets.Loot.every((layer) => enabled.has(layer));
   }
 
   for (const [box, name] of quick) {
     const ids = layerSets[name].filter((id) => groupAvailable(id, veil));
-    const count = ids.filter((id) => enabled.has(id)).length;
+    const count = ids.filter(selected).length;
     box.disabled = !ids.length;
     box.checked = count > 0;
     box.indeterminate = count > 0 && count < ids.length;
   }
 
   for (const box of document.querySelectorAll('#groups input, .sceneLayers [data-layer]')) {
-    if (box instanceof HTMLInputElement) box.checked = enabled.has(Number(box.dataset.layer));
+    if (!(box instanceof HTMLInputElement)) continue;
+    const id = Number(box.dataset.layer);
+    box.checked = selected(id);
+    const mode = box.parentElement?.querySelector<HTMLElement>('.zoomOnly');
+    if (mode) mode.hidden = !!veil || !zoomLayers.has(id);
   }
 }
 
@@ -251,8 +263,10 @@ for (const id of masters)
 
 for (const id of autoBoxes)
   $(id).onchange = () => {
-    $('autoLoot').checked = $(id).checked;
-    excluded.clear();
+    zoomLayers.clear();
+    if ($(id).checked) {
+      for (const layer of layerSets.Loot) if (!enabled.has(layer)) zoomLayers.add(layer);
+    }
     applyLayers($(id).checked);
   };
 
@@ -561,14 +575,12 @@ function jumpTo(n: number, u: number, v: number, group?: number, id?: Row[9], pr
     !preserveView &&
     group != null &&
     !(
-      [7, 15].includes(group) &&
-      !excluded.has(group) &&
+      zoomLayers.has(group) &&
       !atlasState.veil &&
-      $('autoLoot').checked &&
       entry(poi, n).some((row) => row[0] === group && row[9] === id && row[6] && !row[5])
     )
   )
-    enabled.add(group);
+    toggleLayer(group, true);
   rr.classList.add('collapsed');
   rr.classList.remove('mobile');
   panel.classList.add('hide');

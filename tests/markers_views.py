@@ -10,10 +10,47 @@ from smoke import PREFIX, RU, ProjectHandler, ProjectServer
 PLAN = script('tests/map-probes.ts', 'planMarkers')
 
 
+def check_filters(page):
+    visibility = script('tests/map-probes.ts', 'lootVisibility')
+
+    def verify(always, close):
+        assert page.evaluate(visibility) == [always, close]
+        for root in ('#groups', '#isoGroups', '#exGroups'):
+            for layer in (7, 15):
+                field = page.locator(f'{root} [data-layer="{layer}"]')
+                expect(field).to_be_checked(checked=layer in close)
+        for box in ('#loot3', '#exLoot'):
+            expect(page.locator(box)).to_be_checked(checked=bool(close))
+            assert page.locator(box).evaluate(script('tests/map-probes.ts', 'indeterminate')) == (
+                len(close) == 1
+            )
+
+    page.click('#show')
+    verify([], [7, 15])
+    chests = page.locator('#groups [data-layer="7"]')
+    items = page.locator('#groups [data-layer="15"]')
+    chests.click()
+    verify([], [15])
+    items.click()
+    verify([], [])
+    expect(page.locator('#autoLoot')).not_to_be_checked()
+    chests.click()
+    verify([7], [7])
+    page.check('#autoLoot')
+    verify([7], [7, 15])
+    page.uncheck('#autoLoot')
+    verify([7], [7])
+    chests.uncheck()
+    page.check('#autoLoot')
+    verify([], [7, 15])
+    page.click('#closeLayers')
+
+
 def check_group(page, press, lang):
     page.select_option('#tier', index=0)
     page.click('#show')
     page.uncheck('#number')
+    page.uncheck('#autoLoot')
     page.check('#groups [data-layer="7"]')
     page.click('#closeLayers')
     page.click('#all')
@@ -49,6 +86,7 @@ def main():
             page.goto(f'http://127.0.0.1:{server.server_port}{PREFIX}?lang={lang}')
             page.wait_for_selector('#steps button', state='attached')
             page.evaluate(script('tests/map-probes.ts', 'fontsReady'))
+            check_filters(page)
             for tier in range(4):
                 page.select_option('#tier', index=tier)
                 plan = page.evaluate(PLAN)

@@ -461,6 +461,14 @@ export const layerNumbers = (els: HTMLElement[]) => els.map((e) => Number(e.data
 
 export const indeterminate = (e: HTMLInputElement) => e.indeterminate;
 
+export const lootVisibility = async () => {
+  const { visible } = await import('./src/markers.js');
+  return [0, 14].map((scale) => {
+    const groups = new Set(visible(scale).map((row) => row[0]));
+    return [7, 15].filter((id) => groups.has(id));
+  });
+};
+
 export const hasChests = async () => (await import('./src/markers.js')).visible(14).some((r) => r[0] === 7);
 
 export const enableLayers = async () => {

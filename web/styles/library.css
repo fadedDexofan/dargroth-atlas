@@ -265,8 +265,8 @@
   color: var(--mint);
 }
 .sceneOptions {
-  padding: 8px 0 12px;
-  border-block: 1px solid var(--hair);
+  padding: 8px 0 4px;
+  border-top: 1px solid var(--hair);
 }
 .sceneOptions small {
   color: var(--sub);
@@ -496,9 +496,18 @@
 .sceneLayers input {
   flex-shrink: 0;
 }
+.zoomOnly {
+  font-size: 12px;
+  color: var(--sub);
+  white-space: nowrap;
+}
 .sceneLayers label span {
   margin-left: auto;
   font-variant-numeric: tabular-nums;
+}
+#scenePanel .areaOptions {
+  margin-bottom: 0;
+  border-bottom: 0;
 }
 #scenePanel label {
   display: flex;

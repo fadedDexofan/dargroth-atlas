@@ -8,6 +8,12 @@ from probes import script
 from smoke import PREFIX, ProjectHandler, ProjectServer
 
 
+def check_divider(page, above, below):
+    # The first row draws the rule. A second border across the gap reads as an empty row.
+    expect(page.locator(above)).to_have_css('border-bottom-width', '0px')
+    expect(page.locator(below)).to_have_css('border-top-width', '1px')
+
+
 def main():
     with ProjectServer(('127.0.0.1', 0), ProjectHandler) as server, sync_playwright() as pw:
         threading.Thread(target=server.serve_forever, daemon=True).start()
@@ -51,11 +57,13 @@ def main():
         p.route('**/src/explore.js', inspect)
         p.goto(f'http://127.0.0.1:{server.server_port}{PREFIX}?lang=en')
         p.click('#show')
+        check_divider(p, '.sceneOptions', '#groups > div:first-child')
         p.click('#clear')
         p.check('#groups [data-group="22"] input')
         p.click('#closeLayers')
         p.click('#openRelief')
         p.click('#settings3')
+        check_divider(p, '#scenePanel .areaOptions', '#scenePanel .areaOptions + label')
         p.click('#scenePanel .sceneLayers > summary')
         assert p.eval_on_selector_all(
             '#isoGroups input:checked', script('tests/map-probes.ts', 'layerNumbers')
