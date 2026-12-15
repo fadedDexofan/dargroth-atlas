@@ -421,3 +421,14 @@ test('relief meets the lip of a level shaft without moving its recessed 3D backi
   assert.equal(model.diagram[11], model.diagram[5]);
   assert.equal(model.diagram[17], model.diagram[8]);
 });
+
+test('measured floor overlaps the diagonal deck seam at the tier III top-view pick', () => {
+  const backing = data('backing-3');
+  assert.ok(numbers(backing));
+  const support: number[] = [];
+  for (let i = 0; i < backing.length; i += 2)
+    support.push(entry(backing, i) / 100, -0.065, entry(backing, i + 1) / 100);
+  // The old subpixel crack let WebGL miss this tile at (339,12) while WASM hit it.
+  for (const dx of [-0.004, 0, 0.004])
+    for (const dz of [-0.004, 0, 0.004]) assert.ok(covers(support, 138.6260066 + dx, 116.4451809 + dz));
+});

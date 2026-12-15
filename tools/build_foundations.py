@@ -89,13 +89,19 @@ def measured_edges(tier, plan, descents, visible):
     index = json.loads((ROOT / 'world/index.json').read_bytes())
     faces = np.concatenate(list(ground(index, tier, floors_only=True)))
     floor = sh.union_all(sh.polygons(faces), grid_size=0.01)
-    bounded = floor.intersection(plan.buffer(1.35, quad_segs=2))
+    bounded = floor.intersection(plan.buffer(1.35, quad_segs=2)).difference(descents)
     # The 12 cm setback for inferred supports would leave a black slit
     # beside face 2911. A measured tile can meet the descent itself.
-    missing = bounded.difference(descents).difference(visible)
+    missing = bounded.difference(visible)
     parts = sh.get_parts(sh.set_precision(missing, 0.01))
-    # Keep the measured outline of each remaining piece, including holes.
-    tris = sh.get_parts(sh.constrained_delaunay_triangles(parts[sh.area(parts) >= 0.015]))
+    # Centimetre rounding can leave subpixel cracks against a diagonal deck.
+    # Overlap the joint by two grid units, clipping back to the measured
+    # floor *after* simplification so that stairs and openings stay clear.
+    patches = sh.set_precision(sh.union_all(parts[sh.area(parts) >= 0.015]), 0)
+    extended = patches.buffer(0.02, quad_segs=1, join_style='mitre', mitre_limit=1).simplify(0.015)
+    pieces = sh.get_parts(sh.set_precision(extended.intersection(bounded), 0.01))
+    polygons = pieces[sh.get_dimensions(pieces) == 2]
+    tris = sh.get_parts(sh.constrained_delaunay_triangles(polygons))
     xy = sh.get_coordinates(tris).reshape(-1, 4, 2)[:, :3]
     return np.rint(xy * 100).astype(int).ravel().tolist()
 
