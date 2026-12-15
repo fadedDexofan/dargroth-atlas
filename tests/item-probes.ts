@@ -260,6 +260,26 @@ export function pointActionsFit() {
   );
 }
 
+export async function itemTargetVisible() {
+  const { atlasState, c } = await import('./src/ui.js');
+  const { project } = await import('./src/map.js');
+  const row = atlasState.inspected;
+  if (!row) return false;
+  const [x, y] = project(row[1], row[2]);
+  const box = c.getBoundingClientRect();
+  // Check both the centre and the 18 px selection ring against the actual overlays.
+  for (const offset of [-18, 0, 18]) {
+    if (document.elementFromPoint(box.left + x + offset, box.top + y) !== c) return false;
+    if (document.elementFromPoint(box.left + x, box.top + y + offset) !== c) return false;
+  }
+  return ['plus', 'minus'].every((id) => {
+    const button = document.getElementById(id);
+    if (!button) return false;
+    const rect = button.getBoundingClientRect();
+    return button.contains(document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2));
+  });
+}
+
 // A live observation can arrive while the player is about to return to the list.
 export async function observeEmptyChest() {
   const { poi, origins, replaceLoot } = await import('./src/catalog.js');

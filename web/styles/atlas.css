@@ -1441,7 +1441,8 @@ dialog p {
     min-width: 64px;
   }
 }
-@media (max-height: 430px) {
+/* The three-row phone header leaves too little height for five stacked buttons. */
+@media (max-height: 430px), (max-width: 459px) and (max-height: 460px) {
   nav {
     right: 6px;
     bottom: 6px;

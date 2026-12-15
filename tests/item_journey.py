@@ -482,6 +482,41 @@ def compact_return(browser, url, language):
     page.close()
 
 
+def compact_item_target(browser, url, language):
+    page = browser.new_page(has_touch=True, service_workers='block')
+    page.goto(url + '?lang=' + language)
+    page.tap('#labButton')
+    page.locator('#labTabs button').nth(2).tap()
+    page.select_option('#labBody select', 'key')
+    page.tap('[data-item=key_bronze] .itemMap')
+    # The stack pager makes the card taller. Open the point at each size to
+    # exercise initial positioning rather than resizing a centred map.
+    row = page.locator('#placeRows .placeRow').filter(has_text='#213224')
+    for width, height in [
+        (320, 480),
+        (320, 431),
+        (320, 461),
+        (390, 500),
+        (320, 568),
+        (568, 320),
+        (1280, 760),
+    ]:
+        page.set_viewport_size({'width': width, 'height': height})
+        row.tap()
+        expect(page.locator('#info details')).to_contain_text('#213224')
+        expect(page.locator('#info .pointPager')).to_be_visible()
+        assert page.evaluate(script('tests/item-probes.ts', 'itemTargetVisible')), (
+            language,
+            width,
+            height,
+        )
+        back = page.locator('#info .itemReturn')
+        expect(back).to_be_in_viewport(ratio=1)
+        back.tap()
+        expect(row).to_be_focused()
+    page.close()
+
+
 if __name__ == '__main__':
     with ProjectServer(('127.0.0.1', 0), ProjectHandler) as server, sync_playwright() as pw:
         threading.Thread(target=server.serve_forever, daemon=True).start()
@@ -495,6 +530,7 @@ if __name__ == '__main__':
             catalog(browser, url, lang)
             shopping(browser, url, lang)
             compact_return(browser, url, lang)
+            compact_item_target(browser, url, lang)
             scene_items(browser, url, lang)
             for width in (320, 1280):
                 return_from_map(browser, url, lang, width)

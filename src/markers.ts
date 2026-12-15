@@ -551,7 +551,13 @@ function pick(preferred?: Row[9], group?: number, action?: PointAction) {
   if (x < info.offsetLeft + info.offsetWidth + 20 && y > info.offsetTop - 34) {
     const [, u, v] = entry(hits, 0);
     atlasState.fitMode = 0;
-    if (info.offsetTop > 90) focus(u, v, atlasState.width / 2, info.offsetTop / 2);
+    // A narrow card can leave only the zoom controls beside it. Fit the 36 px
+    // selection ring above the card or, with a horizontal toolbar, to its right.
+    const above = info.offsetTop;
+    const right = info.offsetLeft + info.offsetWidth;
+    const narrow = atlasState.width - right - 52 < 38;
+    if (above > 90 || (narrow && above >= 38)) focus(u, v, atlasState.width / 2, above / 2);
+    else if (narrow) focus(u, v, (atlasState.width + right) / 2, above + info.offsetHeight / 2);
     else focus(u, v, (atlasState.width + info.offsetWidth - 52) / 2, atlasState.height / 2);
   }
 }
