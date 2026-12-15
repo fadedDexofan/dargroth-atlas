@@ -93,11 +93,48 @@ def filter_rings(rows, cut):
         print('Removed', round(floor.area - trimmed.area, 2), 'square metres')
 
 
-def apply(geometry, omit):
-    if 'serviceFaces' in geometry:
-        if geometry['serviceFaces'] != omit:
-            raise ValueError('Use original geometry when changing the export or classification')
-        return
+# Isolated spider staging islands in 0.4.0.2. II has the CALLTRIGGERS
+# platform #279316. III and IV carry the jump endpoints #319391 and
+# #588136 above the corresponding pits. Keep nearby floors and spiders.
+# XZ bounds and face elevations (cm), face count, plan and outline area (m²).
+WEB_PADS = {
+    2: (6558, 7865, 8017, 9510, 174, 346, 95, 86.7455, 83.3024),
+    3: (18517, 6080, 19287, 7060, 258, 332, 15, 30.6577, 30.3122),
+    4: (15052, 30160, 16055, 30930, 247, 320, 23, 40.4162, 40.8360),
+}
+
+
+def filter_webs(geometry, tier):
+    if tier not in WEB_PADS:
+        return []
+    x, z, right, top, low, high, count, plan, outline = WEB_PADS[tier]
+
+    def inside(ring):
+        return all(
+            x <= a <= right and z <= b <= top for a, b in zip(ring[::2], ring[1::2], strict=True)
+        )
+
+    island = [i for i, (h, _, *xy) in enumerate(geometry['data']) if low <= h <= high and inside(xy)]
+    if len(island) != count:
+        raise ValueError(f'Tier {tier}: review the spider island')
+    if set(island) <= set(geometry.get('serviceFaces', [])):
+        return island
+    # Delete whole disconnected rings only, including holes. Rebuilding the
+    # polygons by difference would also re-quantize other upper storeys.
+    for groups, expected in [(geometry['plans'][0], plan), (geometry['outlines'], outline)]:
+        rings = next(rows for band, rows in groups if band == 3)
+        removed = [ring for ring in rings if inside(ring)]
+        if round(area(removed).area, 4) != expected:
+            raise ValueError(f'Tier {tier}: review the spider island perimeter')
+        rings[:] = [ring for ring in rings if not inside(ring)]
+    return island
+
+
+def apply(geometry, omit, tier):
+    island = filter_webs(geometry, tier)
+    hidden = sorted(omit + island)
+    if 'serviceFaces' in geometry and geometry['serviceFaces'] not in (omit, hidden):
+        raise ValueError('Use original geometry when changing the export or classification')
     excluded = set(omit)
     # The flattened lower plan can include another passage under or above an
     # agent pad. Preserve every retained low footprint where those overlap.
@@ -118,8 +155,9 @@ def apply(geometry, omit):
         filter_rings(geometry['plans'][0], cut)
         filter_rings(geometry['outlines'], cut)
     # Preserve source row numbers used by survey.clip, slopes and the importer.
+    excluded.update(island)
     geometry['terrainMask'] = [j for j in terrain if j not in excluded]
-    geometry['serviceFaces'] = omit
+    geometry['serviceFaces'] = hidden
 
 
 def main():
@@ -141,18 +179,19 @@ def main():
         survey = json.loads((args.source / f'survey-{tier}.json').read_bytes())
         cubes = list(platforms(args.folder, tier))
         omit = classify(geometry, survey, cubes)
+        original = len(geometry['terrainMask'])
+        apply(geometry, omit, tier)
         print(
             'Tier',
             tier,
             'supports',
             len(cubes),
             'faces',
-            len(omit),
+            len(geometry['serviceFaces']),
             'removed from mask',
-            len(set(geometry['terrainMask']) & set(omit)),
+            original - len(geometry['terrainMask']),
             flush=True,
         )
-        apply(geometry, omit)
         (args.output / name).write_text(json.dumps(geometry, separators=(',', ':')) + '\n')
 
 

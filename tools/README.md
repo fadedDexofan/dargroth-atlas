@@ -168,6 +168,8 @@ The activity and object filters in `build_explorer.py` still apply. Runtime spaw
 
 After changing the survey or ATW1 tiles, run `uv run --python 3.12 tools/build_foundations.py`. Keep the matching world index and tiles in `web/data/v0.4/world`. The builder uses near-level floor triangles to restore broken edges missing from the survey. It writes these edges and the existing wall supports to `backing-N.json`, then derives the two open storage shafts in `survey-1.json` from the remaining gaps. Neither layer changes navigation.
 
+On tier IV the builder also removes 24 faces from the player mask in `geometry-4.json`. These faces sit behind the lift and museum stair walls or beneath the upper flights. The scene contains no floor at that height. The two flights at each portal and all source rows stay intact. Regenerate `terrain-4.bin` with `tools/build_terrain.py 4` after this step.
+
 ## Floor plan and item names
 
 Run the following commands from the repository root with your own Spark 0.4 exports.
@@ -202,7 +204,7 @@ Build [lights](#lighting) and [interiors](#rebuild-layers) first. Use all four p
 uv run --python 3.12 tools/build_interactions.py "$export_dir"
 ```
 
-To refresh rest sites and tap handles without rebuilding geometry, point `$export_dir` at the four **0.4.0.2** indices.
+To refresh rest sites, tap handles, pouches and landing points without rebuilding geometry, point `$export_dir` at the four **0.4.0.2** indices.
 
 ```sh
 uv run --python 3.12 tools/build_interactions.py --refresh-actions "$export_dir"
@@ -219,6 +221,8 @@ The generator checks the assembly hash and local component types. It follows
 serialized references for switches, pressure plates, lock keys, artifacts,
 paired doors, ladders, ropes, grates, portals and creature calls. A return link in the
 UI is for inspection. Only an explicit destination is labelled **Leads to**.
+
+The `arrivals` table in `interactions.json` holds local spawn points for active ropes, ladders and grates. Check each child transform against its owner in the scene export. Only Walk uses these coordinates.
 
 The visibility anchor uses ObjectInteraction.CheckPoint. Highlight shapes are
 derived from enabled box colliders on the same transform, excluding oversized
@@ -446,28 +450,31 @@ Start with a [fresh private copy](#stage-a-private-copy), the full verified [map
 ```sh
 uv run --python 3.12 tools/build_art.py "$pack" "$release/web/data/v0.4"
 uv run --python 3.12 tools/build_world.py "$pack" "$release"
-uv run --python 3.12 tools/build_contacts.py "$pack" "$export_dir" "$release/World"
+uv run --python 3.12 tools/build_contacts.py "$pack" "$export_dir" "$release/World" --terrain web/data/v0.4
 node tests/verify-world.ts "$release"
 python3 "$release/tools/package_live.py" --managed "$managed" --world "$release/World"
 ```
 
-`build_contacts.py` matches loose equipment to vertex ranges in the generated world. It calculates the distance to the first supporting surface after removing skinned bodies and checks the result with neighbouring items in place. It writes only `contacts` in `World/index.json`. Run it after each world rebuild and before packaging. Run `uv run --python 3.12 tests/contact_geometry.py` to check stacked items, ambiguous matches and edge contact without the game. The final ZIP is in `$release/dist/`.
+`build_contacts.py` matches loose equipment to vertex ranges in the generated world. It checks for support from neighbouring objects, the world and [the matching terrain](#rebuild-distant-3d-scenery). It writes only `contacts` in `World/index.json`. Run it after each world or terrain rebuild and before packaging. Run `uv run --python 3.12 tests/contact_geometry.py` to check stacked items, ambiguous matches and edge contact without the game. The final ZIP is in `$release/dist/`.
 
 The geometry builder selects active static renderers, omitting skinned meshes, duplicate cabinet parts, helpers and effects. The rig filter also excludes rigid descendants of `GhostStatic_Sith`, `Player` and `InventoryPlayer`. Those attachments can float when their owners are absent. Do not filter by item names or height. Check the 13 affected cells in the checked-in world with `npm test -- tests/world.test.ts` when updating the scene export or its material IDs. The builder bakes positions and UVs into 16 m tiles and generates lower detail indices for distant surfaces. Full indices remain available for picking and section cuts. The texture pack uses base maps up to 1024 px and normal/gloss maps up to 512 px. Unsupported custom tile materials use map shading. The packager verifies each referenced scenery blob and skips unused ones. To verify an unpacked archive run `shasum -a 256 -c SHA256.txt` at its root.
 
 ## Rebuild distant 3D scenery
 
-After updating the world tiles and their contact corrections, run the following from the repository root.
+Use the [height export](#check-terrain-heights-and-holes), the four matching scene indices in `$export_dir` and the original world tiles. Rebuild the terrain before placing loose items. The builder reads unadjusted vertices, so repeating the build cannot apply a correction twice. From the repository root, run
 
 ```sh
+terrain="$HOME/Desktop/Atlas-Terrain/Atlas-terrain.zip"
+uv run --python 3.12 tools/build_terrain.py --terrain "$terrain" --exports "$export_dir"
+uv run --python 3.12 tools/build_contacts.py "$pack" "$export_dir" web/data/v0.4/world --terrain web/data/v0.4
 uv run --python 3.12 tools/build_overview.py
-uv run --python 3.12 tools/build_terrain.py
 mise run build
-npm test -- tests/overview.test.ts tests/spectator.test.ts
+npm test -- tests/overview.test.ts tests/spectator.test.ts tests/terrain.test.ts
+uv run --locked python tests/terrain_views.py
 DISTANT_TIERS=1234 uv run --locked python tests/distant.py
 ```
 
-Both builders accept tier numbers to update a subset. Run them after updating contacts. The terrain builder writes ATX2 patches from the published navigation and world data. The overview builder needs a C++ compiler if uv has to build meshoptimizer from source. It checks tile hashes and writes one compressed ATX1 file per tier. Keep each file under 3.5 MB and 400,000 triangles. See [geometry and lighting](../docs/DATA.md#distant-3d-scenery) for simplification limits.
+The terrain and overview builders accept tier numbers to update a subset. The terrain files contain just the visible patches used by the viewer. Run `uv run --python 3.12 tests/world_contacts.py` after rebuilding contacts. The overview builder needs a C++ compiler if uv has to build meshoptimizer from source. It checks tile hashes and writes one compressed ATX1 file per tier. Keep each overview file under 3.5 MB and 400,000 triangles. See [geometry and lighting](../docs/DATA.md#distant-3d-scenery) for simplification limits.
 
 ## Hidden navigation platforms
 
@@ -479,6 +486,20 @@ filtered="$(mktemp -d)"
 uv run --python 3.12 tools/filter_platforms.py "$export_dir" --source "$original" --output "$filtered"
 ```
 
-Review the four `geometry-N.json` files before copying them into `web/data/v0.4/`. Run `npm test -- tests/platforms.test.ts tests/foundations.test.ts` against the result. Repeating the filter with the same indices is safe. A changed classification requires the original geometry.
+Review the four `geometry-N.json` files before copying them into `web/data/v0.4/`. Rebuild the drawing surfaces from the new mask before comparing them.
 
-Only active downward navigation cubes and creature call helpers entirely below −1.6 m qualify. The entire footprint must fit within 1 cm of the transformed supports and each vertex within 20 cm of their top planes. The filter preserves row IDs for slopes and clipped faces. It removes matches from the player mask, records the IDs in `serviceFaces` for the raw plan, and trims the lower plan and outlines while protecting overlapping rooms. Height alone never selects a polygon.
+```sh
+uv run --python 3.12 tools/build_foundations.py
+uv run --python 3.12 tools/build_contours.py
+terrain="$HOME/Desktop/Atlas-Terrain/Atlas-terrain.zip"
+uv run --python 3.12 tools/build_relief_ground.py --terrain "$terrain" --exports "$export_dir"
+uv run --python 3.12 tools/build_terrain.py --terrain "$terrain" --exports "$export_dir"
+mise run build
+npm test -- tests/platforms.test.ts tests/foundations.test.ts tests/terrain.test.ts
+```
+
+Repeating the filter with the same indices is safe. A changed classification requires the original geometry.
+
+The lower-floor filter looks for active downward navigation cubes and creature call helpers entirely below −1.6 m. The entire footprint must fit within 1 cm of the transformed supports and each vertex within 20 cm of their top planes. The filter preserves row IDs for slopes and clipped faces. It removes matches from the player mask, records the IDs in `serviceFaces` for the raw plan, and trims the lower plan and outlines while protecting overlapping rooms. Height alone never selects a polygon.
+
+The upper-floor filter removes three isolated surfaces used by spiders on tiers II–IV. It checks their bounds, polygon counts and the areas of the disconnected rings. A mismatch stops the build. Check the scene for actual entrances, walkable surfaces and arrival points before updating those bounds.

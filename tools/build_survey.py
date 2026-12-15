@@ -59,6 +59,62 @@ def heights(archive, geo, origin):
     return slopes
 
 
+def refine_landings(tier, geo, slopes, clip):
+    """Split the long deck-to-rock edges on both faces, retaining every original corner."""
+    # GRILL02 and GRILL05 on II, ROPE02 on IV. Each pair shares a >3 m edge
+    # across at least 40 cm of rise. A single plane projects the distant rock
+    # onto the landing. These are surveyed breaks (X, Z, surface Y in cm)
+    # from the ATW1 slab/rock and solid Unity terrain, not new walkable area.
+    profiles = {
+        2: {
+            (9915, 12296): [(26436, 21468, 0)],
+            (12296, 12505): [(26053, 21503, 190), (26294, 21503, 32), (26435, 21503, 2)],
+            (12505, 12526): [(26094, 21550, 157), (26293, 21550, 33), (26435, 21550, 0)],
+            (12526, 12320): [(26090, 21585, 158), (26290, 21585, 35), (26429, 21585, -1)],
+            (12320, 12130): [(26292, 21597, 34), (26425, 21597, 0)],
+            (12130, 11846): [(26267, 21667, 44), (26400, 21667, 2)],
+            (11283, 12028): [(25135, 20337, 1)],
+            (12028, 11763): [(25131, 20383, 1)],
+            (11763, 10557): [(25110, 20418, 1)],
+            (10557, 11026): [(25111, 20421, 2)],
+            (11283, 12339): [(25120, 20296, 4)],
+            (12339, 11364): [(25110, 20255, 6)],
+        },
+        4: {
+            (6356, 6498): [(5370, 34847, 6)],
+            (6356, 6531): [(5345, 35101, 0)],
+        },
+    }
+    extra = collections.defaultdict(list)
+    for pair, samples in profiles.get(tier, {}).items():
+        # Use the measured surface without lowering a shared edge below
+        # either adjoining deck. Both faces must use the same height.
+        deck = max(min(slopes[i]) for i in pair)
+        for i in pair:
+            extra[i].extend((x, z, max(deck, y)) for x, z, y in samples)
+    walk = {}
+    for i, samples in extra.items():
+        if i not in geo['terrainMask'] or i in clip:
+            raise ValueError(f'Unexpected landing face {i}')
+        points = np.array(geo['data'][i][2:]).reshape(-1, 2)
+        outline = sh.Polygon(points)
+        height = dict(zip(map(tuple, points), slopes[i], strict=True))
+        for x, z, y in samples:
+            if not outline.boundary.covers(sh.Point(x, z)):
+                raise ValueError(f'Landing profile left its shared edge on {i}')
+            height[x, z] = y
+        triangles = sh.delaunay_triangles(sh.MultiPoint(list(height)))
+        if not sh.union_all(sh.get_parts(triangles)).equals(outline):
+            raise ValueError(f'Landing footprint changed on {i}')
+        walk[i] = [
+            int(value)
+            for tri in triangles.geoms
+            for x, z in list(tri.exterior.coords)[:3]
+            for value in (x, z, height[x, z])
+        ]
+    return walk
+
+
 def slice_polygon(points, edges, height):
     # Intersect each crossing edge with a horizontal plane. Use only small
     # structural parts, never the hull of an entire room or static batch.
@@ -367,6 +423,9 @@ def build(folder: Path, tier: int):
             stairs=treads,
             notes=notes,
         )
+        walk = refine_landings(tier, geo, slopes, clip)
+        if walk:
+            result['walk'] = walk
         if tier == 1:
             result['altar'] = altar_footprints(geo, clip, slopes)
         (ROOT / f'survey-{tier}.json').write_text(json.dumps(result, separators=(',', ':')) + '\n')

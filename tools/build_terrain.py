@@ -1,44 +1,36 @@
 # /// script
 # requires-python = ">=3.11,<3.14"
-# dependencies = ["numpy>=2,<3", "shapely>=2.1,<3"]
+# dependencies = ["numpy>=2,<3", "shapely>=2.1,<3", "scipy>=1.13,<2"]
 # ///
-"""Build visual ground where the exported world omits Unity Terrain.
+"""Build the visible 3D terrain from a local survey of Spark 0.4.0.2.
 
-Use only near-level, active navigation faces. Preserve every cut made by the
-navigation export and subtract original ground triangles. These patches
-are recessed rendering surfaces, never a replacement collision mesh.
+Keep the original floor meshes. Use measured rock around paths and restrict
+recessed path patches to remaining gaps. Neither changes Walk navigation.
 """
 
 import argparse
 import gzip
-import hashlib
 import json
 import struct
 from pathlib import Path
 
 import numpy as np
 import shapely as sh
+from ground_cells import measured_surface
+from terrain_source import DATA, ground, survey_faces
+from unity_ground import load_ground
 
-DATA = Path(__file__).resolve().parents[1] / 'web/data/v0.4'
-HEADER = struct.Struct('<HBBIII7f')
 
-
-def walkable(tier):
+def paths(tier):
     geo = json.loads((DATA / f'geometry-{tier}.json').read_bytes())
     survey = json.loads((DATA / f'survey-{tier}.json').read_bytes())
     if set(geo['terrainMask']).intersection(geo['serviceFaces']):
         raise ValueError('Service surface is in the navigation mask')
+    paths = []
     polygons = []
     for i in geo['terrainMask']:
-        y, _, *xy = geo['data'][i]
-        key = str(i)
-        if key in survey['clip']:
-            faces = np.array(survey['clip'][key]).reshape(-1, 3, 3)
-        else:
-            p = np.array(xy).reshape(-1, 2)
-            h = survey['slopes'].get(key, [y] * len(p))
-            verts = np.column_stack((p, h))
-            faces = [verts[[0, j - 1, j]] for j in range(2, len(p))]
+        faces = survey_faces(geo, survey, i)
+        paths.extend(faces)
         # Keep depressions close to the main deck. These three tier II
         # exceptions were empty throughout a separate 10 cm scene survey.
         low, high, grade = -40, 42, 0.15
@@ -68,49 +60,8 @@ def walkable(tier):
             normal = np.cross(tri[1] - tri[0], tri[2] - tri[0])
             if normal[2] and np.hypot(normal[0], normal[1]) <= abs(normal[2]) * grade:
                 polygons.append(tri)
-    return np.asarray(polygons) / 100
-
-
-def world_faces(index, tier, kinds, *, materials=None):
-    for key, _, _, size, *_ in index['tiers'][tier - 1]:
-        blob = (DATA / 'world' / (key + '.bin')).read_bytes()
-        if len(blob) != size or hashlib.sha256(blob).hexdigest() != key:
-            raise ValueError(f'Invalid tile: {key}')
-        data = gzip.decompress(blob)
-        if data[:8] != struct.pack('<4sI', b'ATW1', tier):
-            raise ValueError('Incorrect tier')
-        offset = 8
-        spans = index['contacts'].get(key, [])
-        while offset < len(data):
-            mat, kind, small, n, count, lod, x, y, z, _, _, scale, _ = HEADER.unpack_from(data, offset)
-            start = offset + HEADER.size
-            end = start + 10 * n
-            previous = offset
-            offset = end + 2 * (count + lod)
-            if small or (kinds and kind not in kinds) or (materials and mat not in materials):
-                continue
-            verts = np.ndarray((n, 5), '<i2', data, start)[:, :3] * np.float32(scale)
-            verts += np.array([x, y, z], dtype='f4')
-            for at, first, length, surface, mm, *_ in spans:
-                if at == previous:
-                    if surface != mat:
-                        raise ValueError('Invalid contact material')
-                    verts[first : first + length, 1] -= mm / 1000
-            ids = np.ndarray((count // 3, 3), '<u2', data, end)
-            yield verts, ids
-
-
-def ground(index, tier, *, floors_only=False):
-    for verts, ids in world_faces(index, tier, {2} if floors_only else None):
-        # Do not treat the top of a loose item as the room floor.
-        ids = ids[(np.abs(verts[:, 1]) <= 0.08)[ids].all(axis=1)]
-        if len(ids):
-            tri = verts[:, [0, 2]][ids]
-            ab = tri[:, 1] - tri[:, 0]
-            ac = tri[:, 2] - tri[:, 0]
-            substantial = np.abs(ab[:, 0] * ac[:, 1] - ab[:, 1] * ac[:, 0]) > 0.01
-            if substantial.any():
-                yield tri[substantial]
+    # X,Y,Z for the scene. X,Z,Y for the planar polygon operations below.
+    return np.asarray(paths)[:, :, [0, 2, 1]] / 100, np.asarray(polygons) / 100
 
 
 def exit_seams(tri):
@@ -135,31 +86,9 @@ def exit_seams(tri):
     return np.concatenate((tri, np.asarray(seams, dtype='<f4'))) if seams else tri
 
 
-def encode(tier, tri):
-    raw = bytearray(struct.pack('<4sI', b'ATX2', tier))
-    ab = tri[:, 1] - tri[:, 0]
-    ac = tri[:, 2] - tri[:, 0]
-    tri = tri[np.abs(ab[:, 0] * ac[:, 2] - ab[:, 2] * ac[:, 0]) > 1e-7]
-    if tier == 4:
-        tri = exit_seams(tri)
-    cells = np.floor(tri[:, :, [0, 2]].mean(axis=1) / 64).astype(int)
-    key = cells[:, 0] * 4096 + cells[:, 1]
-    for token in np.unique(key):
-        coords = tri[key == token]
-        xyz, ids = np.unique(coords.reshape(-1, 3), axis=0, return_inverse=True)
-        raw.extend(struct.pack('<ihHI', 0, 2, len(xyz), len(coords)))
-        raw.extend(xyz.astype('<f4').tobytes())
-        raw.extend(ids.astype('<u2').tobytes())
-        if len(coords) % 2:
-            raw.extend(b'\0\0')
-    print('batches', len(np.unique(key)), flush=True)
-    return gzip.compress(raw, compresslevel=6, mtime=0), len(tri)
-
-
-def assemble(tier, source):
-    nav = walkable(tier)
-    polygons = sh.polygons(nav[:, :, :2])
-    missing = polygons.copy()
+def project(nav, source, measured, tier):
+    """Project just the visible part of each eligible navigation triangle."""
+    missing = sh.polygons(nav[:, :, :2])
     # Preserve the hand-checked tier I camp and its two web recesses.
     if tier == 1:
         camp = sh.union_all(
@@ -176,9 +105,19 @@ def assemble(tier, source):
     for i, j in zip(left, right, strict=True):
         missing[i] = missing[i].difference(pieces[j])
     parts, owners = sh.get_parts(missing, return_index=True)
+    # Ignore small cracks between static room tiles. Retain narrow strips
+    # along the edge of a measured field when they belong to a larger gap.
     valid = sh.area(parts) >= 0.01
-    owners = owners[valid]
-    patch = parts[valid]
+    parts, owners = parts[valid], owners[valid]
+    sh.prepare(measured)
+    hits = sh.intersects(measured, parts)
+    parts[hits] = sh.difference(parts[hits], measured)
+    pieces, source_part = sh.get_parts(parts, return_index=True)
+    valid = sh.area(pieces) > 1e-7
+    patch = pieces[valid]
+    owners = owners[source_part[valid]]
+    if not len(patch):
+        return np.empty((0, 3, 3), dtype='<f4')
     faces, parent = sh.get_parts(sh.constrained_delaunay_triangles(patch), return_index=True)
     coords = sh.get_coordinates(faces).reshape(-1, 4, 2)[:, :3]
     # Recover the original gradient following every cut. The navigation
@@ -191,35 +130,68 @@ def assemble(tier, source):
         - 0.145
     )
     tri = np.stack((coords[:, :, 0], heights, coords[:, :, 1]), axis=2).astype('<f4')
-    data, count = encode(tier, tri)
+    ab = tri[:, 1] - tri[:, 0]
+    ac = tri[:, 2] - tri[:, 0]
+    tri = tri[np.abs(ab[:, 0] * ac[:, 2] - ab[:, 2] * ac[:, 0]) > 1e-7]
+    return exit_seams(tri) if tier == 4 else tri
+
+
+def encode(tier, patches, rocks):
+    raw = bytearray(struct.pack('<4sI', b'ATX2', tier))
+    # Keep the two kinds separate. Each 64 m tile uses local u16 indices.
+    for kind, tri in ((2, patches), (1, rocks)):
+        cells = np.floor(tri[:, :, [0, 2]].mean(axis=1) / 64).astype(int)
+        for cell in np.unique(cells, axis=0):
+            coords = tri[(cells == cell).all(axis=1)]
+            xyz, ids = np.unique(coords.reshape(-1, 3), axis=0, return_inverse=True)
+            if len(xyz) > 65535 or not np.isfinite(xyz).all():
+                raise ValueError(f'Unsupported terrain batch on tier {tier} at {cell}')
+            raw.extend(struct.pack('<ihHI', 0, kind, len(xyz), len(coords)))
+            raw.extend(xyz.astype('<f4').tobytes())
+            raw.extend(ids.astype('<u2').tobytes())
+            if len(coords) % 2:
+                raw.extend(b'\0\0')
+    return gzip.compress(raw, compresslevel=6, mtime=0)
+
+
+def build(index, tier, terrain, exports):
+    fields = load_ground(terrain, exports, tier)
+    active, eligible = paths(tier)
+    # Contacts depend on the final floor. Always read the unmoved world
+    # here so an existing contact correction cannot change the next build.
+    triangles = np.concatenate(list(ground({**index, 'contacts': {}}, tier)))
+    source = sh.union_all(sh.polygons(triangles))
+    rocks, region = measured_surface(tier, fields, active, source)
+    patches = project(eligible, source, region, tier)
+    data = encode(tier, patches, rocks)
     print(
         tier,
-        'walkable',
-        sh.area(polygons).sum(),
-        'missing',
-        sh.area(missing).sum(),
-        'added',
-        sh.area(patch).sum(),
-        'triangles',
-        count,
+        'fields',
+        len(fields),
+        'rock',
+        len(rocks),
+        'patches',
+        len(patches),
         'bytes',
         len(data),
         flush=True,
     )
-    (DATA / f'terrain-{tier}.bin').write_bytes(data)
-
-
-def build(index, tier):
-    source = sh.union_all(sh.polygons(np.concatenate(list(ground(index, tier)))))
-    assemble(tier, source)
+    target = DATA / f'terrain-{tier}.bin'
+    temporary = target.with_suffix('.bin.tmp')
+    temporary.write_bytes(data)
+    temporary.replace(target)
 
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--terrain', type=Path, required=True, help='Atlas-terrain.zip')
+    parser.add_argument(
+        '--exports', type=Path, required=True, help='Directory containing tier-N-index.zip'
+    )
     parser.add_argument('tiers', nargs='*', type=int)
     args = parser.parse_args()
+    if any(t not in range(1, 5) for t in args.tiers):
+        parser.error('Expected tier 1–4')
     world = json.loads((DATA / 'world/index.json').read_bytes())
     for tier in args.tiers or range(1, 5):
-        if tier not in range(1, 5):
-            parser.error('Expected tier 1–4')
-        build(world, tier)
+        build(world, tier, args.terrain, args.exports)

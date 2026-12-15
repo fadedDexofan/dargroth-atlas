@@ -1,3 +1,4 @@
+import { entry } from '#atlas/entry';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import type { Container, Furniture } from '#atlas/containers';
@@ -84,6 +85,8 @@ function backingEdge(value: unknown): value is NonNullable<Survey['backingEdges'
 export function survey(tier: number): Survey & { notes: Record<string, string> } {
   const s = objectData('survey-' + tier);
   const { clip, slopes, stairs, tiles, deck, walls, caps } = s;
+  const walk = s.walk ?? {};
+  assert.ok(indexed(walk));
   assert.ok(indexed(clip) && indexed(slopes));
   assert.ok(rows(stairs) && rows(tiles) && rows(walls));
   assert.ok(numbers(deck) && numbers(caps) && notes(s.notes));
@@ -91,6 +94,11 @@ export function survey(tier: number): Survey & { notes: Record<string, string> }
   assert.ok(rows(altar));
   const grilleSeams = s.grilleSeams ?? [];
   assert.ok(numbers(grilleSeams) && grilleSeams.length % 6 === 0);
+  const reliefFloor = s.reliefFloor ?? [];
+  assert.ok(numbers(reliefFloor) && reliefFloor.length % 6 === 0);
+  const broken = s.brokenFloor ?? { deck: [], rims: [] };
+  assert.ok(record(broken) && numbers(broken.deck) && broken.deck.length % 9 === 0);
+  assert.ok(rows(broken.rims) && broken.rims.every((r) => r.length >= 6 && r.length % 3 === 0));
   const fallenDeck = s.fallenDeck ?? [];
   assert.ok(numbers(fallenDeck) && fallenDeck.length % 9 === 0);
   const backingEdges = s.backingEdges ?? [];
@@ -101,6 +109,7 @@ export function survey(tier: number): Survey & { notes: Record<string, string> }
   assert.ok(record(outcrops) && rows(outcrops.rings) && numbers(outcrops.caps));
   return {
     clip,
+    walk,
     slopes,
     stairs,
     tiles,
@@ -109,6 +118,8 @@ export function survey(tier: number): Survey & { notes: Record<string, string> }
     caps,
     altar,
     grilleSeams,
+    reliefFloor,
+    brokenFloor: { deck: broken.deck, rims: broken.rims },
     fallenDeck,
     backingEdges,
     shafts,
@@ -284,4 +295,30 @@ export function worldManifest(root: URL) {
     indexed[key] = items;
   }
   return { tiers, contacts: indexed };
+}
+
+// Flat XYZ triangle lists, projected onto the XZ plane.
+export function covers(v: ArrayLike<number>, x: number, z: number) {
+  return faceHeight(v, x, z) !== null;
+}
+
+export function faceHeight(v: ArrayLike<number>, x: number, z: number) {
+  for (let i = 0; i < v.length; i += 9) {
+    const ax = entry(v, i),
+      az = entry(v, i + 2),
+      dx = entry(v, i + 3) - ax,
+      dz = entry(v, i + 5) - az,
+      ex = entry(v, i + 6) - ax,
+      ez = entry(v, i + 8) - az;
+    const d = dx * ez - ex * dz;
+    if (Math.abs(d) < 1e-9) continue;
+    const u = ((x - ax) * ez - (z - az) * ex) / d,
+      w = (dx * (z - az) - dz * (x - ax)) / d;
+    if (u >= -1e-6 && w >= -1e-6 && u + w <= 1 + 1e-6) {
+      const ay = entry(v, i + 1);
+      return ay + u * (entry(v, i + 4) - ay) + w * (entry(v, i + 7) - ay);
+    }
+  }
+
+  return null;
 }

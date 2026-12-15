@@ -1,32 +1,11 @@
 import { colliderRoom } from '#atlas/scenery';
-import { gunzipSync } from 'node:zlib';
-import { readFileSync } from 'node:fs';
-import { rooms, worldRoom } from '#atlas/rooms';
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import { entry } from '#atlas/entry';
-import { data, geometry, numbers, survey, worldManifest } from '#tests/geometry-fixture';
+import { data, geometry, numbers, survey, covers } from '#tests/geometry-fixture';
 import { campRecesses, foundations, nestSurface, terrainBatches } from '#atlas/foundations';
 import { schematic, terrain } from '#atlas/surface';
 import { navigation } from '#atlas/walk';
-
-function covers(v: ArrayLike<number>, x: number, z: number) {
-  for (let i = 0; i < v.length; i += 9) {
-    const ax = entry(v, i),
-      az = entry(v, i + 2),
-      dx = entry(v, i + 3) - ax,
-      dz = entry(v, i + 5) - az,
-      ex = entry(v, i + 6) - ax,
-      ez = entry(v, i + 8) - az;
-    const d = dx * ez - ex * dz;
-    if (Math.abs(d) < 1e-9) continue;
-    const u = ((x - ax) * ez - (z - az) * ex) / d,
-      w = (dx * (z - az) - dz * (x - ax)) / d;
-    if (u >= -1e-6 && w >= -1e-6 && u + w <= 1 + 1e-6) return true;
-  }
-
-  return false;
-}
 
 test('camp sight lines at X109.4 Z243.6: west wall, ground cutouts and east nest', () => {
   const g = geometry(1),
@@ -202,166 +181,6 @@ test('the two tier I camp web recesses have rock behind them, without a new walk
   assert.deepEqual(model, original);
   assert.deepEqual(campRecesses(2, model), []);
   assert.deepEqual(campRecesses(1, terrain(g.data, [137], survey(1))), []);
-});
-
-test.each([
-  [1, 206.1667, 181.3, 101.5, 234.5],
-  [2, 163.1967, 204.5733, 38.0643, 180.4564],
-  [3, 298.5267, 222.85, 94.64, 121.74],
-  [4, 36.4933, 301.29, 192.63, 335.28],
-] as const)(
-  'tier %i terrain pack covers its missing path and leaves the opening clear',
-  (tier, x, z, shaftX, shaftZ) => {
-    const payload = gunzipSync(readFileSync(new URL('../web/data/v0.4/terrain-' + tier + '.bin', import.meta.url)));
-    const g = geometry(tier);
-    const nav = navigation(terrain(g.data, g.terrainMask, survey(tier)));
-    const v: number[] = [];
-    let batches = 0;
-    rooms(Uint8Array.from(payload).buffer, tier, (xyz, indices, kind) => {
-      batches++;
-      assert.equal(kind, 2);
-      for (const p of indices) {
-        assert.ok(p * 3 + 2 < xyz.length);
-        const h = entry(xyz, 3 * p + 1) + 0.145;
-        assert.ok(h >= (tier === 2 ? -0.63001 : -0.40001) && h <= (tier === 2 ? 0.47001 : 0.42001));
-        v.push(entry(xyz, 3 * p), entry(xyz, 3 * p + 1), entry(xyz, 3 * p + 2));
-      }
-    });
-    assert.ok(batches > 0 && batches <= 50);
-    let floorFaces = 0;
-    // Check the original gradient even after splitting a triangle around
-    // an existing mesh. All three interior samples must match within 1 mm.
-    for (let i = 0; i < v.length; i += 9) {
-      // The vertical seam has no floor area. Its profile is checked against
-      // both the sloping terrain and the native tile in the test below.
-      if (tier === 4 && [0, 3, 6].every((j) => entry(v, i + j) === tileX)) continue;
-      floorFaces++;
-      for (const j of [0, 3, 6]) {
-        const sample = (axis: number) =>
-          (entry(v, i + axis) + entry(v, i + axis + 3) + entry(v, i + axis + 6) + entry(v, i + j + axis)) / 4;
-        const h = sample(1) + 0.145;
-        assert.notEqual(nav.ground(sample(0), sample(2), h, 0.001), null, 'outside masked nav at ' + i);
-      }
-    }
-    assert.ok(covers(v, x, z));
-    assert.equal(covers(v, shaftX, shaftZ), false);
-    if (tier === 4) {
-      assert.equal(floorFaces, 12_644);
-      assert.equal(v.length / 9 - floorFaces, 30);
-      assert.equal(batches, 20);
-      // AREA_Exit, west of the blocked gate. Respect the navigation cutout
-      // and stop at the edge of Floor_002ATLCells rather than covering it.
-      for (const [px, pz] of [
-        [68.5, 153.04],
-        [68.65, 154.16],
-        [68.86, 154.98],
-        [68.87, 157.52],
-        [68.25, 156.03],
-        [67.62, 159.83],
-        [68.86, 152.74],
-      ] as const) {
-        assert.notEqual(nav.ground(px, pz, 0, 0.4), null);
-        assert.ok(covers(v, px, pz), 'missing exit slope at ' + [px, pz].join());
-      }
-      assert.equal(nav.ground(69.4, 153.95, 0, 0.4), null);
-      assert.equal(covers(v, 69.4, 153.95), false);
-      assert.equal(covers(v, 69.7, 156.3), false);
-      assert.equal(covers(v, 66.99, 156.3), false);
-      assert.equal(covers(v, 197.875, 116.625), false);
-      assert.equal(covers(v, 209.125, 118.875), false);
-      assert.equal(covers(v, 158.125, 305.375), false);
-    }
-    if (tier === 2) {
-      assert.ok(covers(v, 108.65, 224.65));
-      assert.ok(covers(v, 138.75, 213.65));
-      assert.ok(covers(v, 54.05, 74.95));
-    }
-    if (tier === 3) {
-      assert.ok(covers(v, 186.84, 186.33));
-      assert.ok(covers(v, 170.19, 82.19));
-    }
-  },
-);
-
-const tileX = 69.6337890625;
-const tileY = -0.0498046875;
-const firstZ = 150.283203125;
-
-test('the three floor tiles at the blocked descent meet the sloping terrain from either side', () => {
-  const root = new URL('../web/data/v0.4/world/', import.meta.url);
-  const { tiers } = worldManifest(root);
-  const starts: number[] = [];
-  for (const [key, x, z] of entry(tiers, 3)) {
-    if (x !== 64 || (z !== 144 && z !== 160)) continue;
-    const tile = gunzipSync(readFileSync(new URL(key + '.bin', root)));
-    worldRoom(Uint8Array.from(tile).buffer, 4, (xyz, indices, kind, { surface, count, lod }) => {
-      if (surface !== 312 || kind !== 2) return;
-      for (const range of [indices.subarray(0, count), lod ? indices.subarray(count) : indices])
-        for (let i = 0; i < range.length; i += 3) {
-          const ends = [0, 1, 2]
-            .map((j) => entry(range, i + j) * 3)
-            .filter((j) => entry(xyz, j) === tileX && entry(xyz, j + 1) === tileY)
-            .map((j) => entry(xyz, j + 2));
-          if (ends.length === 2 && Math.max(...ends) - Math.min(...ends) === 4) starts.push(Math.min(...ends));
-        }
-    });
-  }
-  // Both detailed and distant ATW1 draw ranges must have all three edges.
-  for (const z of [firstZ, firstZ + 4, firstZ + 8]) assert.equal(starts.filter((n) => n === z).length, 2);
-  const payload = gunzipSync(readFileSync(new URL('../terrain-4.bin', root)));
-  const seam: number[] = [];
-  const slopes: { y: number; z: number }[][] = [];
-  rooms(Uint8Array.from(payload).buffer, 4, (xyz, indices) => {
-    for (let i = 0; i < indices.length; i += 3) {
-      const ends = [0, 1, 2]
-        .map((j) => entry(indices, i + j) * 3)
-        .filter((j) => entry(xyz, j) === tileX)
-        .map((j) => ({ y: entry(xyz, j + 1), z: entry(xyz, j + 2) }));
-      if (ends.length === 3) for (const { y, z } of ends) seam.push(y, 0, z);
-      if (ends.length === 2) slopes.push(ends.sort((a, b) => a.z - b.z));
-    }
-  });
-  assert.equal(seam.length / 9, 30, 'open seam on tier IV');
-  assert.equal(slopes.length, 15);
-  // Every section of wall follows one existing slope. It stops exactly
-  // at the tile height, even when the slope crosses the tile midway.
-  let area = 0;
-  for (let i = 0; i < seam.length; i += 9) {
-    const ys = [0, 3, 6].map((j) => entry(seam, i + j));
-    const zs = [2, 5, 8].map((j) => entry(seam, i + j));
-    const dy = (j: number) => entry(ys, j) - entry(ys, 0);
-    const dz = (j: number) => entry(zs, j) - entry(zs, 0);
-    area += Math.abs(dy(1) * dz(2) - dy(2) * dz(1)) / 2;
-    assert.ok(ys.includes(tileY) && (Math.max(...ys) === tileY || Math.min(...ys) === tileY));
-    assert.ok(Math.min(...zs) >= firstZ && Math.max(...zs) <= firstZ + 12);
-    assert.ok(
-      slopes.some((edge) => {
-        const a = entry(edge, 0),
-          b = entry(edge, 1);
-        return (
-          Math.min(...zs) >= a.z &&
-          Math.max(...zs) <= b.z &&
-          ys.every(
-            (y, j) => y === tileY || Math.abs(y - a.y - ((entry(zs, j) - a.z) * (b.y - a.y)) / (b.z - a.z)) < 1e-6,
-          )
-        );
-      }),
-    );
-  }
-  // Integral of the height difference along the 15 shared edges.
-  // Allow for float32 rounding where the two levels cross.
-  assert.ok(Math.abs(area - 0.4839018883) < 1e-5);
-  for (const edge of slopes) {
-    const a = entry(edge, 0),
-      b = entry(edge, 1);
-    for (const t of [0.1, 0.5, 0.9]) {
-      const z = a.z + t * (b.z - a.z),
-        y = a.y + t * (b.y - a.y);
-      if (Math.abs(y - tileY) < 1e-4) continue;
-      for (const h of [0.1, 0.5, 0.9]) assert.ok(covers(seam, tileY + h * (y - tileY), z), 'open seam at ' + z);
-    }
-  }
-  assert.equal(covers(seam, -0.1, 153.95), false);
 });
 
 test('Astral Collider has a room around step 10 and leaves the capsule and three consoles clear', () => {
@@ -540,11 +359,77 @@ test('measured floor overlaps the diagonal deck seam at the tier III top-view pi
     for (const dz of [-0.004, 0, 0.004]) assert.ok(covers(support, 138.6260066 + dx, 116.4451809 + dz));
 });
 
-test('tier I grille pockets join the plan only in relief, leaving the broken plates and both shafts open', () => {
-  const g = geometry(1),
-    backing = data('backing-1');
+test.each([
+  [
+    1,
+    [
+      [159.545, 202.812],
+      [159.345, 206.29],
+      [161.935, 212.555],
+      [164.416, 212.17],
+      [165.14, 212.82],
+      [77.75, 240.4],
+      [79.5, 239.2],
+      [81.3, 240.4],
+      [82.8, 240.8],
+      [149.27, 228.32],
+      [150.1, 228.4],
+      [146.14, 228.66],
+      [113, 220.03],
+      [99.84, 214.16],
+      [81.9, 252.66],
+      [61.36, 252.51],
+    ],
+  ],
+  [
+    2,
+    [
+      [167.77, 65.71],
+      [144.86, 113.04],
+      [141.76, 88.01],
+      [133.23, 181.23],
+      [129.38, 112.36],
+      [106.19, 119.03],
+      [82.25, 170.14],
+      [44, 166.28],
+      [253.9, 207.29],
+      [242.37, 231.82],
+    ],
+  ],
+  [
+    3,
+    [
+      [195.57, 142.08],
+      [187.29, 116.84],
+      [176.51, 149.74],
+      [149.27, 95.11],
+      [146.11, 171.15],
+      [143.35, 173.6],
+      [142.5, 165.66],
+      [144, 162.19],
+      [143.62, 167.85],
+      [142.57, 166.63],
+      [141.83, 120.36],
+      [119.07, 84.87],
+      [111.96, 101.51],
+      [111.98, 118.29],
+      [81.25, 172.32],
+    ],
+  ],
+  [
+    4,
+    [
+      [180.96, 88.11],
+      [164.76, 110.05],
+      [38.03, 306.17],
+      [31.52, 312.82],
+    ],
+  ],
+] as const)('tier %i grille rims meet the plan in relief only', (tier, edges) => {
+  const g = geometry(tier),
+    backing = data('backing-' + tier);
   assert.ok(numbers(backing));
-  const relief = schematic(g.data, g.terrainMask, survey(1), [], [], backing);
+  const relief = schematic(g.data, g.terrainMask, survey(tier), [], [], backing);
   const projected = (m: typeof relief.scene) => {
     const floor: number[] = [];
     for (let i = 0; i < m.wallStart; i += 4) {
@@ -558,18 +443,15 @@ test('tier I grille pockets join the plan only in relief, leaving the broken pla
   const diagram = projected(relief),
     scene = projected(relief.scene);
   const { ground } = navigation(relief.scene);
-  // CorridorBig_04 grillVertical #180320 and CorridorBig_03 grillBottom #180689.
-  for (const [x, z] of [
-    [159.545, 202.812],
-    [159.345, 206.29],
-    [161.935, 212.555],
-    [164.416, 212.17],
-    [165.14, 212.82],
-  ] as const) {
+  for (const [x, z] of edges) {
     assert.ok(diagram(x, z), 'missing grille edge ' + [x, z].join());
     assert.ok(!scene(x, z));
     assert.equal(ground(x, z, 0), null);
   }
+  if (tier !== 1) return;
+  // The grille still blocks movement. The item #214605 in the larder has a floor.
+  assert.equal(ground(79.5, 242.5, 0), null);
+  assert.notEqual(ground(83.51, 244.51, 0, 0.35), null);
   // Broken tiles #282585 and #287249 are just east of the second grille.
   for (const [x, z] of [
     [172.95, 220.05],

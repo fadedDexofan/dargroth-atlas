@@ -2,7 +2,7 @@ import type { Container } from './containers.js';
 import { entry, required } from './entry.js';
 import { chamber, floorPositions, navigationHeight, transform } from './containers.js';
 import { carriers, openShelves } from './supports.js';
-import { navigation } from './walk.js';
+import { navigation, type WalkProfiles } from './walk.js';
 import { createCore } from './core.js';
 
 export type Prop = [
@@ -28,6 +28,7 @@ export function suspendedAnchors(props: Prop[]) {
 
 export type Survey = {
   clip: Record<number, number[]>;
+  walk?: Record<number, number[]>;
   slopes: Record<number, number[]>;
   stairs: number[][];
   tiles: number[][];
@@ -37,6 +38,8 @@ export type Survey = {
   altar?: number[][];
   shafts?: number[][];
   grilleSeams?: number[];
+  reliefFloor?: number[];
+  brokenFloor?: { deck: number[]; rims: number[][] };
   fallenDeck?: number[];
   // Offsets and XZ signatures reference backing (cm). Replacement
   // [corner, X, Z, Y] records and extra XZY triangles use deck units (mm).
@@ -47,6 +50,7 @@ export type Surface = {
   xyz: Float32Array;
   faces: Uint32Array;
   floorCount: number;
+  walk?: WalkProfiles;
   wallStart: number;
   propStart: number;
   propVertex: number;
@@ -127,6 +131,7 @@ export function terrain(
     }
   }
 
+  const walk: WalkProfiles = new Map();
   for (const i of mask) {
     const clipped = survey.clip[i];
     if (clipped) {
@@ -140,7 +145,10 @@ export function terrain(
     }
 
     const row = entry(data, i);
+    const start = faces.length;
     polygon(row.slice(2), entry(row, 0), survey.slopes[i], 0);
+    const profile = survey.walk?.[i];
+    if (profile && start < faces.length) walk.set(start, { end: faces.length, profile });
   }
 
   const floorCount = xyz.length;
@@ -198,14 +206,16 @@ export function terrain(
       diagramFaces.push(first, first + 1, first + 2, 0);
     }
   }
-  // The two tier I planted grilles have a continuous outline in the
-  // plan but no walkable or 3D floor. Join only the diagram backing.
-  if (diagramFaces && backing.length && survey.grilleSeams) {
-    const seams = survey.grilleSeams;
-    for (let i = 0; i < seams.length; i += 6) {
-      const first = xyz.length / 3;
-      for (let j = i; j < i + 6; j += 2) point(entry(seams, j), entry(seams, j + 1), 0);
-      diagramFaces.push(first, first + 1, first + 2, 4);
+  // Neither the grille rims nor the ground beneath gaps in the navigation
+  // mesh grant new Walk paths. Draw these surfaces only in the relief.
+  if (diagramFaces && backing.length) {
+    for (const seams of [survey.grilleSeams, survey.reliefFloor]) {
+      if (!seams) continue;
+      for (let i = 0; i < seams.length; i += 6) {
+        const first = xyz.length / 3;
+        for (let j = i; j < i + 6; j += 2) point(entry(seams, j), entry(seams, j + 1), 0);
+        diagramFaces.push(first, first + 1, first + 2, 4);
+      }
     }
   }
   const wallStart = faces.length;
@@ -217,6 +227,19 @@ export function terrain(
       if (bottom === undefined || bottom >= 0 || ring.length < 6 || ring.length % 2) continue;
       // A full-depth extrusion protrudes below the plan at shallow angles.
       sides(ring, 0, Math.max(bottom, -wallCentimetres), diagramFaces);
+    }
+    // Half-metre slab edges face the opening. They have no cap or floor.
+    if (backing.length && survey.brokenFloor) {
+      for (const rim of survey.brokenFloor.rims) {
+        for (let j = 0; j < rim.length; j += 3) {
+          const x = entry(rim, j),
+            z = entry(rim, j + 1),
+            h = entry(rim, j + 2);
+          const top = point(x, z, h);
+          point(x, z, h - 50);
+          if (j) diagramFaces.push(top - 2, top, top + 1, 2, top - 2, top + 1, top - 1, 2);
+        }
+      }
     }
     if (survey.outcrops) walls(survey.outcrops.rings, survey.outcrops.caps, diagramFaces);
   }
@@ -467,6 +490,7 @@ export function terrain(
     xyz: Float32Array.from(xyz),
     faces: Uint32Array.from(faces),
     floorCount,
+    walk,
     wallStart,
     propStart,
     propVertex,
@@ -536,15 +560,19 @@ export function schematic(
       )
     : [];
   const fill = edges.flatMap((edge) => edge.fill);
-  const draw = plate && fill.length ? { ...survey, fallenDeck: [...plate, ...fill] } : survey;
+  // Loose fragments retain their surveyed elevation. Only the continuous
+  // barracks plate adjusts the neighbouring backing and floor vertices.
+  if (backing.length && survey.brokenFloor) fill.push(...survey.brokenFloor.deck);
+  const draw = fill.length ? { ...survey, fallenDeck: [...(plate ?? []), ...fill] } : survey;
   const model = terrain(data, mask, draw, furniture, backing, containers, cabinets, diagramFaces);
   const floor = floorPositions(model, containers);
   const diagram = model.xyz.slice();
   for (let i = 0; i < model.floorCount; i += 3) if (Math.abs(required(floor[i + 1])) < 0.01) diagram[i + 2] = 0;
   // The 3D backing is recessed to avoid overlapping surfaces. In relief
   // its exposed edge must meet the level floor even at a shallow angle.
-  for (let i = model.floorCount + 2; i < model.propVertex; i += 3)
-    if (diagram[i] === Math.fround(-0.065)) diagram[i] = 0;
+  // A measured slab may also sit at −65 mm. Elevation alone cannot identify the backing.
+  const backingEnd = diagramFaces.length ? 3 * entry(diagramFaces, 0) : model.propVertex;
+  for (let i = model.floorCount + 2; i < backingEnd; i += 3) if (diagram[i] === Math.fround(-0.065)) diagram[i] = 0;
   for (const { start, end, height } of cabinets.values())
     for (let i = start + 2; i < end; i += 3) diagram[i] = height(required(model.xyz[i]));
   if (model.wallStart < model.propStart)
@@ -555,7 +583,7 @@ export function schematic(
   // Keep the walls toggle and container hit ranges aligned with both renderers.
   const plateEnd = ((plate?.length ?? 0) / 9) * 4;
   const deckEnd = plateEnd + (fill.length / 9) * 4;
-  if (deckEnd) {
+  if (plateEnd) {
     // The navigation bake climbs over chest lids. Fit the relief and its
     // backing to the real floor only inside the measured upper triangles.
     const first = entry(diagramFaces, 0) * 3;
@@ -588,13 +616,14 @@ export function schematic(
       }
     }
   }
-  const floorEnd = deckEnd + (backing.length ? ((survey.grilleSeams?.length ?? 0) / 6) * 4 : 0);
+  const seams = (survey.grilleSeams?.length ?? 0) + (survey.reliefFloor?.length ?? 0);
+  const floorEnd = deckEnd + (backing.length ? (seams / 6) * 4 : 0);
   const wallStart = model.wallStart + floorEnd;
   const propStart = model.propStart + extra;
   const faces = new Uint32Array(model.faces.length + extra);
   faces.set(model.faces.subarray(0, model.wallStart));
   if (floorEnd) faces.set(diagramFaces.slice(0, floorEnd), model.wallStart);
-  if (deckEnd) {
+  if (plateEnd) {
     // The backing normally has a constant main-floor colour. Use the
     // same elevation ramp as the tilted panels wherever they meet.
     for (let i = model.wallStart - (backing.length / 6) * 4; i < model.wallStart; i += 4) {

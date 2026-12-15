@@ -1,9 +1,10 @@
 import { required } from './entry.js';
 import type { Vec as Position } from './interactions.js';
 
-// The same clipped navigation triangles as the relief, indexed by 2 m cells.
+// The same footprint as the relief, with optional deck-to-rock profiles for Walk.
+export type WalkProfiles = Map<number, { end: number; profile: number[] }>;
 // Stacked passages must be queried at the current elevation, never max(Y).
-type Mesh = { xyz: ArrayLike<number>; faces: ArrayLike<number>; floorCount: number };
+type Mesh = { xyz: ArrayLike<number>; faces: ArrayLike<number>; floorCount: number; walk?: WalkProfiles };
 type Triangle = {
   a: Position;
   b: Position;
@@ -15,25 +16,19 @@ type Triangle = {
   det: number;
 };
 
-export function navigation({ xyz, faces, floorCount }: Mesh) {
+export function navigation({ xyz, faces, floorCount, walk }: Mesh) {
   const grid: Map<number, Triangle[]> = new Map(),
     tris: Triangle[] = [],
     cell: (x: number, z: number) => number = (x, z) => Math.floor(x / 2) * 4096 + Math.floor(z / 2);
 
-  const point = (i: number): Position => [required(xyz[i * 3]), required(xyz[i * 3 + 2]), required(xyz[i * 3 + 1])];
-  for (let j = 0; j < faces.length; j += 4) {
-    const first = required(faces[j]);
-    if (first * 3 >= floorCount) break;
-    const a = point(first),
-      b = point(required(faces[j + 1])),
-      c = point(required(faces[j + 2]));
+  function add(a: Position, b: Position, c: Position) {
     const [x, , z] = a,
       dx = b[0] - x,
       dz = b[2] - z,
       ux = c[0] - x,
       uz = c[2] - z;
     const det = dx * uz - ux * dz;
-    if (Math.abs(det) < 1e-7) continue;
+    if (Math.abs(det) < 1e-7) return;
     const t = { a, b, c, dx, dz, ux, uz, det };
     tris.push(t);
     for (let i = Math.floor(Math.min(x, b[0], c[0]) / 2); i <= Math.floor(Math.max(x, b[0], c[0]) / 2); i++)
@@ -43,6 +38,23 @@ export function navigation({ xyz, faces, floorCount }: Mesh) {
         if (bucket) bucket.push(t);
         else grid.set(key, [t]);
       }
+  }
+
+  const point = (i: number): Position => [required(xyz[i * 3]), required(xyz[i * 3 + 2]), required(xyz[i * 3 + 1])];
+  for (let j = 0; j < faces.length;) {
+    const first = required(faces[j]);
+    if (first * 3 >= floorCount) break;
+    const patch = walk?.get(j);
+    if (patch) {
+      const v = patch.profile;
+      const metres = (i: number) => Math.fround(required(v[i]) / 100);
+      const knot = (i: number): Position => [metres(i), metres(i + 2), metres(i + 1)];
+      for (let k = 0; k < v.length; k += 9) add(knot(k), knot(k + 3), knot(k + 6));
+      j = patch.end;
+    } else {
+      add(point(first), point(required(faces[j + 1])), point(required(faces[j + 2])));
+      j += 4;
+    }
   }
 
   function ground(x: number, z: number, y: number, step = Infinity): number | null {

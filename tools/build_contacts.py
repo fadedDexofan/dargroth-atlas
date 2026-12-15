@@ -2,7 +2,7 @@
 # requires-python = ">=3.11,<3.14"
 # dependencies = ["numpy>=1.26,<3", "Pillow>=10", "meshoptimizer==0.2.30a0"]
 # ///
-"""Lower loose equipment left suspended when skinned bodies are omitted from ATW1 tiles."""
+"""Place loose items on the supporting meshes and terrain shipped with Atlas."""
 
 import argparse
 import gzip
@@ -64,7 +64,7 @@ def components(indices, tier, nodes):
 
 
 def equipment(src, indices, tier, materials):
-    """Recover the original vertex order used by build_world.cook, grouped by action."""
+    """Recover the vertex order used by build_world.cook, grouped by placement."""
     scene = src.json(f'scene/tier-{tier}')
     nodes, world = coordinates(scene)
     scripts = components(indices, tier, nodes)
@@ -81,29 +81,35 @@ def equipment(src, indices, tier, materials):
             if dead:
                 bodies.add(nodes[dead][1])
 
-    groups = defaultdict(list)
-    for tid, key, slots, basis, first, count, inactive, skinned, owner in scene['renderers']:
-        if inactive or skinned or owner or key not in src.meshes:
-            continue
+    def placement_root(tid):
         chain = list(ancestry(tid))
         root = next((i for i in chain if 'ObjectInteraction' in scripts[i]), None)
         if not root:
-            continue
+            return None
         # Bags can rest on a body too. Keep room fixtures such as chests
         # and cupboards out of the contact solver even in a corpse group.
         bag = 'Container' in scripts[root] and nodes[root][3].startswith(('Backpack_', 'BagOfCoins'))
         if not bag and not EQUIPMENT.intersection(scripts[root]):
-            continue
+            return None
         parent = nodes[root][1]
         if not parent or parent not in bodies:
-            continue
+            return None
         # Some tier I groups put each body and its pickups inside a pivot.
         # Keep the direct sibling check above even for these nested groups.
         grandparent, name = nodes[parent][1], nodes[parent][3]
         nested = name == 'pivot' and grandparent and nodes[grandparent][3] == 'Dead'
         if not nested and not BODY.match(name):
-            continue
+            return None
         if any(nodes[i][3] in RIG_ROOTS or SKIP.search(nodes[i][3]) for i in chain):
+            return None
+        return root
+
+    groups = defaultdict(list)
+    for tid, key, slots, basis, first, count, inactive, skinned, owner in scene['renderers']:
+        if inactive or skinned or owner or key not in src.meshes:
+            continue
+        root = placement_root(tid)
+        if not root:
             continue
 
         xyz, _, indices_in_mesh, ranges = src.mesh(key)
@@ -268,7 +274,7 @@ def clearance(faces, surroundings):
     return gaps
 
 
-def settle(gaps):
+def settle(gaps, *, minimum=MIN_DROP):
     """Find the first support under each item as its neighbours settle.
 
     A support that descends d metres increases the initial clearance by d.
@@ -282,7 +288,7 @@ def settle(gaps):
             gap = min(
                 (y + previous.get(owner, 0) / 1000 for owner, y in supports.items()), default=np.inf
             )
-            drops[root] = round(gap * 1000) if MIN_DROP < gap < MAX_DROP else 0
+            drops[root] = round(gap * 1000) if minimum < gap < MAX_DROP else 0
         if drops == previous:
             return drops
     raise ValueError('Unstable support cycle')
@@ -315,11 +321,86 @@ def solve(src, indices, folder, tiles, tier, materials):
             yield root, objects[root][0], drop
 
 
+def read_terrain(folder, tier):
+    """Read every shipped ATX2 triangle, including stone and path sections."""
+    data = gzip.decompress((folder / f'terrain-{tier}.bin').read_bytes())
+    if data[:8] != struct.pack('<4sI', b'ATX2', tier):
+        raise ValueError(f'Unexpected terrain header on tier {tier}')
+    offset = 8
+    groups = []
+    while offset < len(data):
+        owner, kind, n, count = struct.unpack_from('<ihHI', data, offset)
+        if owner or kind not in (1, 2) or not n or not count:
+            raise ValueError('Unexpected ATX2 batch')
+        offset += 12
+        vertices = np.frombuffer(data, '<f4', n * 3, offset).reshape(-1, 3)
+        offset += n * 12
+        indices = np.frombuffer(data, '<u2', count * 3, offset).reshape(-1, 3)
+        offset += count * 6 + 2 * (count % 2)
+        if not np.isfinite(vertices).all() or indices.max() >= n:
+            raise ValueError('Invalid ATX2 mesh')
+        groups.append(vertices[indices])
+    if offset != len(data) or not groups:
+        raise ValueError('Incomplete ATX2 terrain')
+    return np.concatenate(groups).astype(float)
+
+
+def on_terrain(folder, tier, placements, terrain):
+    """Shorten existing drops if a visible floor interrupts the descent."""
+
+    @lru_cache(8)
+    def load(key):
+        return {b.offset: b for b in read_tile(folder, tier, key)}
+
+    objects = {}
+    for root, spans, drop in placements:
+        parts = []
+        for span in spans:
+            batch = load(span.key)[span.offset]
+            end = span.start + span.count
+            inside = (batch.indices >= span.start) & (batch.indices < end)
+            if (
+                batch.material != span.material
+                or end > len(batch.vertices)
+                or (inside.any(1) != inside.all(1)).any()
+            ):
+                raise ValueError(f'Invalid contact span for {root}')
+            parts.append(batch.vertices[batch.indices[inside.all(1)]])
+        mesh = np.concatenate(parts)
+        objects[root] = (spans, drop, mesh, mesh.min((0, 1)), mesh.max((0, 1)))
+    load.cache_clear()
+
+    # Test the whole descent from the packed source pose. Sampling after a
+    # drop would miss thin objects that passed entirely underneath a floor.
+    lower = terrain.min(1)
+    upper = terrain.max(1)
+    gaps = {}
+    for root, (_, drop, faces, bottom, hi) in objects.items():
+        lo = bottom - [0, drop / 1000, 0]
+        near = ((lower <= hi) & (upper >= lo)).all(1)
+        supports = clearance(faces, [(None, terrain[near])])
+        supports[None] = min(drop / 1000, supports.get(None, np.inf))
+        # If an item rests on a second pickup, follow its shorter descent.
+        for other, (_, _, below, start, end) in objects.items():
+            if other != root and (start <= hi).all() and (end >= lo).all():
+                supports.update(clearance(faces, [(other, below)]))
+        gaps[root] = supports
+    for root, drop in settle(gaps, minimum=0).items():
+        if drop:
+            yield root, objects[root][0], drop
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('pack', type=Path, help='complete map and icon export')
     parser.add_argument('indices', type=Path, help='four matching tier-N-index.zip files')
     parser.add_argument('world', type=Path, help='ATW1 world directory to update')
+    parser.add_argument(
+        '--terrain',
+        type=Path,
+        required=True,
+        help='folder containing terrain-1.bin through terrain-4.bin',
+    )
     args = parser.parse_args()
     path = args.world / 'index.json'
     index = json.loads(path.read_bytes())
@@ -330,7 +411,9 @@ def main():
     contacts = defaultdict(list)
     count = 0
     for tier, tiles in enumerate(index['tiers'], 1):
-        for root, spans, drop in solve(src, args.indices, args.world, tiles, tier, materials):
+        placements = solve(src, args.indices, args.world, tiles, tier, materials)
+        ground = read_terrain(args.terrain, tier)
+        for root, spans, drop in on_terrain(args.world, tier, placements, ground):
             count += 1
             for key, offset, start, size, material in spans:
                 contacts[key].append([offset, start, size, material, drop, root])

@@ -4,7 +4,9 @@
 # ///
 """Verify corrected pickups against the full-detail geometry shipped with the map."""
 
+import gzip
 import json
+import struct
 import sys
 import unittest
 from collections import defaultdict
@@ -79,6 +81,39 @@ PROBES = {
 }
 
 
+@lru_cache(1)
+def terrain(tier):
+    # Independently decode all ATX2 batches, including stone and path backing.
+    data = gzip.decompress((WORLD.parent / f'terrain-{tier}.bin').read_bytes())
+    if data[:8] != struct.pack('<4sI', b'ATX2', tier):
+        raise ValueError('Unexpected terrain header')
+    offset = 8
+    groups = []
+    while offset < len(data):
+        _, kind, n, count = struct.unpack_from('<ihHI', data, offset)
+        offset += 12
+        vertices = np.frombuffer(data, '<f4', n * 3, offset).reshape(-1, 3)
+        offset += n * 12
+        indices = np.frombuffer(data, '<u2', count * 3, offset).reshape(-1, 3)
+        offset += count * 6 + 2 * (count % 2)
+        rock = vertices[indices].astype(float)
+        groups.append((kind, rock, rock.min(1), rock.max(1)))
+    if offset != len(data):
+        raise ValueError('Truncated terrain')
+    return groups
+
+
+def floor_gap(tier, faces, *, stone=False):
+    lo = faces.min((0, 1)) - [0, MAX_DROP, 0]
+    hi = faces.max((0, 1))
+    nearby = (
+        (None, rock[((low <= hi) & (high >= lo)).all(axis=1)])
+        for kind, rock, low, high in terrain(tier)
+        if not stone or kind == 1
+    )
+    return clearance(faces, nearby).get(None, np.inf)
+
+
 def placements(tier, tiles, contacts, *, probes=False):
     """Decode positions from the quantized tiles independently of source transforms."""
     by_batch = defaultdict(list)
@@ -128,7 +163,11 @@ def placements(tier, tiles, contacts, *, probes=False):
         hi = faces.max((0, 1)) + 0.003
         others = environment(tiles, load, by_batch, root, lo, hi)
         gaps = clearance(faces, others)
-        yield root, min(gaps.values(), default=np.inf)
+        # A thin object can pass completely through a surface. Check from
+        # the original pose, before the decoder lowers any of its vertices.
+        (drop,) = {mm / 1000 for _, mm in spans}
+        floor = floor_gap(tier, faces + [0, drop, 0]) - drop
+        yield root, min(floor, min(gaps.values(), default=np.inf))
     load.cache_clear()
 
 
@@ -209,12 +248,58 @@ class WorldContacts(unittest.TestCase):
                 seen.add(root)
         self.assertEqual(seen, set(PROBES))
 
+    def test_original_contacts(self):
+        # The ribs and nested pickup already touch the surveyed slope.
+        # A further drop to a proxy or lower mesh would bury their vertices.
+        world = json.loads((WORLD / 'index.json').read_bytes())
+        for tier, root, key, parts, expected in [
+            (
+                4,
+                399288,
+                '32fdf5013e8d95a9b15357b3d5b89b4807e8e963d2081492245e643d5cd9e66f',
+                [(452824, 4825, 1499, 74)],
+                -0.00183352,
+            ),
+            (
+                1,
+                230889,
+                '593d509f2699cae8781173853d1d556d9811ec52cc29ae1d8e965b91220aacb5',
+                [(1541712, 0, 910, 54), (1637070, 0, 60, 51), (1638026, 0, 604, 59)],
+                -0.001866,
+            ),
+        ]:
+            with self.subTest(tier=tier, root=root):
+                keys = {r[0] for r in world['tiers'][tier - 1]}
+                self.assertIn(key, keys)
+                for tile in keys:
+                    for row in world['contacts'].get(tile, []):
+                        self.assertNotEqual(root, row[5])
+                batches = {b.offset: b for b in read_tile(WORLD, tier, key)}
+                faces = []
+                for offset, first, count, material in parts:
+                    for at, start, length, *_ in world['contacts'].get(key, []):
+                        if at == offset:
+                            self.assertTrue(start + length <= first or start >= first + count)
+                    batch = batches[offset]
+                    self.assertEqual(batch.material, material)
+                    ids = batch.indices
+                    mask = (ids >= first) & (ids < first + count)
+                    self.assertTrue((mask.any(1) == mask.all(1)).all())
+                    faces.append(batch.vertices[ids[mask.all(1)]])
+                mesh = np.concatenate(faces)
+                if root == 399288:
+                    self.assertEqual(len(mesh), 1564)
+                gap = floor_gap(tier, mesh, stone=True)
+                self.assertAlmostEqual(gap, expected, delta=0.0005)
+                self.assertLessEqual(abs(gap), 0.002)
+
     def test_supports(self):
         world = json.loads((WORLD / 'index.json').read_bytes())
         for tier, tiles in enumerate(world['tiers'], 1):
             gaps = dict(placements(tier, tiles, world['contacts']))
             if tier == 1:
-                nested = {214201, 212444, 205537, 230889, 332014}
+                nested = {214201, 212444, 205537, 332014}
+                self.assertNotIn(230889, gaps)
                 self.assertFalse(nested - gaps.keys(), nested - gaps.keys())
                 # The researcher's and bell ringer's notes and a coin bag
                 # rested on omitted bodies. Keep neighbouring pages in place.
@@ -222,8 +307,8 @@ class WorldContacts(unittest.TestCase):
                 self.assertFalse(loose - gaps.keys(), loose - gaps.keys())
                 self.assertTrue({191346, 191347, 191348, 235331}.isdisjoint(gaps))
             if tier == 2:
-                flask_and_pack = {253193, 274733}
-                self.assertFalse(flask_and_pack - gaps.keys(), flask_and_pack - gaps.keys())
+                self.assertIn(253193, gaps)
+                self.assertIn(274733, gaps)
                 self.assertTrue({252404, 466309}.isdisjoint(gaps))
             if tier == 3:
                 self.assertFalse(GROUPED - gaps.keys(), GROUPED - gaps.keys())

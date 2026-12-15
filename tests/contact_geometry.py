@@ -24,7 +24,7 @@ def flat(y):
     return np.array([[0, y, 0], [1, y, 0], [0, y, 1]], dtype='<f4')
 
 
-def scene(heights, reverse):
+def scene(heights, reverse, floor=None):
     """Merge level triangles into one real material batch, with the floor last."""
     xyz = np.concatenate([flat(h) for h in [*heights, 0]])
     vertices = np.pad(xyz, ((0, 0), (0, 2)))
@@ -41,7 +41,10 @@ def scene(heights, reverse):
     ):
         folder = Path(temp)
         (folder / (key + '.bin')).write_bytes(blob)
-        return {root: drop for root, _, drop in contacts.solve(None, None, folder, tiles, 1, None)}
+        placements = contacts.solve(None, None, folder, tiles, 1, None)
+        if floor is not None:
+            placements = contacts.on_terrain(folder, 1, placements, floor)
+        return {root: drop for root, _, drop in placements}
 
 
 class ContactGeometry(unittest.TestCase):
@@ -59,6 +62,46 @@ class ContactGeometry(unittest.TestCase):
             for reverse in (False, True):
                 with self.subTest(heights=heights, reverse=reverse):
                     self.assertEqual(scene(heights, reverse), expected)
+
+    def test_terrain_supports(self):
+        # A ledge beneath both sheets supports the lower one. Higher floors
+        # and adjacent cells outside the footprint cannot stop a falling item.
+        for reverse in (False, True):
+            for y, expected in [
+                (0.25, {1: 500, 2: 250}),
+                (0.5, {1: 250}),
+                (1, {1: 750, 2: 500}),
+            ]:
+                with self.subTest(reverse=reverse, y=y):
+                    floor = np.stack([flat(y), flat(0.375) + [2, 0, 0]])
+                    self.assertEqual(scene([0.75, 0.5], reverse, floor), expected)
+
+    def test_stack_on_ledged_floor(self):
+        # Only the lower sheet spans the ledge on the right. Its upper neighbour
+        # must stop on the sheet even where the ledge no longer extends.
+        lower = flat(0.5)
+        upper = flat(0.75) - [0.75, 0, 0]
+        ledge = flat(0.25) + [0.75, 0, 0]
+        batch = contacts.Batch(
+            0, 1, 0, np.concatenate([lower, upper]), np.arange(6).reshape(-1, 3), None, None
+        )
+        placements = [
+            (1, [contacts.Span('key', 0, 0, 3, 1)], 500),
+            (2, [contacts.Span('key', 0, 3, 3, 1)], 750),
+        ]
+        with patch.object(contacts, 'read_tile', return_value=[batch]):
+            for order in (placements, placements[::-1]):
+                rows = contacts.on_terrain(None, 1, order, ledge[None])
+                self.assertEqual({root: drop for root, _, drop in rows}, {1: 250, 2: 500})
+
+    def test_terrain_crossing(self):
+        # When part of the original surface is embedded, keep its pose.
+        # Testing only the corrected height misses a sheet entirely below a slope.
+        floor = np.array([flat(0.25)])
+        floor[0, 0, 1] = 0.51
+        self.assertEqual(scene([0.5], False, floor), {})
+        floor[0, 0, 1] = 0.413
+        self.assertEqual(scene([0.5], False, floor), {1: 87})
 
     def test_ambiguous_match(self):
         for reverse in (False, True):

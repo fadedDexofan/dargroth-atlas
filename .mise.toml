@@ -177,6 +177,7 @@ run = [
   "uv run --locked python tests/export_message.py",
   "uv run --python 3.12 --script tests/atlas_export_checks.py",
   "uv run --python 3.12 --script tests/interaction_export.py",
+  "uv run --python 3.12 --script tests/ground_grid.py",
   "uv run --locked python tests/prefills.py",
   "uv run --locked python tests/package_notices.py",
   "npm run badges -- --check",
@@ -234,6 +235,7 @@ uv run --locked python tests/panel_focus.py
 uv run --locked python tests/personal_notes.py
 uv run --locked python tests/camera_input.py
 uv run --locked python tests/distant.py
+uv run --locked python tests/terrain_views.py
 uv run --locked python tests/lamp.py --software
 uv run --locked python tests/motion.py --software
 uv run --locked python tests/relief_gpu.py

@@ -12,7 +12,7 @@ import numpy as np
 import shapely as sh
 from build_foundations import area, wall_pockets
 from build_survey import ROOT, lid_indices, rings
-from build_terrain import ground, world_faces
+from terrain_source import ground, world_faces
 
 
 def cut(tris, h):
