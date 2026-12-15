@@ -62,6 +62,7 @@ run = "dotnet run --project tests/live -c Release"
 run = ["uv run --locked python tests/smoke.py", "uv run --locked python tests/shared_points.py"]
 
 [tasks."live:build"]
+depends = ["build"]
 run = "uv run --locked python tools/package_live.py"
 
 [tasks.wasm]
@@ -107,7 +108,6 @@ cd "$work"
 staged=$(cargo mutants --workspace --all-features --list --re "$pattern") || exit 1
 test "$inventory" = "$staged" || { echo "Different mutation inventory in temporary workspace"; exit 1; }
 cargo mutants --workspace --all-features --jobs 1 --output "$root" --re "$pattern"
-
 '''
 
 [tasks."rust:dependencies"]
@@ -125,25 +125,30 @@ run = [
 
 [tasks.all]
 description = "Run all language checks and test against freshly built WebAssembly"
-run = ["npm run check", "mise run rust:all", "npm test"]
+run = ["npm run check", "uv run --locked ruff check .", "uv run --locked ruff format --check .",
+  "uv run --locked clang-format --dry-run --Werror companion/*.cs tests/live/*.cs", "mise run rust:all", "npm test"]
 
 [tasks.bench]
-run = ["mise run build", "mise run bench:2d", "mise run bench:3d"]
+run = ["mise run bench:2d", "mise run bench:3d"]
 
 [tasks."bench:2d"]
+depends = ["build"]
 run = "uv run --locked python bench/run.py 2d"
 
 [tasks."bench:3d"]
+depends = ["build"]
 run = "uv run --locked python bench/run.py 3d"
 
-[tasks."bench:layout"]
-run = "node bench/layout.mjs"
+[tasks."bench:markers"]
+description = "Compare the three marker layouts with a built release checkout"
+run = "bash tools/compare-markers.sh"
 
 [tasks.badges]
 run = "npm run badges"
 
 [tasks."test:data"]
 run = [
+  "uv run --locked python tests/export_message.py",
   "uv run --locked python tests/prefills.py",
   "uv run --locked python tests/package_notices.py",
   "npm run badges -- --check",
@@ -194,8 +199,6 @@ uv run --locked python bench/run.py 2d --tiers 1 --size 390x844 --software --fra
 description = "Verify the release locally after installing the Playwright browsers"
 run = [
   "mise run all",
-  "mise run format:check",
-  "uv run --locked ruff check .",
   "mise run test:data",
   "mise run test:live",
   "mise run rust:mutants",

@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main, 'codex/atlas-0.27-tooling']
-    paths: ['crates/**', 'Cargo.*', 'rust-toolchain.toml', 'bench/run.py', 'bench/probe.js', 'bench/compare.py', 'bench/scene.mjs', 'tools/latest-pages.sh', 'tests/explorer.py', '.github/workflows/audit.yml']
+    paths: ['crates/**', 'Cargo.*', 'rust-toolchain.toml', 'bench/run.py', 'bench/probe.js', 'bench/compare.py', 'bench/scene.mjs', 'bench/layout.mjs', 'bench/marker-motion.mjs', 'bench/projected-markers.mjs', 'tools/compare-markers.sh', 'tools/latest-pages.sh', 'tests/explorer.py', '.github/workflows/audit.yml']
 permissions:
   contents: read
 
@@ -97,6 +97,7 @@ jobs:
         working-directory: base
       - name: Compare the release and candidate
         run: |
+          mise run bench:markers -- base
           node bench/relief-parity.mjs base
           python bench/compare.py base . --output measurements.jsonl | tee -a "$GITHUB_STEP_SUMMARY"
         shell: bash
@@ -107,6 +108,7 @@ jobs:
           retention-days: 14
 
   journey:
+    if: github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch'
     needs: release
     runs-on: ubuntu-24.04
     timeout-minutes: 20
@@ -144,6 +146,7 @@ jobs:
           retention-days: 14
 
   camera:
+    if: github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch'
     needs: release
     runs-on: ubuntu-24.04
     timeout-minutes: 15

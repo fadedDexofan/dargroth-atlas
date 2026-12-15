@@ -1,6 +1,4 @@
 // Fly/Walk: 96 poses per tier with every layer on. No DOM, GL or visibility rays.
-// Pass a previous web directory to compare with the original markerQuery.
-// Otherwise compare the two sorting orders within the current implementation.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -12,9 +10,10 @@ import { lightPoint } from '../web/src/map-layers.js';
 import { chamber } from '../web/src/containers.js';
 import { fov } from '../web/src/spectator.js';
 
-const reference = process.argv[2]
-  ? (await import(pathToFileURL(resolve(process.argv[2], 'src/interactions.js')).href)).markerQuery
-  : markerQuery;
+assert(process.argv[2], 'Pass the release web directory as the first argument');
+const release = resolve(process.argv[2]);
+assert.notEqual(release, resolve('web'));
+const reference = await import(pathToFileURL(resolve(release, 'src/interactions.js')).href);
 const data = (name) => JSON.parse(readFileSync(new URL('../web/data/v0.4/' + name + '.json', import.meta.url)));
 const { poi, routes } = data('places');
 const scenes = data('interactions');
@@ -37,7 +36,7 @@ for (const [tier, scene] of scenes.entries()) {
       attachGeometry({ group, x, z, y, id, frame: group === 7 ? frames.get(id) : null }, scene),
     ),
   ];
-  const old = reference(points);
+  const old = reference.markerQuery(points);
   const query = markerQuery(points);
   const poses = Array.from({ length: 96 }, (_, i) => {
     const origin = steps[i % steps.length];
@@ -69,21 +68,26 @@ for (const [tier, scene] of scenes.entries()) {
   });
   const perPose = [];
 
-  function run(early, record) {
+  function run(candidate, record) {
     let count = 0;
     let pose = 0;
     for (const { args, projectPin } of poses) {
-      const projected = early ? projectedMarkers(projectPin) : null;
-      const use = projected ? query(...args, projected.accept) : old(...args);
+      const projected = (candidate ? projectedMarkers : reference.projectedMarkers)(projectPin);
+      const use = (candidate ? query : old)(...args, projected.accept);
+      if (record) {
+        const visible = query(...args).filter((point) => projectPin(point));
+        assert.deepEqual([...use], visible, 'Selection differs from projecting after the query');
+      }
+
       for (const a of use) {
-        const q = projected ? projected.pixels.get(a) : projectPin(a);
+        const q = projected.pixels.get(a);
         if (!q) continue;
-        if (record) digest[Number(early)].update(JSON.stringify([points.indexOf(a), ...q]));
+        if (record) digest[Number(candidate)].update(JSON.stringify([points.indexOf(a), ...q]));
         count++;
       }
 
       if (record) {
-        if (early) assert.equal(count, perPose[pose++]);
+        if (candidate) assert.equal(count, perPose[pose++]);
         else perPose.push(count);
       }
     }
@@ -96,12 +100,12 @@ for (const [tier, scene] of scenes.entries()) {
   assert.ok(total > 0);
   const times = [[], []];
   for (let i = -3; i < 21; i++) {
-    for (const early of i % 2 ? [true, false] : [false, true]) {
+    for (const candidate of i % 2 ? [true, false] : [false, true]) {
       const t = performance.now();
-      const sum = run(early, false);
+      const sum = run(candidate, false);
       const dt = performance.now() - t;
       assert.equal(sum, total);
-      if (i >= 0) times[Number(early)].push(dt);
+      if (i >= 0) times[Number(candidate)].push(dt);
     }
   }
 

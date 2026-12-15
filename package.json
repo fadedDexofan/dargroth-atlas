@@ -23,10 +23,6 @@
     "format:check": "oxfmt --check src worker types vitest.config.ts tests tools/*.mjs bench/*.mjs bench/*.js web/styles web/index.html",
     "check": "npm run typecheck && npm run build && npm run lint && npm run format:check",
     "wasm": "cargo build -p atlas-wasm --locked --target wasm32-unknown-unknown --release && node -e \"const fs = require('node:fs'), output = 'web/src/layout.wasm'; fs.copyFileSync('target/wasm32-unknown-unknown/release/atlas_wasm.wasm', output); fs.chmodSync(output, 0o644)\"",
-    "bench": "npm run bench:2d && npm run bench:3d",
-    "bench:2d": "python3 bench/run.py 2d",
-    "bench:3d": "python3 bench/run.py 3d",
-    "bench:layout": "node bench/layout.mjs",
     "typecheck": "node tools/control-types.mjs && tsc -p tsconfig.json && tsc -p worker/tsconfig.json --noEmit",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage"
