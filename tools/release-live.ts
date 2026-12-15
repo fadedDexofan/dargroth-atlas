@@ -6,9 +6,13 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
+import { draftInput } from '#tools/live-draft';
 
-const { values } = parseArgs({ options: { managed: { type: 'string' }, draft: { type: 'boolean' } } });
+const { values } = parseArgs({
+  options: { managed: { type: 'string' }, draft: { type: 'boolean' }, github: { type: 'boolean' } },
+});
 assert.ok(values.managed, 'Specify --managed with the path to the game Managed folder.');
+assert.ok(!values.github || values.draft, '--github requires --draft.');
 const repo = 'fadedDexofan/dargroth-atlas';
 const output = (cmd: string, ...args: string[]) => execFileSync(cmd, args, { encoding: 'utf8' }).trim();
 const run = (cmd: string, ...args: string[]) => execFileSync(cmd, args, { stdio: 'inherit' });
@@ -61,8 +65,7 @@ try {
   if (values.draft) {
     clean();
     assert.equal(output('git', 'rev-parse', 'HEAD'), head);
-    run(
-      'gh',
+    const create = [
       'release',
       'create',
       tag,
@@ -76,28 +79,51 @@ try {
       'Dargroth Live ' + version + ' alpha · Spark in the Dark ' + game,
       '--notes',
       notes,
-      path,
-      join(root, checksum),
-    );
-    const remote = output(
-      'gh',
-      'release',
-      'view',
-      tag,
-      '--repo',
-      repo,
-      '--json',
-      'assets,isDraft,isPrerelease,targetCommitish',
-      '--jq',
-      'select(.isDraft and .isPrerelease) | .targetCommitish, (.assets[].name)',
-    );
-    assert.deepEqual(remote.split('\n').sort(), [head, zip, checksum].sort(), 'Check the draft and its assets.');
-    const download = join(root, 'remote');
-    run('gh', 'release', 'download', tag, '--repo', repo, '--dir', download);
-    for (const name of [zip, checksum]) {
-      assert.ok(readFileSync(join(root, name)).equals(readFileSync(join(download, name))), 'Draft differs: ' + name);
+    ];
+    if (values.github) {
+      const tags = output('gh', 'release', 'list', '--repo', repo, '--json', 'tagName', '--jq', '.[].tagName');
+      if (!tags.split('\n').includes(tag)) run('gh', ...create);
+      const remote: unknown = JSON.parse(
+        output(
+          'gh',
+          'release',
+          'view',
+          tag,
+          '--repo',
+          repo,
+          '--json',
+          'tagName,targetCommitish,assets,isDraft,isPrerelease,body',
+        ),
+      );
+      run('uv', 'run', '--locked', 'python', '-m', 'zipfile', '-e', path, root);
+      const input = draftInput(remote, tag, head, notes, readFileSync(join(root, 'Mods/Dargroth.Live.dll')));
+      execFileSync('gh', ['workflow', 'run', 'live.yml', '--repo', repo, '--ref', 'main', '--json'], {
+        input: JSON.stringify(input),
+        stdio: ['pipe', 'inherit', 'inherit'],
+      });
+      console.log('Check the manual Live packaging run before publishing the draft.');
+    } else {
+      run('gh', ...create, path, join(root, checksum));
+      const remote = output(
+        'gh',
+        'release',
+        'view',
+        tag,
+        '--repo',
+        repo,
+        '--json',
+        'assets,isDraft,isPrerelease,targetCommitish',
+        '--jq',
+        'select(.isDraft and .isPrerelease) | .targetCommitish, (.assets[].name)',
+      );
+      assert.deepEqual(remote.split('\n').sort(), [head, zip, checksum].sort(), 'Check the draft and its assets.');
+      const download = join(root, 'remote');
+      run('gh', 'release', 'download', tag, '--repo', repo, '--dir', download);
+      for (const name of [zip, checksum]) {
+        assert.ok(readFileSync(join(root, name)).equals(readFileSync(join(download, name))), 'Draft differs: ' + name);
+      }
+      console.log('Verified draft ' + tag + ' at ' + head + '. The release is still private.');
     }
-    console.log('Verified draft ' + tag + ' at ' + head + '. The release is still private.');
   } else console.log('Preview only. No files uploaded.');
 } finally {
   rmSync(root, { recursive: true, force: true });

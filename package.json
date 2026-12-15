@@ -5,6 +5,7 @@
   "type": "module",
   "imports": {
     "#tests/*": "./tests/*.ts",
+    "#tools/*": "./tools/*.ts",
     "#atlas/three": {
       "types": "./src/three.d.ts",
       "default": "./web/src/three.js"

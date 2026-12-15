@@ -1,0 +1,96 @@
+name: Package Live for an existing draft
+# Only a maintainer running "mise run live:release -- ... --draft --github"
+# supplies this input. No game assemblies, private map or secrets belong here.
+on:
+  workflow_dispatch:
+    inputs:
+      assembly:
+        description: Public Dargroth.Live.dll from the locally verified ZIP (gzip + base64)
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    if: github.repository == 'fadedDexofan/dargroth-atlas' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    outputs:
+      version: ${{ steps.verify.outputs.version }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/.github/images/
+            !/web/data/v0.4/*
+            /web/data/v0.4/connect-ru.json
+      - uses: jdx/mise-action@v4
+        with:
+          version: '2026.11.0'
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: '8.0.428'
+      - run: npm ci --ignore-scripts
+      - id: verify
+        name: Rebuild the connection page and inspect the DLL without loading it
+        shell: bash
+        run: |
+          set -euo pipefail
+          version=$(jq -er .version package.json)
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          dll="$RUNNER_TEMP/Dargroth.Live.dll"
+          jq -er '.inputs.assembly' "$GITHUB_EVENT_PATH" | base64 --decode | gzip -dc | head -c 1048577 > "$dll"
+          test "$(stat -c %s "$dll")" -le 1048576
+          mise run live:build -- --dll "$dll"
+          cd dist
+          sha256sum -c "Dargroth-Live-$version-alpha.zip.sha256"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v6
+        with:
+          name: standalone-mod
+          path: |
+            dist/Dargroth-Live-${{ steps.verify.outputs.version }}-alpha.zip
+            dist/Dargroth-Live-${{ steps.verify.outputs.version }}-alpha.zip.sha256
+          if-no-files-found: error
+          retention-days: 1
+
+  attach:
+    needs: package
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: standalone-mod
+      - name: Check the original digest and compare both downloads
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.package.outputs.version }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          tag="v$VERSION"
+          zip="Dargroth-Live-$VERSION-alpha.zip"
+          sha256sum "$zip" | cmp - "$zip.sha256"
+          digest=$(sha256sum "$zip" | cut -d' ' -f1)
+          check_draft() {
+            gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json isDraft,isPrerelease,targetCommitish,body,assets |
+              jq -e --arg sha "$GITHUB_SHA" --arg digest "$digest" --args '
+                .isDraft and .isPrerelease and .targetCommitish == $sha and
+                (.body | endswith("`" + $digest + "`")) and
+                ([.assets[].name] | sort) == $ARGS.positional' "$@"
+          }
+          check_draft
+          gh release upload "$tag" --repo "$GITHUB_REPOSITORY" "$zip" "$zip.sha256"
+          gh release download "$tag" --repo "$GITHUB_REPOSITORY" --dir remote
+          cmp "$zip" "remote/$zip"
+          cmp "$zip.sha256" "remote/$zip.sha256"
+          check_draft "$zip" "$zip.sha256"
+          echo "Verified draft $tag at $GITHUB_SHA. SHA-256 $digest. Publication is manual." >> "$GITHUB_STEP_SUMMARY"

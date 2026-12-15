@@ -73,7 +73,7 @@ depends = ["build"]
 run = "uv run --locked python tools/package_live.py"
 
 [tasks."live:release"]
-description = "Preview Live release notes or upload and verify a standalone draft with --draft"
+description = "Preview Live or prepare a standalone draft with --draft, optionally packaged by --github"
 depends = ["build"]
 run = "node tools/release-live.ts"
 

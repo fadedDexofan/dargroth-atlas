@@ -54,6 +54,14 @@ mise run live:release -- --managed "$managed"
 mise run live:release -- --managed "$managed" --draft
 ```
 
+To have GitHub package the mod, use the following command instead of the direct draft upload. It requires permission to run [the manual packaging job](../.github/workflows/live.yml). It can also resume an empty draft if its version, commit and release notes still match.
+
+```sh
+mise run live:release -- --managed "$managed" --draft --github
+```
+
+The command sends only the public mod DLL from the verified ZIP as a workflow input. Treat it as public. The runner builds the connection page, checks the DLL without loading it and creates the ZIP and checksum from a checkout without map data. A second job compares the ZIP digest with the draft, attaches both files and downloads them again for comparison. The job cannot replace existing assets. Check its result in Actions before publishing. Use the direct upload if the compressed DLL exceeds the workflow input limit.
+
 Review the draft, game version, test limitations and commit. Wait for [the checks and Pages deployment](../.github/workflows/check.yml) to succeed, then publish as a pre-release. If an upload or comparison fails, inspect the existing draft before retrying. Never overwrite a published tag.
 
 Download the two assets into the same folder and verify the public copy from the tagged checkout. The check reads the mod as data and compares its eight embedded files against the freshly built connection page. It rejects extra entries, different checksums, mismatched versions and diagnostic builds. With a `.zip.sha256` alongside the archive it checks the entire ZIP too.
