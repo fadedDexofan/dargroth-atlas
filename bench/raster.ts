@@ -1,33 +1,38 @@
-import { readFileSync } from 'node:fs';
+import assert from 'node:assert/strict';
+import { containers, data, geometry, interiors, numbers, places, rasterContext, survey } from '#tests/geometry-fixture';
 import { createHash } from 'node:crypto';
 import { pathToFileURL } from 'node:url';
 import process from 'node:process';
 
 // Keep the input catalog fixed while switching between checkouts of the renderer.
-const { schematic, raster } = await import(pathToFileURL((process.argv[2] ?? '.') + '/web/src/surface.js'));
-const read = (name) => JSON.parse(readFileSync('web/data/v0.4/' + name + '.json'));
-let times = [];
+type Renderer = Pick<typeof import('#atlas/surface'), 'schematic' | 'raster'>;
+function renderer(value: unknown): value is Renderer {
+  return (
+    !!value &&
+    typeof value === 'object' &&
+    'raster' in value &&
+    typeof value.raster === 'function' &&
+    'schematic' in value &&
+    typeof value.schematic === 'function'
+  );
+}
+const source: unknown = await import(pathToFileURL((process.argv[2] ?? '.') + '/web/src/surface.js').href);
+assert.ok(renderer(source));
+const { schematic, raster } = source;
+const { routes } = places();
+const rooms = interiors();
+const times: number[] = [];
 for (let i = 1; i <= 4; i++) {
-  const g = read('geometry-' + i),
-    m = schematic(
-      g.data,
-      g.terrainMask,
-      read('survey-' + i),
-      read('interiors')[i - 1].props,
-      read('containers-' + i),
-      read('backing-' + i),
-    );
-  const hash = createHash('sha256'),
-    ctx = {
-      canvas: { width: 640, height: 360 },
-      createImageData(w, h) {
-        return { data: new Uint8ClampedArray(w * h * 4) };
-      },
-      putImageData(im) {
-        hash.update(im.data);
-      },
-    };
-  const route = read('places').routes[i - 1];
+  const g = geometry(i);
+  const backing = data('backing-' + i);
+  assert.ok(numbers(backing));
+  const m = schematic(g.data, g.terrainMask, survey(i), rooms[i - 1].props, containers(i), backing);
+  const hash = createHash('sha256');
+  const ctx = rasterContext(640, 360);
+  ctx.putImageData = (image: ImageData) => {
+    hash.update(image.data);
+  };
+  const route = routes[i - 1];
   // One warm-up sweep. Timings include hashing the rendered pixels, but exclude picking.
   for (let rep = 0; rep < 5; rep++)
     for (let j = 0; j < 16; j++) {

@@ -1,16 +1,15 @@
 // Isolate marker-height lookup from canvas paint and browser scheduling.
 // Every timed run starts with a cold lookup, including building the grid.
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { geometry, places, survey } from '#tests/geometry-fixture';
 import process from 'node:process';
-import { floorHeightLookup, terrain } from '../web/src/surface.js';
+import { floorHeightLookup, terrain, type Surface } from '#atlas/surface';
 
-const read = (name) => JSON.parse(readFileSync('web/data/v0.4/' + name + '.json'));
-const { poi, routes } = read('places');
+const { poi, routes } = places();
 
-// Full scan from 0.26.8, with the same first-on-tie order.
-function reference(model) {
-  return (x, z) => {
+// The independent full scan retains the first point on ties.
+function reference(model: Surface) {
+  return (x: number, z: number) => {
     let best = Infinity,
       value = 0;
     for (let k = 0; k < model.floorCount; k += 3) {
@@ -25,12 +24,15 @@ function reference(model) {
 }
 
 for (const [tier, rows] of poi.entries()) {
-  const g = read('geometry-' + (tier + 1));
-  const mesh = terrain(g.data, g.terrainMask, read('survey-' + (tier + 1)));
+  const g = geometry(tier + 1);
+  const mesh = terrain(g.data, g.terrainMask, survey(tier + 1));
   for (const count of [0, 100, 500]) {
-    const notes = Array.from({ length: count }, (_, i) => rows[Math.floor((i * rows.length) / count)].slice(1, 3));
+    const notes = Array.from({ length: count }, (_, i): [number, number] => {
+      const [, x, z] = rows[Math.floor((i * rows.length) / count)];
+      return [x, z];
+    });
     const points = [...routes[tier], ...notes];
-    const times = [[], []];
+    const times: number[][] = [[], []];
     for (let run = -2; run < 10; run++) {
       const results = [];
       for (const i of run % 2 ? [1, 0] : [0, 1]) {

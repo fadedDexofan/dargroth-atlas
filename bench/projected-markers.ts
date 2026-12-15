@@ -42,7 +42,7 @@ for (const [tier, scene] of scenes.entries()) {
     ...scene.points,
     ...lights[tier].map((r) => lightPoint(r, (x) => x)),
   ];
-  const steps = routes[tier].map(([x, z], step) => ({ x, z, y: 0, step }));
+  const steps: Pin[] = routes[tier].map(([x, z], step) => ({ x, z, y: 0, step }));
   const index = indexInteractions(scene, rows);
   const points: Pin[] = [
     ...steps,
@@ -79,7 +79,7 @@ for (const [tier, scene] of scenes.entries()) {
         : project(a.x, a.y + (a.step != null ? 1.1 : a.group === 22 || a.group === 24 ? 0.9 : 0.48), a.z);
     };
 
-    const args: Parameters<Query<Pin>> = [
+    const args = [
       { ...origin, y: fly ? 6.47 : 0 },
       120,
       fly ? 2.8 : 70,
@@ -88,7 +88,7 @@ for (const [tier, scene] of scenes.entries()) {
       origin,
       null,
       null,
-    ];
+    ] satisfies Parameters<Query<Pin>>;
 
     return { args, projectPin };
   });

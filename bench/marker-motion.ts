@@ -62,7 +62,7 @@ for (const [w, h] of [
         const args: Parameters<typeof layoutScene> = [rows, project, w, h, reserved, scale, controls];
         if (round === -2) assert.deepEqual(layoutScene(...args), previous.layoutScene(...args));
         const counts = [];
-        const fns = [previous.layoutScene, layoutScene];
+        const fns: (typeof layoutScene)[] = [previous.layoutScene, layoutScene];
         for (const q of (i + round) % 2 ? [0, 1] : [1, 0]) {
           const start = timer();
           const bins = fns[q](...args);

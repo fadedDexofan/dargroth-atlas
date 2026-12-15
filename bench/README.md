@@ -22,8 +22,8 @@ Choose a row for a quick check. The Node commands measure CPU work in isolation.
 | View | Browser | CPU |
 | --- | --- | --- |
 | 2D | `python bench/run.py 2d --headed --output bench-results/2d` | [Marker placement](#compare-marker-placement) |
-| 2.5D | `python bench/relief.py --docs web --output bench-results/relief` | `node bench/raster.mjs` |
-| 3D | `python bench/run.py 3d --headed --output bench-results/3d` | `node bench/scene.mjs web` |
+| 2.5D | `python bench/relief.py --docs web --output bench-results/relief` | `node bench/raster.ts` |
+| 3D | `python bench/run.py 3d --headed --output bench-results/3d` | `node bench/scene.ts web` |
 
 Use one copy of the probes for both builds. Pass a checkout containing `web/` to `run.py --root` or the site directory itself to `relief.py --docs`. Choose a fresh output directory for each run. The browser probes block service workers to avoid stale code. The smoke suite checks offline reloads separately. Reserve `run.py --trace` for a separate diagnostic run.
 
@@ -48,7 +48,7 @@ Keep both sites unchanged until the comparison ends. Check the input data, camer
 
 ```sh
 python bench/compare.py "$BASE" . --output bench-results/geometry.jsonl
-node bench/relief-parity.mjs "$BASE"
+node bench/relief-parity.ts "$BASE"
 ```
 
 The geometry probe alternates build order over five rounds. Scene and raster digests must match throughout. The p95 and p99 of five build samples both equal the maximum. The parity probe compares rendered colours and picking results.
@@ -78,7 +78,7 @@ python bench/relief_pan.py --docs "$BASE/web" --output bench-results/old-pan
 python bench/relief_pan.py --docs web --output bench-results/new-pan --compare bench-results/old-pan
 python bench/relief_targets.py --docs "$BASE/web" --output bench-results/old
 python bench/relief_targets.py --docs web --output bench-results/new
-node bench/relief-parity.mjs "$BASE"
+node bench/relief-parity.ts "$BASE"
 ```
 
 `relief_pan.py` checks for avoidable jumps in personal notes and repeated WebGL terrain draws. It also checks that each marker centre is visible and selectable. The second run compares the order, membership and screen coordinates of game groups and route numbers across the drag, reversal and stop. It checks each frame’s list of visible notes separately, since personal notes can change groups near the edges.
@@ -99,14 +99,14 @@ python bench/relief.py --docs "$WEB" --backend webgl2 --tiers 4 --frames 120 --o
 ```sh
 python bench/relief.py --backend wasm --badges --docs "$BASE/web"
 python bench/relief.py --backend wasm --badges --docs web
-node bench/relief-parity.mjs "$BASE"
+node bench/relief-parity.ts "$BASE"
 ```
 
 The probe enables all static layers and places 500 personal markers at catalog points per tier. For the route goal, full tier and top view it prints the target count and two SHA-256 digests. Compare both columns in the same browser. The first covers the ordered targets, including groups and connector anchors. The second covers the terrain canvas, which includes markers and ground with the WASM backend. With WebGL the ground is on a separate canvas.
 
 ### Measure personal marker heights
 
-Run `node bench/relief-heights.mjs`. The probe compares an independent full scan with the current height lookup. Each pass starts cold with the route, then adds 0, 100 or 500 personal markers at evenly spaced catalog entries. It includes building the index, alternates which method goes first and checks every height against the full scan.
+Run `node bench/relief-heights.ts`. The probe compares an independent full scan with the current height lookup. Each pass starts cold with the route, then adds 0, 100 or 500 personal markers at evenly spaced catalog entries. It includes building the index, alternates which method goes first and checks every height against the full scan.
 
 ### Compare 2.5D geometry and item searches
 

@@ -1,36 +1,38 @@
 // Compare terrain colour and depth picking against another checkout.
 // Both renderers receive the current geometry, camera and cut plane.
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { geometry, interiors, places, rasterContext, survey } from '#tests/geometry-fixture';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { raster, terrain } from '../web/src/surface.js';
+import { raster, terrain, type Surface, type View } from '#atlas/surface';
 
-assert(process.argv[2], 'Usage: node bench/relief-parity.mjs <reference checkout>');
-const before = await import(pathToFileURL(resolve(process.argv[2], 'web/src/surface.js')));
+assert(process.argv[2], 'Usage: node bench/relief-parity.ts <reference checkout>');
+const before: unknown = await import(pathToFileURL(resolve(process.argv[2], 'web/src/surface.js')).href);
+function renderer(value: unknown): value is { raster: typeof raster } {
+  return !!value && typeof value === 'object' && 'raster' in value && typeof value.raster === 'function';
+}
+assert.ok(renderer(before));
 assert.notEqual(before.raster, raster, 'Choose a different checkout');
-const load = (name) => JSON.parse(readFileSync(`web/data/v0.4/${name}.json`));
-const rooms = load('interiors');
-const { routes } = load('places');
+const rooms = interiors();
+const { routes } = places();
 
-function draw(render, scene, view, k) {
-  const ctx = {
-    canvas: { width: view.X * 2, height: view.Y * 2 },
-    createImageData: (w, h) => ({ data: new Uint8ClampedArray(w * h * 4) }),
-    putImageData(image) {
-      this.pixels = image.data;
-    },
+function draw(render: typeof raster, scene: Surface, view: View, k: number) {
+  const ctx = rasterContext(view.X * 2, view.Y * 2);
+  const output: { pixels?: Uint8ClampedArray } = {};
+  ctx.putImageData = (image: ImageData) => {
+    output.pixels = image.data;
   };
   const pick = render(ctx, scene, view, k % 5 === 1 ? 2 : 10, k % 8 !== 0, k % 4 !== 1);
   const points = Array.from({ length: 100 }, (_, j) => pick((j * 37) % ctx.canvas.width, (j * 47) % ctx.canvas.height));
 
-  return { points, pixels: Buffer.from(ctx.pixels) };
+  assert.ok(output.pixels);
+  return { points, pixels: Buffer.from(output.pixels) };
 }
 
 for (let i = 0; i < 4; i++) {
   const n = i + 1;
-  const { data, terrainMask } = load('geometry-' + n);
-  const scene = terrain(data, terrainMask, load('survey-' + n), rooms[i].props);
+  const { data, terrainMask } = geometry(n);
+  const scene = terrain(data, terrainMask, survey(n), rooms[i].props);
   const [ox, oy] = routes[i][0];
 
   for (let k = 0; k < 100; k++) {

@@ -9,8 +9,8 @@ from pathlib import Path
 
 
 def sample(root):
-    scene = subprocess.check_output(['node', 'bench/scene.mjs', root / 'web'], text=True)
-    raster = subprocess.check_output(['node', 'bench/raster.mjs', root], text=True)
+    scene = subprocess.check_output(['node', 'bench/scene.ts', root / 'web'], text=True)
+    raster = subprocess.check_output(['node', 'bench/raster.ts', root], text=True)
     hashes = re.findall(r'\b[0-9a-f]{64}\b', scene + raster)
     assert len(hashes) == 5, scene + raster
     metrics = {}

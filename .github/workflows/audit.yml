@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main, 'codex/atlas-0.27-tooling']
-    paths: ['crates/**', 'Cargo.*', 'rust-toolchain.toml', 'bench/run.py', 'bench/probe.js', 'bench/compare.py', 'bench/scene.mjs', 'bench/layout.ts', 'bench/marker-motion.ts', 'bench/projected-markers.ts', 'tools/compare-markers.sh', 'tools/latest-pages.sh', 'tests/explorer.py', '.github/workflows/audit.yml']
+    paths: ['crates/**', 'Cargo.*', 'rust-toolchain.toml', 'bench/run.py', 'bench/probe.js', 'bench/compare.py', 'bench/scene.ts', 'bench/relief-heights.ts', 'bench/raster.ts', 'bench/relief-parity.ts', 'bench/layout.ts', 'bench/marker-motion.ts', 'bench/projected-markers.ts', 'tools/compare-markers.sh', 'tools/latest-pages.sh', 'tests/explorer.py', '.github/workflows/audit.yml']
 permissions:
   contents: read
 
@@ -98,7 +98,8 @@ jobs:
       - name: Compare the release and candidate
         run: |
           mise run bench:markers -- base
-          node bench/relief-parity.mjs base
+          node bench/relief-heights.ts
+          node bench/relief-parity.ts base
           python bench/compare.py base . --output measurements.jsonl | tee -a "$GITHUB_STEP_SUMMARY"
         shell: bash
       - uses: actions/upload-artifact@v6
