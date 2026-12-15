@@ -169,6 +169,7 @@ interface Tags {
   reliefHelp: 'button';
   reliefTitle: 'small';
   resetTrack: 'button';
+  retryLive: 'a';
   rotate: 'button';
   route: 'section';
   runButton: 'button';

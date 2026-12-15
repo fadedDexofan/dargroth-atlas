@@ -110,3 +110,19 @@ test('the project guide points to each maintained reference and technical guide'
   ];
   for (const path of guides) assert.ok(paths.includes(path), 'Missing AGENTS.md link to ' + path);
 });
+
+test('players can reach the matching Live release from the map and both installation guides', () => {
+  const release = 'https://github.com/fadedDexofan/dargroth-atlas/releases/';
+  const zip = release + 'download/v' + version + '/Dargroth-Live-' + version + '-alpha.zip';
+  for (const path of [...readmes, 'companion/INSTALL.md']) {
+    assert.ok(links(path).includes(zip), path);
+    assert.ok(!links(path).some((link) => link.includes('-offline.zip')), path);
+  }
+  const html = read('web/index.html');
+  for (const block of [
+    html.match(/<small[^>]+id="liveHelp"[^>]*>([\s\S]*?)<\/small>/)?.[1],
+    html.match(/<details data-topic="live">([\s\S]*?)<\/details>/)?.[1],
+  ]) {
+    assert.ok(block?.includes('href="' + release + 'tag/v' + version + '"'));
+  }
+});

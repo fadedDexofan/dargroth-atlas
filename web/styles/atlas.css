@@ -770,6 +770,20 @@ aside h2 {
   margin-bottom: 12px;
   color: var(--sub);
 }
+#liveHelp a,
+#helpDialog a {
+  color: var(--mint);
+  text-underline-offset: 0.2em;
+}
+#liveHelp a {
+  display: flex;
+  align-items: center;
+  min-height: 36px;
+}
+#liveHelp #retryLive {
+  font-size: 14px;
+  font-weight: 600;
+}
 .areaOptions {
   border-block: 1px solid var(--hair);
   margin: 6px 0;

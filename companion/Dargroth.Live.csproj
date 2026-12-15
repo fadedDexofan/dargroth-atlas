@@ -3,7 +3,9 @@
     <TargetFramework>net472</TargetFramework>
     <LangVersion>latest</LangVersion>
     <Deterministic>true</Deterministic>
-    <Version>0.29.3</Version>
+    <Version>0.30.0</Version>
+    <DebugType>none</DebugType>
+    <DebugSymbols>false</DebugSymbols>
     <AssemblyName>Dargroth.Live</AssemblyName>
   </PropertyGroup>
   <ItemGroup>
@@ -11,11 +13,13 @@
     <PackageReference Include="LavaGang.MelonLoader" Version="0.7.3" ExcludeAssets="runtime"/>
     <Reference Include="Assembly-CSharp"><HintPath>$(GameManaged)/Assembly-CSharp.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="UnityEngine.CoreModule"><HintPath>$(GameManaged)/UnityEngine.CoreModule.dll</HintPath><Private>false</Private></Reference>
-    <AtlasFiles Include="../web/**/connect.html;../web/**/icon.svg;../web/**/NOTICE.txt;../web/**/connect.js;../web/**/bridge.js;../web/**/locales.js;../web/**/language.js;../web/**/ru.json"/>
-    <EmbeddedResource Include="@(AtlasFiles)">
-      <LogicalName>site/%(RecursiveDir)%(Filename)%(Extension)</LogicalName>
-      <WithCulture>false</WithCulture>
-    </EmbeddedResource>
+    <!-- Only the connection prompt is part of the mod. The optional map stays on disk. -->
+    <EmbeddedResource Include="../web/connect.html;../web/icon.svg;../web/NOTICE.txt"
+                      LogicalName="site/%(Filename)%(Extension)" />
+    <EmbeddedResource Include="../web/src/connect.js;../web/src/bridge.js;../web/src/locales.js;../web/src/language.js"
+                      LogicalName="site/src/%(Filename)%(Extension)" />
+    <EmbeddedResource Include="../web/data/v0.4/connect-ru.json"
+                      LogicalName="site/data/v0.4/connect-ru.json" WithCulture="false" />
   </ItemGroup>
   <Target Name="MapSignature" BeforeTargets="CoreCompile">
     <WriteLinesToFile File="$(IntermediateOutputPath)MapSignature.g.cs" Overwrite="true" WriteOnlyWhenDifferent="true"

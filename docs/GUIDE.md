@@ -175,7 +175,9 @@ Select **Save build**, adjust the inputs and pick the saved build under **Compar
 
 To use a saved build, open **Guide → My builds** and select **Apply**. Check the class and run in the prompt. Once you confirm, **Calculator** shows the new stats. Your notes and progress stay with the run. If two builds share a name, their numbers in **My builds** match those in **Compare with**. The saved names stay the same.
 
-In **Guide → Items**, change **Armor** to **All items** to browse the full catalog. Search with the in-game name in any of 14 languages. Use English for the eight missing Hungarian names. If names repeat, compare armor weight and defense or use the item key. Some entries have only a name and an icon. With one known container, the map button opens its marker. For several containers, select **Locations** and choose a row by tier, coordinates or ID. Press **Esc** to return to the item. **Possible loot** means that the game can choose a subset. The outline of a breastplate stands in for a missing armor icon. Select **Add to list** on an item card, then open the **Item list** tab in **Guide**. It includes marked items, armor used in the calculator and selected grimoires. Select **Missing only** to hide the ones you have.
+In **Guide → Items**, change **Armor** to **All items** to browse the full catalog. Search with the in-game name in any of 14 languages. Use English for the eight missing Hungarian names. If names repeat, compare armor weight and defense or use the item key. Some entries have only a name and an icon. With one known container, the map button opens its marker. For several containers, select **Locations** and choose a row by tier, coordinates or ID. On the marker card, **← Locations** takes you back to the same row. For a single location, **← Items** or **← Item list** returns to your search or checklist. Press **Esc** in the locations window to return to the item. **Possible loot** means that the game can choose a subset. The outline of a breastplate stands in for a missing armor icon.
+
+Select **Add to list** on an item card, then open the **Item list** tab in **Guide**. It includes marked items, armor used in the calculator and selected grimoires. Select **Missing only** to hide the ones you have. Live recognizes rings, talismans, artifacts, some potions and grimoires. Mark other items yourself.
 
 ## Collections and story
 
@@ -208,9 +210,9 @@ Open **Layers**. The three light filters distinguish sources that start lit, lig
 
 ## Follow a character in Live
 
-Run the game and browser on the same computer. With Live 0.29.3 installed, choose **Layers → Connect to Live** on the website or a local copy of Atlas. Check **Map address** and select **Connect and open the map**. Keep the mod page open while you play in the new tab. Choose **Disconnect** on the mod page to stop sharing.
+Run the game and browser on the same computer. With [Live 0.30.0](https://github.com/fadedDexofan/dargroth-atlas/releases/download/v0.30.0/Dargroth-Live-0.30.0-alpha.zip) installed, choose **Layers → Connect to Live** on the website or a local copy of Atlas. Check **Map address** and select **Connect and open the map**. Keep the mod page open while you play in the new tab. Choose **Disconnect** on the mod page to stop sharing. If the connection drops, choose **Layers → Reconnect** and confirm the address again. To try a different address while waiting for a map, choose **Cancel** on the mod page.
 
-Before closing the connected tab, save a private backup to keep your notes and trail. A shared plan opens the planner and cannot establish a Live connection. If you installed the offline package, the [offline map](http://127.0.0.1:19747/) connects directly and keeps progress in your browser between sessions.
+Before reconnecting or closing the connected tab, save a private backup to keep your notes and trail. A shared plan opens the planner and cannot establish a Live connection. If you installed the offline package, the [offline map](http://127.0.0.1:19747/) connects directly and keeps progress in your browser between sessions.
 
 **Layers → Live · Living creatures** shows the last positions observed in the active scene. **Creature locations** and **Creature call zones** remain independent. A creature can move, disappear or be absent from the registry. The sampler does not determine hostility. Turn off all Live layers or use **Fewer spoilers** to stop scene requests.
 

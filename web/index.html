@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Dargroth Atlas 0.29.3</title>
+    <title>Dargroth Atlas 0.30.0</title>
     <link rel="stylesheet" href="./styles/atlas.css" />
     <link rel="stylesheet" href="./styles/tracker.css" />
     <link rel="stylesheet" href="./styles/library.css" />
@@ -35,7 +35,7 @@
           aria-controls="changelog"
         >
           <span>Map</span>
-          <strong class="atlasVersion">0.29.3</strong>
+          <strong class="atlasVersion">0.30.0</strong>
           <span>Game</span>
           <strong class="gameVersion">0.4.0.2</strong>
         </button>
@@ -215,7 +215,17 @@
             Show FPS and renderer
           </label>
           <a id="connectLive" hidden rel="noreferrer">Connect to Live</a>
-          <small hidden id="liveHelp">Start the game with the Live mod on this computer first.</small>
+          <small hidden id="liveHelp">
+            <a id="retryLive" hidden rel="noreferrer">Reconnect</a>
+            <span>Start the game with the Live mod on this computer first.</span>
+            <a
+              href="https://github.com/fadedDexofan/dargroth-atlas/releases/tag/v0.30.0"
+              target="_blank"
+              rel="noreferrer"
+            >
+              Download Live and see installation steps
+            </a>
+          </small>
           <div id="tele">
             <label>
               <input type="checkbox" id="follow" />
@@ -276,7 +286,8 @@
               Secret rooms
             </label>
             <small>
-              Select a bed to see which doors to close. Crosses mark curse locations. Their range is unknown.
+              Select a bed to see which doors to close. Nearby enemies can still prevent rest. Crosses mark curses.
+              Their range is unknown.
             </small>
           </details>
           <label>
@@ -491,7 +502,8 @@
               Secret rooms
             </label>
             <small>
-              Select a bed to see which doors to close. Crosses mark curse locations. Their range is unknown.
+              Select a bed to see which doors to close. Nearby enemies can still prevent rest. Crosses mark curses.
+              Their range is unknown.
             </small>
           </details>
           <label>
@@ -662,6 +674,7 @@
             In Guide → Items, choose All items to search across categories in any game language. Use Add to list, then
             open the Item list tab to review your choices.
           </p>
+          <p>On the container card, use the back arrow to return to the list of locations or to your item.</p>
           <p>
             On an armor card, select Calculate to try it in the calculator. Set the tier where you found it and compare
             the stats. Use Save build to keep this setup in My builds.
@@ -676,6 +689,15 @@
         </details>
         <details data-topic="live">
           <summary>Use the Live mod</summary>
+          <p>
+            <a
+              href="https://github.com/fadedDexofan/dargroth-atlas/releases/tag/v0.30.0"
+              target="_blank"
+              rel="noreferrer"
+            >
+              Download Live and see installation steps
+            </a>
+          </p>
           <p>
             Start the game with the Live mod on this computer. Open Layers → Connect to Live. Check the address on the
             mod page, then select Connect and open the map. Keep the mod page open while you play.
@@ -698,6 +720,21 @@
         <button id="closeChanges" class="dismiss" autofocus title="Close" aria-label="Close"></button>
       </form>
       <div class="dialogBody" tabindex="0" role="region" aria-labelledby="changesTitle">
+        <article>
+          <h3>Atlas 0.30.0</h3>
+          <time datetime="2026-12-15">15 December 2026</time>
+          <ul>
+            <li>
+              Get the Live mod from Layers. If the connection drops, choose Reconnect there and confirm on the mod page.
+            </li>
+            <li>Live waits for your hero before you can mark route steps, so they go to the right character.</li>
+            <li>
+              Open a container from the item guide and use the back arrow to return to the same search or location.
+            </li>
+            <li>Secret rooms now have a single outline, even when they span several floor tiles.</li>
+            <li>Without hardware acceleration, the 2.5D map draws close-up views faster.</li>
+          </ul>
+        </article>
         <article>
           <h3>Atlas 0.29.3</h3>
           <time datetime="2026-12-15">15 December 2026</time>
