@@ -1229,6 +1229,12 @@ export async function explore(
       return;
     }
 
+    if (focusPoint === goal && showGoal && $('exPins').checked) {
+      back({ u: goal.x, v: goal.z, h: goal.y, title: goal.title, step: goal.step }, view);
+
+      return;
+    }
+
     back(
       focusPoint === origin &&
         start &&

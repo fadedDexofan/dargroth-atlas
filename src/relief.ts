@@ -773,6 +773,12 @@ function initRelief() {
   $('closeSettings3').onclick = () => settings(false);
   $('settings3').onclick = () => settings(!!$('scenePanel').hidden);
 
+  function objective() {
+    const step = atlasState.step;
+    const [u, v, title] = entry(entry(routes, layer), step);
+    return { u, v, h: entry(routeY, step), title, step };
+  }
+
   async function openRelief(camera: boolean, compareLinks = false) {
     const tier = atlasState.tier;
     const backing = await loadBacking(tier);
@@ -806,7 +812,11 @@ function initRelief() {
     else if (!atlasState.fitMode) {
       const [u, v] = world(atlasState.width / 2, atlasState.height / 2);
       yaw = atlasState.angle - 0.38;
-      focus({ u, v, h: nearest(u, v) }, atlasState.zoom);
+      // The route recentres the plan exactly. Ignore projection roundoff, not a user pan.
+      const goal = objective();
+      const centred =
+        $('number').checked && !$('heightFilter').selectedIndex && Math.hypot(goal.u - u, goal.v - v) < 1e-6;
+      focus(centred ? goal : { u, v, h: nearest(u, v) }, atlasState.zoom);
     } else showTier();
 
     if (camera) openCamera('plan');
@@ -821,10 +831,8 @@ function initRelief() {
   window.addEventListener('atlas-compare', () => openRelief(false, true));
 
   $('goal3').onclick = () => {
-    const j = atlasState.step,
-      [u, v, title] = entry(entry(routes, layer), j);
     settings(false);
-    focus({ u, v, h: entry(routeY, j), title, step: j }, Math.max(14, Math.min(30, canvas.clientWidth / 30)));
+    focus(objective(), Math.max(14, Math.min(30, canvas.clientWidth / 30)));
   };
 
   $('explore3').onclick = () => openCamera('relief');

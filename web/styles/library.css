@@ -582,6 +582,7 @@
     font-size: 15px;
   }
   #read3 {
+    max-height: max(44px, 15dvh);
     font-size: 11px;
   }
   #locate3 {
