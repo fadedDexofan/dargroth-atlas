@@ -4,7 +4,7 @@ import type { Interactions, Vec } from '#atlas/interactions';
 import type { Light, Row } from '#atlas/map-layers';
 
 const counts = [
-  [10, 41, 190, 63, 158],
+  [10, 45, 190, 63, 159],
   [8, 55, 249, 68, 240],
   [7, 30, 232, 55, 214],
   [14, 78, 268, 45, 348],

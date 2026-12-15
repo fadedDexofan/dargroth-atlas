@@ -152,7 +152,7 @@ test('Both endpoints fit the relief viewport, including tall shafts and coincide
     }
   }
 
-  assert.equal(checked, 922);
+  assert.equal(checked, 923);
   assert.equal(shelterLinks, 38);
   const p: Location = [4, 1, 1, 2];
   assert.equal(pairView(p, p, 320, 335, 0, 0.8, 2).scale, 75);
