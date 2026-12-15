@@ -1,6 +1,6 @@
-import { equipment, guideData } from './catalog.js';
+import { equipment, extraItems, guideData } from './catalog.js';
 
-const items = new Map([...equipment.armor, ...equipment.items].map((t) => [t.id, t]));
+const items = new Map([...equipment.armor, ...equipment.items, ...extraItems].map((t) => [t.id, t]));
 
 export function validGear(ids: unknown): ids is string[] {
   return (

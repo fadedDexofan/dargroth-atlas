@@ -24,15 +24,7 @@ def read(name):
 
 def route_signals(orders):
     # A reordering must not move an existing signal to a different objective.
-    js = """
-      import { automaticSteps, signals } from './web/src/story.js';
-      import assert from 'node:assert/strict';
-      for (const [event, id] of Object.entries(signals))
-        assert.deepEqual(automaticSteps([event]), { [id]: true });
-      assert.deepEqual(automaticSteps(['unknown']), {});
-      console.log(JSON.stringify(signals));
-    """
-    signals = json.loads(subprocess.check_output(['node', '--input-type=module', '-e', js], cwd=ROOT))
+    signals = json.loads(subprocess.check_output(['node', 'tests/route-signals.ts'], cwd=ROOT))
     result = {}
     for event, row in signals.items():
         tier, index = map(int, row.split('_'))

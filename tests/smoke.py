@@ -11,6 +11,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 from playwright.sync_api import Page, expect, sync_playwright
+from probes import script
 
 ROOT = Path(__file__).resolve().parents[1] / 'web'
 RU = json.loads((ROOT / 'data/v0.4/ru.json').read_text())
@@ -72,12 +73,7 @@ def test_control_layout(browser, engine: str, url: str) -> None:
     page.set_default_timeout(6000)
 
     def controls(selector: str, count: int, *, same_row: bool = True) -> None:
-        boxes = page.locator(selector).evaluate_all("""nodes => nodes.map(el => {
-          const {x,y,width,height}=el.getBoundingClientRect();
-          const style=getComputedStyle(el);
-          return {x,y,width,height,radius:style.borderTopLeftRadius,
-                  native:el.matches('select') && style.appearance!=='none'};
-        })""")
+        boxes = page.locator(selector).evaluate_all(script('tests/session-probes.ts', 'controlBoxes'))
         assert len(boxes) == count, (selector, boxes)
         mobile_portrait = page.viewport_size['width'] < 850 and page.viewport_size['height'] > 560
         size = 44 if mobile_portrait else 40
@@ -88,7 +84,9 @@ def test_control_layout(browser, engine: str, url: str) -> None:
                 boxes
             )
         if selector == '#controls button':
-            assert page.locator('#controls').evaluate('el => el.scrollWidth <= el.clientWidth'), boxes
+            assert page.locator('#controls').evaluate(script('tests/session-probes.ts', 'fitsWidth')), (
+                boxes
+            )
         if same_row:
             for a, b in zip(boxes, boxes[1:], strict=False):
                 assert abs(a['y'] - b['y']) < 0.5 and a['x'] + a['width'] <= b['x'] + 0.5, boxes
@@ -148,30 +146,13 @@ def test_route_taps(page: Page, url: str) -> None:
     page.locator('#steps button').first.wait_for(state='attached')
     for tier, count in enumerate((14, 9, 8, 16)):
         page.select_option('#tier', index=tier)
-        page.wait_for_function(
-            """async count => {
-            const {atlasState} = await import('./src/ui.js');
-            return atlasState.spots.length === count;
-        }""",
-            arg=count,
-        )
+        page.wait_for_function(script('tests/session-probes.ts', 'spotsReady'), arg=count)
         for index in range(count):
             # Selecting a step can move nearby numbers on the next paint.
-            x, y = page.evaluate(
-                """async index => {
-                const {atlasState} = await import('./src/ui.js');
-                await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-                const [x,y] = atlasState.spots.find(s => s[2] === index);
-                const rect = document.querySelector('#map').getBoundingClientRect();
-                return [rect.left + x, rect.top + y];
-            }""",
-                index,
-            )
+            x, y = page.evaluate(script('tests/session-probes.ts', 'spotCenter'), index)
             page.touchscreen.tap(x, y)
             # Let the browser finish dispatching any compatibility click.
-            page.evaluate(
-                '() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))'
-            )
+            page.evaluate(script('tests/session-probes.ts', 'settle'))
             assert page.is_visible('#closeRoute'), (tier, index)
             assert page.locator('#steps button').nth(index).get_attribute('aria-current') == 'step', (
                 tier,
@@ -211,10 +192,10 @@ def test_site(page: Page, url: str, server: ProjectServer) -> str:
     page.click('#closeTracker')
     page.locator('#steps input').first.click()
     page.click('#journalBtn')
-    for cat, n in [('', 263), ('ach', 36), ('beasts', 18)]:
-        page.select_option('#kind', cat)
+    for tab, n in enumerate([263, 36, 18]):
+        page.locator('#libSections button').nth(tab).click()
         expect(page.locator('#libRows article')).to_have_count(n)
-    page.select_option('#kind', '')
+    page.locator('#libSections button').first.click()
     expect(page.locator('.locateNote')).to_have_count(23)
     page.fill('#term', 'n1017')
     page.click('.locateNote')
@@ -263,31 +244,8 @@ def test_site(page: Page, url: str, server: ProjectServer) -> str:
         page.uncheck('#points3')
         page.uncheck('#walls3')
         page.click('#closeSettings3')
-        page.wait_for_function("""() => {
-          // Sample the displayed terrain with markers disabled. The accelerated
-          // path presents the floor in a separate canvas behind the overlay.
-          window.readFloor = c => {
-            const layer=document.getElementById('reliefGround');
-            if(!layer)return c.getContext('2d').getImageData(0,0,c.width,c.height).data;
-            const surface=document.createElement('canvas');
-            surface.width=c.width; surface.height=c.height;
-            const ctx=surface.getContext('2d');
-            ctx.drawImage(layer,0,0,c.width,c.height);
-            return ctx.getImageData(0,0,c.width,c.height).data;
-          };
-          const c=document.querySelector('#terrain');
-          return c.width>300 && window.readFloor(c).some(v=>v);
-        }""")
-        xy = page.locator('#terrain').evaluate("""async c => {
-          await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
-          const {width:w,height:h}=c, box=c.getBoundingClientRect();
-          const pixels=window.readFloor(c);
-          for(let y=Math.ceil(90*h/c.clientHeight);y<h-60;y+=3)for(let x=60;x<w-95;x+=3){
-            const i=4*(y*w+x)+3;
-            if(pixels[i-3]>150 && pixels[i]===255 && pixels[i+12] && pixels[i-12] && pixels[i-12*w] && pixels[i+12*w])
-              return [box.left+1+x*c.clientWidth/w,box.top+1+y*c.clientHeight/h];
-          }
-        }""")
+        page.wait_for_function(script('tests/session-probes.ts', 'floorSample'))
+        xy = page.locator('#terrain').evaluate(script('tests/session-probes.ts', 'floorSample'))
         assert xy, tier
         page.mouse.click(*xy)
         expect(page.locator('#read3')).to_contain_text('Y ')
@@ -297,7 +255,7 @@ def test_site(page: Page, url: str, server: ProjectServer) -> str:
         page.click('#closeSettings3')
         page.click('#locate3')
         expect(page.locator('#relief')).not_to_be_visible()
-        assert page.locator('#tier').evaluate('el => el.selectedIndex') == tier
+        assert page.locator('#tier').evaluate(script('tests/session-probes.ts', 'selectedTier')) == tier
     page.click('#sendPlan')
     link = page.input_value('#shareUrl')
     assert link.startswith(url + '?lang=ru#plan=')
@@ -335,47 +293,7 @@ def test_storage_shape(page: Page, url: str) -> None:
     """Valid JSON of the wrong shape must fall back without changing stored data."""
     page.goto(url + '?lang=en')
     expect(page.locator('#status')).to_have_text('Planner')
-    failures = page.evaluate(
-        """async () => {
-          const {read, prefix} = await import('./src/storage.js');
-          const {atlasState} = await import('./src/ui.js');
-          const {emptyConfig} = await import('./src/config.js');
-          const problems = [];
-          const cases = [
-            ['notes', [], [0, 1, 2, 'private'], [0, 1, 2, false]],
-            ['trail', [], [0, 1, 2], [0, 1]],
-            ['gear', [], 'ring_avallor', 'not_an_item'],
-            ['collected', [], 'ring_avallor', 42],
-            ['pins', [], 't/hardy', 'invalid'],
-            ['goals', [], 'hardy', null],
-            ['wishes', [], 'stone_listener', 'unknown'],
-            ['order', [], atlasState.plan, [[0]]],
-            ['outcomes', {}, {'1_6': 'ring'}, {'1_6': 'invalid'}],
-            ['done', {}, {'1_0': true}, {'1_0': 'yes'}],
-            ['targets', {}, {health: 2}, {health: -1}],
-            ['archive', {}, {diary: 1}, {diary: 50}],
-            ['count-hardy', 0, 10, 500],
-            ['config', emptyConfig(), {...emptyConfig(), floor: 2}, {floor: 2}],
-          ];
-          for (const [key, fallback, one, bad] of cases) {
-            const name = prefix + 'sid-live04.' + atlasState.profile + '.' + key;
-            const value = x => Array.isArray(fallback) && key !== 'order' ? [x] : x;
-            const samples = [
-              ['{', fallback],
-              ['"wrong shape"', fallback],
-              [JSON.stringify(value(bad)), fallback],
-              [JSON.stringify(value(one)), value(one)],
-            ];
-            for (const [raw, expected] of samples) {
-              localStorage.setItem(name, raw);
-              const actual = read(key, fallback);
-              if (JSON.stringify(actual) !== JSON.stringify(expected)) problems.push([key, raw]);
-              if (localStorage.getItem(name) !== raw) problems.push([key, 'rewritten']);
-            }
-          }
-          return problems;
-        }"""
-    )
+    failures = page.evaluate(script('tests/session-probes.ts', 'storageProblems'))
     assert not failures, failures
 
 
@@ -404,7 +322,7 @@ def test_backup(page: Page, url: str) -> None:
     assert data['format'] == 'dargroth-local-1'
     assert dict(data['entries'])['atlas.shelf'][0]['plan']['config']['armor'] == armor
     assert any('.count-' in k and v == 1 for k, v in data['entries'])
-    before = page.evaluate('JSON.stringify(localStorage)')
+    before = page.evaluate(script('tests/session-probes.ts', 'localValues'))
     broken = {**data, 'entries': data['entries'] + [data['entries'][0]]}
     with page.expect_event('dialog') as warning:
         page.locator('#labBody input[type=file]').set_input_files(
@@ -415,8 +333,8 @@ def test_backup(page: Page, url: str) -> None:
             }
         )
     assert warning.value.type == 'alert'
-    assert page.evaluate('JSON.stringify(localStorage)') == before
-    page.evaluate('localStorage.clear()')
+    assert page.evaluate(script('tests/session-probes.ts', 'localValues')) == before
+    page.evaluate(script('tests/session-probes.ts', 'clearLocal'))
     with page.expect_navigation():
         page.locator('#labBody input[type=file]').set_input_files(
             {'name': 'backup.json', 'mimeType': 'application/json', 'buffer': content}
@@ -485,7 +403,7 @@ def test_runs(page: Page, url: str) -> None:
     first.locator('input').fill('19')
     first.locator('.pick').click()
     expect(first.locator('.pick')).to_have_class('pick chosen')
-    expect(first).to_contain_text(RU[' · remaining '].strip(' ·') + ' 1')
+    expect(first).to_contain_text(RU['Remaining '].strip() + ' 1')
     first.locator('[data-pin]').click()
     page.click('#closeTracker')
     page.click('#labButton')
@@ -633,7 +551,7 @@ def test_live(page: Page) -> None:
     expect(page.locator('#libRows article').first).to_have_attribute('data-group', '19')
     live_result = page.locator('#libRows article[data-group="20"] button')
     live_result.focus()
-    page.evaluate("window.dispatchEvent(new Event('atlas-loot'))")
+    page.evaluate(script('tests/session-probes.ts', 'sendLoot'))
     expect(live_result).to_be_focused()
     live_result.click()
     expect(page.locator('#info')).to_contain_text('Bandage ×2')
@@ -684,7 +602,7 @@ def test_live(page: Page) -> None:
     snapshot.update(rev=7, creatures=[])
     expect(page.locator('#info')).to_be_hidden()
     expect(actors.locator('button')).to_have_text('0')
-    assert 'creature-42' not in page.evaluate('JSON.stringify(localStorage)')
+    assert 'creature-42' not in page.evaluate(script('tests/session-probes.ts', 'localValues'))
     page.click('#show')
     page.check('#veil')
     expect(containers).to_have_count(0)
@@ -766,10 +684,10 @@ def test_live(page: Page) -> None:
     frame.update(id=73, events=[], x=1, z=1, quest=None, journal=None)
     expect(page.locator('#status')).to_contain_text('73')
     expect(containers.locator('button')).to_have_text('0')
-    assert 'container-55' not in page.evaluate('JSON.stringify(localStorage)')
+    assert 'container-55' not in page.evaluate(script('tests/session-probes.ts', 'localValues'))
     expect(page.locator('#tracker')).not_to_be_visible()
     expect(burial).not_to_be_checked()
-    assert len(page.evaluate("JSON.parse(localStorage.getItem('sid-live04.72.trail'))")) >= 2
+    assert len(page.evaluate(script('tests/session-probes.ts', 'localTrails'), [72])[0]) >= 2
     frame.update(events=['YargeeBurried'])
     expect(burial).to_be_checked()
     # Tier 2 chest 239972 is at (150.066666, 0, 244.099982) in game coordinates.
@@ -814,6 +732,14 @@ def test_plan_file(page: Page, url: str, locale: str) -> None:
     page.click('#sendPlan')
     link = page.input_value('#shareUrl')
     hint = page.inner_text('#shareInfo')
+    local_hint = (
+        'This link works only on this computer. To share the plan, export it and send the file.'
+    )
+    assert (RU[local_hint] if locale == 'ru' else local_hint) in hint
+    expect(page.locator('#shareActions .primary')).to_have_id('exportPlan')
+    expect(page.locator('#toLive')).to_have_text(
+        RU['Open in Live'] if locale == 'ru' else 'Open in Live'
+    )
     page.click('#copyLink')
     expect(page.locator('#shareInfo')).not_to_have_text(hint)
     expect(page.locator('#shareInfo')).to_contain_text(hint)

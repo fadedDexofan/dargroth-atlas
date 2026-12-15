@@ -552,13 +552,13 @@
 }
 /* Group each grid row by title, stats and actions. Long names stay intact. */
 @supports (grid-template-rows: subgrid) {
-  .itemGrid .armorCard {
+  .itemGrid .subCard {
     display: grid;
     grid-row: span 3;
     grid-template-rows: subgrid;
     row-gap: 8px;
   }
-  .itemGrid .armorCard > b {
+  .itemGrid .subCard > b {
     margin-bottom: 0;
   }
   .armorCard .itemActions {
@@ -662,4 +662,123 @@
     gap: 6px;
     padding-block: 6px;
   }
+}
+
+/* Keep the item name intact beside its sprite, including long translations. */
+#lab .itemFilters :is(input[type='search'], select) {
+  min-width: 0;
+}
+#lab .itemFilters label:has(select) {
+  flex-shrink: 1;
+}
+#lab .itemFilters .itemWiden {
+  color: var(--mint);
+}
+.itemTitle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 30px;
+  line-height: 1.35;
+  text-wrap: balance;
+}
+.itemTitle .atlasSprite {
+  width: 30px;
+  height: 30px;
+  margin: 0;
+  flex: none;
+}
+.itemStats .itemKey {
+  color: var(--sub);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.itemStats .itemType {
+  margin-bottom: 3px;
+}
+.itemActions:empty {
+  display: none;
+}
+#lab .itemMap {
+  color: var(--mint);
+  white-space: normal;
+}
+/* The map action sits beside the list toggle. Longer location lists open
+   in a separate dialog so choosing a destination never resizes a card. */
+.itemGrid:not([data-category='armor']) {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 285px), 1fr));
+}
+.itemGrid .itemActions {
+  grid-row: 3;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin-top: 0;
+  padding-top: 0;
+  align-self: end;
+}
+.itemGrid .itemActions:empty {
+  display: none;
+}
+.itemGrid .itemActions button {
+  font-size: 13px;
+  white-space: normal;
+  line-height: 1.25;
+}
+.itemGrid .itemActions button:only-child {
+  grid-column: 1/-1;
+}
+.itemGrid .itemActions button[aria-pressed='true'] {
+  color: var(--mint);
+  border-color: #4a8b80;
+  background: #213d3e;
+}
+.itemTitle:not(:has(img))::before {
+  content: '';
+  width: 30px;
+  height: 30px;
+  box-sizing: border-box;
+  flex: none;
+  background: var(--ink) center/19px no-repeat
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' stroke='%2390aaa9' stroke-width='1.6' stroke-linejoin='round' fill='none'%3E%3Cpath d='M3 7 12 2 21 7 21 17 12 22 3 17Z M3 7 12 12 21 7 M12 12V22 M7.5 4.5 16.5 9.5'/%3E%3C/svg%3E");
+  border: 1px solid var(--control-edge);
+  border-radius: 5px;
+}
+#placeRows h3 {
+  margin: 18px 0 5px;
+  font-size: 13px;
+  color: var(--gold);
+  font-variant-numeric: tabular-nums;
+}
+.placeRow {
+  display: grid;
+  align-items: center;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  width: 100%;
+  gap: 3px 12px;
+  text-align: start;
+  margin-bottom: 5px;
+  padding: 9px 12px;
+  font-variant-numeric: tabular-nums;
+}
+.placeRow b {
+  font-size: 14px;
+  color: var(--warm);
+}
+.placeRow span,
+.placeRow small {
+  font-weight: 400;
+  color: var(--sub);
+  font-size: 13px;
+}
+.placeRow span {
+  grid-area: 2/1;
+}
+.placeRow small {
+  grid-area: 1/2/3;
+}
+.placeRow::after {
+  content: '→';
+  color: var(--mint);
+  grid-area: 1/3/3;
+  font-size: 18px;
 }

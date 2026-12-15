@@ -4,6 +4,7 @@ import os
 import threading
 
 from playwright.sync_api import expect, sync_playwright
+from probes import script
 from smoke import PREFIX, RU, ProjectHandler, ProjectServer
 
 
@@ -15,30 +16,30 @@ def check_collections(page):
     term = page.locator('#term')
     size = page.viewport_size
     for kind in ['ach', 'beasts', '']:
-        page.select_option('#kind', kind)
+        page.locator('#libSections button').nth(['', 'ach', 'beasts'].index(kind)).click()
         term.fill('' if kind else 'n1017')
         for width, height in [(320, 280), (390, 260), (568, 320)]:
             page.set_viewport_size({'width': width, 'height': height})
-            assert status.first.evaluate("""button=>{
-              const r=button.getBoundingClientRect();
-              const list=button.closest('#libRows').getBoundingClientRect();
-              return r.top>=list.top && r.bottom<=list.bottom && r.height>=36
-                && document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)===button;
-            }"""), (kind, width, height, 'Collection action clipped above keyboard')
+            assert status.first.evaluate(script('tests/guide-probes.ts', 'collectionAction')), (
+                kind,
+                width,
+                height,
+                'Collection action clipped above keyboard',
+            )
     page.set_viewport_size(size)
     metadata = page.locator('#libRows article small').inner_text().split(' · ')
     assert metadata[0] != metadata[1], metadata
     term.fill('')
     for kind in ['ach', 'beasts', '']:
-        page.select_option('#kind', kind)
+        page.locator('#libSections button').nth(['', 'ach', 'beasts'].index(kind)).click()
         entry = status.nth(13)
         entry.focus()
         before = entry.inner_text()
-        scroll = page.locator('#libRows').evaluate('el=>el.scrollTop')
+        scroll = page.locator('#libRows').evaluate(script('tests/guide-probes.ts', 'scrollTop'))
         page.keyboard.press('Enter')
         expect(entry).not_to_have_text(before)
         expect(entry).to_be_focused()
-        assert page.locator('#libRows').evaluate('el=>el.scrollTop') == scroll
+        assert page.locator('#libRows').evaluate(script('tests/guide-probes.ts', 'scrollTop')) == scroll
     # A status change can remove the only matching row.
     term.fill('n1017')
     page.select_option('#which', '0')
@@ -85,17 +86,15 @@ def check(page, url, mobile):
     term.fill('#205877')
     expect(page.locator('#libRows article[data-group]')).to_have_count(1)
     expect(page.locator('#libRows .resultMarker svg path')).to_have_count(1)
-    assert page.locator('#libRows .resultStock').evaluate("""stock=>{
-      const rect=stock.getBoundingClientRect();
-      const action=stock.parentElement.querySelector('button').getBoundingClientRect();
-      return rect.top >= action.bottom && rect.right >= action.right - 1;
-    }""")
+    assert page.locator('#libRows .resultStock').evaluate(
+        script('tests/guide-probes.ts', 'stockLayout')
+    )
     term.fill('#328587')
     expect(page.locator('#libRows article[data-group]')).to_have_count(0)
     expand = page.locator('#libRows .expandSearch')
     expect(expand).to_be_visible()
     expand.focus()
-    page.evaluate("window.dispatchEvent(new Event('atlas-loot'))")
+    page.evaluate(script('tests/guide-probes.ts', 'dispatchLoot'))
     expect(expand).to_be_focused()
     activate(expand)
     expect(term).to_be_focused()
@@ -116,12 +115,12 @@ def check(page, url, mobile):
     rows = page.locator('#libRows article[data-group]')
     first = rows.first.element_handle()
     term.fill('205877')
-    page.evaluate("window.dispatchEvent(new Event('atlas-loot'))")
+    page.evaluate(script('tests/guide-probes.ts', 'dispatchLoot'))
     expect(page.locator('#libInfo')).to_contain_text(
         '1 ' + (RU[' of '].strip() if mobile else 'of') + ' 982'
     )
     term.fill('')
-    assert first.evaluate('row=>row===document.querySelector("#libRows article")')
+    assert first.evaluate(script('tests/guide-probes.ts', 'firstResult'))
     term.fill('2')
     expect(rows).to_have_count(712)
     term.fill('20')
@@ -135,14 +134,11 @@ def check(page, url, mobile):
         # A reduced viewport approximates the space above a software keyboard.
         for width, height in [(320, 280), (390, 260), (568, 320), (640, 320)]:
             page.set_viewport_size({'width': width, 'height': height})
-            assert result.evaluate("""button=>{
-              const box=button.getBoundingClientRect();
-              const list=document.querySelector('#libRows');
-              const area=list.getBoundingClientRect();
-              return box.top>=area.top && box.bottom<=area.bottom &&
-                box.width>=36 && box.height>=36 && list.scrollWidth<=list.clientWidth &&
-                document.elementFromPoint(box.left+box.width/2,box.top+box.height/2)===button;
-            }"""), (width, height, 'search action clipped')
+            assert result.evaluate(script('tests/guide-probes.ts', 'searchAction')), (
+                width,
+                height,
+                'search action clipped',
+            )
     else:
         for state in [{'isComposing': True}, {'keyCode': 229}, {'repeat': True}]:
             term.dispatch_event('keydown', {'key': 'Enter', **state})

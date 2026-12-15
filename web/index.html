@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Dargroth Atlas 0.27.0</title>
+    <title>Dargroth Atlas 0.28.0</title>
     <link rel="stylesheet" href="./styles/atlas.css" />
     <link rel="stylesheet" href="./styles/tracker.css" />
     <link rel="stylesheet" href="./styles/library.css" />
@@ -35,7 +35,7 @@
           aria-controls="changelog"
         >
           <span>Map</span>
-          <strong class="atlasVersion">0.27.0</strong>
+          <strong class="atlasVersion">0.28.0</strong>
           <span>Game</span>
           <strong class="gameVersion">0.4.0.2</strong>
         </button>
@@ -261,7 +261,7 @@
             Fewer spoilers
           </label>
           <div class="line">
-            <button id="clear">Hide objects</button>
+            <button id="clear">Clear marker layers</button>
             <button id="png">Save PNG</button>
           </div>
           <div class="sceneOptions">
@@ -324,7 +324,13 @@
           </svg>
           <span>Objective</span>
         </button>
-        <button id="settings3" aria-label="Terrain settings" title="Terrain settings">
+        <button
+          id="settings3"
+          aria-label="Terrain settings"
+          title="Terrain settings"
+          aria-controls="scenePanel"
+          aria-expanded="false"
+        >
           <svg aria-hidden="true" viewBox="0 0 24 24">
             <path d="M3 6h8m4 0h6M3 18h3m4 0h11M3 12h12m4 0h2M11 4h4v4h-4zM6 16h4v4H6zM15 10h4v4h-4z" />
           </svg>
@@ -479,12 +485,12 @@
         <div id="runList"></div>
         <form id="createRun">
           <input required maxlength="42" type="text" id="runName" placeholder="Run name" aria-label="Run name" />
+          <label>
+            <input type="checkbox" id="copyBuild" />
+            Copy current build without progress
+          </label>
           <button class="primary">Create</button>
         </form>
-        <label>
-          <input type="checkbox" id="copyBuild" />
-          Copy current build without progress
-        </label>
       </div>
     </dialog>
     <dialog id="share" aria-label="Share a plan" closedby="any">
@@ -493,7 +499,7 @@
         <button id="closeShare" class="dismiss" type="button" title="Close" aria-label="Close"></button>
       </div>
       <div class="dialogBody">
-        <p>
+        <p class="shareSummary">
           The link shares your class, goals, route, pinned stats, calculator settings and item list. Your run name,
           notes, checkmarks and counters stay private.
         </p>
@@ -502,7 +508,7 @@
         <div id="shareActions">
           <button id="copyLink">Copy link</button>
           <a id="toLive" href="http://127.0.0.1:19747/" target="_blank" rel="noreferrer">
-            Open in mod
+            Open in Live
             <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 19 19 5M6 5h13v13" /></svg>
           </a>
           <button id="exportPlan">Export plan</button>
@@ -520,7 +526,7 @@
         <details data-topic="find">
           <summary>Find a chest or a marker</summary>
           <p>
-            On tier I, open Search or press /. Enter 205877 and press Enter to see the chest. For a name search, try All
+            On tier I, open Search or press /. Type 205877 and press Enter to see the chest. For a name search, try All
             tiers if you get no results.
           </p>
           <p>
@@ -565,11 +571,18 @@
             Missing, Found and Read. This leaves the step itself unchanged.
           </p>
         </details>
+        <details data-topic="bestiary">
+          <summary>Find a creature</summary>
+          <p>
+            In Collections → Bestiary, search by name or immunity. Choose a group to see its possible locations on all
+            tiers. Several creatures can share these points.
+          </p>
+        </details>
         <details data-topic="items">
           <summary>Plan a build and save items</summary>
           <p>
-            Open Guide → Items and search in any game language. Use Add to list, then open the Item list tab to review
-            your choices.
+            In Guide → Items, choose All items to search across categories in any game language. Use Add to list, then
+            open the Item list tab to review your choices.
           </p>
           <p>
             On an armor card, select Calculate to try it in the calculator. Set the tier where you found it and compare
@@ -607,6 +620,26 @@
         <button id="closeChanges" class="dismiss" autofocus title="Close" aria-label="Close"></button>
       </form>
       <div class="dialogBody" tabindex="0" role="region" aria-labelledby="changesTitle">
+        <article>
+          <h3>Atlas 0.28.0</h3>
+          <time datetime="2026-12-15">15 December 2026</time>
+          <ul>
+            <li>
+              Open Collections → Bestiary to compare 18 creatures and see their possible locations. Some variants share
+              the same map points.
+            </li>
+            <li>
+              In Guide → Items, choose All items to browse 348 entries. Select Locations to see containers grouped by
+              tier.
+            </li>
+            <li>Use the keyboard to open Layers or Route. Press Escape to return to the map.</li>
+            <li>Atlas now warns you if the browser can’t save a step or a collection entry.</li>
+            <li>
+              If the browser runs out of space while importing a plan or copying a run, Atlas now restores the previous
+              values.
+            </li>
+          </ul>
+        </article>
         <article>
           <h3>Atlas 0.27.0</h3>
           <time datetime="2026-12-15">15 December 2026</time>
@@ -862,7 +895,7 @@
     </dialog>
     <dialog class="library" id="lab" aria-label="Calculator &amp; guides" closedby="any">
       <div class="dialogHead tools">
-        <b>Dargroth</b>
+        <b>Guide</b>
         <button
           id="labHelp"
           data-help="guide"
@@ -879,6 +912,13 @@
       </div>
       <div id="labTabs" role="tablist" aria-label="Calculator &amp; guides"></div>
       <div id="labBody"></div>
+    </dialog>
+    <dialog id="itemPlaces" aria-labelledby="itemPlacesTitle" closedby="any">
+      <form class="dialogHead" method="dialog">
+        <h2 id="itemPlacesTitle"></h2>
+        <button class="dismiss" autofocus title="Close" aria-label="Close"></button>
+      </form>
+      <div class="dialogBody" id="placeRows"></div>
     </dialog>
     <dialog id="explorer" aria-label="Free camera in 3D">
       <div class="cameraBar">
@@ -907,7 +947,13 @@
               <path d="M7 8h10l2 11H5L7 8ZM9 8V5a3 3 0 0 1 6 0v3M5 22h14M12 12v3" />
             </svg>
           </button>
-          <button id="exOptions" aria-label="View and controls" title="View and controls" aria-expanded="false">
+          <button
+            id="exOptions"
+            aria-label="View and controls"
+            title="View and controls"
+            aria-controls="exTools"
+            aria-expanded="false"
+          >
             <svg viewBox="0 0 24 24" aria-hidden="true">
               <path d="M3 7h4m4 0h10M3 17h10m4 0h4M7 5v4h4V5zM13 15v4h4v-4z" />
             </svg>

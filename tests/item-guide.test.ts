@@ -1,0 +1,84 @@
+import assert from 'node:assert/strict';
+import { test } from 'vitest';
+import type { Equipment } from '#atlas/catalog';
+import { additionalItems, itemCategory, itemGuide } from '#atlas/item-guide';
+import { normalizeName } from '#atlas/item-search';
+import names from '../web/data/v0.4/item-names.json' with { type: 'json' };
+import source from '../web/data/v0.4/items.json' with { type: 'json' };
+import prefills from '../web/data/v0.4/prefills.json' with { type: 'json' };
+
+const equipment: Equipment = {
+  ...source,
+  recipes: source.recipes.map(({ cost, ...recipe }) => ({
+    ...recipe,
+    cost: cost.map(([material, count]) => {
+      assert.ok(material !== undefined && count !== undefined);
+      return [material, count];
+    }),
+  })),
+};
+const extra = additionalItems(equipment, names, 'en');
+const catalog = itemGuide(equipment, extra);
+
+test('the catalog covers every translated key and preserves each separate armor ID', () => {
+  const all = catalog.groups.get('all');
+  assert.ok(all);
+  assert.deepEqual(new Set(all.map((item) => item.key ?? item.id)), new Set(Object.keys(names.en)));
+  assert.equal(extra.length, 183);
+  assert.equal(all.length, 348);
+  assert.equal(new Set(all.map((item) => item.id)).size, all.length);
+  assert.deepEqual(catalog.groups.get('armor'), equipment.armor);
+  const traps = all.filter((item) => item.name === 'Trap');
+  assert.deepEqual(new Set(traps.map((item) => item.id)), new Set(['trap_bear', 'trap_usual']));
+  assert.ok(catalog.duplicates.has('Trap'));
+});
+
+test('a plan describes its enhancement without adding another item', () => {
+  const plans = catalog.groups.get('recipes');
+  assert.ok(plans);
+  assert.equal(plans.length, equipment.recipes.length);
+  for (const recipe of equipment.recipes) {
+    assert.ok(plans.some((item) => item.id === recipe.id && itemCategory(item) === 'effect'));
+    assert.deepEqual(catalog.plans.get(recipe.id), recipe);
+    assert.equal(catalog.items.filter((t) => t.id === recipe.id).length, 1);
+  }
+});
+
+test('every extra item is searchable by key and every available game translation in either interface language', () => {
+  const dictionaries: Record<string, Record<string, string>> = names;
+  for (const language of ['en', 'ru']) {
+    const rows = additionalItems(equipment, dictionaries, language);
+    const localized = dictionaries[language];
+    assert.ok(localized);
+    assert.equal(rows.length, extra.length);
+    for (const item of rows) {
+      assert.equal(item.name, localized[item.id]);
+      assert.ok(item.search.includes(normalizeName(item.id)), item.id);
+      for (const [locale, labels] of Object.entries(dictionaries)) {
+        const label = labels[item.id];
+        if (label) assert.ok(item.search.includes(normalizeName(label)), locale + ' ' + item.id);
+      }
+    }
+  }
+});
+
+test('known container items are accessible under their own IDs and browsing categories', () => {
+  const ids = new Set(catalog.items.map((item) => item.id));
+  for (const tier of prefills) {
+    for (const entries of Object.values(tier)) for (const id of entries) if (id) assert.ok(ids.has(id), id);
+  }
+  for (const [key, group] of Object.entries({
+    item_coin: 'other',
+    lamp_white: 'light',
+    key_gold: 'key',
+    weapon_shield_505ATL: 'shield',
+    legendary_crossbow: 'weapon',
+    grindstone_usual: 'tool',
+    note_usual: 'reading',
+    bottle_usual: 'supply',
+  }))
+    assert.ok(
+      catalog.groups.get(group)?.some((item) => item.id === key),
+      key,
+    );
+});

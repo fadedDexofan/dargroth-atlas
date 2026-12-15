@@ -1,3 +1,4 @@
+import { creatureSprite } from './bestiary.js';
 import type { Row } from './map-layers.js';
 import { emphasize } from './terms.js';
 
@@ -25,20 +26,9 @@ export function bundledWorld() {
   return bundledModels() && table?.world === true;
 }
 
-const creatureKeys = new Map([
-  ['CorpseController', 'creature_corpse_alive'],
-  ['SpiderController', 'creature_spider_cave'],
-  ['CruelController', 'creature_crael'],
-  ['CortController', 'creature_cort'],
-  ['NissController', 'creature_niss'],
-  ['GrueController', 'creature_grue'],
-  ['ObserverController', 'creature_observer'],
-  ['MeatHtonikaController', 'krovoglot'],
-]);
-
 export function pointKeys(row: Row | null | undefined, keys?: (string | null)[] | null) {
   if (!row) return [];
-  if (row[0] === 22 || row[0] === 24) return [creatureKeys.get(row[row[0] === 22 ? 7 : 8])];
+  if (row[0] === 22 || row[0] === 24) return [creatureSprite(row[row[0] === 22 ? 7 : 8])];
   if (row[0] === 19) return [row[8]];
 
   return keys ?? [];

@@ -164,7 +164,7 @@ function update(s: State) {
   const newHero = atlasState.profile !== String(s.id);
   if (newHero && previous) save('trail', atlasState.track);
   if (newHero) {
-    for (const id of ['lab', 'tracker', 'library', 'share'] as const) $(id).close();
+    for (const id of ['itemPlaces', 'lab', 'tracker', 'library', 'share'] as const) $(id).close();
     atlasState.beacon = null;
     $('info').hidden = true;
     atlasState.lastSave = 0;

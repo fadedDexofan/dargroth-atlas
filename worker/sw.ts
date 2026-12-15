@@ -7,7 +7,7 @@ if (!serviceWorker(self)) throw Error('A service worker is required');
 const worker: ServiceWorkerGlobalScope = self;
 // Scope both the key and interception to this project on a shared github.io origin.
 const root = worker.registration.scope;
-const cacheKey = 'dargroth:' + root + ':64';
+const cacheKey = 'dargroth:' + root + ':65';
 const assets = [
   './',
   'index.html',
@@ -20,6 +20,7 @@ const assets = [
     'frame-stats',
     'core',
     'art',
+    'bestiary',
     'viewport',
     'floor',
     'floor-worker',
@@ -50,6 +51,7 @@ const assets = [
     'calculator',
     'items',
     'item-search',
+    'item-guide',
     'controls',
     'tabs',
     'walkthrough',

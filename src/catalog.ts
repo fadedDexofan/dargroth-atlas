@@ -1,3 +1,4 @@
+import { additionalItems } from './item-guide.js';
 import { entry } from './entry.js';
 import type { Snapshot } from './live-loot.js';
 import type { Interactions } from './interactions.js';
@@ -293,7 +294,9 @@ function localizeCatalog() {
   }
 }
 
+export const creatureNames = new Map(creatures.map(([id, name]) => [id, name]));
 localizeCatalog();
+export const extraItems = additionalItems(equipment, itemNames, locale);
 function itemDictionary(code: string) {
   const names = itemNames[code];
   if (!names) throw Error('Missing item dictionary for ' + code);
@@ -361,9 +364,11 @@ for (const [tier, scene] of staticRows.entries()) {
 
 // Only link item IDs from a verified list. Localized names can be ambiguous.
 export const itemContainers: Map<string, Destination[]> = new Map();
+export const possibleContainers = new Set<number | string>();
 for (const [tier, rows] of staticRows.entries()) {
   for (const [group, u, v, , , , , , , id, meta] of rows) {
     if (group !== 7 || !meta?.keys) continue;
+    if (meta.choices) possibleContainers.add(id);
     for (const key of new Set(meta.keys)) {
       if (!key) continue;
       const list = itemContainers.get(key);

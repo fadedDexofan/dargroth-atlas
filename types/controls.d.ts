@@ -105,6 +105,8 @@ interface Tags {
   isoInteract: 'input';
   isoSecrets: 'input';
   isoTraps: 'input';
+  itemPlaces: 'dialog';
+  itemPlacesTitle: 'h2';
   journalBtn: 'button';
   kind: 'select';
   lab: 'dialog';
@@ -149,6 +151,7 @@ interface Tags {
   pairBar: 'div';
   pins: 'div';
   pitch3: 'span';
+  placeRows: 'div';
   planFile: 'input';
   plus: 'button';
   plus3: 'button';

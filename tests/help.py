@@ -4,6 +4,7 @@ import os
 import threading
 
 from playwright.sync_api import expect, sync_playwright
+from probes import script
 from smoke import PREFIX, RU, ProjectHandler, ProjectServer
 
 
@@ -13,16 +14,12 @@ def topic(page, trigger, section):
     dialog = page.locator('#helpDialog')
     expect(dialog).to_be_visible()
     expect(dialog.locator('details[open]')).to_have_attribute('data-topic', section)
-    assert dialog.locator('details[open] summary').evaluate("""el => {
-      const r=el.getBoundingClientRect()
-      return el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))
-    }""")
+    assert dialog.locator('details[open] summary').evaluate(
+        script('tests/guide-probes.ts', 'helpTopic')
+    )
     # The open attribute clears before Chromium delivers the native close
     # event. Finish this dialog's lifecycle before clicking the next trigger.
-    dialog.evaluate("""el => {
-        el.dataset.awaitClose = 'true';
-        el.addEventListener('close', () => delete el.dataset.awaitClose, {once: true});
-    }""")
+    dialog.evaluate(script('tests/guide-probes.ts', 'awaitClose'))
     page.keyboard.press('Escape')
     expect(dialog).not_to_be_visible()
     expect(dialog).not_to_have_attribute('data-await-close', 'true')
@@ -48,15 +45,7 @@ def check_header(page, lang):
         page.set_viewport_size(dict(width=w, height=h))
         # Let the map react to each resize before sampling the header.
         assert page.locator('header').evaluate(
-            """async (header, size) => {
-            await new Promise(requestAnimationFrame);
-            if (innerWidth !== size[0] || innerHeight !== size[1]) return false;
-            return [...header.querySelectorAll('select, button')].every(e => {
-                const r=e.getBoundingClientRect();
-                return r.width>=32 && r.left>=0 && r.right<=innerWidth+.1 &&
-                  e.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));
-            });
-        }""",
+            script('tests/guide-probes.ts', 'headerControls'),
             [w, h],
         ), (w, h, lang)
 
@@ -82,7 +71,8 @@ def check(browser, url, lang):
     check_header(page, lang)
     page.keyboard.press('?')
     expect(dialog).to_be_visible()
-    expect(dialog.locator('details')).to_have_count(8)
+    expect(dialog.locator('details')).to_have_count(9)
+    expect(dialog.locator('[data-topic=bestiary] summary')).to_be_attached()
     expect(dialog.locator('details[open]')).to_contain_text('205877')
     expect(dialog.locator('[data-topic=offline] #offlineStatus')).to_have_text(
         label('Available offline'), timeout=20000

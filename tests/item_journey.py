@@ -1,10 +1,11 @@
-"""Keyboard navigation in the item guide and the private shopping list."""
+"""Catalog coverage, keyboard navigation, the private item list and map links."""
 
 import os
 import threading
 
 from playwright.sync_api import expect, sync_playwright
-from smoke import PREFIX, RU, ProjectHandler, ProjectServer
+from probes import script
+from smoke import NAMES, PREFIX, RU, ProjectHandler, ProjectServer
 
 
 def armor_layout(page, search, language):
@@ -19,26 +20,11 @@ def armor_layout(page, search, language):
             expect(cards.first.locator('b').first).to_have_text('Rusty armor of the Crimson Swords')
         for width in [320, 390, 768, 1050, 1280]:
             page.set_viewport_size({'width': width, 'height': 720})
-            assert cards.evaluate_all("""cards=>{
-                const rows = new Map();
-                for(const card of cards) {
-                    const name = card.querySelector('b');
-                    const info = card.querySelector('div');
-                    const buttons = Array.from(card.querySelectorAll('button'), x=>x.getBoundingClientRect());
-                    const rect = card.getBoundingClientRect();
-                    const [first,second] = buttons;
-                    if (buttons.length!==2 || name.getBoundingClientRect().bottom>info.getBoundingClientRect().top
-                        || first.top<info.getBoundingClientRect().bottom || first.top!==second.top
-                        || first.right>second.left || second.right>rect.right || card.scrollWidth>card.clientWidth+1)
-                        return false;
-                    if(!name.querySelector('img') && getComputedStyle(name,'::before').content==='none')
-                        return false;
-                    const coords = [info.getBoundingClientRect().top,first.top,second.bottom];
-                    if(rows.has(rect.top) && rows.get(rect.top).some((y,i)=>Math.abs(coords[i]-y)>1)) return false;
-                    rows.set(rect.top,coords);
-                }
-                return cards.length>0;
-            }"""), (language, query, width)
+            assert cards.evaluate_all(script('tests/item-probes.ts', 'alignedArmor')), (
+                language,
+                query,
+                width,
+            )
     search.fill('')
     page.set_viewport_size({'width': 410, 'height': 660})
 
@@ -52,10 +38,10 @@ def journey(browser, url, language):
     tabs.nth(2).click()
     search = page.locator('#labBody input[type=search]')
     # Clearing a search should restore the same controls in catalog order.
-    original = page.locator('.itemGrid').evaluate_handle('list => [...list.children]')
+    original = page.locator('.itemGrid').evaluate_handle(script('tests/item-probes.ts', 'itemCards'))
     armor_layout(page, search, language)
     assert page.locator('.itemGrid').evaluate(
-        '((list, cards) => cards.length===list.children.length && cards.every((card,i)=>list.children[i]===card))',
+        script('tests/item-probes.ts', 'sameCards'),
         original,
     ), 'Filtering rebuilt existing item cards'
     original.dispose()
@@ -66,11 +52,7 @@ def journey(browser, url, language):
     for active in (True, False):
         search.fill('xyzzy-nonexistent')
         page.evaluate(
-            """async id => {
-            const {atlasState} = await import('./src/ui.js');
-            atlasState.live = id ? {quest: {items: [id]}} : null;
-            window.dispatchEvent(new Event('live-update'));
-        }""",
+            script('tests/item-probes.ts', 'simulateInventory'),
             item_id if active else None,
         )
         search.fill('')
@@ -88,7 +70,7 @@ def journey(browser, url, language):
     empty = page.locator('.itemGrid').inner_text()
     search.fill('')
     buttons = page.locator('[data-want]')
-    ids = buttons.evaluate_all('rows => rows.slice(0,16).map(row => row.dataset.want)')
+    ids = buttons.evaluate_all(script('tests/item-probes.ts', 'firstItemIds'))
     assert len(ids) == 16
     for i, key in enumerate(ids):
         action = buttons.nth(i)
@@ -111,14 +93,10 @@ def journey(browser, url, language):
     # Replay the guide's real Live refresh event. A user can scroll away
     # from a focused card without moving keyboard focus.
     body = page.locator('#labBody')
-    body.evaluate('node => { node.scrollTop = 120; }')
-    page.evaluate("""async () => {
-      const {atlasState} = await import('./src/ui.js');
-      atlasState.live = {quest: {items: ['ring_avallor']}};
-      window.dispatchEvent(new Event('live-update'));
-    }""")
+    body.evaluate(script('tests/item-probes.ts', 'scrollList'), 120)
+    page.evaluate(script('tests/item-probes.ts', 'simulateInventory'), 'ring_avallor')
     expect(toggle).to_be_focused()
-    assert body.evaluate('node => node.scrollTop') == 120
+    assert body.evaluate(script('tests/item-probes.ts', 'scrollOffset')) == 120
     tabs.nth(4).click()
     missing = page.locator('#labBody .labRow').first.locator('input[type=checkbox]')
     missing.check()
@@ -126,10 +104,10 @@ def journey(browser, url, language):
     expect(checks).to_have_count(16)
     checks.nth(10).press('Space')
     expect(checks).to_have_count(15)
-    assert page.evaluate('document.activeElement.dataset.gear') == ids[11], (
+    assert page.evaluate(script('tests/item-probes.ts', 'focusedGear')) == ids[11], (
         'Focus skipped the next missing item'
     )
-    assert page.locator('#labBody').evaluate('node=>node.scrollTop') > 0
+    assert body.evaluate(script('tests/item-probes.ts', 'scrollOffset')) > 0
     missing.uncheck()
     remove = page.locator('.gearList .subCard button')
     remove.nth(10).press('Enter')
@@ -138,11 +116,97 @@ def journey(browser, url, language):
     page.keyboard.press('Enter')
     expect(checks).to_have_count(14)
     expect(remove.nth(10)).to_be_focused()
-    assert page.locator('#labBody').evaluate('node=>node.scrollTop') > 0
+    assert body.evaluate(script('tests/item-probes.ts', 'scrollOffset')) > 0
     remove.last.press('Enter')
     expect(remove.last).to_be_focused()
     message = 'No matches. Try a different filter.'
     assert empty == (RU[message] if language == 'ru' else message)
+    page.close()
+
+
+def catalog(browser, url, language):
+    page = browser.new_page(viewport={'width': 1280, 'height': 820}, service_workers='block')
+    errors = []
+    page.on('pageerror', lambda error: errors.append(str(error)))
+    page.set_default_timeout(7000)
+    page.goto(url + '?lang=' + language)
+    page.click('#labButton')
+    tabs = page.locator('#labTabs button')
+    tabs.nth(2).click()
+    category = page.locator('#labBody select')
+    search = page.locator('#labBody input[type=search]')
+
+    # Expand an armor search to the full catalog without losing the query.
+    query = NAMES['zh']['legendary_crossbow']
+    search.fill(query)
+    wider = page.locator('.itemWiden')
+    expect(wider).to_be_visible()
+    wider.click()
+    expect(search).to_be_focused()
+    expect(search).to_have_value(query)
+    expect(category).to_have_value('all')
+    possible = RU['Possible loot'] if language == 'ru' else 'Possible loot'
+    expect(page.locator('[data-item=legendary_crossbow] .itemMap')).to_contain_text(possible)
+    search.fill('')
+    cards = page.locator('.itemGrid > .subCard')
+    expect(cards).to_have_count(348)
+    ids = cards.evaluate_all(script('tests/item-probes.ts', 'catalogIds'))
+    assert all(ids) and len(set(ids)) == 348
+    # The eleven enhancements aren't collectible items.
+    expect(page.locator('[data-want]')).to_have_count(337)
+    for width in (1280, 768, 390, 320):
+        page.set_viewport_size({'width': width, 'height': 760})
+        issues = page.evaluate(script('tests/item-probes.ts', 'catalogOverflows'))
+        assert not issues, (language, width, issues)
+        if width in (1280, 320):
+            category.select_option('light')
+            expect(cards).to_have_count(9)
+            assert cards.evaluate_all(script('tests/item-probes.ts', 'alignedActions')), (
+                language,
+                width,
+            )
+            sample = cards.filter(has=page.locator('.itemMap')).first
+            before = sample.locator('[data-want]').bounding_box()
+            sample.locator('.itemMap').click()
+            expect(page.locator('#itemPlaces')).to_be_visible()
+            page.keyboard.press('Escape')
+            expect(sample.locator('.itemMap')).to_be_focused()
+            assert before == sample.locator('[data-want]').bounding_box()
+            category.select_option('all')
+            expect(cards).to_have_count(348)
+
+    # The same set of destinations must be reachable from the list and the guide.
+    search.fill('item_coin')
+    expect(cards).to_have_count(1)
+    card = cards.first
+    card.locator('.itemMap').click()
+    destinations = page.locator('#placeRows .placeRow')
+    expect(destinations).to_have_count(16)
+    labels = destinations.all_inner_texts()
+    assert len(set(labels)) == 16
+    page.evaluate(script('tests/item-probes.ts', 'simulateInventory'), 'item_coin')
+    page.locator('#itemPlaces .dismiss').click()
+    expect(card.locator('.itemMap')).to_be_focused()
+    page.evaluate(script('tests/item-probes.ts', 'simulateInventory'), None)
+    expect(card.locator('.itemMap')).to_be_focused()
+    card.locator('[data-want]').click()
+    tabs.nth(4).click()
+    row = page.locator('[data-item=item_coin]')
+    expect(row).to_have_count(1)
+    expect(row.locator('.faint')).to_have_count(0)
+    expect(row.locator('[data-remove]')).to_be_in_viewport()
+    row.locator('.itemMap').click()
+    targets = page.locator('#placeRows .placeRow')
+    expect(targets).to_have_count(16)
+    assert targets.all_inner_texts() == labels
+    marker_id = labels[0].split('#')[-1]
+    targets.first.press('Enter')
+    expect(page.locator('#info h3')).to_be_focused()
+    page.keyboard.press('Escape')
+    expect(page.locator('#labButton')).to_be_focused()
+    expect(page.locator('#lab')).not_to_be_visible()
+    expect(page.locator('#info details')).to_contain_text('#' + marker_id)
+    assert not errors, errors
     page.close()
 
 
@@ -154,5 +218,7 @@ if __name__ == '__main__':
             executable_path=os.getenv('CHROMIUM') if engine == 'chromium' else None
         )
         for lang in ('en', 'ru'):
-            journey(browser, f'http://127.0.0.1:{server.server_port}{PREFIX}', lang)
+            url = f'http://127.0.0.1:{server.server_port}{PREFIX}'
+            journey(browser, url, lang)
+            catalog(browser, url, lang)
         browser.close()

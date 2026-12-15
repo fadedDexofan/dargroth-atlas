@@ -2,6 +2,7 @@ import { entry } from '#atlas/entry';
 import assert from 'node:assert/strict';
 import { registerHooks } from 'node:module';
 import { test, vi } from 'vitest';
+import { readGear } from '#tests/fixtures/items';
 import { installArt } from '#atlas/art';
 import art from '../web/data/v0.4/art.json' with { type: 'json' };
 import guide from '../web/data/v0.4/items.json' with { type: 'json' };
@@ -42,16 +43,7 @@ test('armor cards and shopping lists use game sprites but retain the exact plann
   const stubs = new Set(
     ['catalog', 'ui', 'storage', 'story', 'language', 'markers', 'route', 'config'].map((name) => './' + name + '.js'),
   );
-  const fixture = `
-    export const equipment = { armor: ${JSON.stringify(guide.armor)}, items: [] };
-    for (const entry of equipment.armor) entry.search = entry.name;
-    export const guideData = {books: []}, itemContainers = new Map(), bookSteps = {};
-    export const atlasState = {bookWishes: []}, planClass = () => true, standalone = true;
-    export const read = (key, fallback) => key === 'gear' ? globalThis.readGear() : fallback;
-    export const emptyConfig = () => ({}), locale = 'en', translate = key => key;
-    export let $, save, jumpTo, go;
-  `;
-  const url = 'data:text/javascript,' + encodeURIComponent(fixture);
+  const url = import.meta.resolve('#tests/fixtures/items');
   const hooks = registerHooks({
     resolve(specifier, context, next) {
       if (context.parentURL && pages.has(context.parentURL) && stubs.has(specifier)) return { shortCircuit: true, url };
@@ -64,8 +56,6 @@ test('armor cards and shopping lists use game sprites but retain the exact plann
     installArt(null);
   });
   installArt(art);
-  const readGear = vi.fn(() => guide.armor.map((item) => item.id));
-  vi.stubGlobal('readGear', readGear);
   const cells: Cell[] = [];
   vi.stubGlobal('Option', class {});
   vi.stubGlobal('document', {

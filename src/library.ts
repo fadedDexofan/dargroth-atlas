@@ -1,3 +1,4 @@
+import { creatureLocations, creatureStats, type LocationGroup } from './bestiary.js';
 import { entry } from './entry.js';
 import { markerPath } from './interiors.js';
 import { initTabs } from './tabs.js';
@@ -8,12 +9,21 @@ import { elevation } from './comparison.js';
 import { decorate, describe } from './art.js';
 import { normalizeName as norm } from './item-search.js';
 import { translate } from './language.js';
-import { $, standalone, atlasState, enabled, info } from './ui.js';
-import { contents, poi, notePoints, honors, creatures, archiveRows, groups, groupAvailable } from './catalog.js';
+import { $, standalone, atlasState, enabled } from './ui.js';
+import {
+  contents,
+  poi,
+  notePoints,
+  honors,
+  creatures,
+  creatureNames,
+  archiveRows,
+  groups,
+  groupAvailable,
+} from './catalog.js';
 import { save, read } from './storage.js';
 import { isLiveGroup, groundItems, containerLoot, liveCreatures, layerOrder } from './map-layers.js';
-import { jumpTo } from './markers.js';
-import { element as make, options } from './controls.js';
+import { element as make, options, visitPoint } from './controls.js';
 
 // Reuse the map artwork and localized letters. The adjacent name and
 // metadata already describe the marker to assistive technology.
@@ -76,6 +86,7 @@ function initLibrary() {
 
   let initialHint = '',
     journal = false,
+    section = '',
     last = '',
     manualFound: Profile['archive'] = {};
 
@@ -88,20 +99,80 @@ function initLibrary() {
 
   function openPoint(event: MouseEvent, target: Destination) {
     const opener = journal ? $('journalBtn') : $('directory');
-    box.close();
-    jumpTo(...target);
-    const heading = info.querySelector('h3');
-    if (event.detail || info.hidden || !heading) return;
-    heading.tabIndex = -1;
-    heading.onkeydown = (key) => {
-      if (key.key === 'Escape' && !key.altKey && !key.ctrlKey && !key.metaKey) opener.focus({ preventScroll: true });
+    visitPoint(target, event, box, opener);
+  }
+
+  let locations: ReturnType<typeof creatureLocations> | undefined;
+  const back = document.createElement('button');
+  back.textContent = '← ' + translate('Bestiary');
+  back.hidden = true;
+  $('libTitle').after(back);
+
+  function placeButton(parent: HTMLElement, group: LocationGroup, id: string) {
+    const button = make(parent, 'button', group.name + ' · ' + group.count + ' →', 'beastPlaces');
+    button.dataset.entry = 'places:' + id;
+    button.ariaLabel = translate('Creature locations') + ' · ' + group.name + ' · ' + group.count;
+    button.onclick = () => {
+      const saved = { term: search.value, status: filter.value, scroll: list.scrollTop };
+      openLib(false, group.name);
+      back.onclick = () => {
+        openLib(true);
+        section = 'beasts';
+        search.value = saved.term;
+        changeType();
+        filter.value = saved.status;
+        show();
+        list.scrollTop = saved.scroll;
+        list
+          .querySelector<HTMLButtonElement>('button[data-entry="' + CSS.escape('places:' + id) + '"]')
+          ?.focus({ preventScroll: true });
+      };
     };
-    heading.focus({ preventScroll: true });
+  }
+
+  function beastCard(
+    row: HTMLElement,
+    id: string,
+    name: string,
+    stats: ReturnType<typeof creatureStats>,
+    group: LocationGroup | undefined,
+  ) {
+    row.className = 'beast';
+    row.dataset.creature = id;
+    const heading = make(row, 'h3', name);
+    decorate(heading, [id]);
+    const details = make(row, 'dl');
+    for (const [title, value] of stats) {
+      const part = make(details, 'div');
+      make(part, 'dt', title);
+      make(part, 'dd', value);
+    }
+    if (atlasState.veil) return;
+    const footer = make(row, 'div', '', 'beastFoot');
+    if (!group) {
+      make(footer, 'span', translate('No verified map location.'));
+      return;
+    }
+    make(footer, 'span', group.variants ? translate('Locations for all variants') : translate('Possible locations'));
+    placeButton(footer, group, id);
+  }
+
+  function mark(key: string, value: number | boolean) {
+    const next = { ...manualFound, [key]: value };
+    if (!save('archive', next)) {
+      $('libInfo').textContent = translate(
+        'Could not save this change. Check your browser storage settings or free up space.',
+      );
+      return;
+    }
+    manualFound = next;
+    show(false);
   }
 
   function records(view: 'ach' | 'beasts', q: string, f: string) {
     const achievement = view === 'ach',
       items = achievement ? honors : creatures;
+    if (!achievement && !atlasState.veil) locations ??= creatureLocations(poi);
     const observed = atlasState.live?.journal?.[view];
     const state = standalone || !!observed;
     let complete = 0,
@@ -111,29 +182,18 @@ function initLibrary() {
         done = standalone ? !!manualFound[view + id] : !!entry?.[achievement ? 2 : 1];
       if (done) complete++;
       if (atlasState.veil && achievement && extra[1] && !done) continue;
-      const description = achievement
-        ? String(extra[0])
-        : [
-            translate('Base health ') + extra[0],
-            translate('Night vision ') + extra[1],
-            extra[2]
-              ? translate('Immune to debuffs')
-              : extra[3] && extra[4]
-                ? translate('Immune to poison and bleeding')
-                : extra[3]
-                  ? translate('Immune to poison')
-                  : extra[4]
-                    ? translate('Immune to bleeding')
-                    : '',
-          ]
-            .filter(Boolean)
-            .join(' · ');
-      if ((f !== '' && (+f !== +done || !state)) || !norm(name + ' ' + description + ' ' + id).includes(q)) continue;
-      const row = make(list, 'article', ''),
-        cell = make(row, 'div', '');
-      const heading = make(cell, 'b', name + (achievement && extra[1] ? translate('  · Hidden') : ''));
-      if (!achievement) decorate(heading, [String(id)]);
-      emphasize(make(cell, 'small', description));
+      const key = String(id);
+      const stats = achievement ? null : creatureStats(extra.map(Number), translate);
+      const group = atlasState.veil ? undefined : locations?.cards.get(key);
+      const searchable = stats ? [creatureNames.get(key), group?.name, ...stats.flat()] : [extra[0]];
+      if ((f !== '' && (+f !== +done || !state)) || !norm([name, ...searchable, id].join(' ')).includes(q)) continue;
+      const row = make(list, 'article', '');
+      if (stats) beastCard(row, key, name, stats, group);
+      else {
+        const cell = make(row, 'div');
+        make(cell, 'b', name + (extra[1] ? translate('  · Hidden') : ''));
+        emphasize(make(cell, 'small', String(extra[0])));
+      }
       let status = done ? translate('✓ Complete') : translate('Mark');
       if (!standalone) {
         if (!entry) status = state && !achievement ? translate('No record') : '—';
@@ -147,13 +207,11 @@ function initLibrary() {
       }
 
       const btn = make(row, standalone ? 'button' : 'span', status, done ? 'yes' : '');
+      if (stats) row.querySelector('dl')?.before(btn);
       if (standalone) {
         btn.dataset.entry = view + id;
-        btn.onclick = () => {
-          manualFound[view + id] = !done;
-          save('archive', manualFound);
-          show(false);
-        };
+        btn.ariaLabel = status + ' · ' + name;
+        btn.onclick = () => mark(view + id, !done);
       }
 
       shown++;
@@ -165,8 +223,18 @@ function initLibrary() {
       shown;
     $('libHint').textContent = achievement
       ? translate('Includes hidden achievements. Unlocks apply across the game profile.')
-      : translate('These are base stats. Health can vary in your run. Night vision is measured in game units.');
-    if (!shown) make(list, 'article', translate('No matches.'));
+      : translate(
+          'Health can vary during a run. Night vision is a rating. Several variants can share the same map locations.',
+        );
+    if (!achievement && !atlasState.veil && !f && locations) {
+      const others = locations.others.filter((group) => norm(group.name).includes(q));
+      if (others.length) {
+        const more = make(list, 'div', '', 'otherCreatures');
+        make(more, 'span', translate('Map locations without a bestiary entry'));
+        for (const group of others) placeButton(more, group, group.name);
+      }
+    }
+    if (!list.childElementCount) make(list, 'article', translate('No matches.'));
   }
 
   function show(reset = true, refreshLoot = false) {
@@ -185,8 +253,9 @@ function initLibrary() {
 
   function renderRows(refreshLoot: boolean) {
     const query = norm(search.value.trim()),
-      k = type.value,
+      k = section || type.value,
       f = filter.value;
+    list.classList.toggle('bestiary', journal && k === 'beasts');
     // Extending a substring query can only remove static results. Leave
     // the survivors in place. Exact IDs can gain matches as the user types.
     const narrow =
@@ -213,12 +282,14 @@ function initLibrary() {
     }
 
     if (journal) {
+      const exact = /^#\d+$/.test(query);
       const subset = archiveRows.filter(([key]) => !k || key[0] === k);
       const known = subset.filter(([key]) => state?.[key]).length,
         seen = subset.filter(([key]) => state?.[key] === 2).length;
       for (const [key, name, series, level] of subset) {
         const status = Number(state?.[key] || 0);
-        if ((f !== '' && (!state || status !== +f)) || !norm([name, series, key].join(' ')).includes(query)) continue;
+        if (f !== '' && (!state || status !== +f)) continue;
+        if (exact ? key.slice(1) !== query.slice(1) : !norm([name, series, key].join(' ')).includes(query)) continue;
         const row = make(list, 'article', ''),
           cell = make(row, 'div', '');
         make(cell, 'b', name, 'bookName');
@@ -245,11 +316,8 @@ function initLibrary() {
         const btn = make(row, standalone ? 'button' : 'span', state ? labels[status] : '—', status ? 'yes' : '');
         if (standalone) {
           btn.dataset.entry = key;
-          btn.onclick = () => {
-            manualFound[key] = (status + 1) % 3;
-            save('archive', manualFound);
-            show(false);
-          };
+          btn.ariaLabel = btn.textContent + ' · ' + name + ' · #' + key.slice(1);
+          btn.onclick = () => mark(key, (status + 1) % 3);
         }
       }
 
@@ -259,6 +327,7 @@ function initLibrary() {
           : translate('No game data')) +
         translate('  · Listed ') +
         list.childElementCount;
+      if (!list.childElementCount) make(list, 'article', translate('No matches.'));
     } else {
       $('libHint').textContent =
         k === 'scene'
@@ -326,7 +395,7 @@ function initLibrary() {
               (n + 1) +
               '  ·  ' +
               (height ? height + '  ·  ' : '') +
-              (isLiveGroup(j) ? meta?.flag : entry(groups, j)[0]) +
+              (j === 22 ? 'X\u00a0' + u + ' · Z\u00a0' + v : isLiveGroup(j) ? meta?.flag : entry(groups, j)[0]) +
               '  ·  #' +
               id +
               (!isLiveGroup(j) && meta?.flag ? ' · ' + meta.flag : '') +
@@ -382,12 +451,15 @@ function initLibrary() {
     }
   }
 
-  function openLib(view: boolean) {
+  function openLib(view: boolean, creature?: string) {
+    back.hidden = !creature;
+    back.onclick = null;
     staticResults.clear();
     previousSearch = undefined;
     journal = view;
+    section = '';
     box.classList.toggle('mapSearch', !view);
-    search.value = '';
+    search.value = creature ?? '';
     manualFound = read('archive', {});
     last = '';
     $('libTitle').textContent = view ? translate('Collections') : translate('Map search');
@@ -400,8 +472,6 @@ function initLibrary() {
       view
         ? [
             ['', translate('All texts')],
-            ['ach', translate('Achievements')],
-            ['beasts', translate('Bestiary')],
             ['b', translate('Books')],
             ['n', translate('Notes')],
             ['p', translate('Poems')],
@@ -420,12 +490,13 @@ function initLibrary() {
         ? [['', translate('All statuses')], ...labels.map((l, j) => [j, l] as const)]
         : [['', translate('All tiers')], ...[0, 1, 2, 3].map((n) => [n, translate('Tier ') + (n + 1)] as const)],
     );
-    if (!view) filter.value = String(atlasState.tier);
+    if (creature) type.value = '22';
+    else if (!view) filter.value = String(atlasState.tier);
     initialHint = $('libHint').textContent ?? '';
     controls.hidden = !view;
     if (!view) selectTab(null);
     changeType();
-    box.showModal();
+    if (!box.open) box.showModal();
     search.focus();
   }
 
@@ -460,7 +531,9 @@ function initLibrary() {
     const tab = make(controls, 'button', label);
     tab.onclick = () => {
       if (tab.getAttribute('aria-selected') === 'true') return;
-      type.value = key;
+      section = key;
+      type.value = '';
+      search.value = '';
       changeType();
     };
   }
@@ -468,8 +541,9 @@ function initLibrary() {
   const selectTab = initTabs(controls, list);
 
   function changeType() {
+    type.hidden = !!section;
     if (journal) {
-      const rec = ['ach', 'beasts'].includes(type.value);
+      const rec = !!section;
       options(
         filter,
         rec
@@ -481,7 +555,7 @@ function initLibrary() {
           : [['', translate('All statuses')], ...labels.map((l, j) => [j, l] as const)],
       );
       $('libHint').textContent = initialHint;
-      selectTab(rec ? (type.value === 'ach' ? 1 : 2) : 0);
+      selectTab(rec ? (section === 'ach' ? 1 : 2) : 0);
     }
 
     show();

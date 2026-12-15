@@ -5,8 +5,9 @@ import { decorate } from './art.js';
 import { normalizeName } from './item-search.js';
 import { shoppingList } from './gear.js';
 import { translate } from './language.js';
-import { atlasState, standalone, planClass } from './ui.js';
-import { equipment, itemContainers } from './catalog.js';
+import { itemCategory, itemGuide } from './item-guide.js';
+import { $, atlasState, standalone, planClass } from './ui.js';
+import { equipment, extraItems, itemContainers, possibleContainers, poi, type Destination } from './catalog.js';
 import { armorValues } from './mechanics.js';
 import { read, save } from './storage.js';
 import { emptyConfig } from './config.js';
@@ -34,9 +35,11 @@ function keepPosition(root: HTMLElement, list: HTMLElement, fallback: HTMLElemen
     };
   const selector = active.matches('[data-gear]')
     ? '[data-gear]'
-    : active.matches('[data-remove]')
-      ? '[data-remove]'
-      : 'button';
+    : active.matches('.itemMap')
+      ? '.itemMap'
+      : active.matches('[data-remove]')
+        ? '[data-remove]'
+        : 'button';
   const actions = () => Array.from(list.querySelectorAll<HTMLElement>(selector));
   const previous = actions();
   const index = previous.findIndex((node) => node === active);
@@ -126,20 +129,20 @@ export function gearPage(root: HTMLElement, { openPage }: Actions) {
       };
 
       const text = element(title, 'div');
-      const heading = element(text, 'b', item.name, 'kind' in item ? 'armorTitle' : '');
+      const heading = element(text, 'b', item.name, 'kind' in item ? 'armorTitle' : 'itemTitle');
       if (found) heading.className += ' positive';
       decorate(heading, [item.key ?? item.id]);
-      const reason = studied
+      const note = studied
         ? translate('Already read')
         : held
           ? translate('✓ In inventory')
-          : found
-            ? translate('Marked manually')
-            : translate('To find');
-      const origin =
-        source === 'armor' ? translate('Calculator') : source === 'book' ? translate('Grimoires') : translate('Guide');
-      element(text, 'div', origin + ' · ' + reason, 'faint');
-      box.setAttribute('aria-label', name + ' · ' + origin + ' · ' + reason);
+          : source === 'armor'
+            ? translate('Selected in the calculator')
+            : source === 'book'
+              ? translate('From your grimoire choices')
+              : '';
+      if (note) element(text, 'div', note, 'faint');
+      box.setAttribute('aria-label', note ? name + ' · ' + note : name);
       locations(row, item.id, name);
       if (source === 'armor')
         identify(
@@ -183,23 +186,42 @@ export function indexPage(root: HTMLElement, { openPage }: Actions) {
   const head = element(root, 'div', '', 'labRow itemFilters');
   const search = field(head, translate('Search '));
   search.type = 'search';
+  search.name = 'item';
+  search.autocomplete = 'off';
   search.placeholder = translate('Any game language');
   const category = field(head, translate('Category '), 'select');
-  options(
-    category,
-    [
-      ['armor', translate('Armor')],
-      ['ring', translate('Rings')],
-      ['elixir', translate('Elixirs')],
-      ['charm', translate('Talismans')],
-      ['artifact', translate('Artifacts')],
-      ['effect', translate('Enhancements')],
-      ['recipes', translate('Blacksmith plans')],
-    ],
-    'armor',
-  );
+  const categories = new Map([
+    ['all', translate('All items')],
+    ['armor', translate('Armor')],
+    ['weapon', translate('Weapons and bolts')],
+    ['shield', translate('Shields')],
+    ['ring', translate('Rings')],
+    ['elixir', translate('Elixirs')],
+    ['charm', translate('Talismans')],
+    ['artifact', translate('Artifacts')],
+    ['light', translate('Lanterns')],
+    ['key', translate('Keys')],
+    ['tool', translate('Tools and traps')],
+    ['supply', translate('Supplies')],
+    ['reading', translate('Books and notes')],
+    ['effect', translate('Enhancements')],
+    ['recipes', translate('Blacksmith plans')],
+    ['other', translate('Other')],
+  ]);
+  const guide = itemGuide(equipment, extraItems);
+  options(category, [...categories], 'armor');
   const count = element(head, 'span', '', 'itemCount');
   count.setAttribute('role', 'status');
+  const all = click(
+    head,
+    '',
+    () => {
+      category.value = 'all';
+      render(true);
+      search.focus({ preventScroll: true });
+    },
+    'itemWiden',
+  );
   const list = element(root, 'div', '', 'itemGrid');
   // Keep at most one category. Detach filtered cards so they stay out of
   // the tab order and result count, but retain their sprites and controls.
@@ -216,12 +238,8 @@ export function indexPage(root: HTMLElement, { openPage }: Actions) {
     empty?.remove();
     empty = undefined;
     const k = category.value;
-    const data =
-      k === 'armor'
-        ? equipment.armor
-        : k === 'recipes'
-          ? equipment.recipes
-          : equipment.items.filter((t) => t.category === k);
+    list.dataset.category = k;
+    const data = guide.groups.get(k) ?? [];
     const query = normalizeName(search.value.trim());
     const planning = planClass();
     const wanted = new Set(planning ? read('gear', []) : []);
@@ -242,21 +260,28 @@ export function indexPage(root: HTMLElement, { openPage }: Actions) {
       const entry: Card = { card };
       cards.set(t.id, entry);
       card.dataset.item = t.id;
-      decorate(element(card, 'b', t.name, 'kind' in t ? 'armorTitle' : ''), [t.key ?? t.id]);
+      decorate(element(card, 'b', t.name, 'kind' in t ? 'armorTitle' : 'itemTitle'), [t.key ?? t.id]);
       const stats = element(card, 'div', '', 'itemStats');
       if (atlasState.live?.quest?.items?.includes(t.id)) element(stats, 'small', translate('✓ In inventory'));
       let name = t.name;
+      const type = itemCategory(t);
+      if (k === 'all') element(stats, 'small', categories.get(type), 'itemType');
+      if (!('kind' in t) && guide.duplicates.has(t.name)) {
+        name += ' · ' + t.id;
+        element(stats, 'code', t.id, 'itemKey');
+      }
+      const plan = guide.plans.get(t.id);
       if ('kind' in t) {
         const spec = armorValues(t, 1);
         const details = armorDetails(t, spec.weight);
         name += ' · ' + details;
         element(stats, 'div', details);
         element(stats, 'small', translate('Defense on Tier I · ') + range(spec.defense));
-      } else if ('cost' in t) {
+      } else if (plan) {
         element(
           stats,
           'div',
-          t.cost
+          plan.cost
             .map(
               ([id, n]) =>
                 [
@@ -274,12 +299,12 @@ export function indexPage(root: HTMLElement, { openPage }: Actions) {
         element(
           stats,
           'small',
-          t.armor.map((x) => [translate('Light'), translate('Medium'), translate('Heavy')][x - 10]).join(' / '),
+          plan.armor.map((x) => [translate('Light'), translate('Medium'), translate('Heavy')][x - 10]).join(' / '),
         );
       } else if (t.text) {
         emphasize(element(stats, 'div', t.text));
       }
-      if ('cost' in t) continue;
+      if (type === 'effect') continue;
       const actions = element(card, 'div', '', 'itemActions');
       if (planning) {
         const action = click(actions, '', () => {
@@ -311,8 +336,16 @@ export function indexPage(root: HTMLElement, { openPage }: Actions) {
     }
 
     count.textContent = list.children.length + ' / ' + data.length;
+    const total = query && k !== 'all' ? guide.items.filter((item) => item.search?.includes(query)).length : 0;
+    all.hidden = total <= list.children.length;
+    if (!all.hidden) all.textContent = translate('Search all items') + ' · ' + total;
     if (!list.children.length)
-      empty = element(list, 'p', translate('No matches. Try a different filter.'), 'itemEmpty');
+      empty = element(
+        list,
+        'p',
+        all.hidden ? translate('No matches. Try a different filter.') : translate('No matches in this category.'),
+        'itemEmpty',
+      );
     restore();
   }
 
@@ -331,17 +364,62 @@ function locations(parent: HTMLElement, id: string, name: string) {
       click(parent, translate('Show on map'), () => visit(3, step)),
       name,
     );
-  for (const point of itemContainers.get(id) ?? []) {
-    identify(
-      click(
-        parent,
-        translate('Show container') + ' · ' + translate('Tier ') + (point[0] + 1),
-        () => visitPoint(point),
-        'itemMap',
-      ),
-      name,
+  const points = itemContainers.get(id);
+  if (!points?.length) return;
+  const [first] = points;
+  if (!first) return;
+  const multiple = points.length > 1;
+  const label = multiple
+    ? translate('Locations') + ' · ' + points.length
+    : possibleContainers.has(first[4])
+      ? translate('Possible loot')
+      : translate('On map') + ' · ' + (first[0] + 1);
+  const button = identify(
+    click(
+      parent,
+      label,
+      (event) => {
+        if (!multiple) return visitPoint(first, event);
+        openLocations(name, points);
+      },
+      'itemMap',
+    ),
+    name,
+  );
+  if (multiple) button.setAttribute('aria-haspopup', 'dialog');
+}
+
+function openLocations(name: string, points: Destination[]) {
+  const dialog = $('itemPlaces');
+  const body = $('placeRows');
+  $('itemPlacesTitle').textContent = name;
+  body.replaceChildren();
+  let previous = -1;
+  for (const point of points) {
+    const [tier, x, z, group, id] = point;
+    const tierName = translate('Tier ') + (tier + 1);
+    if (previous !== tier) {
+      element(body, 'h3', tierName);
+      previous = tier;
+    }
+    const title = poi[tier]?.find((row) => row[0] === group && row[9] === id)?.[4] ?? translate('Container');
+    const destination = click(
+      body,
+      '',
+      (event) => {
+        dialog.close();
+        visitPoint(point, event);
+      },
+      'placeRow',
     );
+    const heading = possibleContainers.has(id) ? title + ' · ' + translate('Possible loot') : title;
+    element(destination, 'b', heading);
+    element(destination, 'span', 'X ' + x + ' · Z ' + z);
+    element(destination, 'small', '#' + id);
+    destination.ariaLabel = translate('Show on map') + ' · ' + tierName + ' · ' + heading + ' · #' + id;
   }
+  dialog.showModal();
+  body.scrollTop = 0;
 }
 
 function watchInventory(render: () => void) {

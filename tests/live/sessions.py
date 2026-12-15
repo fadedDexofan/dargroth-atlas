@@ -4,10 +4,14 @@ import argparse
 import base64
 import json
 import os
+import sys
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
 from playwright.sync_api import Page, Route, expect, sync_playwright
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from probes import script
 
 ORIGIN = 'http://127.0.0.1:19747/'
 HERO = 739382
@@ -79,7 +83,7 @@ def exercise(page: Page, root: Path) -> None:
     page.route(ORIGIN + '**', serve)
     # Shared plans exclude private notes. Private backups must retain them.
     page.add_init_script(
-        f"localStorage.setItem('sid-live04.{HERO}.notes', JSON.stringify([[1,3,4,'{NOTE}']]))"
+        script('tests/session-probes.ts', 'seedNote') + '(' + json.dumps([HERO, NOTE]) + ')'
     )
     page.goto(ORIGIN + '?lang=en')
     status = page.locator('#status')
@@ -91,15 +95,18 @@ def exercise(page: Page, root: Path) -> None:
     page.click('#closeLayers')
     page.click('#sendPlan')
     link = urlsplit(page.input_value('#shareUrl'))
+    expect(page.locator('#shareInfo')).to_contain_text('needs the Live mod')
+    expect(page.locator('#shareActions .primary')).to_have_id('exportPlan')
+    expect(page.locator('#toLive')).to_be_hidden()
     plan = json.loads(base64.urlsafe_b64decode(link.fragment.removeprefix('plan=') + '==='))
     assert plan['class'] == 'Hunter'
     assert set(plan) == set('class config format gear goals order pins targets wishes'.split())
     assert all(value not in json.dumps(plan) for value in [NOTE, SECRET, str(HERO)])
     page.click('#closeShare')
-    backup = page.evaluate("async () => (await import('./src/profiles.js')).backup()")
+    backup = page.evaluate(script('tests/session-probes.ts', 'backup'))
     assert NOTE in json.dumps(backup)
     assert SECRET not in json.dumps(backup)
-    assert SECRET not in page.evaluate('JSON.stringify(localStorage)')
+    assert SECRET not in page.evaluate(script('tests/session-probes.ts', 'localValues'))
     page.click('#show')
     boxes.locator('button').click()
     info = page.locator('#info')
@@ -112,17 +119,26 @@ def exercise(page: Page, root: Path) -> None:
     state.update(y=-4.75)
     expect(bearing).to_have_text('From hero · E · 24.7 m · ↑ 3.0 m')
     expect(summary).to_be_focused()
-    assert info.locator('details').evaluate('el => el.open')
+    assert info.locator('details').evaluate(script('tests/session-probes.ts', 'isOpen'))
     state.update(y=-1.75)
 
     # Keep the same revision when the tier or hero changes. A revision alone is not an identity.
     state.update(tier=3, x=-17.25, z=3.5)
     expect(status).to_have_attribute('title', 'X -17.25   Y -1.75   Z 3.5')
     expect(info).to_be_hidden()
-    assert page.locator('#tier').evaluate('el => el.selectedIndex') == 2
+    assert page.locator('#tier').evaluate(script('tests/session-probes.ts', 'selectedTier')) == 2
     expect(boxes.locator('button')).to_have_text('1')
+    # A nested destination picker must not outlive the guide for its hero.
+    page.click('#labButton')
+    page.locator('#labTabs button').nth(2).click()
+    page.select_option('#labBody select', 'all')
+    page.fill('#labBody input[type=search]', 'item_coin')
+    page.click('[data-item=item_coin] .itemMap')
+    expect(page.locator('#itemPlaces')).to_be_visible()
     state.update(id=HERO + 1, tier=4, x=12.25, y=2.5)
     expect(status).to_contain_text(str(HERO + 1))
+    expect(page.locator('#lab')).to_be_hidden()
+    expect(page.locator('#itemPlaces')).to_be_hidden(timeout=1200)
     expect(boxes.locator('button')).to_have_text('1')
     page.click('#show')
     actors = page.locator('#groups [data-group="24"]')
@@ -142,7 +158,7 @@ def exercise(page: Page, root: Path) -> None:
     expect(bearing).to_have_text('From hero · E · 5.0 m · ↓ 4.0 m')
     expect(info.locator('details')).to_contain_text('Y -1.5 m')
     expect(summary).to_be_focused()
-    assert info.locator('details').evaluate('el => el.open')
+    assert info.locator('details').evaluate(script('tests/session-probes.ts', 'isOpen'))
     online = False
     expect(status).to_have_text('Game disconnected')
     expect(info).to_be_hidden()
@@ -150,10 +166,7 @@ def exercise(page: Page, root: Path) -> None:
     expect(actors.locator('button')).to_have_text('0')
     expect(status).to_have_attribute('title', '')
     expect(boxes.locator('button')).to_have_text('0')
-    trails = page.evaluate(
-        """ids => ids.map(id => JSON.parse(localStorage.getItem('sid-live04.' + id + '.trail')))""",
-        [HERO, HERO + 1],
-    )
+    trails = page.evaluate(script('tests/session-probes.ts', 'localTrails'), [HERO, HERO + 1])
     assert [[point[0] for point in trail] for trail in trails] == [[1, 3], [4]], trails
     online = True
     revision += 1
@@ -163,7 +176,7 @@ def exercise(page: Page, root: Path) -> None:
     expect(boxes.locator('button')).to_have_text('1')
     expect(floor.locator('button')).to_have_text('1')
     expect(actors.locator('button')).to_have_text('2')
-    assert 'creature-73' not in page.evaluate('JSON.stringify(localStorage)')
+    assert 'creature-73' not in page.evaluate(script('tests/session-probes.ts', 'localValues'))
 
     # Keep a static marker open while the hero moves to a different tier and back.
     page.click('#show')
@@ -184,8 +197,14 @@ def exercise(page: Page, root: Path) -> None:
     expect(bearing).to_be_hidden()
     for group in (actors, boxes, floor):
         expect(group.locator('button')).to_have_text('0')
+    page.click('#sendPlan')
+    expect(page.locator('#shareInfo')).to_contain_text('load a character')
+    expect(page.locator('#shareActions')).to_be_hidden()
     state.update(y=0)
     expect(status).to_have_attribute('title', 'X 12.25   Y 0   Z 3.5')
+    expect(page.locator('#shareUrl')).to_be_visible()
+    expect(page.locator('#shareActions')).to_be_visible()
+    page.click('#closeShare')
     expect(actors.locator('button')).to_have_text('2')
     expect(boxes.locator('button')).to_have_text('1')
     state.update(live=False)
@@ -193,7 +212,7 @@ def exercise(page: Page, root: Path) -> None:
     expect(actors.locator('button')).to_have_text('0')
     expect(floor.locator('button')).to_have_text('0')
     expect(boxes.locator('button')).to_have_text('0')
-    assert SECRET not in page.evaluate('JSON.stringify(localStorage)')
+    assert SECRET not in page.evaluate(script('tests/session-probes.ts', 'localValues'))
     assert not errors, errors
 
 

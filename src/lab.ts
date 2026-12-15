@@ -45,9 +45,12 @@ export function initLab() {
   window.addEventListener('story-open', (e) => {
     if (e instanceof CustomEvent && typeof e.detail === 'string') openPage(3, e.detail);
   });
-  window.addEventListener('live-update', () => {
-    if ($('lab').open) refreshLab?.();
-  });
+  // Let the nested dialog restore focus before an inventory refresh replaces its opener.
+  function refreshVisiblePage() {
+    if ($('lab').open && !$('itemPlaces').open) refreshLab?.();
+  }
+  window.addEventListener('live-update', refreshVisiblePage);
+  $('itemPlaces').addEventListener('close', refreshVisiblePage);
   $('walkthrough').onclick = () =>
     openPage(3, atlasState.tier + '_' + (atlasState.plan?.[atlasState.tier]?.[atlasState.step] ?? atlasState.step));
   $('labButton').onclick = () => openPage(0);

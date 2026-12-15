@@ -134,15 +134,14 @@ button:active {
 }
 button.on,
 #complete,
-button.primary,
-#copyLink {
+button.primary {
   color: var(--ink);
   background: var(--gold);
   border-color: transparent;
   font-weight: 600;
 }
 /* Reserve gold fills for actions. Selection remains visible while focus moves. */
-:is(button.primary, #copyLink, #complete, button.on):focus-visible {
+:is(button.primary, #complete, button.on):focus-visible {
   outline-color: var(--ink);
   outline-offset: -4px;
 }
@@ -297,8 +296,7 @@ footer,
 #controls,
 .toolset,
 #readout,
-.mapTools,
-#createRun {
+.mapTools {
   display: flex;
   align-items: center;
   gap: var(--control-gap);
@@ -364,8 +362,14 @@ header {
 #lab .versions {
   margin-right: auto;
 }
-#lab .tools b {
+#lab .dialogHead > b {
   margin-right: 4px;
+}
+@media (max-width: 360px) {
+  #lab .dialogHead > b {
+    font-size: 17px;
+    margin-right: 0;
+  }
 }
 #destinations {
   height: 100%;
@@ -863,17 +867,17 @@ dialog > .dialogHead > :is(h2, b) {
     padding-block-end: 3px;
   }
 }
-:is(#runs, #share, #changelog, #helpDialog) {
+:is(#runs, #share, #changelog, #helpDialog, #itemPlaces) {
   width: min(500px, 94vw);
   max-height: min(740px, 90dvh);
   padding: 0;
   --inset: clamp(14px, 4vw, 22px);
 }
-:is(#runs, #share, #changelog, #helpDialog)[open] {
+:is(#runs, #share, #changelog, #helpDialog, #itemPlaces)[open] {
   display: flex;
   flex-direction: column;
 }
-:is(#runs, #share, #changelog, #helpDialog) .dialogHead {
+:is(#runs, #share, #changelog, #helpDialog, #itemPlaces) .dialogHead {
   padding: 10px var(--inset);
 }
 .dialogBody {
@@ -981,15 +985,18 @@ dialog p {
   min-width: 0;
 }
 #createRun {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--control-gap);
+  align-items: center;
   margin: 14px 0 6px;
   padding-top: 14px;
   border-top: 1px solid var(--hair);
-  flex-wrap: wrap;
 }
 #runName {
-  flex: 1;
+  grid-column: 1 / -1;
 }
-#runs .dialogBody > label {
+#createRun label {
   display: flex;
   min-height: var(--control-height);
   gap: var(--control-gap);
@@ -1016,6 +1023,9 @@ dialog p {
 }
 #toLive {
   text-decoration: none;
+}
+#share:has(#shareActions[hidden]) .shareSummary {
+  display: none;
 }
 #shareActions {
   display: grid;

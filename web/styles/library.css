@@ -212,6 +212,12 @@
     display: grid;
     grid-template-columns: minmax(0, 1fr) 142px 142px;
   }
+  #library:not(.mapSearch) .tools:has(#kind[hidden]) {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 142px);
+  }
+  #library:not(.mapSearch) .tools:has(#kind[hidden]) #term {
+    grid-column: auto;
+  }
   #library:not(.mapSearch) .dialogHead {
     display: contents;
   }
@@ -480,7 +486,6 @@
   width: min(315px, calc(100% - var(--rail) - 50px));
   max-height: calc(100% - 28px);
   overflow: auto;
-  padding: 12px 15px;
   overscroll-behavior: contain;
 }
 #scenePanel[hidden],
@@ -520,13 +525,6 @@
 #scenePanel small {
   display: block;
   margin-top: 9px;
-}
-#scenePanel b {
-  font: 18px Georgia;
-  color: var(--gold);
-}
-#scenePanel .line {
-  padding-bottom: 6px;
 }
 #scale3,
 #pitch3 {
@@ -643,5 +641,111 @@
   }
   .scenePreset {
     top: 6px;
+  }
+}
+
+#libRows.bestiary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 355px), 1fr));
+  align-content: start;
+  gap: 12px;
+  padding: 2px 5px 2px 2px;
+}
+#libRows .beast {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-rows: auto 1fr auto;
+  gap: 12px 8px;
+  padding: 14px;
+  background: #192c31;
+  border: 1px solid #334b51;
+  border-radius: 12px;
+}
+#libRows .beast:focus-within {
+  border-color: var(--mint);
+}
+.beast h3 {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  margin: 0;
+  color: var(--gold);
+  font:
+    bold 19px/1.2 Georgia,
+    serif;
+  overflow-wrap: break-word;
+}
+.beast h3 .atlasSprite {
+  --item-icon-size: 56px;
+  flex: none;
+  margin: 0;
+  background: #101b20;
+  padding: 3px;
+  border-color: #466064;
+  border-radius: 9px;
+}
+#libRows .beast > :is(button, span) {
+  grid-area: 1/2;
+  min-width: 0;
+  max-width: 115px;
+  font-size: 13px;
+  text-align: center;
+}
+.beast dl {
+  display: grid;
+  grid-column: 1/-1;
+  grid-template-columns: auto 1fr;
+  gap: 7px 14px;
+  align-content: start;
+  margin: 0;
+}
+.beast dl div {
+  display: contents;
+}
+.beast dt,
+.beastFoot span,
+.otherCreatures span {
+  font-size: 13px;
+  color: #abc6c3;
+}
+.beast dd {
+  margin: 0;
+  font-size: 14px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.beastFoot,
+.otherCreatures {
+  grid-column: 1/-1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border-top: 1px solid #334b51;
+  padding-top: 10px;
+  flex-wrap: wrap;
+}
+.beastFoot span,
+.otherCreatures span {
+  flex: 1 1 90px;
+}
+#libRows .beastPlaces {
+  color: var(--mint);
+  font-weight: 600;
+}
+@media (max-width: 420px), (max-height: 400px) {
+  #libRows .beast {
+    padding: 9px;
+  }
+  .beast h3 {
+    font-size: 16px;
+    gap: 7px;
+  }
+  .beast h3 .atlasSprite {
+    --item-icon-size: 40px;
+  }
+  #libRows .beast > :is(button, span) {
+    max-width: 86px;
+    font-size: 12px;
+    padding-inline: 5px;
   }
 }
