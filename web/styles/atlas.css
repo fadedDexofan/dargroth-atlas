@@ -1722,17 +1722,25 @@ strong.gameTerm[data-term='book'],
     gap: 3px;
   }
 }
-@media (min-width: 460px) and (max-width: 499px) and (max-height: 560px) {
+@media (min-width: 460px) and (max-width: 520px) and (max-height: 560px) {
   header {
     padding-inline: 2px;
+  }
+  header,
+  .hero {
     gap: 2px;
   }
   .brand .versions {
     font-size: 11px;
-    column-gap: 4px;
+    padding-inline: 2px;
+    column-gap: 2px;
+  }
+  #classPick {
+    padding-left: 3px;
   }
   #destinations {
     min-width: 160px;
+    padding-inline: 0;
   }
 }
 @media (max-width: 340px) {
