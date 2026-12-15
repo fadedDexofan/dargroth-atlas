@@ -6,7 +6,7 @@
 [![Dargroth Atlas](.github/images/atlas.svg)](https://fadeddexofan.github.io/dargroth-atlas/?lang=ru)
 
 <p align="center">
-  <a href="https://fadeddexofan.github.io/dargroth-atlas/?lang=ru"><img src=".github/images/badges/atlas.svg" alt="Atlas 0.26.14"></a>
+  <a href="https://fadeddexofan.github.io/dargroth-atlas/?lang=ru"><img src=".github/images/badges/atlas.svg" alt="Atlas 0.27.0"></a>
   <a href="docs/DATA.md"><img src=".github/images/badges/game.svg" alt="Игра 0.4.0.2"></a>
   <a href="LICENSE"><img src=".github/images/badges/code.svg" alt="Код MIT"></a>
   <br>
@@ -63,9 +63,9 @@
 
 ## Как установить Live
 
-Версия **0.26.14** рассчитана на Spark in the Dark 0.4.0.2 под Unity Mono. Мод экспериментальный. Мы проверили его на имитации данных игры. Проверки в самой игре на Windows и macOS ещё предстоят.
+Версия **0.27.0** рассчитана на Spark in the Dark 0.4.0.2 под Unity Mono. Мод экспериментальный. Мы проверили его на имитации данных игры. Проверки в самой игре на Windows и macOS ещё предстоят.
 
-1. Закрой игру и установи [MelonLoader 0.7.3](https://github.com/LavaGang/MelonLoader/releases/tag/v0.7.3). Готовой версии Live 0.26.14 в релизах пока нет. Если у тебя нет DLL, собери её по инструкции ниже.
+1. Закрой игру и установи [MelonLoader 0.7.3](https://github.com/LavaGang/MelonLoader/releases/tag/v0.7.3). Готовой версии Live 0.27.0 в релизах пока нет. Если у тебя нет DLL, собери её по инструкции ниже.
 2. Скопируй `Dargroth.Live.dll` в папку `Mods` игры.
 3. Загрузи героя. На том же компьютере открой [веб-карту](https://fadeddexofan.github.io/dargroth-atlas/?lang=ru) или свою локальную копию Atlas и выбери **Слои → Подключить Live**.
 4. На [странице мода](http://127.0.0.1:19747/connect.html?lang=ru) проверь поле **Адрес карты** и нажми **Подключить и открыть карту**. Оставь страницу мода открытой. В новой вкладке появятся герой и ярус. Режим **Меньше спойлеров** скрывает существ и добычу.
