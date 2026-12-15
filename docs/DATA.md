@@ -67,7 +67,21 @@ In the 0.4.0.2 assembly, `DamageType` lists None, Low, Normal and Critical. It d
 
 The [group index](../src/bestiary.ts) links 17 entries to 896 placements by controller. Three of those placements start disabled. Multiple variants share a group. Skeletons have no confirmed living placement. Rats (15) and prisoners (28) appear only in the location list. A missing link does not mean that a creature cannot appear.
 
-The [item guide](../tests/item-guide.test.ts) covers all 283 keys in the Atlas dictionary. Several armor pieces share a key. There are 110 distinct armor IDs, 55 entries with effect descriptions and 183 additional names. Three blacksmith plans describe existing enhancements. The guide displays 280 cards with a matching game icon. The 92 links to item locations come from starting lists, including the conditional list in chest 324458. A translated name alone does not establish stats, a drop rate or a location.
+Each of the 939 placements has a `CharacterBase` component. The scene indexes omit its `CharacterName` field. A controller can cover several variants and a container can belong to a dead creature. Use the [guide export](../tools/README.md#check-items-and-creature-variants) to check the journal key before narrowing a group to a variant.
+
+The [item guide](../tests/item-guide.test.ts) covers all 283 keys in the Atlas dictionary. Several armor pieces share a key. The 348 cards cover 110 armor IDs, 55 entries with effects and 183 other items. Of those 348 cards, 280 have a matching game icon. Three blacksmith plans describe existing enhancements.
+
+The [size and weight table](../src/item-guide.ts) covers 13 of the 183 other items. All 942 matching `HandItem` records in the 0.4.0.2 scenes agree within each key. The other 170 keys still need item definitions. Zero is a recorded weight. Atlas leaves unknown values blank and uses no weight unit.
+
+| Items | Scene records | Size | Weight |
+| --- | ---: | --- | ---: |
+| Five kinds of keys | 17 | XS | 0 |
+| Ancient books | 271 | S | 0 |
+| Three kinds of notes | 24 | S | 0 |
+| Three kinds of lamps | 13 | S | 0.6 |
+| Bear traps | 617 | M | 0.5 |
+
+The guide links 30 items to 125 locations. [Starting lists](LOOT.md#scene-lists) account for 92 links, including the conditional list in chest 324458. The other 33 are 18 loose notes, 13 bodies, a backpack and a creature. Eight of the 41 key and note locations already appear in the starting lists. On tier III a Cruel (332410) can carry text #303 away from its starting point. The nearby note marker 354765 would put it in the wrong place. Bear traps remain hazards on the map.
 
 ## Passages and geometry
 

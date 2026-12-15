@@ -25,6 +25,12 @@ Rust owns the buffers. JavaScript requests space and fills the returned view syn
 | Scene queries | Call `scene_input` before replacing a table, even with the same row count. Input columns stay fixed until the next replacement. | Zero selection status or a negative candidate count |
 | Picking | Closest hit wins. Equal distances use original scene order then face order. Only obstruction tests may stop early. | −1 means a miss. −2 means invalid input. |
 
+### Clipping and picking in 2.5D
+
+[`triangle` and `hit_triangle`](atlas-wasm/src/lib.rs) share the projected vertices, elevations, depths and the current cut height. Pass the original coordinates to both. Rounding an edge before the hit test can make a visible part of a container unselectable. Equal height at the cut is visible.
+
+[`core.ts`](../src/core.ts) checks the argument counts (18 for drawing and 14 for picking). The counts cannot verify argument order. Use the [scanline](atlas-render/src/surface/contracts/scanlines.rs), [wall](atlas-render/src/surface/contracts/walls.rs) and [lighting](atlas-render/src/surface/contracts/lighting.rs) tests, then compare the [software renderers](../bench/README.md) in the browser.
+
 ## Making changes
 
 1. Identify the requirement and the callers that rely on it. Reproduce the defect before editing. A compiler error alone cannot establish runtime behavior.
@@ -60,18 +66,20 @@ cargo mutants --workspace --all-features --jobs 2
 
 Review survivors separately from compile failures and timeouts. Add a test for each change that alters observable behavior. Record why each remaining case is equivalent within the tested bounds or why it remains unresolved. The four focused checks still run before publication.
 
-### Reading the latest audit
+### Reading a mutation report
 
-The [0.27.0 audit](https://github.com/fadedDexofan/dargroth-atlas/actions/runs/49442987223) tested 1,048 changes. The tests caught 911, 126 failed to compile and 11 survived. A new [depth test](atlas-render/src/surface/contracts.rs) distinguishes positive and negative zero at a triangle span of 24 pixels. It caught the change to the span comparison on replay.
+The [0.30.0 audit](https://github.com/fadedDexofan/dargroth-atlas/actions/runs/49490533797) tested 1,174 changes. The tests caught 988, 147 failed to compile and 39 survived. A survivor needs a counterexample or a reason the caller cannot observe a difference. Reproduce it on the audited revision before changing the tests.
 
-The other ten cases depend on the input bounds below. Revisit these arguments if the [scene](../src/scene-index.ts), [marker](../src/interiors.ts) or [software relief](../src/surface.ts) caller changes.
+For example, an older short-span optimisation treated some sloping terrain as a solid colour. Place the cut above all three vertices and check the visible colours against the height ramp. A test of depth alone misses that error. The [scanline tests](atlas-render/src/surface/contracts/scanlines.rs) cover cut height, the 24-pixel boundary and the sign of zero.
+
+The following arguments apply only under the stated bounds. Recheck them when changing the [scene](../src/scene-index.ts), [marker](../src/interiors.ts) or [software relief](../src/surface.ts) caller.
 
 | Location | Count | Why the current caller cannot distinguish the results |
 | --- | ---: | --- |
 | `Grid::first` | 1 | Replacing `index < best` with `index <= best` can only reassign the same ID. Each ID denotes one point in the current grid. |
 | `Scene::intersect` | 1 | At `position == end`, the extra right rotation acts on a one-element suffix. The sequence of candidate IDs stays identical. |
 | `in_view` | 3 | Changing `> 0` to `>= 0` on any of the three axes selects the opposite bound only for a zero plane coefficient. With finite bounds either product is numerically zero. Its sign cannot affect the visibility comparison against −0.001. |
-| `shade` | 3 | In the preview and joint passes, slope and joint factors are in [0, 1]. At most three shadow taps subtract 0.075 and 0.09 each before an optional factor of 0.8. Each scaled channel fits in eight bits. No bits overlap between channels or the alpha mask, so XOR and OR pack the same word. |
+| `shade` | 3 | Rust clamps slope shading to [0.72, 1]. Stone and joint tones are in [0.85, 1]. At most three shadow taps subtract 0.075 and 0.09 each before an optional factor of 0.8. Each scaled channel fits in eight bits. No bits overlap between channels or the alpha mask, so XOR and OR pack the same word. |
 | `layout`, `scene_ray` | 2 | Changing the sign of the fallback for a failed length conversion is unobservable on wasm32. Rust vectors hold at most 2,147,483,647 bytes. A 48-byte placement limits the length to 44,739,242. A successful scene query checks the output slice of four-byte IDs, limiting the count to 536,870,911. Both fit in an i32. This bound does not hold for 64-bit hosts. |
 
 The adapter tests call the exported functions directly. They compare returned buffer addresses with the owners and inspect data through safe references. The browser tests independently read WASM memory. The frame size test checks the last legal pixel count and the next one without allocating a two-gigabyte buffer.

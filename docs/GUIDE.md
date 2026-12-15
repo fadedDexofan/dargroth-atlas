@@ -175,13 +175,18 @@ Select **Save build**, adjust the inputs and pick the saved build under **Compar
 
 To use a saved build, open **Guide → My builds** and select **Apply**. Check the class and run in the prompt. Once you confirm, **Calculator** shows the new stats. Your notes and progress stay with the run. If two builds share a name, their numbers in **My builds** match those in **Compare with**. The saved names stay the same.
 
-In **Guide → Items**, change **Armor** to **All items** to browse the full catalog. Search with the in-game name in any of 14 languages. Use English for the eight missing Hungarian names. If names repeat, compare armor weight and defense or use the item key. Some entries have only a name and an icon. With one known container, the map button opens its marker. For several containers, select **Locations** and choose a row by tier, coordinates or ID. On the marker card, **← Locations** takes you back to the same row. For a single location, **← Items** or **← Item list** returns to your search or checklist. Press **Esc** in the locations window to return to the item. **Possible loot** means that the game can choose a subset. The outline of a breastplate stands in for a missing armor icon.
+In **Guide → Items**, change **Armor** to **All items**. Search with the in-game name in any of 14 languages. Use English for the eight missing Hungarian names. If names repeat, compare armor weight and defense or use the item key. The outline of a breastplate stands in for a missing armor icon.
+
+To find a key, try `key_mechanics`. Open **Locations** and choose a row by tier, coordinates or ID. A note or key can be on a body, in a container or out in the open. **Possible loot** means you might not find it there. With **Fewer spoilers** on, the guide hides locations.
+
+- For several locations, use **← Locations** on the marker card to return to the same row. Press **Esc** in the list to return to the item.
+- For a single location, the map button opens the marker directly. Use **← Items** or **← Item list** to return to the search or checklist.
 
 Select **Add to list** on an item card, then open the **Item list** tab in **Guide**. It includes marked items, armor used in the calculator and selected grimoires. Select **Missing only** to hide the ones you have. Live recognizes rings, talismans, artifacts, some potions and grimoires. Mark other items yourself.
 
 ## Collections and story
 
-Click a collection entry’s status to cycle through **Missing**, **Found** and **Read**. The walkthrough uses those marks too. Some texts appear randomly. Notes with a known location link to the map unless **Fewer spoilers** is enabled.
+Click a collection entry’s status to cycle through **Missing**, **Found** and **Read**. The walkthrough uses those marks too. Some texts appear randomly. Notes with a known location link to the map unless **Fewer spoilers** is enabled. For text `#303` on tier III, look for a Cruel. The marker shows where it starts. It can move away with the diary.
 
 Under **Collections → Texts**, type the exact ID shown on a card, such as `#1017`, to find that entry. With the keyboard, press **Space** on a status to change it. Focus stays on that entry. Press **Enter** on **Show on map** to move to the note’s card. Press **Esc** to return focus to the **Collections** button.
 
