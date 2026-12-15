@@ -27,21 +27,65 @@ Use one copy of the probes for both builds. Pass a checkout containing `web/` to
 
 ### Full tier IV with 500 notes
 
-Build Atlas 0.26.12 (`eb3720d`) and the candidate in separate worktrees. Use the candidate's probes for both. Set `BASE` to the old checkout. The Python probes take the path to each site's web directory. The parity check takes the checkout root.
+Build Atlas 0.26.13 (`aa31ed2`) and the candidate in separate worktrees. Use the candidate's probes for both. Set `BASE` to the old checkout. The Python probes take the path to each site's web directory. The parity check takes the checkout root.
 
 ```sh
 python bench/overview.py "$BASE/web" web --output bench-results/paired
 python bench/overview.py "$BASE/web" web --output bench-results/repeat
+python bench/overview_report.py bench-results/paired bench-results/repeat
+python bench/relief_pan.py --docs "$BASE/web" --output bench-results/old-pan
+python bench/relief_pan.py --docs web --output bench-results/new-pan --compare bench-results/old-pan
 python bench/relief_targets.py --docs "$BASE/web" --output bench-results/old
 python bench/relief_targets.py --docs web --output bench-results/new
 node bench/relief-parity.mjs "$BASE"
 ```
 
-The baseline target check should fail. Keep the JSON and screenshots for both builds. The files pair by language, viewport width and tier. Compare the full `points` lists, then check that every original note in `names` is still present. The script clicks or taps the largest group. It then calls the pointer handlers for every group and checks each title and the return to the first note.
+On 0.26.13, `relief_pan.py` should fail after writing all its results. It checks for avoidable jumps in personal notes and repeated WebGL terrain draws. It also checks that each marker centre is visible and selectable. The second run compares the order, membership and screen coordinates of game groups and route numbers across the drag, reversal and stop. It checks each frame’s list of visible notes separately, since personal notes can change groups near the edges.
 
-The timing probe opens all static layers, places 500 notes at evenly spaced catalog entries and starts each gesture at **Full tier**. It records the opening render separately, warms up with eight frames per gesture and alternates build order across five pairs. Each pair must reproduce the same camera coordinates, scale and angles on each of 32 frames per gesture. The table pools 160 samples per build and gesture, using nearest ranks 80 and 152. Paint measures the render callback. The interval includes browser and graphics work between callbacks. For a desktop run, add `--headed`, check the reported renderer and record the display refresh rate.
+Both builds should pass `relief_targets.py`. Keep the JSON and screenshots for both builds. The files pair by language, viewport width and tier. Compare the full `points` lists, then check that every original note in `names` is still present. The script clicks or taps the largest group. It then calls the pointer handlers for every group and checks each title and the return to the first note.
+
+The timing probe opens all static layers, places 500 notes at evenly spaced catalog entries and starts each gesture at **Full tier**. It records the opening render separately, warms up with eight frames per gesture and alternates build order across five pairs. Each pair must reproduce the same camera coordinates, scale and angles on each of 32 frames per gesture. Each series pools 160 samples per build and gesture. The report checks both series together and uses ranks 160 and 304 of 320 samples. It also reports the range of the ten individual p95 values (rank 31 of 32). Paint measures the render callback. The interval includes browser and graphics work between callbacks. For a desktop run, add `--headed`, check the reported renderer and record the display refresh rate.
 
 The previous 120-input trace could pan off the map or keep scrolling at a zoom limit and then fail because an unchanged camera produced no new frame. The revised trace reverses direction every 16 inputs for long room traces and every eight for the full tier. The overview test also drives both limits, checks that pushing past them schedules no extra draw, then requires an immediate response in reverse. Short route traces are unchanged. Compare long traces only with the same probe.
+
+#### Pan and marker stability in 0.26.14
+
+Run the room traces separately on each build. Use an empty output directory per build. Run one browser at a time.
+
+```sh
+python bench/relief.py --docs "$WEB" --backend webgl2 --matrix --output "$OUT/matrix"
+python bench/relief.py --docs "$WEB" --backend webgl2 --tiers 4 --frames 120 --output "$OUT/tier4"
+```
+
+The comparison below uses 0.26.13 (`aa31ed2`) and 0.26.14, ten warmed pairs, headless Chromium 156.0.8078.79 on Linux and WebGL 2 on SwiftShader. The VM had four virtual CPUs (Xeon Platinum 8573C). All runs used a 1280 × 800 viewport. Each cell shows old → new in milliseconds. Ranges show how much the p95 varied between runs.
+
+| Gesture | Paint p50 | Paint p95 | Paint p95 range | Interval p50 | Interval p95 | Interval p95 range |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Pan | 3.5 → 3.2 | 7.9 → 7.8 | 4.0–15.9 → 4.8–13.3 | 38.8 → 16.7 | 57.2 → 31.0 | 43.6–179.0 → 24.0–54.0 |
+| Rotate | 4.6 → 4.7 | 9.9 → 11.0 | 6.3–71.3 → 8.0–17.2 | 39.7 → 41.0 | 54.0 → 69.0 | 45.7–121.3 → 53.6–128.0 |
+| Zoom | 5.8 → 6.0 | 24.2 → 24.9 | 22.1–38.1 → 23.0–36.2 | 47.5 → 48.5 | 94.5 → 83.3 | 67.5–136.5 → 65.7–251.3 |
+
+Median opening paint was 128.1 ms (109.6–209.4) → 128.7 ms (111.0–189.1). The p95 pan interval fell 46%. Paint missed its 3.95 ms target. The median interval reached 16.7 ms, but the p95 was still 31 ms. This machine has no hardware GPU or physical display.
+
+During a straight drag the map shifts the WebGL canvas and its depth buffer together. A 96 px margin allows short movements without another terrain pass. Crossing the margin, changing the projection or settling requires a fresh pass. Marker placement and picking still run at the displayed camera position. The software renderer continues to redraw terrain.
+
+Two earlier implementations were measured separately. Adding a margin halfway through a rotation forced a buffer resize. In the first room matrix, pan and zoom p95 paint rose from 2.5 and 4.7 ms to 6.4 and 11.2 ms. A second version avoided the resize, but its full-tier p95 pan paint was 11.9 ms against 8.8 ms. The release also reuses the height-filtered list until the visible rows or height limit change and reads control bounds before moving the terrain.
+
+Rotation exceeded the 5% guard in the ten pairs. A further five alternating pairs with the same probe gave rotation paint p95 of 11.6 → 9.2 ms and interval p95 of 58.8 → 50.5 ms. The slowdown did not repeat. Pan paint was 7.6 → 7.3 ms and interval 52.5 → 28.7 ms. Zoom paint was 27.1 → 23.0 ms and interval 74.6 → 76.6 ms. These 160 frames per gesture are separate from the table.
+
+A separate instrumented run split 256 pan callbacks per build into stages. The longest callback spent 43.6 of 48.8 ms on terrain setup and drawing in the baseline and 30.3 of 34.5 ms there in the candidate. Across the trace, p95 time in that stage fell from 1.1 to 0.3 ms. Game marker layout and note placement still took 2.4 and 2.5 ms at p95 in the candidate. Stage percentiles cannot be added. Browser scheduling and software GPU work also affect the frame interval.
+
+The room matrix covers all four tiers with 0, 100 and 500 notes. Camera poses and target counts matched on all 1,440 frames. For pan, rotation and zoom respectively, p95 paint was 2.5 → 2.4, 23.7 → 16.5 and 4.7 → 2.8 ms. Interval p95 was 59.0 → 50.3, 63.2 → 52.1 and 65.3 → 49.7 ms. Repeating the baseline gave interval p95 of 59.1, 71.8 and 68.1 ms.
+
+The 120-frame tier IV room run matched all 360 poses and counts. Its pan and zoom p95 paint rose from 0.9 to 1.3 and 1.8 to 2.7 ms. Three further alternating pairs gave pan, rotation and zoom p95 paint of 1.1 → 1.1, 1.5 → 2.0 and 2.0 → 2.0 ms. Interval p95 was 29.4 → 28.9, 34.2 → 33.4 and 31.8 → 32.4 ms. Rotation paint varied from 1.5 to 4.2 ms on the new build. The original long trace gave 2.1 ms for both builds. That variation limits conclusions about sub-millisecond changes.
+
+For the WASM fallback, run `overview.py` with `--backend wasm`. A single pair showed slower rotation and zoom, so we repeated with five warmed pairs (160 frames per gesture). The opening median was 157.5 → 122.0 ms. Pan p95 paint was 14.2 → 13.7 ms and interval 33.0 → 32.0 ms. Rotation gave 15.1 → 15.3 and 32.7 → 34.2 ms. Zoom gave 44.8 → 43.7 and 89.2 → 71.8 ms. These samples are separate from SwiftShader.
+
+The moving-marker check covers 24 traces of 18 frames. It uses English desktop WebGL and Russian mobile WASM, all four tiers and 0, 100 or 500 notes. The two builds matched on all 39,606 appearances of game groups and route numbers and 86,201 visible note entries. A note can move between groups without disappearing. On the mobile viewport the number of jumps over 5 px to a new position when the old offset was still clear fell from 16 to zero. The WebGL runs reused terrain on 15 of 16 drag frames. Centre hits and a tap immediately after each drag selected the expected targets.
+
+All 16 settled full-tier screenshots from `relief_targets.py` matched exactly, with 500 notes per view. The software geometry check matched 400 images and 40,000 picks. A separate review of 32 screenshots during and after a reversal found no route numbers under controls. The full-tier view with every layer and 500 notes remains crowded on a 390 px viewport, especially on tiers II and IV. These are emulated viewports.
+
+#### Marker grouping in 0.26.13
 
 Measured with headless Chromium 156.0.8078.79 and SwiftShader on Linux, four virtual CPU cores (Xeon Platinum 8573C), 1280 × 800. The desktop GPU target remains unverified. The first five pairs of 0.26.12 and 0.26.13 produced the following results in milliseconds.
 
