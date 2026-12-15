@@ -1,3 +1,4 @@
+import { colliderRoom } from '#atlas/scenery';
 import { gunzipSync } from 'node:zlib';
 import { readFileSync } from 'node:fs';
 import { rooms } from '#atlas/rooms';
@@ -255,3 +256,91 @@ test.each([
     }
   },
 );
+
+test('Astral Collider has a room around step 10 and leaves the capsule and three consoles clear', () => {
+  const g = geometry(1);
+  const backing = data('backing-1');
+  assert.ok(numbers(backing));
+  const model = terrain(g.data, g.terrainMask, survey(1), [], backing);
+  const { ground } = navigation(model);
+  const room = colliderRoom(1, model, ground);
+  const floor = room.find((p) => p.kind === 2);
+  const walls = room.find((p) => p.kind === 0);
+  assert.ok(floor && walls);
+  for (const batch of room) {
+    assert.equal(batch.spatial.faces.length, batch.indices.length / 3);
+    for (let i = 0; i < batch.xyz.length; i += 3) {
+      assert.ok(entry(batch.xyz, i) < 80 && entry(batch.xyz, i + 2) < 55);
+    }
+  }
+  for (const [x, z] of [
+    [44.875, 19.625],
+    [43.5, 20.5],
+    [45.5, 23],
+    [62.14, 39.23],
+  ] as const)
+    assert.ok(covers(floor.xyz, x, z), 'missing floor at ' + x + ',' + z);
+  for (const [x, z] of [
+    [45.5, 20.5],
+    [44.5318, 18.8229],
+    [44.5317, 22.177],
+    [47.4365, 20.5],
+  ] as const)
+    assert.ok(!covers(floor.xyz, x, z), 'covered fixture at ' + x + ',' + z);
+  // The wall survey has a hollow inner ring at 33.65,25.
+  assert.ok(!covers(walls.xyz, 33.65, 25));
+  assert.ok(covers(walls.xyz, 44, 13.6));
+  assert.ok(covers(floor.xyz, 42.825, 19.425), 'small gap west of the capsule');
+  assert.ok(covers(floor.xyz, 63, 40), 'gap under the plinth beside box 306701');
+  assert.deepEqual(colliderRoom(2, model, ground), []);
+});
+
+test('all four altar footprints match the clipped navigation edges and remain outside the walkable floor', () => {
+  const g = geometry(1);
+  const model = terrain(g.data, g.terrainMask, survey(1));
+  const { ground } = navigation(model);
+  const fixture = colliderRoom(1, model, ground).find((p) => p.kind === 5);
+  assert.ok(fixture, 'missing fixture footprints');
+  for (const [x, z] of [
+    [45.5, 20.5],
+    [44.5318, 18.8229],
+    [44.5317, 22.177],
+    [47.4365, 20.5],
+  ] as const) {
+    assert.ok(covers(fixture.xyz, x, z));
+    assert.equal(ground(x, z, 0), null);
+  }
+  const edges = new Set<string>();
+  const key = (x: number, z: number) => [Math.round(x * 100), Math.round(z * 100)].join(',');
+  for (let i = 0; i < model.wallStart; i += 4) {
+    const pts = [0, 1, 2].map((j) => entry(model.faces, i + j) * 3);
+    if (entry(pts, 0) >= model.floorCount) break;
+    for (const [j, a] of pts.entries()) {
+      const b = entry(pts, (j + 1) % 3);
+      const edge = [
+        key(entry(model.xyz, a), entry(model.xyz, a + 1)),
+        key(entry(model.xyz, b), entry(model.xyz, b + 1)),
+      ]
+        .sort()
+        .join('/');
+      if (edges.has(edge)) edges.delete(edge);
+      else edges.add(edge);
+    }
+  }
+  let rims = 0;
+  const v = fixture.xyz;
+  assert.equal(v.length, 43 * 27);
+  for (let j = 0; j < v.length; j += 27) {
+    for (const offset of [j, j + 3]) {
+      const x = entry(v, offset),
+        z = entry(v, offset + 2);
+      const height = ground(x, z, 0);
+      assert.ok(height !== null);
+      const expected = Math.abs(height - 0.11) < 0.18 ? -0.005 : height - 0.11;
+      assert.ok(Math.abs(expected - entry(v, offset + 1)) < 0.0001, 'rim height at ' + x + ',' + z);
+    }
+    assert.ok(edges.has([key(entry(v, j), entry(v, j + 2)), key(entry(v, j + 3), entry(v, j + 5))].sort().join('/')));
+    rims++;
+  }
+  assert.equal(rims, 43);
+});

@@ -1,6 +1,6 @@
 import type { Container } from './containers.js';
 import { entry, required } from './entry.js';
-import { chamber, floorPositions, transform } from './containers.js';
+import { chamber, floorPositions, navigationHeight, transform } from './containers.js';
 import { carriers } from './supports.js';
 import { createCore } from './core.js';
 
@@ -33,6 +33,7 @@ export type Survey = {
   deck: number[];
   walls: number[][];
   caps: number[];
+  altar?: number[][];
 };
 export type Surface = {
   xyz: Float32Array;
@@ -41,6 +42,7 @@ export type Surface = {
   wallStart: number;
   propStart: number;
   propVertex: number;
+  altarEnd?: number;
   diagram?: Float32Array;
   frames: Map<number, NonNullable<ReturnType<typeof chamber>>>;
   sections: [id: number, first: number, last: number][];
@@ -156,6 +158,22 @@ export function terrain(
 
   const propStart = faces.length,
     propVertex = xyz.length;
+  // The capsule and three consoles occupy measured gaps in the navigation
+  // surface. Draw their footprints as props, never as walkable floor.
+  for (const [cx, cz, ...rim] of survey.altar ?? []) {
+    if (cx === undefined || cz === undefined || rim.length < 9 || rim.length % 3) continue;
+    const center = point(cx, cz, -5);
+    for (let i = 0; i < rim.length; i += 3) {
+      const x = entry(rim, i),
+        z = entry(rim, i + 1);
+      const h = navigationHeight(entry(rim, i + 2) / 100);
+      const a = point(x, z, Math.abs(h) < 0.01 ? 0 : h * 100);
+      point(x + (cx - x) * 0.12, z + (cz - z) * 0.12, -5);
+      const b = i + 3 === rim.length ? center + 1 : a + 2;
+      faces.push(a, b, b + 1, 10, a, b + 1, a + 1, 10, center, a + 1, b + 1, 9);
+    }
+  }
+  const altarEnd = faces.length;
   for (const [kind, x, z, y, w, d, h, angle] of props) {
     const a = (angle * Math.PI) / 180,
       cos = Math.cos(a),
@@ -379,6 +397,7 @@ export function terrain(
     wallStart,
     propStart,
     propVertex,
+    altarEnd,
     frames,
     sections,
   };

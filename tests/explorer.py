@@ -1,6 +1,7 @@
 """WebGL journeys via Chromium and SwiftShader. Run from the repository root."""
 
 import os
+import re
 import threading
 
 from playwright.sync_api import expect, sync_playwright
@@ -29,6 +30,59 @@ def check_motion(page, key):
         page.keyboard.up(key)
 
 
+def check_collider_floor(page):
+    """Step 10 once opened on a floating label with no pickable room in 3D."""
+    step = page.locator('#steps button').nth(9)
+    expect(step).to_contain_text('Astral Collider')
+    step.click()
+    page.click('#openRelief')
+    page.click('#goal3')
+    expect(page.locator('#object3')).to_have_text('Astral Collider')
+    page.click('#explore3')
+    expect(page.locator('#explorer')).to_have_attribute('data-state', 'ready', timeout=35000)
+    page.click('#exOrbit')
+    page.click('#exOptions')
+    page.uncheck('#exPins')
+    page.click('#exHide')
+    coords = page.locator('#exCoords')
+    expect(coords).to_contain_text('X 45.5 Z 20.5')
+    scene = page.locator('#exScene')
+    box = scene.bounding_box()
+    # Click bare floor west of the capsule. An empty background cannot move Orbit.
+    scene.click(position={'x': box['width'] / 2 - box['height'] / 4, 'y': box['height'] / 2})
+    expect(coords).not_to_contain_text('X 45.5 Z 20.5')
+    x, z, y = map(float, re.findall(r'[XZY] (-?[0-9.]+)', coords.inner_text()))
+    assert 40 < x < 43 and 17 < z < 21 and abs(y) < 0.2, (x, z, y)
+    print('Astral Collider floor picked', x, z, y, flush=True)
+
+
+def check_box_height(page):
+    """A close-up rotates around the jewelry box centre, 9 cm above its base."""
+    page.click('#directory')
+    page.fill('#term', '#306701')
+    page.locator('#libRows button').first.click()
+    expect(page.locator('#info')).to_contain_text('#306701')
+    page.click('#openRelief')
+    page.click('#explore3')
+    expect(page.locator('#explorer')).to_have_attribute('data-state', 'ready', timeout=35000)
+    page.click('#exOrbit')
+    coords = page.locator('#exCoords')
+    expect(coords).to_contain_text('X 62.1 Z 39.2 Y 0.1')
+    before = coords.inner_text()
+    box = page.locator('#exScene').bounding_box()
+    x, y = box['x'] + box['width'] / 2, box['y'] + box['height'] / 2
+    page.mouse.move(x, y)
+    page.mouse.down()
+    page.mouse.move(x + 180, y)
+    page.mouse.up()
+    expect(coords).not_to_have_text(before)
+    expect(coords).to_contain_text('X 62.1 Z 39.2 Y 0.1')
+    # A new floor pick must clear the model's height.
+    page.mouse.click(x - 40, y + 110)
+    expect(coords).to_contain_text('Y 0.0')
+    print('Orbit preserves the jewelry box centre height', flush=True)
+
+
 def main():
     errors = []
     with (
@@ -45,6 +99,13 @@ def main():
                 '--disable-dev-shm-usage',
             ],
         )
+        collider = browser.new_page(viewport={'width': 900, 'height': 560}, service_workers='block')
+        collider.on('pageerror', lambda e: errors.append(str(e)))
+        collider.goto(url + '?lang=en')
+        check_collider_floor(collider)
+        collider.click('#exPlan')
+        check_box_height(collider)
+        collider.close()
         page = browser.new_page(viewport={'width': 900, 'height': 560})
         page.on('pageerror', lambda e: errors.append(str(e)))
         page.on(

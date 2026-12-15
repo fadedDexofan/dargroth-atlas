@@ -18,7 +18,6 @@ from zipfile import ZipFile
 
 import numpy as np
 import shapely as sh
-from scipy.spatial.transform import Rotation
 
 ROOT = Path(__file__).resolve().parents[1] / 'web/data/v0.4'
 ASSEMBLY = '61bb0c529a355f12894f2c51b85a4981018abd20d7b477d4e505b8e798cebfad'
@@ -97,7 +96,43 @@ def lid_indices(footprints):
     return result
 
 
+def altar_footprints(geo, clip, slopes):
+    """Return only navigation cavities occupied by #215185 and its three consoles."""
+    polygons = []
+    height = {}
+    for i in geo['terrainMask']:
+        h, _, *v = geo['data'][i]
+        if not (0 <= v[0] < 8000 and 0 <= v[1] < 5500):
+            continue
+        if i in clip:
+            for tri in np.array(clip[i]).reshape(-1, 3, 3):
+                polygons.append(sh.Polygon(tri[:, :2]))
+                for x, z, y in tri:
+                    height[x, z] = int(y)
+        else:
+            polygons.append(sh.Polygon(np.array(v).reshape(-1, 2)))
+            for x, z, y in zip(v[::2], v[1::2], slopes.get(i, [h] * (len(v) // 2)), strict=True):
+                height[x, z] = int(y)
+    surface = sh.union_all(sh.make_valid(polygons), grid_size=1)
+    holes = [
+        sh.Polygon(r) for p in sh.get_parts(surface) if p.geom_type == 'Polygon' for r in p.interiors
+    ]
+    result = []
+    for x, z in [(4550, 2050), (4453, 1882), (4744, 2050), (4453, 2218)]:
+        (hole,) = [h for h in holes if sh.contains_xy(h, x, z)]
+        if not 14000 < hole.area < 42000:
+            raise ValueError('Check altar clearance against tier I')
+        # The centre of each inset must see the entire perimeter for the fan.
+        if not all(hole.covers(sh.LineString([(x, z), p])) for p in hole.exterior.coords):
+            raise ValueError('Non-radial altar contour')
+        ring = np.rint(list(hole.exterior.coords)[:-1]).astype(int).tolist()
+        result.append([x, z, *(v for a, b in ring for v in (a, b, height[a, b]))])
+    return result
+
+
 def build(folder: Path, tier: int):
+    from scipy.spatial.transform import Rotation
+
     with (
         ZipFile(folder / f'tier-{tier}-index.zip') as src,
         ZipFile(folder / f'tier-{tier}-geometry.zip') as mesh,
@@ -332,6 +367,8 @@ def build(folder: Path, tier: int):
             stairs=treads,
             notes=notes,
         )
+        if tier == 1:
+            result['altar'] = altar_footprints(geo, clip, slopes)
         (ROOT / f'survey-{tier}.json').write_text(json.dumps(result, separators=(',', ':')) + '\n')
         world.cache_clear()
 

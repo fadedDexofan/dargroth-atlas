@@ -1,3 +1,4 @@
+import { colliderRoom, inColliderRoom } from './scenery.js';
 import { overview } from './overview.js';
 import { entry, required } from './entry.js';
 import type { Vec } from './interactions.js';
@@ -731,10 +732,20 @@ export function dungeon(
     if (terrainReady) {
       const groundPatches = await terrainReady;
       if (!stop.signal.aborted) {
-        patches = [...terrainBatches(tier, terrain), ...campRecesses(tier, terrain), ...groundPatches];
+        const reconstructed = colliderRoom(tier, terrain, ground);
+        patches = [
+          ...terrainBatches(tier, terrain),
+          ...campRecesses(tier, terrain),
+          ...groundPatches,
+          ...reconstructed,
+        ];
         for (const patch of patches) {
+          // Private packs can include the original altar and masonry. The
+          // shared tier overview still needs its own lightweight survey.
+          if (world?.colliderRoom && reconstructed.includes(patch) && patch.kind !== 2) continue;
           const surface = add(patch.xyz, patch.indices, patch.kind, null, patch.spatial, patch.sphere);
           surface.infill = surface.derived = true;
+          if (patch.kind === 0) surface.sectionKind = 0;
         }
       }
     }
@@ -782,6 +793,7 @@ export function dungeon(
 
   function simplified(x: number, z: number) {
     return (
+      (!!world && !world.colliderRoom && inColliderRoom(tier, x, z)) ||
       (!precise && beyondRooms(x, z)) ||
       tiles.some(
         (t) => (t.error || t.name === 'relief') && x >= t.x && x < t.x + t.size && z >= t.z && z < t.z + t.size,

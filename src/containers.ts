@@ -200,6 +200,12 @@ export function remainingFurniture(furniture: Furniture, rows: Container[]) {
   return { shapes: furniture.shapes, instances };
 }
 
+// Match the main floor to the base of surveyed walls and platforms.
+export function navigationHeight(height: number) {
+  const y = height - 0.11;
+  return Math.abs(y) < 0.18 ? -0.005 : y;
+}
+
 export function floorPositions(terrain: { floorCount: number; xyz: ArrayLike<number> }, rows: Container[]) {
   // The navigation bake can climb onto a chest. Restrict visual repairs to
   // upright boxes resting on the main floor, inside the actual oriented body.
@@ -231,7 +237,7 @@ export function floorPositions(terrain: { floorCount: number; xyz: ArrayLike<num
     floor[i] = fx;
     // Avoid a visible lip between the navigation clearance and the room tiles.
     const y = py - 0.11;
-    floor[i + 1] = Math.abs(y) < 0.18 ? -0.005 : y;
+    floor[i + 1] = navigationHeight(py);
     floor[i + 2] = fz;
     if (y < 0.18 || y > 0.9) continue;
     const nearby = columns.get(Math.floor(fx));

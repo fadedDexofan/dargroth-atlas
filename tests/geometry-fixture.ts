@@ -72,7 +72,9 @@ export function survey(tier: number): Survey & { notes: Record<string, string> }
   assert.ok(indexed(clip) && indexed(slopes));
   assert.ok(rows(stairs) && rows(tiles) && rows(walls));
   assert.ok(numbers(deck) && numbers(caps) && notes(s.notes));
-  return { clip, slopes, stairs, tiles, deck, walls, caps, notes: s.notes };
+  const altar = s.altar ?? [];
+  assert.ok(rows(altar));
+  return { clip, slopes, stairs, tiles, deck, walls, caps, altar, notes: s.notes };
 }
 
 function boxes(value: unknown): value is Container[3] {

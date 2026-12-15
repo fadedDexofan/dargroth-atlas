@@ -339,11 +339,15 @@ export async function explore(
       }
     : goal;
 
+  // Orbit lifts the view above the floor. A close-up cancels that lift to
+  // centre the model. Keep the real height even when turning clears focusPoint.
+  const orbitLift = 0.7;
+  let framedY: number | undefined;
   function aim(p: Focus) {
-    if (!p.frame || $('exOriginal').checked) return p;
-    const { x, y, z } = p.frame;
+    const frame = $('exOriginal').checked ? null : p.frame;
+    framedY = frame?.y;
 
-    return { x, y: y - 0.7, z };
+    return frame ? { x: frame.x, y: frame.y - orbitLift, z: frame.z } : p;
   }
 
   function showStatus(phase: 'ready' | 'loading' | 'missing' | 'unsupported' | 'error') {
@@ -448,7 +452,7 @@ export async function explore(
       model,
       yaw,
       pitch,
-      foot[1] + 0.7,
+      foot[1] + orbitLift,
       canvas.clientWidth / Math.max(1, canvas.clientHeight),
       world?.overviewFloors,
     );
@@ -715,7 +719,7 @@ export async function explore(
     eye = orbit
       ? [
           x - Math.sin(yaw) * range3D * Math.cos(pitch),
-          y + 0.7 - range3D * Math.sin(pitch),
+          y + orbitLift - range3D * Math.sin(pitch),
           z + Math.cos(yaw) * range3D * Math.cos(pitch),
         ]
       : [x, y + 1.53, z];
@@ -786,11 +790,12 @@ export async function explore(
     if ($('exHero').hidden !== !live) $('exHero').hidden = !live;
     const name = world.simplified(x, z) ? tr('Simplified geometry') : tierName;
     if ($('exName').textContent !== name) $('exName').textContent = name;
+    const height = mode === 'Fly' ? eye[1] : orbit ? (framedY ?? y) : y;
     const coords = [
       compass[((Math.round((yaw * 4) / Math.PI) % 8) + 8) % 8],
       'X ' + x.toFixed(1),
       'Z ' + z.toFixed(1),
-      'Y ' + (mode === 'Fly' ? eye[1] : y).toFixed(1),
+      'Y ' + height.toFixed(1),
     ].join('  ');
     if ($('exCoords').value !== coords) $('exCoords').value = coords;
     const range = metres(distance(goal, p));
@@ -956,6 +961,7 @@ export async function explore(
       yaw = previousYaw;
       autoFace = false;
     } else if (mode === 'Orbit') {
+      framedY = undefined;
       foot = [p.x, target.y, p.z];
       focusPoint = target;
     } else if (fromMini || pitch > -0.32 || foot[1] - target.y < 2) {

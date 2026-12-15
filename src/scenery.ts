@@ -1,3 +1,5 @@
+import { navigationHeight } from './containers.js';
+import { wallSupport, type Ground, type Terrain } from './foundations.js';
 import { entry } from './entry.js';
 import type { Batch } from './room-worker.js';
 import { buildIndex, meshSphere } from './scene-index.js';
@@ -12,9 +14,16 @@ const passages = [
   [290.6333, 79.1833],
 ] as const;
 
+// The scene uses Room_StartMenu #219839 for gameplay too. Its isolated
+// survey covers the Astral Collider, the adjacent caves and the secret gate.
+export function inColliderRoom(tier: number, x: number, z: number) {
+  return tier === 1 && x >= 0 && x < 80 && z >= 0 && z < 55;
+}
+
 export function isBackdrop(tier: number, x: number, z: number) {
-  // Room_StartMenu #219839 has its own isolated navigation at Z 2–46.8.
-  if (tier === 1 && x >= 0 && x < 80 && z >= 0 && z < 55) return true;
+  // Replace the scattered ATX remnants and partial floor in this area
+  // together, so the complete survey below never overlaps them.
+  if (inColliderRoom(tier, x, z)) return true;
   const origin = passages[tier - 1];
   return !!origin && Math.abs(x - origin[0]) < 13 && Math.abs(z - origin[1]) < 7;
 }
@@ -63,4 +72,42 @@ export function playableScenery(
     spatial: buildIndex(positions, kept),
     sphere: meshSphere(positions),
   };
+}
+
+// The original mesh pack omitted this entire hierarchy. Reuse the same
+// clipped navigation, deck, backing and wall sections as the relief, in
+// both room and overview renderers. Keep fixture footprints separate.
+export function colliderRoom(tier: number, terrain: Terrain, ground: Ground): Batch[] {
+  if (tier !== 1) return [];
+  const { xyz, faces, floorCount, wallStart, propStart } = terrain;
+  const floor: number[] = [],
+    walls: number[] = [],
+    fixtures: number[] = [];
+  for (let i = 0; i < (terrain.altarEnd ?? propStart); i += 4) {
+    const a = entry(faces, i) * 3;
+    if (!inColliderRoom(tier, entry(xyz, a), entry(xyz, a + 1))) continue;
+    const wall = i >= wallStart && i < propStart;
+    const vertices = wall ? walls : i >= propStart ? fixtures : floor;
+    for (let j = i; j < i + 3; j++) {
+      const k = 3 * entry(faces, j);
+      const y = entry(xyz, k + 2);
+      let height = y;
+      if (wall) height = y > 0 ? 3.85 : -0.14;
+      else if (k < floorCount || (i >= propStart && y === 0)) height = navigationHeight(y);
+      vertices.push(entry(xyz, k), height, entry(xyz, k + 1));
+    }
+  }
+  wallSupport(terrain, ground, floor, (x, z) => inColliderRoom(tier, x, z));
+  const result: Batch[] = [];
+  for (const [vertices, kind] of [
+    [floor, 2],
+    [walls, 0],
+    [fixtures, 5],
+  ] as const) {
+    if (!vertices.length) continue;
+    const xyz = new Float32Array(vertices);
+    const indices = Uint32Array.from({ length: xyz.length / 3 }, (_, i) => i);
+    result.push({ xyz, indices, kind, spatial: buildIndex(xyz, indices), sphere: meshSphere(xyz) });
+  }
+  return result;
 }

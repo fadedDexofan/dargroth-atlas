@@ -20,6 +20,7 @@ export type Terrain = {
   floorCount: number;
   wallStart: number;
   propStart: number;
+  altarEnd?: number;
 };
 export type Ground = (x: number, z: number, y: number, step: number) => number | null;
 
@@ -34,24 +35,23 @@ export function nestSurface(tier: number, x: number, y: number, z: number) {
   });
 }
 
-export function foundations(tier: number, terrain: Terrain, ground: Ground) {
-  const { xyz, faces, wallStart, propStart } = terrain;
+function quad(buf: number[], a: Vertex, b: Vertex, c: Vertex, d: Vertex) {
+  buf.push(...a, ...b, ...c, ...a, ...c, ...d);
+}
 
-  const stone: number[] = [],
-    mound: number[] = [],
-    core: number[] = [];
-  sealVoids(terrain, ground, stone);
-
-  function quad(buf: number[], a: Vertex, b: Vertex, c: Vertex, d: Vertex) {
-    buf.push(...a, ...b, ...c, ...a, ...c, ...d);
-  }
-
+export function wallSupport(
+  { xyz, faces, wallStart, propStart }: Terrain,
+  ground: Ground,
+  stone: number[],
+  include?: (x: number, z: number) => boolean,
+) {
   // Continue the floor underneath the wall plinths. The baked walkable
   // contour stops short of walls by the navigation agent's clearance.
   const foot = (i: number): Vertex => [required(xyz[3 * i]), -0.012, required(xyz[3 * i + 1])];
   for (let j = wallStart; j < propStart; j += 4) {
     if (required(faces[j + 3]) !== 2) continue;
     const a = foot(required(faces[j]));
+    if (include && !include(a[0], a[2])) continue;
     const c = foot(required(faces[j + 2]));
     if (a[0] !== c[0] || a[2] !== c[2]) continue;
     const b = foot(required(faces[j + 1]));
@@ -86,6 +86,15 @@ export function foundations(tier: number, terrain: Terrain, ground: Ground) {
       }
     }
   }
+}
+
+export function foundations(tier: number, terrain: Terrain, ground: Ground) {
+  const stone: number[] = [],
+    mound: number[] = [],
+    core: number[] = [];
+  sealVoids(terrain, ground, stone);
+
+  wallSupport(terrain, ground, stone);
 
   if (tier === 1)
     for (const [x, z, u, v] of nests) {

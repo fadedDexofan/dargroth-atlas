@@ -62,7 +62,27 @@ def build(tier):
     support = support.difference(protected).difference(nav.buffer(-0.08, quad_segs=1))
     support = support.simplify(0.055)
     tris = sh.get_parts(sh.constrained_delaunay_triangles(support))
-    return np.rint(sh.get_coordinates(tris).reshape(-1, 4, 2)[:, :3] * 100).astype(int).ravel().tolist()
+    result = (
+        np.rint(sh.get_coordinates(tris).reshape(-1, 4, 2)[:, :3] * 100).astype(int).ravel().tolist()
+    )
+    if tier == 1:
+        # A triangular crack between level navigation faces near the altar.
+        # Require a closed contour inside the plan and away from ramps.
+        for component in sh.get_parts(nav):
+            for hole in component.interiors:
+                gap = sh.Polygon(hole)
+                if (
+                    len(hole.coords) == 4
+                    and gap.area < 0.006
+                    and gap.length < 0.35
+                    and sh.box(0, 0, 80, 55).covers(gap)
+                    and plan.covers(gap)
+                    and protected.disjoint(gap)
+                ):
+                    result.extend(
+                        np.rint(sh.get_coordinates(hole)[:3] * 100).astype(int).ravel().tolist()
+                    )
+    return result
 
 
 if __name__ == '__main__':
