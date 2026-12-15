@@ -6,7 +6,9 @@ import { dirname, join } from 'node:path';
 const read = (path: string) => readFileSync(path, 'utf8');
 const manifest: unknown = JSON.parse(read('package.json'));
 assert.ok(manifest && typeof manifest === 'object' && 'version' in manifest && typeof manifest.version === 'string');
-const { version } = manifest;
+const { version: atlas } = manifest;
+const version = read('companion/Dargroth.Live.csproj').match(/<Version>(\d+\.\d+\.\d+)<\/Version>/)?.[1];
+assert.ok(version);
 const readmes = ['README.md', 'README.ru.md'];
 const main = 'https://github.com/fadedDexofan/dargroth-atlas/blob/main/';
 const badgeRoot = '.github/images/badges';
@@ -44,7 +46,16 @@ test('both READMEs put languages above the logo and every badge in one block bel
   }
 });
 
+test('the map header, title and both README badges use the site version', () => {
+  const html = read('web/index.html');
+  assert.ok(html.includes('<title>Dargroth Atlas ' + atlas + '</title>'));
+  assert.ok(html.includes('class="atlasVersion">' + atlas + '<'));
+  for (const path of readmes) assert.ok(read(path).includes('atlas.svg" alt="Atlas ' + atlas + '"'), path);
+});
+
 test('the player guides point to the current Live version', () => {
+  assert.equal(read('companion/Atlas.cs').match(/MelonInfo\(.*?"Dargroth Live Atlas", "(.*?)"/)?.[1], version);
+  assert.ok(read('companion/INSTALL.md').startsWith('# Dargroth Live ' + version + '\n'));
   for (const path of [...readmes, 'companion/INSTALL.md', 'docs/GUIDE.md']) {
     const body = read(path);
     assert.ok(body.includes(version), path);
@@ -116,6 +127,7 @@ test('players can reach the matching Live release from the map and both installa
   const zip = release + 'download/v' + version + '/Dargroth-Live-' + version + '-alpha.zip';
   for (const path of [...readmes, 'companion/INSTALL.md']) {
     assert.ok(links(path).includes(zip), path);
+    assert.ok(links(path).includes(zip + '.sha256'), path);
     assert.ok(!links(path).some((link) => link.includes('-offline.zip')), path);
   }
   const html = read('web/index.html');

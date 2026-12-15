@@ -10,7 +10,7 @@ from unittest.mock import patch
 from zipfile import ZipFile
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'tools'))
-from package_live import LAUNCHER, WEB, main, map_manifest, package, sidecar, verify_public
+from package_live import LAUNCHER, WEB, main, map_manifest, package, sidecar, verify_public, version
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -19,6 +19,22 @@ if __name__ == '__main__':
     assert 'data/v0.4/ru.json' not in LAUNCHER
     with TemporaryDirectory() as directory:
         folder = Path(directory)
+        # Updating only the website must not rename an existing DLL or its ZIP.
+        release = version()
+        (folder / 'package.json').write_text(json.dumps({'version': '9.9.9'}))
+        with patch('package_live.ROOT', folder):
+            assert version() == release
+        project = folder / 'Dargroth.Live.csproj'
+        for invalid in ('wrong', '2.3', '99.4.1'):
+            project.write_text(f'<Project><Version>{invalid}</Version></Project>')
+            (folder / 'INSTALL.md').write_text(f'# Dargroth Live {release}\n')
+            with patch('package_live.PROJECT', project):
+                try:
+                    version()
+                except ValueError:
+                    pass
+                else:
+                    raise AssertionError('Mismatched Live release accepted')
         # GitHub generates separate source archives even when we attach only a mod.
         source = folder / 'sources.zip'
         subprocess.run(

@@ -15,7 +15,9 @@ const target = project.match(/<TargetFramework>(\w+)</)?.[1];
 const rust = read('rust-toolchain.toml').match(/channel = "([\d.]+)"/)?.[1];
 assert.ok(game && loader && target && rust);
 assert.ok(site.includes('class="atlasVersion">' + atlas + '<'));
-assert.ok(project.includes('<Version>' + atlas + '</Version>'));
+const live = project.match(/<Version>(\d+\.\d+\.\d+)<\/Version>/)?.[1];
+assert.ok(live && read('companion/Atlas.cs').includes('"Dargroth Live Atlas", "' + live + '"'));
+assert.ok(read('companion/INSTALL.md').startsWith('# Dargroth Live ' + live + '\n'));
 
 function logo(icon: { svg: string }, fill = 'white') {
   const svg = icon.svg.replace('<svg ', '<svg fill="' + fill + '" ');

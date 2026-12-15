@@ -41,7 +41,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          version=$(jq -er .version package.json)
+          version=$(DOTNET_NOLOGO=1 dotnet msbuild companion/Dargroth.Live.csproj -nologo -getProperty:Version)
           [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
           dll="$RUNNER_TEMP/Dargroth.Live.dll"
           jq -er '.inputs.assembly' "$GITHUB_EVENT_PATH" | base64 --decode | gzip -dc | head -c 1048577 > "$dll"

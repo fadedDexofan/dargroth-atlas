@@ -130,8 +130,11 @@ def add_world(archive: ZipFile, world: Path) -> str:
 
 def version() -> str:
     release = ElementTree.parse(PROJECT).findtext('.//Version')
-    if not release or release != json.loads((ROOT / 'package.json').read_bytes())['version']:
-        raise ValueError('Atlas and Live versions must match')
+    if not release or not re.fullmatch(r'[0-9]+\.[0-9]+\.[0-9]+', release):
+        raise ValueError('Expected a three-part Live version')
+    guide = (PROJECT.parent / 'INSTALL.md').read_text(encoding='utf8')
+    if not guide.startswith(f'# Dargroth Live {release}\n'):
+        raise ValueError('Live project and installation instructions must match')
     return release
 
 
