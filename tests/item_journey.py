@@ -40,14 +40,16 @@ def journey(browser, url, language):
     # Clearing a search should restore the same controls in catalog order.
     original = page.locator('.itemGrid').evaluate_handle(script('tests/item-probes.ts', 'itemCards'))
     armor_layout(page, search, language)
-    assert page.locator('.itemGrid').evaluate(
-        script('tests/item-probes.ts', 'sameCards'),
+    restored = page.locator('.itemGrid').evaluate(
+        script('tests/item-probes.ts', 'restoredCards'),
         original,
-    ), 'Filtering rebuilt existing item cards'
+    )
     original.dispose()
+    assert restored['same'], 'Filtering rebuilt existing item cards'
+    assert restored['count'] == 110 and restored.get('first'), (language, restored)
     # A Live change while filtered must also invalidate the detached cards.
+    item_id = restored['first']
     held = page.locator('.itemGrid .subCard').first
-    item_id = held.get_attribute('data-item')
     inventory = RU['✓ In inventory'] if language == 'ru' else '✓ In inventory'
     for active in (True, False):
         search.fill('xyzzy-nonexistent')
@@ -56,6 +58,7 @@ def journey(browser, url, language):
             item_id if active else None,
         )
         search.fill('')
+        expect(held).to_have_attribute('data-item', item_id)
         if active:
             expect(held).to_contain_text(inventory)
         else:

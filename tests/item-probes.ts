@@ -37,8 +37,13 @@ export function itemCards(list: Element) {
   return [...list.children];
 }
 
-export function sameCards(list: Element, cards: Element[]) {
-  return cards.length === list.children.length && cards.every((card, i) => list.children[i] === card);
+export function restoredCards(list: Element, cards: Element[]) {
+  const current = list.querySelectorAll(':scope > .subCard[data-item]');
+  return {
+    same: cards.length === list.children.length && cards.every((card, i) => list.children[i] === card),
+    count: current.length,
+    first: current[0]?.getAttribute('data-item'),
+  };
 }
 
 export async function simulateInventory(id: string | null) {
