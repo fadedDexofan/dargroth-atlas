@@ -1,11 +1,10 @@
-/// <reference types="node" />
 // Run from the repository root after npm run build. Names with no static importer still need a
 // search in dynamic consumers, tests, benchmarks and planned work.
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { execPath, stdout } from 'node:process';
 import { dirname, resolve } from 'node:path';
-import { parseSync, Visitor } from 'oxc-parser';
+import { parseSync, Visitor, type Span } from 'oxc-parser';
 
 const root = 'web/src/';
 const files = readdirSync(root)
@@ -23,18 +22,12 @@ if (
   throw Error('The generated modules do not match src/. Run npm run build first.');
 }
 
-/** @type {Record<string, {deps: string[], exports: string[]}>} */
-const modules = {};
-const imported = new Set();
-/** @type {Map<string, string[]>} */
-const bodies = new Map();
+const modules = new Map<string, { deps: string[]; exports: string[] }>();
+const imported = new Set<string>();
+const bodies = new Map<string, string[]>();
+type Spans = Map<number, { end: number; type?: string }>;
 
-/**
- * @param {string} source
- * @param {import('oxc-parser').Span} body
- * @param {Map<number, {end: number, type?: string}>} spans
- */
-function bodyTokens(source, body, spans) {
+function bodyTokens(source: string, body: Span, spans: Spans) {
   // Tokenize the remaining names and punctuators longest-first.
   const token =
     /[\p{ID_Continue}$]+|\.\.\.|>>>=?|===|!==|<<=?|>>=?|&&=?|\|\|=?|\?\?=?|\*\*=?|=>|\+\+|--|\?\.(?!\d)|[+\-*/%&|^<>=!]=|\S/gu;
@@ -51,14 +44,11 @@ function bodyTokens(source, body, spans) {
   return values;
 }
 
-function inspect(name) {
-  /** @type {Set<string>} */
-  const edges = new Set();
-  /** @type {string[]} */
-  const exports = [];
+function inspect(name: string) {
+  const edges = new Set<string>();
+  const exports: string[] = [];
 
-  /** @param {unknown} path */
-  function edge(path) {
+  function edge(path: unknown) {
     if (typeof path !== 'string' || !path.startsWith('./') || !path.endsWith('.js')) return;
     const target = path.slice(2);
     edges.add(target);
@@ -72,7 +62,7 @@ function inspect(name) {
     preserveParens: false,
     showSemanticErrors: true,
   });
-  if (parsed.errors.length) throw Error(name + ': ' + parsed.errors[0].message);
+  if (parsed.errors[0]) throw Error(name + ': ' + parsed.errors[0].message);
 
   const { staticImports, staticExports } = parsed.module;
   for (const { moduleRequest, entries } of staticImports) {
@@ -81,22 +71,25 @@ function inspect(name) {
   }
   for (const { entries } of staticExports) {
     for (const { exportName, importName, moduleRequest } of entries) {
-      if (exportName.kind === 'Name') exports.push(exportName.name);
+      if (exportName.kind === 'Name' && exportName.name != null) exports.push(exportName.name);
       if (moduleRequest) imported.add(edge(moduleRequest.value) + ':' + (importName.name ?? '*'));
     }
   }
 
   // Oxc exposes spans instead of a token stream. Keep literals (including
   // regular expressions and template chunks) intact and omit comments.
-  const spans = new Map(parsed.comments.map((c) => [c.start, c]));
-  const functions = [];
-  const collect = (node) => functions.push(node);
+  const spans: Spans = new Map(parsed.comments.map((c) => [c.start, c]));
+  const functions: { start: number; body: Span }[] = [];
+  const collect = (node: { start: number; body?: Span | null }) => {
+    if (node.body) functions.push({ start: node.start, body: node.body });
+  };
   new Visitor({
     ImportExpression(node) {
-      edge(node.source.value);
+      if (node.source.type === 'Literal') edge(node.source.value);
     },
     NewExpression(node) {
-      if (node.callee.name === 'URL') edge(node.arguments[0]?.value);
+      const arg = node.arguments[0];
+      if (node.callee.type === 'Identifier' && node.callee.name === 'URL' && arg?.type === 'Literal') edge(arg.value);
     },
     Literal(node) {
       spans.set(node.start, node);
@@ -113,27 +106,33 @@ function inspect(name) {
     const tokens = bodyTokens(source, node.body, spans);
     if (tokens.length < 20) continue;
     const body = JSON.stringify(tokens);
-    if (!bodies.has(body)) bodies.set(body, []);
-    bodies.get(body).push(name + ':' + source.slice(0, node.start).split('\n').length);
+    const locations = bodies.get(body) ?? [];
+    bodies.set(body, locations);
+    locations.push(name + ':' + source.slice(0, node.start).split('\n').length);
   }
 
   return { deps: [...edges].sort(), exports: exports.sort() };
 }
 
-for (const name of files) modules[name] = inspect(name);
+for (const name of files) modules.set(name, inspect(name));
 
-/** @param {string} name @param {Set<string>} [seen] */
-function reachable(name, seen = new Set()) {
+function info(name: string) {
+  const entry = modules.get(name);
+  if (!entry) throw Error('Unknown module ' + name);
+  return entry;
+}
+
+function reachable(name: string, seen = new Set<string>()) {
   if (seen.has(name) || name === 'three.js') return seen;
   seen.add(name);
-  for (const dep of modules[name].deps) reachable(dep, seen);
+  for (const dep of info(name).deps) reachable(dep, seen);
 
   return seen;
 }
 
 const app = reachable('connect.js', reachable('main.js'));
 const cycles = [];
-const assigned = new Set();
+const assigned = new Set<string>();
 for (const name of files) {
   if (assigned.has(name)) continue;
   const group = [...reachable(name)].filter((dep) => reachable(dep).has(name)).sort();
@@ -142,17 +141,26 @@ for (const name of files) {
 }
 
 const candidates = files.flatMap((name) =>
-  modules[name].exports.map((id) => name + ':' + id).filter((key) => !imported.has(key) && !imported.has(name + ':*')),
+  info(name).exports.map((id) => name + ':' + id).filter((key) => !imported.has(key) && !imported.has(name + ':*')),
 );
 const duplicateBodies = [...bodies.values()].filter((group) => group.length > 1);
 const unreachable = files.filter((name) => !app.has(name));
 
-function checkedFiles(project) {
+function checkedFiles(project: string) {
   const config = execFileSync(execPath, ['node_modules/typescript/bin/tsc', '--showConfig', '-p', project], {
     encoding: 'utf8',
   });
 
-  return new Set(JSON.parse(config).files.map((path) => resolve(dirname(project), path)));
+  const parsed: unknown = JSON.parse(config);
+  if (!parsed || typeof parsed !== 'object' || !('files' in parsed) || !Array.isArray(parsed.files))
+    throw Error('Missing file list for ' + project);
+  const paths = new Set<string>();
+  for (const path of parsed.files) {
+    if (typeof path !== 'string') throw Error('Invalid path in ' + project);
+    paths.add(resolve(dirname(project), path));
+  }
+
+  return paths;
 }
 
 const checked = checkedFiles('tsconfig.json');
@@ -163,6 +171,9 @@ const types = {
   serviceWorker: checkedFiles('worker/tsconfig.json').has(resolve('worker/sw.ts')),
 };
 stdout.write(
-  JSON.stringify({ count: files.length, types, unreachable, cycles, candidates, duplicateBodies, modules }, null, 2) +
-    '\n',
+  JSON.stringify(
+    { count: files.length, types, unreachable, cycles, candidates, duplicateBodies, modules: Object.fromEntries(modules) },
+    null,
+    2,
+  ) + '\n',
 );

@@ -15,15 +15,15 @@
     }
   },
   "scripts": {
-    "build": "node tools/control-types.mjs && node tools/build-web.mjs",
-    "badges": "node tools/readme-badges.mjs",
+    "build": "node tools/control-types.ts && node tools/build-web.ts",
+    "badges": "node tools/readme-badges.ts",
     "test": "vitest run",
-    "lint": "oxlint --type-aware --deny-warnings --ignore-pattern \"**/*.mjs\" src worker types vitest.config.ts tests && oxlint --deny-warnings tests tools/*.mjs bench/*.mjs bench/*.js",
-    "format": "oxfmt --write src worker types vitest.config.ts tests tools/*.mjs bench/*.mjs bench/*.js web/styles web/index.html",
-    "format:check": "oxfmt --check src worker types vitest.config.ts tests tools/*.mjs bench/*.mjs bench/*.js web/styles web/index.html",
+    "lint": "oxlint --type-aware --deny-warnings src worker types vitest.config.ts tests tools/*.ts && oxlint --deny-warnings bench/*.mjs bench/*.js",
+    "format": "oxfmt --write src worker types vitest.config.ts tests tools/*.ts bench/*.mjs bench/*.js web/styles web/index.html",
+    "format:check": "oxfmt --check src worker types vitest.config.ts tests tools/*.ts bench/*.mjs bench/*.js web/styles web/index.html",
     "check": "npm run typecheck && npm run build && npm run lint && npm run format:check",
     "wasm": "cargo build -p atlas-wasm --locked --target wasm32-unknown-unknown --release && node -e \"const fs = require('node:fs'), output = 'web/src/layout.wasm'; fs.copyFileSync('target/wasm32-unknown-unknown/release/atlas_wasm.wasm', output); fs.chmodSync(output, 0o644)\"",
-    "typecheck": "node tools/control-types.mjs && tsc -p tsconfig.json && tsc -p worker/tsconfig.json --noEmit",
+    "typecheck": "tsc -p tools/tsconfig.json && node tools/control-types.ts && tsc -p tsconfig.json && tsc -p worker/tsconfig.json --noEmit",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage"
   },

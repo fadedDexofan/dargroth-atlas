@@ -52,11 +52,11 @@ Check [Russian](http://127.0.0.1:8080/?lang=ru) and [English](http://127.0.0.1:8
 
 Run `mise run typecheck` after `mise run setup`. The Go-based compiler in TypeScript 7 checks the browser sources and [shared state](types/atlas.d.ts) with [tsconfig.json](tsconfig.json). A [separate project](worker/tsconfig.json) checks the service worker against the worker API. The type check writes no files. Run `mise run build` after editing TypeScript. The [browser build](tsconfig.build.json) and the worker must compile before the build replaces the generated files in `web/src/` and `web/sw.js`. Git ignores these outputs. The tests, Pages and the optional local map all use this build. Keep imports relative and ending in `.js`.
 
-Use `mise run format` to apply Oxfmt, rustfmt, Ruff and clang-format. Oxlint checks the app and all Vitest suites with type information. It also checks the JavaScript tools, benchmarks and reference implementations. Vitest runs against the compiled modules. Use `mise run test:coverage` for the same V8 thresholds as CI.
+Use `mise run format` to apply Oxfmt, rustfmt, Ruff and clang-format. Oxlint checks the app, tests and build tools with type information. The benchmark scripts still use JavaScript. Vitest runs against the compiled modules. Use `mise run test:coverage` for the same V8 thresholds as CI.
 
-After changing IDs or element types in [index.html](web/index.html), run `node tools/control-types.mjs --write`. Review the [generated control types](types/controls.d.ts). The type check fails if they fall out of sync.
+After changing IDs or element types in [index.html](web/index.html), run `node tools/control-types.ts --write`. Review the [generated control types](types/controls.d.ts). The type check fails if they fall out of sync.
 
-Run `node tools/web-inventory.mjs` to list the modules, exports, cycles and strict coverage. The map starts at `main.ts`, the Live prompt at `connect.ts`. The inventory follows static imports, literal dynamic imports and worker URLs. It cannot see every event handler or computed path. Inspect callers before removing an export. Keep runtime imports acyclic. Wire map overlays and the run picker in `src/main.ts`. The [module test](tests/module-graph.test.ts) checks the built graph. Test marker selection, hero changes and backups together when moving code between them.
+Run `node tools/web-inventory.ts` to list the modules, exports, cycles and strict coverage. The map starts at `main.ts`, the Live prompt at `connect.ts`. The inventory follows static imports, literal dynamic imports and worker URLs. It cannot see every event handler or computed path. Inspect callers before removing an export. Keep runtime imports acyclic. Wire map overlays and the run picker in `src/main.ts`. The [module test](tests/module-graph.test.ts) checks the built graph. Test marker selection, hero changes and backups together when moving code between them.
 
 ## Language and data
 

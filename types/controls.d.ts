@@ -1,4 +1,4 @@
-// Generated from web/index.html by node tools/control-types.mjs --write.
+// Generated from web/index.html by node tools/control-types.ts --write.
 interface Tags {
   all: 'button';
   autoLoot: 'input';

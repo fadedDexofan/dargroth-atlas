@@ -69,7 +69,7 @@ run = "uv run --locked python tools/package_live.py"
 run = "npm run wasm"
 
 [tasks."rust:architecture"]
-run = "node tools/check-workspace.mjs"
+run = "node tools/check-workspace.ts"
 
 [tasks."rust:check"]
 run = ["cargo fmt --all --check", "mise run rust:lint"]

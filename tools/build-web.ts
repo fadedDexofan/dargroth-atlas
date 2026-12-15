@@ -9,7 +9,7 @@ import { format } from 'oxfmt';
 
 const stage = mkdtempSync(join(tmpdir(), 'atlas-web-'));
 
-function compile(project, output) {
+function compile(project: string, output: string) {
   execFileSync(execPath, ['node_modules/typescript/bin/tsc', '-p', project, '--outDir', output], {
     stdio: 'inherit',
   });
@@ -24,13 +24,14 @@ try {
   if (!names.includes('main.js') || !names.includes('connect.js')) throw Error('Missing entry module');
 
   // Use the same output style for every consumer, including browser probes.
-  const options = JSON.parse(readFileSync('.oxfmtrc.json', 'utf8'));
-  const files = new Map();
+  const options: unknown = JSON.parse(readFileSync('.oxfmtrc.json', 'utf8'));
+  if (!options || typeof options !== 'object' || Array.isArray(options)) throw Error('Invalid Oxfmt configuration');
+  const files = new Map<string, string>();
   for (const file of ['sw.js', ...names.map((name) => 'src/' + name)]) {
     const filePath = 'web/' + file;
     const source = readFileSync(join(stage, file), 'utf8');
     const { code, errors } = await format(filePath, source, options);
-    if (errors.length) throw Error(filePath + ': ' + errors[0].message);
+    if (errors[0]) throw Error(filePath + ': ' + errors[0].message);
     files.set(filePath, code);
   }
 

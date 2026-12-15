@@ -50,7 +50,7 @@ test('browser modules have no circular initialization dependencies', () => {
 });
 
 test('the TypeScript projects cover each browser source and the service worker', () => {
-  const report: unknown = JSON.parse(execFileSync(process.execPath, ['tools/web-inventory.mjs'], { encoding: 'utf8' }));
+  const report: unknown = JSON.parse(execFileSync(process.execPath, ['tools/web-inventory.ts'], { encoding: 'utf8' }));
   assert.ok(report && typeof report === 'object' && 'count' in report && 'types' in report);
   const { count, types } = report;
   assert.ok(typeof count === 'number' && count > 0);

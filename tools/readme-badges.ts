@@ -3,18 +3,21 @@ import assert from 'node:assert/strict';
 import { makeBadge } from 'badge-maker';
 import { siDotnet, siTypescript, siRust, siWebassembly, siWebgl } from 'simple-icons';
 
-const read = (path) => readFileSync(path, 'utf8');
+const read = (path: string) => readFileSync(path, 'utf8');
 const site = read('web/index.html');
 const project = read('companion/Dargroth.Live.csproj');
-const atlas = JSON.parse(read('package.json')).version;
-const game = site.match(/class="gameVersion">([\d.]+)</)[1];
-const loader = project.match(/Include="LavaGang.MelonLoader" Version="([\d.]+)"/)[1];
-const target = project.match(/<TargetFramework>(\w+)</)[1];
-const rust = read('rust-toolchain.toml').match(/channel = "([\d.]+)"/)[1];
+const manifest: unknown = JSON.parse(read('package.json'));
+assert.ok(manifest && typeof manifest === 'object' && 'version' in manifest && typeof manifest.version === 'string');
+const atlas = manifest.version;
+const game = site.match(/class="gameVersion">([\d.]+)</)?.[1];
+const loader = project.match(/Include="LavaGang.MelonLoader" Version="([\d.]+)"/)?.[1];
+const target = project.match(/<TargetFramework>(\w+)</)?.[1];
+const rust = read('rust-toolchain.toml').match(/channel = "([\d.]+)"/)?.[1];
+assert.ok(game && loader && target && rust);
 assert.ok(site.includes('class="atlasVersion">' + atlas + '<'));
 assert.ok(project.includes('<Version>' + atlas + '</Version>'));
 
-function logo(icon, fill = 'white') {
+function logo(icon: { svg: string }, fill = 'white') {
   const svg = icon.svg.replace('<svg ', '<svg fill="' + fill + '" ');
 
   return 'data:image/svg+xml;base64,' + Buffer.from(svg).toString('base64');

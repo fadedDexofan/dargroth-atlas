@@ -5,16 +5,26 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { gunzipSync } from 'node:zlib';
-import { worldRoom } from '../web/src/rooms.js';
+import { worldRoom } from '#atlas/rooms';
+import { record, rows as numberRows } from '#tests/geometry-fixture';
 
 const root = process.argv[2];
-if (!root) throw Error('Usage: node tests/verify-world.mjs STAGING_DIRECTORY');
-const file = (name) => readFileSync(join(root, name));
-const world = JSON.parse(file('World/index.json'));
+if (!root) throw Error('Usage: node tests/verify-world.ts STAGING_DIRECTORY');
+const file = (name: string) => readFileSync(join(root, name));
+function read(name: string) {
+  const value: unknown = JSON.parse(file(name).toString('utf8'));
+  assert.ok(record(value), name);
+  return value;
+}
+
+const world = read('World/index.json');
+assert.ok(Array.isArray(world.tiers));
+const offsets = world.contacts ?? {};
+assert.ok(record(offsets));
 assert.equal(world.version, 1);
 assert.equal(world.tiers.length, 4);
 
-function verified(key) {
+function verified(key: string) {
   assert.match(key, /^[a-f0-9]{64}$/);
   const data = file('World/' + key + '.bin');
   assert.equal(createHash('sha256').update(data).digest('hex'), key);
@@ -22,22 +32,35 @@ function verified(key) {
   return data;
 }
 
-const pending = new Set(Object.keys(world.contacts ?? {}));
+const pending = new Set(Object.keys(offsets));
 let spans = 0;
-for (const [index, rows] of world.tiers.entries()) {
+function tiles(value: unknown): value is [string, unknown, unknown, number][] {
+  return (
+    Array.isArray(value) &&
+    value.every(
+      (row: unknown) => Array.isArray(row) && typeof row[0] === 'string' && Number.isSafeInteger(row[3]),
+    )
+  );
+}
+
+const tiers: unknown[] = world.tiers;
+for (const [index, rows] of tiers.entries()) {
+  assert.ok(tiles(rows));
   const tier = index + 1;
-  const meta = JSON.parse(file('tier' + tier + '.json'));
+  const meta = read('tier' + tier + '.json');
+  assert.ok(record(meta.counts));
   assert.deepEqual(rows, meta.tiles);
   let full = 0,
     far = 0;
-  const materials = new Set();
+  const materials = new Set<number>();
   for (const [key, , , size] of rows) {
     const data = verified(key);
     assert.equal(data.length, size);
     const bytes = gunzipSync(data);
     const buffer = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
-    const contacts = world.contacts?.[key] ?? [];
-    const original = [];
+    const contacts = offsets[key] ?? [];
+    assert.ok(numberRows(contacts));
+    const original: Float32Array[] = [];
     if (contacts.length) {
       assert(pending.delete(key));
       spans += contacts.length;
@@ -48,14 +71,18 @@ for (const [index, rows] of world.tiers.entries()) {
     worldRoom(
       buffer,
       tier,
-      (xyz, indices, kind, { st, surface, count, lod }) => {
+      (xyz, _indices, _kind, { st, surface, count, lod }) => {
         assert(xyz.every(Number.isFinite) && st.every(Number.isFinite));
         if (contacts.length) {
           const raw = original[batch++];
+          assert.ok(raw && raw.length === xyz.length);
           for (let i = 0; i < xyz.length; i += 3) {
             assert.equal(xyz[i], raw[i]);
             assert.equal(xyz[i + 2], raw[i + 2]);
-            const drop = raw[i + 1] - xyz[i + 1];
+            const before = raw[i + 1];
+            const after = xyz[i + 1];
+            assert.ok(before !== undefined && after !== undefined);
+            const drop = before - after;
             assert(drop >= 0 && drop <= 1.25001);
           }
         }
@@ -78,10 +105,16 @@ for (const [index, rows] of world.tiers.entries()) {
 
 assert.deepEqual([...pending], []);
 console.log({ contactRanges: spans });
-const images = new Set();
-for (const [base, detail] of Object.values(world.surfaces)) {
-  images.add(base);
-  if (detail) images.add(detail);
+const images = new Set<string>();
+assert.ok(record(world.surfaces) || Array.isArray(world.surfaces));
+const surfaces: unknown[] = Object.values(world.surfaces);
+for (const surface of surfaces) {
+  assert.ok(Array.isArray(surface) && typeof surface[0] === 'string');
+  images.add(surface[0]);
+  if (surface[1]) {
+    assert.ok(typeof surface[1] === 'string');
+    images.add(surface[1]);
+  }
 }
 
 for (const key of images) verified(key);

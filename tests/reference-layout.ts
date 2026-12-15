@@ -1,6 +1,16 @@
-// Linear placement oracle from a477f65 for differential tests.
-export function layoutPoints(rows, project, width, height, reserved = [], zoom = 0, blocked = () => false) {
-  const bins = [];
+// Independent linear placement oracle for differential tests.
+type Bin<R> = { x: number; y: number; u: number; v: number; rows: R[]; connector?: boolean };
+
+export function layoutPoints<R extends [number, number, number, number, ...unknown[]]>(
+  rows: R[],
+  project: (x: number, z: number, height: number) => [number, number],
+  width: number,
+  height: number,
+  reserved: [number, number][] = [],
+  zoom = 0,
+  blocked: (x: number, y: number) => boolean = () => false,
+) {
+  const bins: Bin<R>[] = [];
   for (const row of rows) {
     const [x, y] = project(row[1], row[2], row[3]);
     if (x < 0 || x > width || y < 0 || y > height) continue;

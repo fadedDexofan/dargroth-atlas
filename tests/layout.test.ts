@@ -4,7 +4,7 @@ import * as current from '#atlas/interiors';
 import type { Pixel } from '#atlas/comparison';
 import { places, interiors } from '#tests/geometry-fixture';
 import assert from 'node:assert/strict';
-import * as old from './reference-layout.mjs';
+import { layoutPoints as referenceLayout } from '#tests/reference-layout';
 
 const tiers = places().poi;
 const items = interiors();
@@ -38,7 +38,7 @@ test('WASM preserves projected markers, priority, control clearance and connecto
           ? (u, v) => rects.some(([a, b, c, d]) => u >= a && u <= b && v >= c && v <= d)
           : (u, v) => u > left && v > top;
       const spots: Pixel[] = Array.from({ length: 15 }, (): Pixel => [w * rng(), h * rng()]);
-      const first = old.layoutPoints(rows, project, w, h, spots, zoom, blocked);
+      const first = referenceLayout(rows, project, w, h, spots, zoom, blocked);
       const second = current.layoutPoints(
         rows,
         project,

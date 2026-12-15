@@ -318,7 +318,7 @@ Start with a [fresh private copy](#stage-a-private-copy), the full verified [map
 uv run --python 3.12 tools/build_art.py "$pack" "$release/web/data/v0.4"
 uv run --python 3.12 tools/build_world.py "$pack" "$release"
 uv run --python 3.12 tools/build_contacts.py "$pack" "$export_dir" "$release/World"
-node tests/verify-world.mjs "$release"
+node tests/verify-world.ts "$release"
 python3 "$release/tools/package_live.py" --managed "$managed" --world "$release/World"
 ```
 

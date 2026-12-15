@@ -14,6 +14,13 @@ jobs:
         with:
           version: '2026.11.0'
       - run: mise run setup
+      - name: Verify source formatting and types
+        run: |
+          status=0
+          mise run format && git diff --exit-code || status=1
+          npm run typecheck || status=1
+          npm run lint || status=1
+          exit "$status"
       - run: mise run check
       - run: mise run test:data
       - run: mise run format && git diff --exit-code
