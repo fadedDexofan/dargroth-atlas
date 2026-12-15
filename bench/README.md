@@ -60,12 +60,25 @@ In `summary`, compare median milliseconds from navigation to enabled controls (`
 
 The optional journal saves each finished sample. Pick a new file for each run. On a timeout, inspect the last completed sample and the console and request details printed to stderr. Rerun the full comparison after investigating the failure.
 
-On a local HTTPS server with HTTP/2 and gzip, Chromium 156 painted the first map sooner in 15 of 16 pairs. The first canvas samples matched within each language. The page recorded one transfer per path up to the measured frame. The service worker also fetched resources to save the offline copy. These requests appear in server logs and fall outside the page’s transfer count. Times below are medians over eight fresh starts per cell.
+On a local HTTPS server with HTTP/2 and gzip, Chromium 156 painted the first map sooner in all 16 pairs. The first canvas samples matched within each language. The page recorded one transfer per path up to the measured frame. The service worker also fetched resources to save the offline copy. These requests appear in server logs and fall outside the page’s transfer count. Times below are medians over eight fresh starts per cell.
 
 | Interface | 0.30.1 | 0.30.2 | Change |
 | --- | ---: | ---: | ---: |
-| English | 1,347 ms | 1,027 ms | −23.7% |
-| Russian | 1,396 ms | 1,162 ms | −16.8% |
+| English | 1,457 ms | 1,199 ms | −17.7% |
+| Russian | 1,535 ms | 1,124 ms | −26.8% |
+
+### Download size on the first visit
+
+In Chromium 156, opening the English map and saving the offline copy transferred **44% fewer bytes** when the installer reused files that matched their SHA-256 digests. Both runs served the same 126 required resources from the 0.30.2 release candidate. Only the service worker differed.
+
+| Install policy | GETs | Repeated URLs | Gzip body bytes |
+| --- | ---: | ---: | ---: |
+| Reload every file | 225 | 97 | 6,113,887 |
+| Reuse verified files | 128 | 0 | 3,422,568 |
+
+To repeat the comparison, serve the built site over HTTP/1.1 on `127.0.0.1` with gzip level 6, `Cache-Control: public, max-age=600`, strong ETags and `Vary: Accept-Encoding`. For the control, use the previous installer's `cache: 'reload'` policy with the same file list. In a fresh browser profile for each run, open `?lang=en` and count successful GET requests and compressed response bodies in the server log through worker activation. Check all 126 cached entries against the build. Count repeated URLs with query strings intact. The initial query, directory URL and `index.html` are three addresses for the same HTML.
+
+Both `/` and `/dargroth-atlas/` gave these counts. Opening `?lang=en&second=1` in the same profile transferred one HTML response of 14,094 bytes in each case. These figures include the service worker and exclude HTTP headers and optional 3D downloads. The first frame appears before installation finishes. A failed update can download files again when the installer retries without HTTP validators.
 
 ### Geometry and software relief
 
