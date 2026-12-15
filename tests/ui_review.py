@@ -7,6 +7,7 @@ import threading
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 
 from playwright.sync_api import sync_playwright
+from probes import script
 
 SIZES = [
     (320, 568),
@@ -18,35 +19,7 @@ SIZES = [
     (1920, 1080),
 ]
 ENGINE = os.environ.get('BROWSER', 'chromium')
-# Only flag controls clipped within their own boxes. Scrollable tabs, lists
-# and ellipsized names are reported separately from viewport overflow.
-PROBE = r"""state => {
- const root = document.querySelector('#explorer[open]') || document.querySelector('dialog[open]') || document.body;
- const issues = [], clips = [], strings = new Set();
- if(document.documentElement.scrollWidth>innerWidth+1) issues.push('page width');
- if(root.scrollWidth>root.clientWidth+1) issues.push(root.id+' width');
- const collect = s=>{if (s && /\p{Script=Cyrillic}/u.test(s)) strings.add(s.trim().slice(0,120))};
- let walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);
- if(document.documentElement.lang==='en'){
-   while(walker.nextNode()){
-     const n=walker.currentNode;
-     if(!/\p{Script=Cyrillic}/u.test(n.nodeValue)||!n.parentElement.getClientRects().length) continue;
-     collect(n.nodeValue);
-   }
-   for(const el of root.querySelectorAll('[title],[placeholder],[aria-label]')){
-     if(!el.getClientRects().length) continue;
-     for(const key of ['title','placeholder','aria-label']) collect(el.getAttribute(key));
-   }
- }
- for(const el of root.querySelectorAll('button,summary,#toLive,#connectLive')){
-   if(!el.clientWidth)continue;
-   if(el.scrollWidth>el.clientWidth+2 || el.scrollHeight>el.clientHeight+2){
-     let key=(el.id||el.className||el.tagName)+': '+el.innerText.slice(0,40);
-     if(getComputedStyle(el).textOverflow==='ellipsis')clips.push(key);else issues.push(key);
-   }
- }
- return {state, root:root.id || "map", issues:[...new Set(issues)], clips:[...new Set(clips)], ru:[...strings]};
-}"""
+PROBE = script('tests/item-probes.ts', 'reviewUI')
 
 
 class Handler(SimpleHTTPRequestHandler):

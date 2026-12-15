@@ -7,6 +7,7 @@ from pathlib import Path
 
 import smoke
 from playwright.sync_api import expect, sync_playwright
+from probes import script
 from smoke import PREFIX, ProjectHandler, ProjectServer
 
 
@@ -14,10 +15,8 @@ def observe(route):
     response = route.fetch()
     body = response.text()
     assert body.count('d.showModal();') == 1
-    if route.request.url.endswith('/relief.js'):
-        hook = 'window.reliefID=()=>selection?.id;'
-    else:
-        hook = 'window.cameraID=()=>!card.hidden && selected ? selected.id : focusPoint === origin ? start?.id : null;'
+    probe = 'observeRelief' if route.request.url.endswith('/relief.js') else 'observeCamera'
+    hook = script('tests/scene-probes.ts', probe) + '();'
     route.fulfill(response=response, body=body.replace('d.showModal();', hook + 'd.showModal();'))
 
 
@@ -30,12 +29,7 @@ def run(page, tier, item, lang, mobile, args):
 
     def record(stage, focus):
         state = page.evaluate(
-            """async stage=>{
-          const {atlasState:s}=await import('./src/ui.js');
-          const el=document.activeElement;
-          const target=stage==='relief'?window.reliefID():stage==='camera'?window.cameraID():s.inspected?.[9];
-          return [s.tier,target,s.step,el.id||el.tagName];
-        }""",
+            script('tests/scene-probes.ts', 'selectionState'),
             stage,
         )
         assert state[:2] == [tier, item], (lang, mobile, stage, state, item)
@@ -107,7 +101,8 @@ def main():
                 page.route(
                     '**/dungeon.js',
                     lambda route: route.fulfill(
-                        content_type='text/javascript', body='await new Promise(()=>{});'
+                        content_type='text/javascript',
+                        body='await ' + script('tests/scene-probes.ts', 'pendingDungeon') + '();',
                     ),
                 )
             page.goto(f'http://127.0.0.1:{server.server_port}{PREFIX}?lang={lang}')

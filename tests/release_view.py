@@ -6,6 +6,7 @@ import threading
 from collections import Counter
 
 from playwright.sync_api import expect, sync_playwright
+from probes import script
 from smoke import NAMES, PREFIX, ROOT, RU, ProjectHandler, ProjectServer
 
 
@@ -21,13 +22,7 @@ def check_contents(page, lang):
     page.select_option('#which', value='')
     rows = page.locator('#libRows article')
     expect(rows).to_have_count(len(expected))
-    actual = rows.evaluate_all(r"""rows=>Object.fromEntries(rows.map(row=>[
-        row.querySelector('small').textContent.match(/#(\d+)/)[1],
-        [...row.querySelectorAll('[role=listitem]')].map(el=>[
-           el.querySelector('.itemName').textContent,
-           Number(el.querySelector('strong')?.textContent.split('×')[1] || 1)
-        ])
-    ]))""")
+    actual = rows.evaluate_all(script('tests/scene-probes.ts', 'inventoryRows'))
     assert actual == expected
     possible = RU['Possible loot'] if lang == 'ru' else 'Possible loot'
     scene = RU['Scene items'] if lang == 'ru' else 'Scene items'
@@ -51,13 +46,7 @@ def check_item_search(page, prefills):
     ]
     # Search also matches substrings, so other boxes can be legitimate results.
     missing = page.locator('#term').evaluate(
-        r"""(input, queries) => queries.filter(([, , term, ids]) => {
-            input.value = term;
-            input.dispatchEvent(new Event('input', {bubbles:true}));
-            const rows = document.querySelectorAll('#libRows article[data-group="7"] small:first-of-type');
-            const found = new Set(Array.from(rows, row => row.textContent.match(/#(\d+)/)?.[1]));
-            return !ids.every(id => found.has(id));
-        })""",
+        script('tests/scene-probes.ts', 'missingQueries'),
         queries,
     )
     assert not missing, missing[:3]
@@ -79,7 +68,7 @@ def check_choices(page, lang):
         card = page.locator(selector)
         items = card.locator('.inventoryItem')
         expect(items).to_have_count(9)
-        assert items.evaluate_all('rows=>rows.every(el=>el.scrollWidth<=el.clientWidth+1)')
+        assert items.evaluate_all(script('tests/scene-probes.ts', 'inventoryFits'))
         explanation = card.locator('.inventoryNote')
         expect(explanation).to_have_text(RU[note] if lang == 'ru' else note)
         explanation.scroll_into_view_if_needed()
@@ -91,17 +80,7 @@ def check_choices(page, lang):
 def check_camera(page):
     for width, height in [(390, 844), (844, 390), (568, 320), (320, 568)]:
         page.set_viewport_size({'width': width, 'height': height})
-        assert page.evaluate("""()=>{
-          const rect=id=>document.getElementById(id).getBoundingClientRect();
-          const card=rect('exCard'),scene=rect('exScene');
-          const x=scene.left+scene.width/2,y=scene.top+scene.height/2;
-          if(card.left<x && card.right>x && card.top<y && card.bottom>y) return false;
-          return ['exVisit','exLocate','exDismiss'].every(id=>{
-            const b=rect(id);
-            return document.getElementById(id).contains(document.elementFromPoint(
-              b.x+b.width/2,b.y+b.height/2));
-          });
-        }"""), (width, height)
+        assert page.evaluate(script('tests/scene-probes.ts', 'cameraVisible')), (width, height)
 
 
 def check_walkthrough(page, lang, places):
@@ -119,21 +98,14 @@ def check_walkthrough(page, lang, places):
             expect(link).to_have_accessible_name(
                 (RU['Show on map'] if lang == 'ru' else 'Show on map') + ' · ' + title
             )
-            assert link.evaluate("""el=>
-              el.clientHeight>=36 && el.getBoundingClientRect().right<=innerWidth""")
+            assert link.evaluate(script('tests/scene-probes.ts', 'linkVisible'))
             link.tap()
             expect(page.locator('#lab')).not_to_be_visible()
             expect(page.locator('#brief')).to_have_text(f'{step + 1} · {title}')
             expect(page.locator('#steps [aria-current=step] span')).to_have_text(str(step + 1))
             expect(page.locator('#steps input:checked')).to_have_count(0)
             assert page.evaluate(
-                """async ([tier,u,v])=>{
-              const {project}=await import('./src/map.js');
-              const plan=document.getElementById('map');
-              const [x,y]=project(u,v);
-              return document.getElementById('tier').selectedIndex===tier &&
-                     Math.abs(x-plan.clientWidth/2)<1 && Math.abs(y-plan.clientHeight/2)<1;
-            }""",
+                script('tests/scene-probes.ts', 'visitedStage'),
                 [tier, u, v],
             ), (lang, tier, key)
             visited += 1
@@ -172,7 +144,7 @@ def main():
                 items = p.locator(selector + ' .inventory [role=listitem]')
                 expect(items).to_have_count(2)
                 expect(items.locator('strong')).to_have_text('×5')
-                assert items.evaluate_all('rows=>rows.every(el=>el.scrollWidth<=el.clientWidth+1)')
+                assert items.evaluate_all(script('tests/scene-probes.ts', 'inventoryFits'))
                 if selector == '#exCard':
                     check_camera(p)
                 p.click(button)
@@ -219,7 +191,7 @@ def main():
             p.click('.stageHelp summary')
             expect(p.locator('.stageHelp p').first).to_be_visible()
             p.click('#labClose')
-            p.evaluate('localStorage.clear()')
+            p.evaluate(script('tests/scene-probes.ts', 'clearStorage'))
             print(lang, 'guide, notes, requirements and inventory passed')
         b.close()
         assert not errors, errors

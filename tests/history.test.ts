@@ -1,7 +1,4 @@
 import type * as comparison from '#atlas/comparison';
-import type * as stats from '#atlas/frame-stats';
-import type * as markers from '#atlas/markers';
-import type * as gestures from '#atlas/gestures';
 import { test, vi, type TestContext } from 'vitest';
 import assert from 'node:assert/strict';
 import { entry } from '#atlas/entry';
@@ -22,48 +19,39 @@ function install(t: TestContext, stubs: Record<string, unknown>) {
   }
 }
 
-// Scope browser substitutes to the module under test. Use the real badge
-// comparison and indexed reads during selection.
-type Fixture = {
-  gestures: { initGestures: typeof gestures.initGestures; c: EventTarget };
-  markers: {
-    pick: typeof markers.pick;
-    selected: Error;
-    poi: Row[][];
-    atlasState: { inspected?: Row; bins: { u: number; v: number; rows: Row[] }[] };
-  };
+// Give the module and its browser fixture an independent ESM instance per
+// test. The real label layout, hit testing and checked reads still run.
+const substitutes = {
+  gestures: new Set(['./ui.js', './map.js', './language.js', './route.js', './markers.js', './storage.js']),
+  markers: new Set(['./ui.js', './map.js', './language.js', './route.js', './catalog.js', './interactions.js']),
+  'frame-stats': new Set<string>(),
 };
 
-async function isolate<Name extends keyof Fixture>(t: TestContext, name: Name, source: string) {
-  const target = new URL(import.meta.resolve('#atlas/' + name));
+function isolate(t: TestContext, name: keyof typeof substitutes) {
+  const subject = '#atlas/' + name;
+  const substitute = '#tests/fixtures/' + name;
+  const target = new URL(import.meta.resolve(subject));
+  const fixture = name === 'frame-stats' ? null : new URL(import.meta.resolve(substitute));
   target.searchParams.set('case', t.task.name);
-  const fixture = 'data:text/javascript,' + encodeURIComponent(source) + '#' + encodeURIComponent(t.task.name);
+  if (fixture) fixture.search = target.search;
   const hooks = registerHooks({
     resolve(specifier, context, next) {
-      if (context.parentURL === target.href && specifier !== './comparison.js' && specifier !== './entry.js')
-        return { shortCircuit: true, url: fixture };
-
+      if (context.parentURL === import.meta.url) {
+        if (specifier === subject) return { shortCircuit: true, url: target.href };
+        if (fixture && specifier === substitute) return { shortCircuit: true, url: fixture.href };
+      }
+      if (fixture && context.parentURL === target.href && substitutes[name].has(specifier))
+        return { shortCircuit: true, url: fixture.href };
       return next(specifier, context);
     },
   });
   t.onTestFinished(() => hooks.deregister());
-
-  const stub: unknown = await import(fixture);
-  const subject: unknown = await import(target.href);
-  assert.ok(stub && typeof stub === 'object' && subject && typeof subject === 'object');
-  return { ...stub, ...subject } as Fixture[Name];
 }
 
 test('fdcedf9 a map tap cancels the follow-up touch action', async (t) => {
-  const { initGestures, c } = await isolate(
-    t,
-    'gestures',
-    `
-    export const c = new EventTarget(), $ = () => ({});
-    export let atlasState, fingers, dist, translate, build, fit, zoom,
-      world, focus, draw, paint, project, routeHit, pick, save;
-  `,
-  );
+  isolate(t, 'gestures');
+  const { c } = await import('#tests/fixtures/gestures');
+  const { initGestures } = await import('#atlas/gestures');
   initGestures();
   const tap = new Event('touchend', { cancelable: true });
   c.dispatchEvent(tap);
@@ -72,24 +60,12 @@ test('fdcedf9 a map tap cancels the follow-up touch action', async (t) => {
 
 async function picker(t: TestContext) {
   install(t, { window: new EventTarget() });
-  const { pick, atlasState, poi, selected } = await isolate(
-    t,
-    'markers',
-    `
-    export const selected = new Error('stop before rendering the selection card');
-    export const standalone = true;
-    export const panel = { classList: { add() {} } }, info = { replaceChildren() {throw selected;} };
-    export const $ = () => ({ checked: true }), enabled = new Set([1,10]);
-    export const atlasState = { tier: 0, zoom: 5, pressPoint: [0,0], bins: [] };
-    export const dist = ([u,v], [x,y]) => Math.hypot(u-x,v-y), project = (x,y) => [x,y];
-    export const layerSets = {}, layerNames = [], poi = [[]], groupAvailable = () => true, isLiveGroup = () => false;
-    export let decorate, pointKeys, describe, layerOrder, groundItems, containerLoot, liveCreatures,
-      refreshStack, linkButtons, sceneLayers, outline, translate, compass, cycle, g, rr, draw, build,
-      focus, routeUI, layoutPoints, paintPoints, groups, pointInfo, poiRevision, linkedPoints, interactionIndex;
-  `,
-  );
+  isolate(t, 'markers');
+  const { atlasState, poi, selected } = await import('#tests/fixtures/markers');
+  const { pick } = await import('#atlas/markers');
   const door: Row = [1, 0, 0, 0, 'Door', 0, 1, '', '', 77];
   const action: Row = [10, 0, 0, 0, 'Quest', 0, 1, '', '', 77];
+  assert.equal(entry(poi, 0).length, 0, 'a previous selection leaked into this test');
   entry(poi, 0).push(door, action);
 
   return {
@@ -235,9 +211,8 @@ function instrumentBadge(t: TestContext) {
 
 for (const scenario of ['streaming', 'idle']) {
   test('b4b4a8d a stationary scene keeps its measurement during ' + scenario, async (t) => {
-    const { initFrameStats, recordFrame } = (await import(
-      import.meta.resolve('#atlas/frame-stats') + '?' + scenario
-    )) as typeof stats;
+    isolate(t, 'frame-stats');
+    const { initFrameStats, recordFrame } = await import('#atlas/frame-stats');
     const value = instrumentBadge(t);
     vi.useFakeTimers({ toFake: ['performance', 'setTimeout', 'clearTimeout'] });
     t.onTestFinished(() => {

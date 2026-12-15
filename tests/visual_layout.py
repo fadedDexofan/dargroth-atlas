@@ -8,68 +8,18 @@ from http.server import ThreadingHTTPServer
 from pathlib import Path
 
 from playwright.sync_api import sync_playwright
+from probes import script
 from ui_review import Handler
 
 # Measure the actual canvas caption backgrounds in map CSS coordinates, before
 # the browser composites the zoom controls over them. Restore the context immediately.
-CAPTIONS = """async canvas => {
-    const {paint} = await import('./src/map.js');
-    const ctx = canvas.getContext('2d'), boxes = [];
-    const original = ctx.roundRect;
-    ctx.roundRect = function(x, y, w, h, ...rest) {
-        boxes.push([x, y, x+w, y+h]);
-        return original.call(this, x, y, w, h, ...rest);
-    };
-    try { paint(false); } finally { delete ctx.roundRect; }
-    const nav = document.querySelector('nav').getBoundingClientRect();
-    const map = canvas.getBoundingClientRect();
-    const covered = boxes.filter(([x,y,r,b]) =>
-        x+map.left < nav.right && r+map.left > nav.left &&
-        y+map.top < nav.bottom && b+map.top > nav.top);
-    return {count: boxes.length, covered};
-}"""
+CAPTIONS = script('tests/guide-probes.ts', 'captions')
 
 # Panning changes the floor under the translucent ruler. Bound the range
 # of possible backdrop luminance, then use the least favorable contrast.
-CONTRAST = """el => {
-    const css = getComputedStyle(el);
-    const rgb = s => s.match(/[0-9.]+/g).map(Number);
-    const lum = color => color.slice(0,3).reduce((sum,v,i) => {
-        const f = v/255;
-        const linear = f <= .04045 ? f/12.92 : ((f+.055)/1.055)**2.4;
-        return sum + linear * [.2126,.7152,.0722][i];
-    }, .05);
-    const fg = rgb(css.color), bg = rgb(css.backgroundColor), a = bg[3] ?? 1;
-    const backdrop = floor => lum(bg.map(v => v*a + floor*(1-a)));
-    return Math.max(1, lum(fg) / backdrop(255), backdrop(0) / lum(fg));
-}"""
+CONTRAST = script('tests/guide-probes.ts', 'contrast')
 
-CARD = """card => {
-    const body = card.querySelector('#exBody'), item = body.querySelector('.inventoryItem');
-    const issues = [];
-    const camera = document.querySelector('.cameraRow');
-    if (camera.scrollWidth > camera.clientWidth + 1) issues.push(['camera controls overflow', camera.scrollWidth, camera.clientWidth]);
-    for (const button of camera.querySelectorAll('button')) {
-        if (button.scrollWidth > button.clientWidth + 1) issues.push(['clipped camera label', button.id]);
-    }
-    item.scrollIntoView({block:'center'});
-    const row = item.getBoundingClientRect(), viewport = body.getBoundingClientRect();
-    if (row.height < 1 || row.top < viewport.top - 1 || row.bottom > viewport.bottom + 1)
-        issues.push(['clipped row', row.height, viewport.height]);
-    if (card.scrollWidth > card.clientWidth + 1 || body.scrollWidth > body.clientWidth + 1)
-        issues.push('horizontal scrolling');
-    for (const el of card.querySelectorAll('.exLine button')) {
-        if (!el.offsetWidth) continue;
-        const b = el.getBoundingClientRect();
-        if (el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 1 ||
-            !el.contains(document.elementFromPoint(b.x+b.width/2, b.y+b.height/2)))
-            issues.push(el.id);
-    }
-    const scene = document.querySelector('#exScene').getBoundingClientRect();
-    if (card.contains(document.elementFromPoint(scene.x+scene.width/2, scene.y+scene.height/2)))
-        issues.push('center covered');
-    return issues;
-}"""
+CARD = script('tests/guide-probes.ts', 'explorerCard')
 
 
 def check_ruler(page, ruler, lang, errors):
@@ -83,30 +33,12 @@ def check_fallback(page, lang, errors):
     # Exercise the real fallback through the modal, without disabling the
     # independent renderer for 2.5D. Keep the chest selected across views.
     page.click('#exExit')
-    page.evaluate("""() => {
-      const canvas = document.querySelector('#exScene');
-      canvas.getContext = () => null;
-    }""")
+    page.evaluate(script('tests/guide-probes.ts', 'disableCanvas'))
     page.click('#explore3')
     page.wait_for_selector('#explorer[data-state="unsupported"]')
     for w, h in [(480, 320), (320, 320), (844, 390), (320, 568), (1280, 760)]:
         page.set_viewport_size({'width': w, 'height': h})
-        issues = page.locator('#exStatus').evaluate("""status=>{
-            const rect = id => document.querySelector(id).getBoundingClientRect();
-            const s = status.getBoundingClientRect(), card = rect('#exCard');
-            const issues=[];
-            if(!s.width || s.left<0 || s.right>innerWidth || s.top < 0 || s.bottom>innerHeight ||
-               (s.right > card.left && s.left < card.right && s.bottom > card.top && s.top < card.bottom))
-                issues.push('3D message obscured');
-            if(rect('#exMini').width || rect('#exVisit').width || rect('.cameraRow').width)
-                issues.push('unavailable controls');
-            for (const id of ['#exPlan','#exExit','#exLocate']) {
-              const b = rect(id);
-              if(!document.querySelector(id).contains(document.elementFromPoint(b.x+b.width/2,b.y+b.height/2)))
-                 issues.push(id);
-            }
-            return issues;
-        }""")
+        issues = page.locator('#exStatus').evaluate(script('tests/guide-probes.ts', 'fallbackIssues'))
         if issues:
             errors.append((lang, w, h, issues))
     page.click('#exExit')
@@ -119,7 +51,7 @@ def review(page, url, lang, errors):
     page.goto(url + '?lang=' + lang)
     page.locator('#steps button').first.wait_for(state='attached')
     assert page.locator('html').get_attribute('lang') == lang
-    page.evaluate('document.fonts.ready')
+    page.evaluate(script('tests/guide-probes.ts', 'fontsReady'))
     for tier in range(4):
         page.select_option('#tier', index=tier)
         result = page.locator('#map').evaluate(CAPTIONS)
@@ -160,7 +92,7 @@ def review(page, url, lang, errors):
             issues = page.locator('#exCard').evaluate(CARD)
             if issues:
                 errors.append((lang, w, h, 'wide font', issues))
-            wide.evaluate('style => style.remove()')
+            wide.evaluate(script('tests/guide-probes.ts', 'removeElement'))
         issues = page.locator('#exCard').evaluate(CARD)
         if issues:
             errors.append((lang, w, h, issues))

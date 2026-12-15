@@ -4,6 +4,7 @@ import os
 import threading
 
 from playwright.sync_api import expect, sync_playwright
+from probes import script
 from smoke import PREFIX, ProjectHandler, ProjectServer
 
 
@@ -26,11 +27,13 @@ def main():
         def empty(route):
             response = route.fetch()
             source = response.text()
-            call = 'const nav = navigation(model)'
+            call = 'navigation(model)'
             assert source.count(call) == 1
             route.fulfill(
                 response=response,
-                body=source.replace(call, 'const nav = navigation({xyz:[],faces:[],floorCount:0})'),
+                body=source.replace(
+                    call, script('tests/guide-probes.ts', 'emptyNavigation') + '(navigation)'
+                ),
             )
 
         page.route('**/src/explore.js', empty)
@@ -38,7 +41,7 @@ def main():
         page.wait_for_selector('#steps button', state='attached')
         page.click('#reliefBtn')
         page.wait_for_selector('#explorer[data-state=ready]')
-        page.locator('#exWalk').evaluate('button => button.click()')
+        page.locator('#exWalk').evaluate(script('tests/guide-probes.ts', 'clickButton'))
         expect(page.locator('#exFly')).to_have_attribute('aria-pressed', 'true')
         assert not errors, errors
         expect(page.locator('#exWalk')).to_be_disabled()

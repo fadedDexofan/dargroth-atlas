@@ -5,6 +5,7 @@ import threading
 
 from explorer import open_scene
 from playwright.sync_api import sync_playwright
+from probes import script
 from smoke import PREFIX, ProjectHandler, ProjectServer
 
 
@@ -22,69 +23,7 @@ def main():
         open_scene(page)
         # Keep the real scene, camera, controls and browser focus. Drive only
         # the clock and animation callbacks, avoiding host-dependent GPU latency.
-        result = page.evaluate("""async () => {
-          // Queue a redraw as a room upload would. A pending native frame
-          // must run before the test advances its own clock, or schedule()
-          // will coalesce the first key press into a callback we never step.
-          const nativeFrame=window.requestAnimationFrame.bind(window);
-          document.getElementById("exLabels").dispatchEvent(new Event("atlas-stats"));
-          let queue=[], id=0;
-          window.requestAnimationFrame=fn=>{queue.push(fn);return ++id;};
-          await new Promise(nativeFrame);
-          let now=performance.now()+1000;
-          const coords=()=>document.getElementById('exCoords').value;
-          const altitude=()=>Number(coords().split('Y ')[1]);
-          const press=(type, code, repeat=false)=>document.activeElement.dispatchEvent(
-            new KeyboardEvent(type,{bubbles:true,code,repeat,cancelable:true}));
-          const click=selector=>document.getElementById(selector).click();
-          const step=ms=>{
-            now+=ms;
-            const batch=queue;
-            queue=[];
-            for(const fn of batch) fn(now);
-          };
-          performance.now=()=>now;
-          document.getElementById('exScene').focus();
-          const y=altitude();
-          press('keydown','KeyE');
-          step(16);
-          const first=altitude()-y;
-          press('keydown','KeyE',true);
-          step(48);
-          const held=altitude()-y;
-          press('keyup','KeyE');
-          step(16);
-          const tapStart=altitude();
-          press('keydown','KeyE');
-          now+=24;
-          press('keyup','KeyE');
-          step(16);
-          const tap=altitude()-tapStart;
-          click('exOptions');
-          document.getElementById('cameraHelp').focus();
-          press('keydown','KeyW');
-          step(32);
-          click('cameraHelp');
-          if(!document.getElementById('helpDialog').open) throw Error('Help did not open');
-          const before=coords();
-          step(64);
-          const during=coords();
-          press('keyup','KeyW');
-          click('closeHelp');
-          step(64);
-          const after=coords();
-          click('exHide');
-          click('exWalk');
-          if(document.getElementById('exWalk').getAttribute('aria-pressed')!=='true')
-            throw Error('Walk mode did not start');
-          step(16);
-          step(16);
-          press('keydown','KeyE');
-          step(16);
-          step(16);
-          const loops=queue.some(fn=>fn.name==='frame');
-          return {first,held,tap,before,during,after,loops};
-        }""")
+        result = page.evaluate(script('tests/map-probes.ts', 'cameraTiming'))
         browser.close()
         server.shutdown()
     print(result, flush=True)

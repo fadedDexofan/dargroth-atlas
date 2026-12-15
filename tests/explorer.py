@@ -4,6 +4,7 @@ import os
 import threading
 
 from playwright.sync_api import expect, sync_playwright
+from probes import script
 from smoke import PREFIX, RU, ProjectHandler, ProjectServer
 
 
@@ -18,10 +19,7 @@ def open_scene(page):
 def check_motion(page, key):
     # The click schedules a camera change. Wait for its frame before measuring
     # the key press so a new heading or a snap to the floor cannot pass the test.
-    origin = page.locator('#exCoords').evaluate("""async output => {
-        await new Promise(requestAnimationFrame);
-        return output.value.slice(output.value.indexOf('X '));
-    }""")
+    origin = page.locator('#exCoords').evaluate(script('tests/map-probes.ts', 'readCoords'))
     assert origin.startswith('X ') and ' Y ' in origin, origin
     page.keyboard.down(key)
     try:
@@ -55,7 +53,7 @@ def main():
         )
         page.set_default_timeout(14000)
         page.goto(url + '?lang=en')
-        page.evaluate('navigator.serviceWorker.ready')
+        page.evaluate(script('tests/map-probes.ts', 'workerReady'))
         for tier in range(4):
             page.select_option('#tier', index=tier)
             open_scene(page)
@@ -69,44 +67,23 @@ def main():
                 page.keyboard.press('l')
                 # Chromium can set pointerLockElement before the app receives
                 # pointerlockchange. Wait for the crosshair before turning.
-                page.wait_for_function(
-                    'document.pointerLockElement === document.querySelector("#exScene")'
-                    ' && document.querySelector("#explorer").classList.contains("locked")'
-                )
+                page.wait_for_function(script('tests/map-probes.ts', 'locked'))
                 # A real headless mouse move can report zero movement. Dispatch
                 # the delta on the locked canvas and verify the event as delivered.
                 heading, delta = page.eval_on_selector(
                     '#exScene',
-                    """async canvas => {
-                        // Let pointer lock settle, then read the heading and send the
-                        // turn in the same task so another frame cannot intervene.
-                        await new Promise(requestAnimationFrame);
-                        const heading = document.getElementById('exCoords').innerText;
-                        let dx;
-                        canvas.addEventListener('mousemove', event => {
-                            if (document.pointerLockElement === canvas) dx = event.movementX;
-                        }, {once: true});
-                        canvas.dispatchEvent(new MouseEvent('mousemove', {
-                            bubbles: true, movementX: 600, movementY: 0
-                        }));
-                        await new Promise(requestAnimationFrame);
-                        return [heading, dx];
-                    }""",
+                    script('tests/map-probes.ts', 'moveLocked'),
                 )
                 assert delta == 600, delta
                 expect(page.locator('#exCoords')).not_to_have_text(heading)
                 page.keyboard.press('l')
-                page.wait_for_function(
-                    '!document.pointerLockElement && !document.querySelector("#explorer.locked")'
-                )
+                page.wait_for_function(script('tests/map-probes.ts', 'unlocked'))
                 page.click('#exGoal')
             check_motion(page, 'w')
             page.click('#exOrbit')
             page.eval_on_selector(
                 '#exScene',
-                """canvas=>{
-                for(let i=0;i<15;i++) canvas.dispatchEvent(new WheelEvent('wheel',{deltaY:520}))
-            }""",
+                script('tests/map-probes.ts', 'zoomOut'),
             )
             expect(page.locator('#exOrbit')).to_have_attribute('aria-pressed', 'true')
             expect(page.locator('#exFit')).to_have_count(0)
@@ -151,13 +128,7 @@ def main():
         page.check('#exPins')
         page.click('#exHide')
         # Projected marker for a known container must reopen its original card.
-        badge = page.wait_for_function("""() => {
-          const c=document.querySelector('#exLabels'),g=c.getContext('2d');
-          const x=Math.round(c.width/2), y=Math.round(c.height/2);
-          const line=g.getImageData(x,0,1,y).data;
-          for(let j=y-1;j>0;j--) if(line[4*j+3]>0)
-            return j*c.clientHeight/c.height-18;
-        }""").json_value()
+        badge = page.wait_for_function(script('tests/map-probes.ts', 'labelCenter')).json_value()
         box = page.locator('#exScene').bounding_box()
         assert 0 < badge < box['height'] / 2
         page.mouse.click(box['x'] + box['width'] / 2, box['y'] + badge)
@@ -211,15 +182,7 @@ def main():
             (1920, 1080),
         ]:
             mobile.set_viewport_size({'width': width, 'height': height})
-            assert mobile.evaluate("""() => {
-              const top=document.querySelector('#exScene').getBoundingClientRect().top;
-              const buttons=[...document.querySelectorAll('.cameraBar button')].filter(b=>b.clientWidth);
-              return buttons.length>=9 && buttons.every(b=>{
-                const r=b.getBoundingClientRect();
-                return r.left>=0 && r.right<=innerWidth+.1 && r.bottom<=top+.1 &&
-                  b.scrollWidth<=b.clientWidth+1 && b.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));
-              })
-            }"""), width
+            assert mobile.evaluate(script('tests/map-probes.ts', 'cameraButtons')), width
         mobile.set_viewport_size({'width': 375, 'height': 667})
         m = mobile.locator('#exMini canvas').bounding_box()
         before = mobile.inner_text('#exCoords')
@@ -244,7 +207,7 @@ def main():
                 },
             )
         mobile.wait_for_function(
-            'old=>document.querySelector("#exCoords").value.split(" X")[0]!==old',
+            script('tests/map-probes.ts', 'headingChanged'),
             arg=heading,
             timeout=5000,
         )

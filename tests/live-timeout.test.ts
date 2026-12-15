@@ -1,6 +1,4 @@
-import type * as bridge from '#atlas/bridge';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { registerHooks } from 'node:module';
 import { test, vi } from 'vitest';
 
@@ -13,22 +11,20 @@ test(
     const local = new URL('http://127.0.0.1:19747/connect.html');
     const site = new URL('https://fadeddexofan.github.io/dargroth-atlas/?live=1&lang=en');
     const remote = new URL('src/bridge.js', site);
+    const connect = import.meta.resolve('#atlas/connect');
+    const bridge = import.meta.resolve('#atlas/bridge');
+    const language = import.meta.resolve('#tests/fixtures/language');
     const hooks = registerHooks({
+      resolve(specifier, context, next) {
+        if (context.parentURL === import.meta.url && specifier === '#atlas/bridge')
+          return { shortCircuit: true, url: remote.href };
+        if (context.parentURL === connect && specifier === './language.js')
+          return { shortCircuit: true, url: language };
+        return next(specifier, context);
+      },
       load(url, context, next) {
-        if (url === remote.href)
-          return {
-            shortCircuit: true,
-            format: 'module',
-            source: readFileSync('web/src/bridge.js', 'utf8'),
-          };
-        if (url === new URL('../web/src/language.js', import.meta.url).href)
-          return {
-            shortCircuit: true,
-            format: 'module',
-            source: "export const locale = 'en', translate = (s) => s, switchLanguage = () => {};",
-          };
-
-        return next(url, context);
+        // Load the shipped module locally, preserving its hosted import.meta.url.
+        return next(url === remote.href ? bridge : url, context);
       },
     });
     class Page extends EventTarget {
@@ -71,7 +67,7 @@ test(
     click('launchWeb');
     vi.stubGlobal('window', map);
     vi.stubGlobal('location', site);
-    const { readLive } = (await import(remote.href)) as typeof bridge;
+    const { readLive } = await import('#atlas/bridge');
 
     type Pending = { path: Parameters<typeof fetch>[0]; signal: AbortSignal; finish: (data: number) => void };
     let announce: ((pending: Pending) => void) | undefined;

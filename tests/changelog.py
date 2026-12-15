@@ -6,6 +6,7 @@ import threading
 from pathlib import Path
 
 from playwright.sync_api import expect, sync_playwright
+from probes import script
 from smoke import PREFIX, RU, ProjectHandler, ProjectServer
 
 VERSION = json.loads((Path(__file__).resolve().parents[1] / 'package.json').read_text())['version']
@@ -19,7 +20,7 @@ def visit(page, url):
 
 
 def seen(page):
-    return page.evaluate('key => localStorage.getItem(key)', KEY)
+    return page.evaluate(script('tests/guide-probes.ts', 'readStorage'), KEY)
 
 
 def check_updates(browser, url):
@@ -28,7 +29,7 @@ def check_updates(browser, url):
     page.on('pageerror', lambda error: errors.append(str(error)))
     dialog = page.locator('#changelog')
     visit(page, url + '?lang=en')
-    page.wait_for_function('([key,v]) => localStorage.getItem(key) === v', arg=[KEY, VERSION])
+    page.wait_for_function(script('tests/guide-probes.ts', 'versionStored'), arg=[KEY, VERSION])
     expect(dialog).to_be_hidden()
     page.click('#showChanges')
     expect(dialog).to_be_visible()
@@ -51,10 +52,7 @@ def check_updates(browser, url):
 
     # A shared link defers the prompt. Another project on this origin stays untouched.
     page.evaluate(
-        """key => {
-        localStorage.setItem(key, '0.26.1');
-        localStorage.setItem('dargroth:/elsewhere/:seenVersion', '0.26.1');
-    }""",
+        script('tests/guide-probes.ts', 'seedVersions'),
         KEY,
     )
     visit(page, url + '?lang=ru#shared-point')
@@ -65,30 +63,16 @@ def check_updates(browser, url):
     expect(dialog).to_contain_text(VERSION)
     assert dialog.inner_text() != english
     expect(dialog.locator('#changesTitle')).not_to_have_text('Map updates')
-    assert page.evaluate("localStorage.getItem('dargroth:/elsewhere/:seenVersion')") == '0.26.1'
+    assert page.evaluate(script('tests/guide-probes.ts', 'elsewhereVersion')) == '0.26.1'
     expect(dialog.get_by_role('button', name=RU['Close'])).to_have_attribute('title', RU['Close'])
     for w, h in [(320, 568), (844, 390), (1280, 760)]:
         page.set_viewport_size({'width': w, 'height': h})
-        assert dialog.evaluate("""el => {
-            const box = el.getBoundingClientRect();
-            const button = el.querySelector('#closeChanges').getBoundingClientRect();
-            const body = el.querySelector('.dialogBody');
-            body.scrollTop = body.scrollHeight;
-            const style = getComputedStyle(el);
-            const corners = ['TopLeft','TopRight','BottomLeft','BottomRight'];
-            return corners.every(c=>parseFloat(style['border'+c+'Radius'])>0)
-                && style.overflow==='hidden' && body.scrollTop>0
-                && body.getBoundingClientRect().bottom<box.bottom-5
-                && button.top===el.querySelector('#closeChanges').getBoundingClientRect().top
-                && button.width>=40 && button.width===button.height
-                && box.left>=0 && box.right<=innerWidth && box.top>=0 && box.bottom<=innerHeight
-                && el.scrollWidth<=el.clientWidth+1 && button.bottom<=innerHeight;
-        }"""), (w, h)
+        assert dialog.evaluate(script('tests/guide-probes.ts', 'dialogLayout')), (w, h)
     page.click('#closeChanges')
     expect(dialog).to_be_hidden()
     assert seen(page) == VERSION
     page.click('#showChanges')
-    assert dialog.locator('.dialogBody').evaluate('el => el.scrollTop') == 0
+    assert dialog.locator('.dialogBody').evaluate(script('tests/guide-probes.ts', 'scrollTop')) == 0
     page.mouse.click(2, 2)
     expect(dialog).to_be_hidden()
     expect(page.locator('#showChanges')).to_be_focused()
@@ -138,11 +122,11 @@ def main():
         # An old cache by itself says nothing about which notes the player has seen.
         returning = browser.new_page(service_workers='block')
         returning.goto(url + 'icon.svg')
-        returning.evaluate("scope => caches.open('dargroth:' + scope + ':49')", url)
+        returning.evaluate(script('tests/guide-probes.ts', 'oldCache'), url)
         visit(returning, url)
         expect(returning.locator('#changelog')).to_be_hidden()
         assert seen(returning) == VERSION
-        returning.evaluate("key => localStorage.setItem(key, '0.26.14')", KEY)
+        returning.evaluate(script('tests/guide-probes.ts', 'oldVersion'), KEY)
         visit(returning, url)
         expect(returning.locator('#changelog')).to_be_visible()
         assert seen(returning) == VERSION
@@ -152,15 +136,13 @@ def main():
 
         page = browser.new_page(service_workers='block')
         # Emulate a browser without native backdrop dismissal, including the ignored HTML attribute.
-        page.add_init_script('delete HTMLDialogElement.prototype.closedBy')
-        page.add_init_script("""Object.defineProperty(window,'localStorage',{
-            get(){throw new DOMException('disabled','SecurityError')}
-        })""")
+        page.add_init_script(script('tests/guide-probes.ts', 'noClosedBy') + '()')
+        page.add_init_script(script('tests/guide-probes.ts', 'noStorage') + '()')
         visit(page, url)
         expect(page.locator('#changelog')).to_be_hidden()
         page.click('#showChanges')
         expect(page.locator('#changelog')).to_be_visible()
-        page.locator('#changelog').evaluate("d => d.removeAttribute('closedby')")
+        page.locator('#changelog').evaluate(script('tests/guide-probes.ts', 'removeClosedBy'))
         page.mouse.move(640, 220)
         page.mouse.down()
         page.mouse.move(2, 2, steps=4)

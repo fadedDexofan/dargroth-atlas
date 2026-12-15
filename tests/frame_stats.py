@@ -5,6 +5,7 @@ import re
 import threading
 
 from playwright.sync_api import expect, sync_playwright
+from probes import script
 from smoke import PREFIX, RU, ProjectHandler, ProjectServer
 
 
@@ -44,35 +45,23 @@ def main():
         assert p.locator('[data-frame-stats]:checked').count() == 3
         fps = badge.locator('strong')
 
-        p.evaluate("""() => {
-          window.diagnostics = 0;
-          document.addEventListener('atlas-stats', () => window.diagnostics++, {capture:true});
-        }""")
+        p.evaluate(script('tests/map-probes.ts', 'watchFrames'))
 
         def stationary():
             expect(badge).to_have_attribute('data-state', 'paused', timeout=60000)
             expect(fps).to_have_text(re.compile(r'(?:[1-9]\d*|<1) FPS'))
             result = fps.text_content()
             print('Stationary', badge.inner_text(), flush=True)
-            p.evaluate('window.diagnostics = 0')
+            p.evaluate(script('tests/map-probes.ts', 'resetDiagnostics'))
             p.wait_for_timeout(1450)
-            assert p.evaluate('window.diagnostics') == 0
+            assert p.evaluate(script('tests/map-probes.ts', 'diagnostics')) == 0
             expect(fps).to_have_text(result)
             expect(badge).to_have_attribute('data-state', 'paused')
 
         stationary()
-        p.evaluate("""async () => {
-          const {draw}=await import('./src/map.js');
-          const {atlasState}=await import('./src/ui.js');
-          const move=()=>{
-            atlasState.offsetX+=1;
-            draw();
-            window.nextPaint=requestAnimationFrame(move);
-          };
-          move();
-        }""")
+        p.evaluate(script('tests/map-probes.ts', 'animatePlan'))
         expect(badge).to_have_attribute('data-state', 'moving', timeout=15000)
-        p.evaluate('cancelAnimationFrame(window.nextPaint)')
+        p.evaluate(script('tests/map-probes.ts', 'stopPlan'))
         stationary()
         p.tap('#openRelief')
         expect(p.locator('#sceneFrame .frameStats')).to_be_visible()
@@ -102,11 +91,7 @@ def main():
         stationary()
         for width, height in [(320, 568), (844, 390), (390, 844)]:
             p.set_viewport_size({'width': width, 'height': height})
-            assert badge.evaluate("""el=>{
-              const b=el.getBoundingClientRect(), c=el.parentElement.getBoundingClientRect();
-              return b.top>=c.top && b.left>=c.left && b.right<=c.right && b.bottom<c.bottom &&
-                getComputedStyle(el).pointerEvents==='none'
-            }""")
+            assert badge.evaluate(script('tests/map-probes.ts', 'insideParent'))
         p.tap('#exOptions')
         p.uncheck('#exTools [data-frame-stats]')
         expect(badge).to_have_count(0)

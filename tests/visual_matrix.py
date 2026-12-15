@@ -11,6 +11,7 @@ from http.server import ThreadingHTTPServer
 from pathlib import Path
 
 from playwright.sync_api import sync_playwright
+from probes import script
 from ui_review import PROBE, Handler
 
 SIZES = [(390, 844), (1280, 800)]
@@ -20,48 +21,8 @@ VIEWS = [
     ('3D', '#explorer', '#exScene'),
 ]
 
-# Wait for the worker's detailed image rather than taking a screenshot of its preview.
-WATCH = """() => {
-  window.detailTier = -1;
-  window.Worker = class extends Worker {
-    constructor(url, ...args) {
-      super(url, ...args);
-      if(String(url).endsWith('/floor-worker.js'))
-        this.addEventListener('message', e => {
-          if(e.data.image && !e.data.preview) window.detailTier = this.tier;
-        });
-    }
-    postMessage(msg, ...args) {
-      if (msg?.source?.tier != null) this.tier = msg.source.tier;
-      super.postMessage(msg, ...args);
-    }
-  };
-}"""
-
-LAYOUT = """(root, selector) => {
-  const controls = [...root.querySelectorAll(
-    '.mapTools :is(button,select), .sceneTop button, .cameraBar button, #pairBar :is(button,select)'
-  )].filter(e => e.offsetWidth);
-  const canvas = root.querySelector(selector), map = canvas.getBoundingClientRect();
-  const problems = [], label = e => e.id || e.innerText;
-  if(!map.width || !map.height) problems.push('empty map');
-  controls.forEach((item,i) => {
-    const box = item.getBoundingClientRect();
-    if(box.left < -.5 || box.top < -.5 || box.right > innerWidth + .5 || box.bottom > innerHeight + .5)
-      problems.push('outside viewport ' + label(item));
-    if(box.bottom > map.top + .5 && box.top < map.bottom - .5)
-      problems.push('over canvas ' + label(item));
-    if(!item.disabled && !item.contains(document.elementFromPoint(box.x + box.width/2, box.y + box.height/2)))
-      problems.push('covered ' + label(item));
-    for (const prev of controls.slice(0,i)) {
-      const r = prev.getBoundingClientRect();
-      if(Math.min(box.right, r.right) - Math.max(box.left, r.left) > 1 &&
-         Math.min(box.bottom, r.bottom) - Math.max(box.top, r.top) > 1)
-        problems.push('overlap ' + label(prev) + '/' + label(item));
-    }
-  });
-  return {controls: controls.length, problems, size: [map.width, map.height]};
-}"""
+WATCH = script('tests/item-probes.ts', 'watchFloorWorker')
+LAYOUT = script('tests/item-probes.ts', 'visualLayout')
 
 
 def capture(page, name, view, output, reference, errors):
@@ -70,8 +31,7 @@ def capture(page, name, view, output, reference, errors):
     scope = page.locator(root)
     active = scope.locator('.viewSwitch [aria-current=page]').inner_text()
     assert active == label, (name, active)
-    page.evaluate('document.fonts.ready')
-    page.evaluate('() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))')
+    page.evaluate(script('tests/item-probes.ts', 'settleFrame'))
     layout = scope.evaluate(LAYOUT, canvas)
     audit = page.evaluate(PROBE, label)
     problems = layout['problems'] + audit['issues']
@@ -97,10 +57,10 @@ def capture(page, name, view, output, reference, errors):
             # Keep both raw captures. For a release bump, recheck the entire
             # image with only the previous version label restored.
             old = json.loads((reference / 'matrix.json').read_text())['brand']
-            brand.evaluate('(el, value) => el.textContent = value', old)
+            brand.evaluate(script('tests/item-probes.ts', 'versionStamp'), old)
             if old == stamp or page.screenshot(animations='disabled') != expected:
                 errors.append((name, 'PNG changed beyond the version label'))
-            brand.evaluate('(el, value) => el.textContent = value', stamp)
+            brand.evaluate(script('tests/item-probes.ts', 'versionStamp'), stamp)
     print(name, hashlib.sha256(png).hexdigest()[:12], problems, flush=True)
     return {
         'name': name,
@@ -187,7 +147,7 @@ def main():
                     service_workers='block',
                 )
                 page.set_default_timeout(90000)
-                page.add_init_script(f'({WATCH})()')
+                page.add_init_script(WATCH + '()')
                 page.on('pageerror', lambda error: errors.append(str(error)))
                 page.goto(f'http://127.0.0.1:{server.server_port}/?lang={lang}')
                 page.wait_for_selector('#steps button', state='attached')
@@ -199,8 +159,11 @@ def main():
                 for tier in range(4):
                     if tier:
                         page.select_option('#tier', index=tier)
-                    assert page.eval_on_selector('#tier', 'el=>el.selectedIndex') == tier
-                    page.wait_for_function('tier => window.detailTier === tier', arg=tier)
+                    assert (
+                        page.eval_on_selector('#tier', script('tests/item-probes.ts', 'currentTier'))
+                        == tier
+                    )
+                    page.wait_for_function(script('tests/item-probes.ts', 'detailReady'), arg=tier)
                     for view in VIEWS:
                         if view[0] == '2.5D':
                             page.click('#openRelief')

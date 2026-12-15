@@ -4,25 +4,11 @@ import os
 import threading
 
 from playwright.sync_api import expect, sync_playwright
+from probes import script
 from smoke import PREFIX, ProjectHandler, ProjectServer
 
 # Locate a pixel on the highlighted wall contour, outside the marker's hit radius.
-EDGE = """() => {
-  const canvas = document.getElementById('exLabels');
-  const g = canvas.getContext('2d');
-  const rect = canvas.getBoundingClientRect();
-  const { width, height } = canvas;
-  const pixels = g.getImageData(0, 0, width, height).data;
-  for (let x = width / 2 - 36; x < width / 2 + 36; x++) {
-    for (let y = Math.floor(height/2 - 120); y < height/2 - 38; y++) {
-      const k = (y*width+Math.floor(x))*4;
-      if (pixels[k]===207 && pixels[k+1]===154 && pixels[k+2]===255 && pixels[k+3]>240) {
-        return [rect.left+x,rect.top+y+6];
-      }
-    }
-  }
-  return null;
-}"""
+EDGE = script('tests/map-probes.ts', 'wallEdge')
 
 
 def main():

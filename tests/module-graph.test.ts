@@ -2,35 +2,27 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { test } from 'vitest';
 
+function dependencyRow(row: unknown): row is [string, string[]] {
+  return (
+    Array.isArray(row) &&
+    row.length === 2 &&
+    typeof row[0] === 'string' &&
+    Array.isArray(row[1]) &&
+    row[1].every((dep: unknown) => typeof dep === 'string')
+  );
+}
+
 // Ask Node's module parser for static imports and re-exports without executing
 // browser code.
 test('browser modules have no circular initialization dependencies', () => {
   const graph: unknown = JSON.parse(
-    execFileSync(
-      process.execPath,
-      [
-        '--experimental-vm-modules',
-        '--input-type=module',
-        '-e',
-        `import { readdirSync, readFileSync } from 'node:fs';
-         import { SourceTextModule } from 'node:vm';
-         const files = readdirSync('.').filter(name => name.endsWith('.js'));
-         const graph = files.map(name => {
-           const source = new SourceTextModule(readFileSync(name, 'utf8'));
-           return ['./' + name, source.dependencySpecifiers];
-         });
-         process.stdout.write(JSON.stringify(graph));`,
-      ],
-      { cwd: new URL('../web/src/', import.meta.url), encoding: 'utf8', stdio: 'pipe' },
-    ),
+    execFileSync(process.execPath, ['--experimental-vm-modules', 'tests/static-imports.ts'], {
+      encoding: 'utf8',
+      stdio: 'pipe',
+    }),
   );
-  assert.ok(Array.isArray(graph));
-  const imports = new Map<string, string[]>();
-  for (const entry of graph as unknown[]) {
-    assert.ok(Array.isArray(entry) && typeof entry[0] === 'string');
-    assert.ok(Array.isArray(entry[1]) && entry[1].every((dep: unknown) => typeof dep === 'string'));
-    imports.set(entry[0], entry[1]);
-  }
+  assert.ok(Array.isArray(graph) && graph.every(dependencyRow));
+  const imports = new Map(graph);
   assert.ok(imports.has('./main.js'));
   const complete = new Set<string>();
 

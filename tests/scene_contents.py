@@ -4,6 +4,7 @@ import os
 import threading
 
 from playwright.sync_api import expect, sync_playwright
+from probes import script
 from smoke import NAMES, PREFIX, RU, ProjectHandler, ProjectServer
 
 
@@ -59,7 +60,7 @@ def main():
         p.close()
         p = b.new_page()
         p.goto(f'http://127.0.0.1:{server.server_port}{PREFIX}?lang=ru')
-        p.evaluate('navigator.serviceWorker.ready')
+        p.evaluate(script('tests/scene-probes.ts', 'offlineReady'))
         p.context.set_offline(True)
         p.reload()
         p.click('#directory')
@@ -103,20 +104,10 @@ def main():
         p.click('#top3')
         for _ in range(5):
             p.click('#plus3')
-        p.wait_for_function("document.querySelector('#pitch3').textContent === '90°'")
+        p.wait_for_function(script('tests/scene-probes.ts', 'topView'))
         # Tap the floor and the marker again before the next animation frame.
         # The inventory closing changes the available height of the canvas.
-        values = p.locator('#terrain').evaluate("""canvas => {
-            const tap = (dx,dy) => {
-                const {left,top,width,height} = canvas.getBoundingClientRect();
-                const init = {clientX:left+width/2+dx, clientY:top+height/2+dy,
-                              pointerId:1, pointerType:'mouse', bubbles:true};
-                for(const type of ['pointerdown','pointerup'])
-                    canvas.dispatchEvent(new PointerEvent(type, init));
-                return [height, document.querySelector('#read3').textContent];
-            };
-            return [tap(0,100),tap(0,0)];
-        }""")
+        values = p.locator('#terrain').evaluate(script('tests/scene-probes.ts', 'tapPair'))
         assert values[0][0] < values[1][0], values
         assert '×5' not in values[0][1] and '×5' in values[1][1], values
         for offset in (36, 0):

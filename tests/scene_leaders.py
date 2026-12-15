@@ -6,6 +6,7 @@ from pathlib import Path
 
 from explorer import open_scene
 from playwright.sync_api import sync_playwright
+from probes import script
 from smoke import PREFIX, ProjectHandler, ProjectServer
 
 
@@ -19,8 +20,7 @@ def coincide(route):
         response=response,
         body=source.replace(
             hook,
-            """
-    const live={x:goal.x,y:goal.y+1.1-0.48,z:goal.z,title:'Hero',hero:true,color:'#86ffcf',text:'●'},""",
+            'const live=' + script('tests/scene-probes.ts', 'heroAtGoal') + '(goal),',
         ),
     )
 
@@ -42,30 +42,14 @@ def main():
             )
             page.route('**/explore.js', coincide)
             page.goto(f'http://127.0.0.1:{server.server_port}{PREFIX}?lang={lang}')
-            page.evaluate("""()=>{
-              const ctx=document.querySelector('#exLabels').getContext('2d');
-              let glyphs=[],end;
-              for(const op of ['fillText','clearRect','lineTo','stroke']){
-                const original=ctx[op].bind(ctx);
-                ctx[op]=(...args)=>{
-                  if(op==='clearRect'){glyphs=[];window.crossed=false;window.pair=false;}
-                  if(op==='lineTo')end=args;
-                  if(op==='stroke'&&Math.abs(ctx.lineWidth-1.4)<0.001&&end&&glyphs.some(([,x,y])=>Math.hypot(x-end[0],y-end[1])<10))window.crossed=true;
-                  if(op==='fillText'){
-                    glyphs.push(args);
-                    if(glyphs.some(a=>a[0]==='●')&&glyphs.some(a=>String(a[0])==='1'))window.pair=true;
-                  }
-                  return original(...args);
-                };
-              }
-            }""")
+            page.evaluate(script('tests/scene-probes.ts', 'traceLabels'))
             open_scene(page)
             page.click('#exOrbit')
-            page.wait_for_function('window.pair')
+            page.wait_for_function(script('tests/scene-probes.ts', 'hasPair'))
             if out := os.getenv('SCENE_SHOTS'):
                 Path(out).mkdir(parents=True, exist_ok=True)
                 page.screenshot(path=Path(out) / f'{lang}.png')
-            if page.evaluate('window.crossed'):
+            if page.evaluate(script('tests/scene-probes.ts', 'hasCrossing')):
                 errors.append(lang)
             page.close()
         browser.close()

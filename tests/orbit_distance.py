@@ -7,6 +7,7 @@ from pathlib import Path
 
 from explorer import open_scene
 from playwright.sync_api import sync_playwright
+from probes import script
 from smoke import PREFIX, ProjectHandler, ProjectServer
 
 
@@ -17,28 +18,14 @@ def probe(route):
     assert source.count(hook) == 1
     route.fulfill(
         response=response,
-        body=source.replace(hook, 'window.orbitProbe = {mode, zoom, yaw};' + hook),
+        body=source.replace(hook, script('tests/map-probes.ts', 'recordOrbit') + '();' + hook),
     )
 
 
 def exposure(page, png):
     """Read a 20% square around the container, below the toolbar, from a real screenshot."""
     return page.evaluate(
-        """async encoded=>{
-      const bytes = Uint8Array.from(atob(encoded), c=>c.charCodeAt(0));
-      const image = await createImageBitmap(new Blob([bytes], {type:'image/png'}));
-      const w=Math.floor(image.width/5),h=Math.floor(image.height/5);
-      const ctx = new OffscreenCanvas(w,h).getContext('2d');
-      ctx.drawImage(image,-Math.floor(image.width*.4),-Math.floor(image.height*.45));
-      const pixels=ctx.getImageData(0,0,w,h).data;
-      let bright=0,white=0,mean=0;
-      for(let i=0;i<pixels.length;i+=4){
-        if(pixels[i]>=250) bright++;
-        if(Math.min(pixels[i],pixels[i+1],pixels[i+2])>=245) white++;
-        mean+=(pixels[i]+pixels[i+1]+pixels[i+2])/3;
-      }
-      return [bright/(w*h),white/(w*h),mean/(w*h)];
-    }""",
+        script('tests/map-probes.ts', 'exposure'),
         base64.b64encode(png).decode(),
     )
 
@@ -68,11 +55,11 @@ def main():
             page.click('#directory')
             page.select_option('#kind', '7')
             page.fill('#term', str(item))
-            page.locator('#libRows button').first.evaluate('button => button.click()')
+            page.locator('#libRows button').first.evaluate(script('tests/map-probes.ts', 'clickButton'))
             open_scene(page)
             page.click('#exOrbit')
-            page.wait_for_function("window.orbitProbe?.mode==='Orbit'")
-            initial = page.evaluate('orbitProbe')
+            page.wait_for_function(script('tests/map-probes.ts', 'orbitReady'))
+            initial = page.evaluate(script('tests/map-probes.ts', 'orbitPose'))
             assert 1.4 <= initial['zoom'] < 3, (item, initial)
             scene = page.locator('#exScene')
             box = scene.bounding_box()
@@ -90,8 +77,8 @@ def main():
                 page.mouse.down()
                 page.mouse.move(x + 24, y)
                 page.mouse.up()
-            page.wait_for_function('yaw=>orbitProbe.yaw !== yaw', arg=initial['yaw'])
-            turned = page.evaluate('orbitProbe.zoom')
+            page.wait_for_function(script('tests/map-probes.ts', 'changedYaw'), arg=initial['yaw'])
+            turned = page.evaluate(script('tests/map-probes.ts', 'orbitZoom'))
             page.wait_for_timeout(550)
             png = page.screenshot()
             if out := os.getenv('ORBIT_CAPTURES'):
@@ -103,9 +90,7 @@ def main():
             if bright >= 0.1 or white >= 0.005 or mean < 35:
                 failures.append((item, 'exposure', bright, white, mean))
             scene.dispatch_event('wheel', {'deltaY': -1, 'clientX': x, 'clientY': y})
-            after = page.evaluate(
-                'async()=>{await new Promise(requestAnimationFrame);return orbitProbe.zoom}'
-            )
+            after = page.evaluate(script('tests/map-probes.ts', 'settledZoom'))
             print(item, initial['zoom'], turned, after, flush=True)
             if turned != initial['zoom'] or after > turned:
                 failures.append((item, initial['zoom'], turned, after))
