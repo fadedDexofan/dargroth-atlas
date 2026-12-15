@@ -1292,6 +1292,25 @@ dialog p {
     padding: 2px 8px;
   }
 }
+@media (max-width: 849px) and (min-height: 561px) {
+  #detail:has(.needs button) {
+    max-height: min(58%, calc(100% - 4 * var(--control-height)));
+    line-height: 1.45;
+  }
+  #detail .needs:has(button + button) {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(7.5em, 1fr));
+    gap: 4px;
+  }
+  #detail .needs button {
+    margin: 0;
+    padding-inline: 2px;
+  }
+  /* Start the links below the introductory label. */
+  #detail .needs button:first-child {
+    grid-column: 1;
+  }
+}
 @container (max-width: 330px) {
   #controls {
     gap: 6px;

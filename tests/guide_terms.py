@@ -20,6 +20,27 @@ def check_versions(page, parent):
     assert versions.evaluate(script('tests/guide-probes.ts', 'versionLabels'))
 
 
+def check_prerequisites(page):
+    page.set_viewport_size({'width': 375, 'height': 667})
+    page.tap('#guide')
+    rows = page.locator('#steps button')
+    rows.nth(9).tap()
+    page.tap('#guide')
+    needs = page.locator('#detail .needs button')
+    expect(needs).to_have_count(3)
+    for index in range(3):
+        expect(needs.nth(index)).to_be_in_viewport(ratio=1)
+    expect(rows.nth(9)).to_be_in_viewport(ratio=1)
+    for width, height in [(375, 667), (667, 375)]:
+        page.set_viewport_size({'width': width, 'height': height})
+        for row in (rows.last, rows.first):
+            row.scroll_into_view_if_needed()
+            expect(row).to_be_in_viewport(ratio=1)
+    needs.last.tap()
+    page.tap('#guide')
+    expect(page.locator('#steps [aria-current=step] span')).to_have_text('9')
+
+
 def main():
     with ProjectServer(('127.0.0.1', 0), ProjectHandler) as server, sync_playwright() as pw:
         threading.Thread(target=server.serve_forever, daemon=True).start()
@@ -73,6 +94,8 @@ def main():
             expect(entry.locator('.satisfied')).to_have_count(1)
             expect(entry.locator('.satisfied')).to_contain_text('1 / 1')
             expect(page.locator('#steps input:checked')).to_have_count(0)
+            page.tap('#labClose')
+            check_prerequisites(page)
             page.close()
             print(lang, '47 hints and nine diary pages verified')
         browser.close()
