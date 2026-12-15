@@ -8,6 +8,7 @@ import threading
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
+from browser_scripts import script
 from playwright.sync_api import sync_playwright
 
 
@@ -16,18 +17,7 @@ class Handler(SimpleHTTPRequestHandler):
         pass
 
 
-SCRIPT = """async queries => {
- const term=document.querySelector('#term'), list=document.querySelector('#libRows'), stats=[];
- for(const q of queries){
-   await new Promise(requestAnimationFrame);
-   const t=performance.now();
-   term.value=q;
-   term.dispatchEvent(new Event('input'));
-   void list.offsetHeight;
-   stats.push([performance.now()-t,list.querySelectorAll('article').length]);
- }
- return stats;
-}"""
+SCRIPT = script('bench/guide-probes.ts', 'librarySearch')
 
 
 def main():

@@ -255,4 +255,5 @@ async function runBench(mode: string, tier: number, runs: number, frames: number
   return result;
 }
 
+export type CameraRunner = typeof runBench;
 Object.assign(globalThis, { runBench });

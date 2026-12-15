@@ -8,6 +8,7 @@ import threading
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
+from browser_scripts import script
 from playwright.sync_api import sync_playwright
 
 
@@ -16,30 +17,7 @@ class Handler(SimpleHTTPRequestHandler):
         pass
 
 
-SCRIPT = """async () => {
-  const field = document.querySelector('.settings input[type=number]');
-  const panel = document.querySelector('#labBody');
-  const watch = new MutationObserver(() => {});
-  watch.observe(panel, {childList:true, subtree:true});
-  const states = [];
-  let ms = 0, added = 0;
-  for (const v of [1,12,125,12,1,0,3,35,350,35,3,0]) {
-    await new Promise(requestAnimationFrame);
-    const t = performance.now();
-    field.value = v;
-    field.dispatchEvent(new Event('input'));
-    void panel.offsetHeight;
-    ms += performance.now() - t;
-    for (const r of watch.takeRecords()) {
-      added += [...r.addedNodes].filter(el=>el.nodeType===1).length;
-    }
-    const rows = [...panel.querySelectorAll('.stat')];
-    if (rows.length !== 15) throw Error('missing metric');
-    states.push(rows.map(row=>row.textContent).sort());
-  }
-  watch.disconnect();
-  return {ms, added, states};
-}"""
+SCRIPT = script('bench/guide-probes.ts', 'calculatorEdits')
 
 
 def measure(browser, root):

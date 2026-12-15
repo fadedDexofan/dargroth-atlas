@@ -12,7 +12,7 @@
       "node"
     ],
     "rootDir": ".",
-    "rootDirs": [".", "bench"],
+    "rootDirs": [".", "bench", "tests"],
     "noEmit": true,
     "strict": true,
     "noUncheckedIndexedAccess": true,

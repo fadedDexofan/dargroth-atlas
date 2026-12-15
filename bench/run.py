@@ -3,60 +3,17 @@
 from __future__ import annotations
 
 import argparse
-import functools
 import json
 import os
 import subprocess
 import threading
-from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from http.server import ThreadingHTTPServer
 from pathlib import Path
 
+from browser_scripts import instrumented_site, script
 from playwright.sync_api import sync_playwright
 
 HERE = Path(__file__).resolve().parent
-STAGES = {
-    'markers.js': ['visible', 'dots'],
-    'interiors.js': ['paintPoints'],
-    'floor.js': ['paintInteriors'],
-    'map.js': ['paint', 'paintFloor'],
-    'dungeon.js': ['draw'],
-    'explore.js': ['frame'],
-}
-
-
-def instrument(source: str, filename: str) -> str:
-    for name in STAGES.get(filename, []):
-        prefix = f'function {name}('
-        if source.count(prefix) != 1:
-            raise ValueError(f'Check probe for {filename} {name}')
-        source = source.replace(
-            prefix,
-            f"""function {name}(...args) {{
-          const start=performance.now();
-          try {{return timed_{name}(...args)}} finally {{
-            const log=globalThis.bench;
-            if(log)log['{name}']=(log['{name}']||0)+performance.now()-start;
-          }}
-        }}
-        function timed_{name}(""",
-        )
-    return source
-
-
-class Handler(SimpleHTTPRequestHandler):
-    def log_message(self, *args):
-        pass
-
-    def do_GET(self):
-        path = Path(self.translate_path(self.path))
-        if path.name not in STAGES:
-            return super().do_GET()
-        content = instrument(path.read_text(), path.name).encode()
-        self.send_response(200)
-        self.send_header('Content-Type', 'text/javascript')
-        self.send_header('Content-Length', str(len(content)))
-        self.end_headers()
-        self.wfile.write(content)
 
 
 def main():
@@ -82,9 +39,7 @@ def main():
     output = args.output
     output.mkdir(parents=True, exist_ok=True)
     probe = subprocess.check_output(['node', HERE / 'load-probe.ts'], text=True)
-    for name in STAGES:
-        instrument((args.root / 'web/src' / name).read_text(), name)
-    handler = functools.partial(Handler, directory=str(args.root / 'web'))
+    handler = instrumented_site(args.root / 'web', 'camera')
     with ThreadingHTTPServer(('127.0.0.1', 0), handler) as server, sync_playwright() as pw:
         threading.Thread(target=server.serve_forever, daemon=True).start()
         browser = pw.chromium.launch(
@@ -117,7 +72,7 @@ def main():
             page.wait_for_selector('#steps button', state='attached')
             page.select_option('#tier', index=int(n) - 1)
             options = [mode, int(n) - 1, args.runs, args.frames, args.extra_layers, args.live]
-            report = page.evaluate('args=>runBench(...args)', options)
+            report = page.evaluate(script('bench/wheel-probes.ts', 'runCamera'), options)
             if args.trace:
                 browser.stop_tracing()
             if not args.live:

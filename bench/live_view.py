@@ -7,41 +7,11 @@ import threading
 from http.server import ThreadingHTTPServer
 from pathlib import Path
 
+from browser_scripts import script
 from playwright.sync_api import sync_playwright
 from search import Handler
 
-SCRIPT = """async () => {
- const {atlasState:s}=await import('./src/ui.js');
- const {poi}=await import('./src/catalog.js');
- const [,x,z,y]=poi[0].find(r=>r[0]===7 && String(r[9])==='205877');
- let draws=0, overlays=0;
- const gl=document.querySelector('#exScene').getContext('webgl2');
- for(const k of ['drawArrays','drawElements','drawElementsInstanced','drawArraysInstanced']){
-   const orig=gl[k].bind(gl);
-   gl[k]=(...args)=>{draws++; return orig(...args)};
- }
- const ctx=document.querySelector('#exLabels').getContext('2d');
- const clear=ctx.clearRect.bind(ctx);
- ctx.clearRect=(...args)=>{overlays++;return clear(...args)};
- const next=()=>new Promise(requestAnimationFrame);
- const tick=i=>{
-   s.live={tier:1,point:[x+i,z],y};
-   window.dispatchEvent(new Event('atlas-position'));
- };
- await next();
- const start=performance.now();
- for(let i=1;i<=12;i++){
-   tick(i);
-   await next();
-   const text=document.querySelector('#exMeta').textContent;
-   if(!text.includes('From hero '+i+'.0 m')) throw Error(text);
- }
- const result={overlays,draws,ms:Math.round(performance.now()-start)};
- document.querySelector('#exLamp').click();
- tick(13);
- await next();
- return {...result,lampDraws:draws-result.draws};
-}"""
+SCRIPT = script('bench/scene-probes.ts', 'heroUpdates')
 
 
 def main():

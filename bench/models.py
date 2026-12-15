@@ -8,6 +8,7 @@ import threading
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
+from browser_scripts import script
 from playwright.sync_api import sync_playwright
 
 
@@ -16,38 +17,7 @@ class Site(SimpleHTTPRequestHandler):
         pass
 
 
-PROBE = """async ([tier, fallback]) => {
- const {installArt}=await import('./src/art.js');
- const {localModels}=await import('./src/local-models.js');
- const {buildIndex}=await import('./src/scene-index.js');
- const {createRoomLoader}=await import('./src/room-worker.js');
- const rows=await (await fetch('./data/v0.4/containers-'+tier+'.json')).json();
- const ids=new Set(rows.map(row=>row[0]));
- installArt({models:true,world:true,keys:{},sprites:[]});
- const stop=new AbortController();
- const loader=createRoomLoader(tier,stop.signal);
- const times=[];
- const observer=new PerformanceObserver(list=>times.push(...list.getEntries()));
- observer.observe({type:'longtask'});
- const start=performance.now();
- const result=await localModels(tier,ids,stop.signal,true,fallback?undefined:loader.models);
- for(const b of result.batches)b.spatial??=buildIndex(b.xyz,b.indices);
- const elapsed=performance.now()-start;
- stop.abort();
- observer.takeRecords().forEach(e=>times.push(e));
- await new Promise(resolve=>setTimeout(resolve,60));
- observer.disconnect();
- const hash=async x=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',x))).join('.');
- const hashes=await Promise.all(result.batches.map(async b=>[
-   b.texture,b.kind,...await Promise.all([b.xyz,b.st,b.owners,b.indices,
-     b.spatial.nodes,b.spatial.bounds,b.spatial.faces].map(hash))
- ]));
- const summary=[...result.found,...result.furniture,result.textures,hashes];
- const digest=await hash(new TextEncoder().encode(JSON.stringify(summary)));
- if(ids.size!==result.found.size)throw Error('Missing containers');
- return {tier, count:ids.size, batches:hashes.length,digest,elapsed:Math.round(elapsed),
-   longest: Math.max(0,...times.map(t=>t.duration))};
-}"""
+PROBE = script('bench/scene-probes.ts', 'modelBatches')
 
 
 def main():

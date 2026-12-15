@@ -8,32 +8,13 @@ import threading
 from http.server import ThreadingHTTPServer
 from pathlib import Path
 
+from browser_scripts import script
 from playwright.sync_api import sync_playwright
 from search import Handler
 
 # The click handler resolves after scene setup. Two ticks also include canvas drawing
 # and a chance to present the result. The first opening is reported separately.
-SCRIPT = """async () => {
- const get = id => document.getElementById(id);
- const tick = () => new Promise(requestAnimationFrame);
- const samples = [];
- for(let i=0; i<9; i++) {
-   await tick();
-   const t = performance.now();
-   await get('openRelief').onclick();
-   const ready = performance.now();
-   await tick();
-   await tick();
-   const end = performance.now();
-   if(!get('relief').open || get('terrain').width < 300 ||
-      !get('read3').textContent.includes('×5')) throw Error('Chest selection lost');
-   samples.push([ready-t, end-t]);
-   const closed = new Promise(resolve=>get('relief').addEventListener('close',resolve,{once:true}));
-   get('reliefClose').click();
-   await closed;
- }
- return samples;
-}"""
+SCRIPT = script('bench/guide-probes.ts', 'reopenRelief')
 
 
 def main():

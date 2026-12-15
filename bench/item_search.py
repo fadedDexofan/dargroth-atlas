@@ -8,6 +8,7 @@ import threading
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
+from browser_scripts import script
 from playwright.sync_api import sync_playwright
 
 
@@ -16,27 +17,7 @@ class Handler(SimpleHTTPRequestHandler):
         pass
 
 
-SCRIPT = """async () => {
-  const input = document.querySelector('#labBody input[type=search]');
-  const list = document.querySelector('.itemGrid');
-  const original = [...list.children], seen = new Set(original), samples = [];
-  const {equipment} = await import('./src/catalog.js');
-  const {normalizeName} = await import('./src/item-search.js');
-  for (const query of ['d', 'da', 'das', 'da', 'd', '', 'r', 'ru', 'rus', 'rust', 'rusty', '']) {
-    await new Promise(requestAnimationFrame);
-    const t = performance.now();
-    input.value = query;
-    input.dispatchEvent(new Event('input'));
-    void list.offsetHeight;
-    samples.push(performance.now() - t);
-    const cards = [...list.children];
-    const expected = equipment.armor.filter(item => item.search.includes(normalizeName(query)));
-    if (!expected.length || cards.length !== expected.length ||
-      cards.some((card, i) => card.dataset.item !== expected[i].id)) throw Error('Results changed: ' + query);
-    cards.forEach(card => seen.add(card));
-  }
-  return [samples, seen.size - original.length];
-}"""
+SCRIPT = script('bench/guide-probes.ts', 'filterItems')
 
 
 def main():
