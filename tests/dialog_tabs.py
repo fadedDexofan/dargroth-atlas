@@ -6,12 +6,20 @@ import threading
 
 from playwright.sync_api import expect, sync_playwright
 from probes import script
-from smoke import PREFIX, ProjectHandler, ProjectServer
+from smoke import PREFIX, RU, ProjectHandler, ProjectServer
 
 
 def check_tabs(page, opener, selector, panel_id, count):
-    page.locator('#' + opener).click()
+    button = page.locator('#' + opener)
+    label = button.get_attribute('aria-label')
+    button.click()
     if selector == 'labTabs':
+        # The header uses a short label. The dialog names the tools it contains.
+        russian = page.locator('html').get_attribute('lang') == 'ru'
+        expect(button).to_have_accessible_name(RU['Guide'] if russian else 'Guide')
+        label = RU['Calculator & guides'] if russian else 'Calculator & guides'
+        expect(button).to_have_attribute('title', label)
+        expect(page.locator('#lab')).to_have_accessible_name(label)
         heading = page.locator('#lab .dialogHead b').bounding_box()
         assert heading['height'] < 32, (page.viewport_size, heading)
     group = page.locator('#' + selector)
@@ -33,7 +41,7 @@ def check_tabs(page, opener, selector, panel_id, count):
         current = tabs.nth(index)
         expect(current).to_be_focused(timeout=1500)
         expect(group).to_have_role('tablist')
-        expect(group).to_have_accessible_name(page.locator('#' + opener).get_attribute('aria-label'))
+        expect(group).to_have_accessible_name(label)
         expect(current).to_have_role('tab')
         expect(current).to_have_attribute('aria-controls', panel_id)
         expect(current).to_have_attribute('aria-selected', 'true')
