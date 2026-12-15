@@ -31,6 +31,36 @@ export type Interactions = {
   boxes: Record<Id, Vec[][]>;
 };
 
+// A pouch is a container in the scene. Its name says nothing about its contents.
+export function pouchPoints(value: unknown, scene: Row[], label: { name: string; search: string }): Row[] {
+  if (!Array.isArray(value)) throw Error('Invalid pouch list');
+  if (!value.length) return [];
+  const occupied = new Set(scene.map((row) => row[9]));
+  return value.map((raw: unknown) => {
+    if (!Array.isArray(raw) || raw.length !== 4) throw Error('Invalid pouch transform');
+    const fields: readonly unknown[] = raw;
+    const [id, x, z, y] = fields;
+    if (typeof id !== 'number' || typeof x !== 'number' || typeof z !== 'number' || typeof y !== 'number')
+      throw Error('Invalid pouch coordinates');
+    if (!Number.isSafeInteger(id) || id <= 0 || occupied.has(id) || ![x, z, y].every(Number.isFinite))
+      throw Error('Invalid or duplicate pouch transform');
+    occupied.add(id);
+    return [
+      7,
+      x,
+      z,
+      y,
+      label.name,
+      1,
+      1,
+      'Container',
+      'BagOfCoins',
+      id,
+      { item: 'BagOfCoins', hint: '', search: label.search },
+    ];
+  });
+}
+
 const hints: Record<string, string> = {
   OpenHiddenDoor:
     'Face the wall at close range. Stop running, aiming and blocking. Wait until danger passes. A lit lamp makes the seam easier to spot.',
@@ -87,7 +117,10 @@ export function interactionHint(row: Row, links: Link[], mountedRopes: Id[] = []
   )
     return 'In a new run, the rope is already attached here.';
 
-  if (row[0] === 22) return 'Scene placement. The creature may move, appear later or be absent in your run.';
+  if (row[0] === 22)
+    return row[6]
+      ? 'The creature may move, appear later or be absent in your run.'
+      : 'It’s unknown whether the creature appears here during a run.';
   if (row[7] === 'GrillTransition' && links.some((p) => p.label === 'Leads to'))
     return 'Check the crossing odds. Creatures can appear on the first trip. Once explored, this grate takes you straight to the exit.';
 

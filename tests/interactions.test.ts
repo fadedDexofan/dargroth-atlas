@@ -4,7 +4,7 @@ import { entry } from '#atlas/entry';
 import { data, objectData, places, interiors, survey, numbers, record, row } from '#tests/geometry-fixture';
 import type { Interactions, Vec } from '#atlas/interactions';
 import type { Light, Row } from '#atlas/map-layers';
-import { indexInteractions, interactionHint, sceneLayers, silhouette } from '#atlas/interactions';
+import { indexInteractions, interactionHint, pouchPoints, sceneLayers, silhouette } from '#atlas/interactions';
 import { lightPoint, isLiveGroup, liveMask, refreshStack } from '#atlas/map-layers';
 
 function list<T>(value: unknown, valid: (item: unknown) => item is T): value is T[] {
@@ -76,6 +76,36 @@ function light(value: unknown): value is Light {
     (value[7] === null || numbers(value[7]))
   );
 }
+
+test('pouches reject malformed data and duplicate IDs without changing the tier', () => {
+  const tier: Row[] = [[7, 1, 2, 3, 'Safe', 0, 1, 'Container', 'Safe', 23]];
+  const label = { name: 'Pouch', search: 'pouch' };
+  const valid = [22, 12, 23, -1];
+  for (const raw of [
+    null,
+    {},
+    [null],
+    [[22, 1, 2]],
+    [[22, 1, 2, 3, 4]],
+    [[0, 1, 2, 3]],
+    [[23, 1, 2, 3]],
+    [valid, valid],
+    [[22.1, 1, 2, 3]],
+    [['22', 1, 2, 3]],
+    [[22, null, 2, 3]],
+    [[22, 1, '2', 3]],
+    [[22, 1, 2, undefined]],
+    [[22, Number.NaN, 2, 3]],
+    [[22, 1, Infinity, 3]],
+    [[22, 1, 2, -Infinity]],
+  ])
+    assert.throws(() => pouchPoints(raw, tier, label), /pouch/);
+  assert.deepEqual(pouchPoints([], tier, label), []);
+  assert.deepEqual(pouchPoints([valid], tier, label), [
+    [7, 12, 23, -1, 'Pouch', 1, 1, 'Container', 'BagOfCoins', 22, { item: 'BagOfCoins', hint: '', search: 'pouch' }],
+  ]);
+  assert.equal(tier.length, 1);
+});
 
 const scenes = data('interactions');
 const { poi, mountedRopes } = places();

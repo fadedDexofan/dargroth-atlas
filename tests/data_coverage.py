@@ -287,6 +287,9 @@ def main():
         assert all(keys and all(k in known for k in keys) for keys in lists.values())
         assert sum(map(len, lists.values())) == [58, 65, 24, 0][tier - 1]
         ids = {row[9] for row in points} | {f'light-{row[3]}' for row in lamps}
+        pouches = [row[0] for row in scene['pouches']]
+        assert len(pouches) == len(set(pouches)) and ids.isdisjoint(pouches)
+        assert sorted(pouches) == [list(range(256252, 256269)), [337501], [], []][tier - 1]
         edges = scene['links']
         assert all(a in ids and b in ids for a, _, b in edges)
         doors = {row[9] for row in poi if row[0] == 4}
@@ -299,6 +302,7 @@ def main():
                 'Mapped boxes with model IDs': len(boxes),
                 'Active boxes without a placement flag': active,
                 'Mounted compartments in that group': mounted,
+                'Pouches with a separate interaction': len(pouches),
                 'Nonempty scene lists': len(lists),
                 'Fully identified lists': sum(all(keys) for keys in lists.values()),
                 'Hidden doors': len(doors),

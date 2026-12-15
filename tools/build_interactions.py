@@ -17,7 +17,7 @@ from zipfile import ZipFile
 
 import numpy as np
 from build_lights import ROOT, actions, pointer, read_scene
-from build_prefills import HOTFIX_0402
+from build_prefills import HOTFIX_0402, references
 
 # Controller classes derived from Creature. Labels describe the scene, not
 # the post-generation enemy roster or a bestiary variant inferred from a mesh.
@@ -139,16 +139,79 @@ def tap_handles(scripts, links, enabled, points, items):
     return dict(sorted(result.items()))
 
 
+def pouch_locations(tier, nodes, links, scripts, enabled, point, objects, rows) -> list[list]:
+    """Locate interactive pouches by Container.Name, including those filled at runtime."""
+    containers = scripts['Container']
+    known = {row[9] for row in rows}
+    result = []
+    for component, key in containers.items():
+        raw = links[component]
+        offset = 40 + 12 * len(references(raw))
+        if offset + 4 > len(raw):
+            raise ValueError(f'Missing Container.Name at {key}')
+        size = struct.unpack_from('<I', raw, offset)[0]
+        start = offset + 4
+        if start + size > len(raw):
+            raise ValueError(f'Truncated Container.Name at {key}')
+        if raw[start : start + size] != b'BagOfCoins':
+            continue
+
+        parts = nodes[key][-1]
+        if (
+            key in known
+            or not enabled(key)
+            or sorted(parts.values()) != ['Container', 'ObjectInteraction', 'SaveableObject']
+            or parts.get(component) != 'Container'
+        ):
+            raise ValueError(f'Unexpected pouch owner at {key}')
+        for cid, tag in parts.items():
+            data = links[cid]
+            if len(data) < 13 or not data[12] or objects.get(pointer(data, 0)) != key:
+                raise ValueError(f'Inactive or mismatched pouch {tag} at {key}')
+            # An empty action list puts LinkToObject after CheckPoint at byte 80.
+            if tag == 'ObjectInteraction' and (len(data) < 92 or actions(data) or any(data[80:92])):
+                raise ValueError(f'Unexpected pouch interaction at {key}')
+        pos = point(key)[:3]
+        if len(pos) != 3 or not all(math.isfinite(v) for v in pos):
+            raise ValueError(f'Invalid pouch coordinates at {key}')
+        result.append([key, *pos])
+
+    # These are the complete, separately rendered pouch owners in both audited builds.
+    expected = (list(range(256252, 256269)), [337501], [], [])[tier - 1]
+    result.sort()
+    if [row[0] for row in result] != expected:
+        raise ValueError(f'Unexpected pouch set on tier {tier}')
+
+    # Two containers within four centimetres on every axis could both match
+    # one Live observation at the two-centimetre per-axis tolerance.
+    if result:
+        centers = {key: point(key)[:3] for key in containers.values()}
+        for key, *pos in result:
+            for other, center in centers.items():
+                if key != other and all(
+                    abs(round(a * 100) - round(b * 100)) <= 4 for a, b in zip(pos, center, strict=True)
+                ):
+                    raise ValueError(f'Ambiguous pouch location at {key} and {other}')
+    return result
+
+
 def refresh_actions(folder: Path, tier: int, scene: dict) -> dict:
     # The hotfix exports contain new indices but no matching collider archives.
-    _, links, scripts, enabled, _, _, world, _ = read_scene(folder, tier, assembly=HOTFIX_0402)
+    nodes, links, scripts, enabled, point, _, world, objects = read_scene(
+        folder, tier, assembly=HOTFIX_0402
+    )
     rows = json.loads((ROOT / 'places.json').read_text())['poi'][tier - 1]
     unsafe, doors = rest_sites(scripts, links, enabled, rows)
-    edges = [edge for edge in scene['links'] if edge[1] != 'shelter']
-    scene['links'] = sorted([*edges, *doors], key=lambda r: (r[0], r[1], str(r[2])))
+    # Preserve the order of independently restored collider-room links.
+    if sorted(tuple(r) for r in scene['links'] if r[1] == 'shelter') != sorted(doors):
+        edges = [edge for edge in scene['links'] if edge[1] != 'shelter']
+        scene['links'] = sorted([*edges, *doors], key=lambda r: (r[0], r[1], str(r[2])))
     scene['unsafeRest'] = unsafe
     items = json.loads((ROOT / 'interiors.json').read_text())[tier - 1]['items']
     scene['tapHandles'] = tap_handles(scripts, links, enabled, scene['points'], items)
+    scene['pouches'] = pouch_locations(
+        tier, nodes, links, scripts, enabled, point, objects, rows + items + scene['points']
+    )
     print(tier, 'unsafe sites', len(unsafe), 'shelter links', len(doors))
     world.cache_clear()
     return scene
@@ -269,6 +332,9 @@ def build(folder: Path, tier: int) -> dict:
                 angles = np.arange(24) * np.pi / 12
                 ring = np.column_stack((np.sin(angles), np.zeros(24), np.cos(angles)))
                 boxes.setdefault(key, []).append((pos + distance * ring).round(2).tolist())
+    pouches = pouch_locations(
+        tier, nodes, links, scripts, enabled, point, objects, rows + items + extra
+    )
     print('Bounds', Counter(groups[k] for k in boxes))
     world.cache_clear()
     print(tier, Counter(r[0] for r in extra), len(anchors), Counter(r[1] for r in edges))
@@ -279,6 +345,7 @@ def build(folder: Path, tier: int) -> dict:
         'links': sorted(edges, key=lambda r: (r[0], r[1], str(r[2]))),
         'unsafeRest': unsafe,
         'tapHandles': tap_handles(scripts, links, enabled, extra, items),
+        'pouches': pouches,
     }
 
 
@@ -288,7 +355,7 @@ if __name__ == '__main__':
     parser.add_argument(
         '--refresh-actions',
         action='store_true',
-        help='Refresh rest sites and tap handles from 0.4.0.2 indices',
+        help='Refresh rest sites, tap handles and pouches from 0.4.0.2 indices',
     )
     args = parser.parse_args()
     if args.refresh_actions:
