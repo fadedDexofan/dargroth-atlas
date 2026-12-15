@@ -29,7 +29,7 @@ run = [
   "npm run format",
   "cargo fmt --all",
   "uv run --locked ruff format .",
-  "uv run --locked clang-format -i companion/*.cs tests/live/*.cs",
+  "uv run --locked clang-format -i companion/*.cs tests/live/*.cs tests/live-package/*.cs",
 ]
 
 [tasks."format:check"]
@@ -37,7 +37,7 @@ run = [
   "npm run format:check",
   "cargo fmt --all --check",
   "uv run --locked ruff format --check .",
-  "uv run --locked clang-format --dry-run --Werror companion/*.cs tests/live/*.cs",
+  "uv run --locked clang-format --dry-run --Werror companion/*.cs tests/live/*.cs tests/live-package/*.cs",
 ]
 
 [tasks.check]
@@ -60,7 +60,10 @@ run = ["mise run build", "npm run test:watch"]
 run = ["mise run build", "npm run test:coverage"]
 
 [tasks."test:live"]
-run = "dotnet run --project tests/live -c Release"
+run = [
+  "dotnet run --project tests/live -c Release",
+  "dotnet run --project tests/live-package -c Release -- --self-test",
+]
 
 [tasks."test:browser"]
 run = ["uv run --locked python tests/smoke.py", "uv run --locked python tests/shared_points.py", "uv run --locked python tests/rest_sites.py"]
@@ -68,6 +71,11 @@ run = ["uv run --locked python tests/smoke.py", "uv run --locked python tests/sh
 [tasks."live:build"]
 depends = ["build"]
 run = "uv run --locked python tools/package_live.py"
+
+[tasks."live:release"]
+description = "Preview Live release notes or upload and verify a standalone draft with --draft"
+depends = ["build"]
+run = "node tools/release-live.ts"
 
 [tasks.wasm]
 run = "npm run wasm"
@@ -205,6 +213,7 @@ uv run --locked python bench/relief.py --tiers 1 --frames 4
 uv run --locked python tests/frame_stats.py
 uv run --locked python tests/live/sessions.py
 uv run --locked python tests/live/web_session.py
+uv run --locked python tests/live/map_recovery.py
 uv run --locked python tests/route_order.py
 uv run --locked python tests/navigation_empty.py
 uv run --locked python bench/live_view.py --check

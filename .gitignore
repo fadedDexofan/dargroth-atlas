@@ -8,6 +8,8 @@ obj/
 *.dll
 *.pdb
 *.zip
+*.zip.sha256
+/dist/
 *.partial
 *.log
 Managed/

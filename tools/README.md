@@ -43,6 +43,25 @@ mise run live:build -- --managed "$managed" --world web/data/v0.4/world
 
 Find the ZIP in `dist/`. The DLL embeds the launcher and the map manifest digest. The `-offline.zip` package also includes `Map/` and `World/` under `UserData/DargrothAtlas/`. Rebuild the DLL whenever you change the local map. To verify either archive after extracting it, run `shasum -a 256 -c SHA256.txt` at its root.
 
+### Release the mod
+
+For GitHub Releases, use the standalone `Dargroth-Live-<version>-alpha.zip` and its `.zip.sha256` file. Keep `-offline.zip` private. GitHub also provides source archives. The [export rules](../.gitattributes) omit map data and screenshots from those archives. Use a Git clone to build the map.
+
+Build from the commit on `main` with the two matching game assemblies on your own machine. Do not put them in GitHub Actions. Preview the release first. The second command requires GitHub CLI access and creates a private draft. It checks the commit, builds in a temporary directory, uploads only the two named files and compares both downloads byte for byte.
+
+```sh
+mise run live:release -- --managed "$managed"
+mise run live:release -- --managed "$managed" --draft
+```
+
+Review the draft, game version, test limitations and commit. Wait for [the checks and Pages deployment](../.github/workflows/check.yml) to succeed, then publish as a pre-release. If an upload or comparison fails, inspect the existing draft before retrying. Never overwrite a published tag.
+
+Download the two assets into the same folder and verify the public copy from the tagged checkout. The check reads the mod as data and compares its eight embedded files against the freshly built connection page. It rejects extra entries, different checksums, mismatched versions and diagnostic builds. With a `.zip.sha256` alongside the archive it checks the entire ZIP too.
+
+```sh
+mise run live:build -- --verify "/path/to/Dargroth-Live-<version>-alpha.zip"
+```
+
 ## Export files
 
 ```sh

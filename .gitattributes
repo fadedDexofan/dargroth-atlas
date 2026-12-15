@@ -1,0 +1,6 @@
+# Keep level exports and screenshots out of automatic GitHub source archives.
+# A git clone still contains all files needed for Pages or a private offline build.
+web/data/v0.4/* export-ignore
+web/data/v0.4/connect-ru.json -export-ignore
+.github/images/*.png export-ignore
+.github/images/*.webp export-ignore

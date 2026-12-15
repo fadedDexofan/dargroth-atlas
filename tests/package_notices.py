@@ -1,6 +1,7 @@
 """Check what accompanies the mod without using game files."""
 
 import json
+import subprocess
 import sys
 from hashlib import sha256
 from pathlib import Path
@@ -9,18 +10,39 @@ from unittest.mock import patch
 from zipfile import ZipFile
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'tools'))
-from package_live import LAUNCHER, WEB, map_manifest, package
+from package_live import LAUNCHER, WEB, main, map_manifest, package, sidecar, verify_public
 
 ROOT = Path(__file__).resolve().parents[1]
 
 if __name__ == '__main__':
+    assert 'data/v0.4/connect-ru.json' in LAUNCHER
+    assert 'data/v0.4/ru.json' not in LAUNCHER
     with TemporaryDirectory() as directory:
         folder = Path(directory)
+        # GitHub generates separate source archives even when we attach only a mod.
+        source = folder / 'sources.zip'
+        subprocess.run(
+            ['git', 'archive', '--format=zip', '--worktree-attributes', '-o', str(source), 'HEAD'],
+            cwd=ROOT,
+            check=True,
+        )
+        with ZipFile(source) as archive:
+            paths = {p for p in archive.namelist() if not p.endswith('/')}
+            assert 'companion/Atlas.cs' in paths
+            assert {p for p in paths if p.startswith('web/data/')} == {'web/data/v0.4/connect-ru.json'}
+            assert not any(p.lower().endswith(('.png', '.webp', '.dll', '.bin')) for p in paths)
         dll = folder / 'Dargroth.Live.dll'
         dll.write_bytes(b'test payload')
         (folder / 'Assembly-CSharp.dll').write_bytes(b'private')
         with ZipFile(package(dll, folder)) as archive:
             assert not any(path.startswith('UserData/') for path in archive.namelist())
+            assert sorted(archive.namelist()) == [
+                'LICENSE',
+                'Mods/Dargroth.Live.dll',
+                'NOTICE.txt',
+                'README.md',
+                'SHA256.txt',
+            ]
             assert archive.read('LICENSE') == (ROOT / 'LICENSE').read_bytes()
             notice = archive.read('NOTICE.txt')
             assert notice == (ROOT / 'web/NOTICE.txt').read_bytes()
@@ -35,6 +57,46 @@ if __name__ == '__main__':
             }
             lines = archive.read('SHA256.txt').decode().splitlines()
             assert {name: digest for digest, name in (s.split('  ', 1) for s in lines)} == expected
+
+        # The DLL auditor has its own PE fixtures. Keep these ZIP tests independent of .NET.
+        original = package(dll, folder)
+        with patch('package_live.audit_dll') as audit:
+            verify_public(original)
+            audit.assert_called_once_with(dll.read_bytes())
+            with ZipFile(original) as archive:
+                entries = {name: archive.read(name) for name in archive.namelist()}
+            for changed in (
+                'Mods/Dargroth.Live.dll',
+                'README.md',
+                'SHA256.txt',
+                'Assembly-CSharp.dll',
+                'UserData/DargrothAtlas/Map/index.html',
+            ):
+                with ZipFile(folder / 'invalid.zip', 'w') as altered:
+                    for name, data in {**entries, changed: b'unexpected'}.items():
+                        altered.writestr(name, data)
+                try:
+                    verify_public(folder / 'invalid.zip')
+                except ValueError:
+                    pass
+                else:
+                    raise AssertionError('Invalid public archive accepted: ' + changed)
+            assert audit.call_count == 1
+        assert original.read_bytes() == package(dll, folder / 'copy').read_bytes()
+        with (
+            patch('package_live.audit_dll'),
+            patch.object(sys, 'argv', ['package_live', '--verify', str(original)]),
+        ):
+            checksum = original.with_suffix('.zip.sha256')
+            checksum.write_bytes(sidecar(original))
+            main()
+            checksum.write_bytes(b'not this ZIP')
+            try:
+                main()
+            except ValueError as error:
+                assert 'SHA-256' in str(error)
+            else:
+                raise AssertionError('Accepted a different ZIP checksum')
 
         inventory = set()
         for row in map_manifest().decode().splitlines():
@@ -57,6 +119,8 @@ if __name__ == '__main__':
             (site / name).mkdir(parents=True)
         (site / 'src/main.js').write_bytes(b'module')
         (site / 'index.html').write_bytes(b'map')
+        (site / 'data/v0.4/ru.json').write_bytes(b'{}')
+        (site / 'NOTICE.txt').write_bytes((WEB / 'NOTICE.txt').read_bytes())
         key = sha256(b'tile').hexdigest()
         (folder / (key + '.bin')).write_bytes(b'tile')
         world = {'version': 1, 'tiers': [[[key]]] * 4, 'surfaces': {}}
@@ -70,6 +134,9 @@ if __name__ == '__main__':
             with ZipFile(small) as online, ZipFile(full) as offline:
                 name = 'Mods/Dargroth.Live.dll'
                 assert online.read(name) == offline.read(name) == dll.read_bytes()
+                for guide in ('GUIDE.md', 'MECHANICS.md'):
+                    assert offline.read(guide) == (ROOT / 'docs' / guide).read_bytes()
+                assert offline.read('UserData/DargrothAtlas/Map/data/v0.4/ru.json') == b'{}'
                 assert offline.read('UserData/DargrothAtlas/Map/manifest.sha256') == manifest
                 assert offline.read('UserData/DargrothAtlas/Map/index.html') == b'map'
                 assert offline.read('UserData/DargrothAtlas/World/' + key + '.bin') == b'tile'
