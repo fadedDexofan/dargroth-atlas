@@ -168,6 +168,21 @@ test('the collider room has one record, three consoles and no fixed route throug
   assert.deepEqual(anchors[333375], [59.48, 36.84, 2]);
 });
 
+test('the three Astral Collider controls use their scene numbers and the walkthrough names the journal record', () => {
+  for (const [i, id] of [211170, 310302, 323404].entries()) {
+    const control = firstTierRows.find((row) => row[9] === id);
+    assert.ok(control);
+    assert.equal(control[0], 21);
+    assert.equal(control[4], 'Astral Collider console ' + (i + 1));
+    assert.equal(ru[control[4]], 'Пульт Астрального Коллайдера № ' + (i + 1));
+  }
+  const step = entry(entry(places().routes, 0), 9);
+  assert.equal(step[6], 'collider');
+  assert.ok(step[4].includes('Record of the Collider Warden'));
+  const hint = ru[step[4]];
+  assert.ok(typeof hint === 'string' && hint.includes('Запись смотрителя Коллайдера'));
+});
+
 test('Fixture directions distinguish keys, linked switches and return passages', () => {
   const scene = entry(scenes, 0);
   const rows = firstTierRows;

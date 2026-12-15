@@ -16,15 +16,17 @@ from build_prefills import HOTFIX_0402
 # The playable room shares its ancestor with the menu. Only accept these exact
 # transforms under the verified branches, never a substring or bounding box.
 # Transform -> (direct branch of Room_StartMenu, component, group, title, conditional)
+CONSOLES = {211170: 1, 310302: 2, 323404: 3}
 ROOM = {
     189884: (180503, 'GrillTransition', 5, 'Grate passage', 1),
     196001: (179471, 'DoorAction', 12, 'Door', 0),
     202930: (228564, 'SteelGate', 12, 'Grate', 0),
     211408: (228564, 'SwitchAction', 6, 'Switch', 0),
     328895: (179476, 'Note', 11, 'Note', 1),
-    211170: (179476, 'AltarConsole', 21, CONTROLS['AltarConsole'], 0),
-    310302: (179476, 'AltarConsole', 21, CONTROLS['AltarConsole'], 0),
-    323404: (179476, 'AltarConsole', 21, CONTROLS['AltarConsole'], 0),
+    **{
+        tid: (179476, 'AltarConsole', 21, f'Astral Collider console {number}', 0)
+        for tid, number in CONSOLES.items()
+    },
     333375: (179471, 'TextPlateAction', 21, CONTROLS['TextPlateAction'], 0),
 }
 
@@ -43,8 +45,9 @@ def restore(folder: Path, places: dict, scene: dict, survey: dict):
         # AltarConsole has a script reference but no exported payload. Validate
         # the actual action of the enabled ObjectInteraction on the console.
         if tag == 'AltarConsole':
-            if 215185 not in path:
-                raise ValueError(f'Unexpected altar owner at {tid}')
+            # Use the scene's console number. It does not imply an activation order.
+            if 215185 not in path or name != f'Altar_Console_{CONSOLES[tid]}':
+                raise ValueError(f'Unexpected altar console at {tid}')
         else:
             raw = links[component]
             if not raw[12] or objects[pointer(raw, 0)] != tid:
@@ -76,6 +79,9 @@ def restore(folder: Path, places: dict, scene: dict, survey: dict):
         target = scene['points'] if group == 21 else rows
         row = [group, *point(tid)[:3], title, conditional, 1, tag, title if group == 21 else name, tid]
         prior = [r for r in rows + scene['points'] if r[9] == tid]
+        if tag == 'AltarConsole' and len(prior) == 1:
+            # Refresh only the two generated labels, retaining all identity checks.
+            prior[0][4] = prior[0][8] = title
         if prior and prior != [row]:
             raise ValueError(f'Conflicting marker at {tid}')
         if not prior:
