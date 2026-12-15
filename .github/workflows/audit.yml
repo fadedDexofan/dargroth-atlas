@@ -164,6 +164,8 @@ jobs:
       fail-fast: false
       matrix:
         revision: [release, current]
+    env:
+      SITE_ROOT: ${{ matrix.revision == 'release' && 'base' || '.' }}
     steps:
       - uses: actions/checkout@v6
         with:
@@ -177,23 +179,20 @@ jobs:
           ref: ${{ needs.release.outputs.sha }}
           path: base
           persist-credentials: false
-      - if: matrix.revision == 'release'
-        run: |
-          (cd base && npm ci --ignore-scripts && npm run build)
-          mv web "$RUNNER_TEMP/candidate-web"
-          mv base/web web
-      - if: matrix.revision == 'current'
-        run: npm ci --ignore-scripts && npm run build
+      - run: npm ci --ignore-scripts && npm run build
+        working-directory: ${{ env.SITE_ROOT }}
       - run: uv sync --locked
       - run: uv run --locked python -m playwright install --with-deps chromium
-      - run: uv run --locked python tests/frame_stats.py
-      - run: uv run --locked python tests/explorer.py
+      # Keep each regression suite with its site and its own test fixtures.
+      - run: uv run --locked python "$SITE_ROOT/tests/frame_stats.py"
+      - run: uv run --locked python "$SITE_ROOT/tests/explorer.py"
         if: success() || failure()
+      # Both sites use the candidate's benchmark probes and identical inputs.
       - name: Repeat plan and 3D camera paths on all tiers
         if: success() || failure()
         run: |
-          uv run --locked python bench/run.py 2d --size 390x844 --software --frames 24 --runs 5 --extra-layers
-          uv run --locked python bench/run.py 3d --size 390x844 --software --frames 24 --runs 5 --extra-layers
+          uv run --locked python bench/run.py 2d --root "$SITE_ROOT" --size 390x844 --software --frames 24 --runs 5 --extra-layers
+          uv run --locked python bench/run.py 3d --root "$SITE_ROOT" --size 390x844 --software --frames 24 --runs 5 --extra-layers
       - uses: actions/upload-artifact@v6
         if: always()
         with:

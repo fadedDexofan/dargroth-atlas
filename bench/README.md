@@ -70,6 +70,8 @@ The probe alternates which renderer runs first. It skips six warmups and reports
 
 ### Browser interaction
 
+The camera audit runs each checkout’s own `tests/frame_stats.py` and `tests/explorer.py` against its built site. A regression test for a newly fixed bug belongs to the candidate. To compare performance, both jobs run the candidate’s `bench/run.py` with the same camera paths and settings. Only `--root` changes.
+
 ```sh
 python bench/journey.py "$BASE/web" web --tiers 1234 > bench-results/frames.jsonl
 python bench/summarize.py bench-results/frames.jsonl
