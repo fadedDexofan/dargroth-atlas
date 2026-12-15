@@ -32,6 +32,14 @@ def check_narrow_pairs(page):
         if source == '224955':
             page.select_option('#pair3', '1')
         check_pair_text(page, target)
+        if source == '260782' and page.viewport_size['width'] == 460:
+            # A wider system font can squeeze the light ID under the picker arrow.
+            wide = page.add_style_tag(
+                content='#relief * { font-family: "DejaVu Sans", sans-serif !important }'
+            )
+            check_pair_text(page, target)
+            assert page.evaluate(script('tests/map-probes.ts', 'pairFits'))
+            wide.evaluate(script('tests/guide-probes.ts', 'removeElement'))
         if source == '350676':
             page.select_option('#pair3', '1')
             check_pair_text(page, '179030')

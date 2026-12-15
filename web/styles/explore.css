@@ -802,6 +802,10 @@ footer.exBar {
   #relief .viewSwitch {
     margin: auto 8px;
   }
+  #relief:has(#pairBar:not([hidden])) .viewSwitch button {
+    min-width: 40px;
+    padding-inline: 4px;
+  }
   #relief .sceneHead {
     grid-area: 1 / 2;
     place-self: center;
