@@ -116,6 +116,8 @@ Across the break in the tier I barracks, two possible items (185970 and 310919) 
 
 The [2.5D support checks](../tests/box-supports.test.ts) cover eight wall shelves across the map and seven chests on the tilted floor in the tier II barracks. Two low shelves sit in recesses. The diagram cuts the front lip at 0.75 m and retains the back and side walls. For the chests, the [contour builder](../tools/build_contours.py) reads the two floor panels (240224 and 245047) from the 3D scene. The eastern edge meets the stone below the cobweb. At the western edge the wall and grille overlap the sloping panel. The diagram follows their outline instead of flattening the joint. These adjustments leave the original navigation surface and 3D models unchanged.
 
+On tier I, the [foundation builder](../tools/build_foundations.py) closes five gaps in the 2.5D outline behind grilles 180320 and 180689. These strips join the edges of the diagram. They provide no evidence of walkable ground. The [tests](../tests/foundations.test.ts) check the strips, the open shafts and the drop beside the grilles.
+
 Run `python tests/passages.py` to check the published marker pairs, route points and geometry. With `--exports /path/to/export`, the same script reads the four 0.4.0.2 scene indices. It compares all 38,306 navigation polygons vertex by vertex at centimetre precision, including height. It also checks the positions and active states of 218 scene markers and resolves 63 directed references. This check needs no game saves or item lists.
 
 | Scene feature | Markers | What the files connect |

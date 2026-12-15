@@ -36,6 +36,7 @@ export type Survey = {
   caps: number[];
   altar?: number[][];
   shafts?: number[][];
+  grilleSeams?: number[];
   fallenDeck?: number[];
   // Offsets and XZ signatures reference backing (cm). Replacement
   // [corner, X, Z, Y] records and extra XZY triangles use deck units (mm).
@@ -195,6 +196,16 @@ export function terrain(
       const first = xyz.length / 3;
       for (let j = 0; j < 9; j++) xyz.push(entry(deck, i + j) / 1000);
       diagramFaces.push(first, first + 1, first + 2, 0);
+    }
+  }
+  // The two tier I planted grilles have a continuous outline in the
+  // plan but no walkable or 3D floor. Join only the diagram backing.
+  if (diagramFaces && backing.length && survey.grilleSeams) {
+    const seams = survey.grilleSeams;
+    for (let i = 0; i < seams.length; i += 6) {
+      const first = xyz.length / 3;
+      for (let j = i; j < i + 6; j += 2) point(entry(seams, j), entry(seams, j + 1), 0);
+      diagramFaces.push(first, first + 1, first + 2, 4);
     }
   }
   const wallStart = faces.length;
@@ -577,12 +588,13 @@ export function schematic(
       }
     }
   }
-  const wallStart = model.wallStart + deckEnd;
+  const floorEnd = deckEnd + (backing.length ? ((survey.grilleSeams?.length ?? 0) / 6) * 4 : 0);
+  const wallStart = model.wallStart + floorEnd;
   const propStart = model.propStart + extra;
   const faces = new Uint32Array(model.faces.length + extra);
   faces.set(model.faces.subarray(0, model.wallStart));
+  if (floorEnd) faces.set(diagramFaces.slice(0, floorEnd), model.wallStart);
   if (deckEnd) {
-    faces.set(diagramFaces.slice(0, deckEnd), model.wallStart);
     // The backing normally has a constant main-floor colour. Use the
     // same elevation ramp as the tilted panels wherever they meet.
     for (let i = model.wallStart - (backing.length / 6) * 4; i < model.wallStart; i += 4) {
@@ -595,7 +607,7 @@ export function schematic(
     }
   }
   faces.set(model.faces.subarray(model.wallStart, model.propStart), wallStart);
-  faces.set(deckEnd ? diagramFaces.slice(deckEnd) : diagramFaces, model.propStart + deckEnd);
+  faces.set(floorEnd ? diagramFaces.slice(floorEnd) : diagramFaces, model.propStart + floorEnd);
   faces.set(model.faces.subarray(model.propStart), propStart);
   const sections: Surface['sections'] = model.sections.map(([id, start, end]) => [id, start + extra, end + extra]);
   const altarEnd = (model.altarEnd ?? model.propStart) + extra;

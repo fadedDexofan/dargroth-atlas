@@ -66,6 +66,34 @@ def coverage(geo, survey, backing):
     return sh.union_all(sh.polygons(np.array(tris) / 100), grid_size=0.01)
 
 
+def grille_seams(geo, survey, backing):
+    """Tier I relief only. Join the two planted grille pockets to the corridor."""
+    plan = area(next(r for k, r in geo['plans'][0] if k == 1))
+    walls = area(survey['walls'])
+    pockets = wall_pockets(plan, walls, 1)
+    visible = coverage(geo, survey, backing).union(walls)
+    # CorridorBig_04 grillVertical #180320 and CorridorBig_03 grillBottom
+    # #180689. The plan extends beyond the 1.6 m backing at these grilles.
+    # Keep only closed gaps on their rims, never the broken tiles to the east.
+    triangles = []
+    for x, z, count in [(159.5, 204.5, 2), (163.5, 213.5, 3)]:
+        (pocket,) = [p for p in pockets if sh.contains_xy(p, x, z)]
+        room = sh.box(x - 3, z - 3, x + 3, z + 3)
+        gaps = [
+            gap
+            for gap in sh.get_parts(room.difference(visible))
+            if gap.intersects(pocket) and room.boundary.disjoint(gap)
+        ]
+        if len(gaps) != count:
+            raise ValueError('Review the planted grille edges')
+        for gap in gaps:
+            if gap.area > 0.4 or gap.interiors or not plan.buffer(0.01).covers(gap):
+                raise ValueError('Unexpected grille gap outside the corridor plan')
+            triangles.extend(sh.get_parts(sh.constrained_delaunay_triangles(gap)))
+    xy = sh.get_coordinates(triangles).reshape(-1, 4, 2)[:, :3]
+    return np.rint(xy * 100).astype(int).ravel().tolist()
+
+
 def shaft_rings(geo, survey, backing):
     """Tier I Storage_01 broken floors, as depth followed by X/Z pairs in cm."""
     visible = coverage(geo, survey, backing).union(area(survey['walls']))
@@ -173,4 +201,5 @@ if __name__ == '__main__':
             path = ROOT / 'survey-1.json'
             survey = json.loads(path.read_bytes())
             survey['shafts'] = shaft_rings(geo, survey, tri)
+            survey['grilleSeams'] = grille_seams(geo, survey, tri)
             path.write_text(json.dumps(survey, separators=(',', ':')) + '\n')

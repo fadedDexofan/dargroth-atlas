@@ -539,3 +539,42 @@ test('measured floor overlaps the diagonal deck seam at the tier III top-view pi
   for (const dx of [-0.004, 0, 0.004])
     for (const dz of [-0.004, 0, 0.004]) assert.ok(covers(support, 138.6260066 + dx, 116.4451809 + dz));
 });
+
+test('tier I grille pockets join the plan only in relief, leaving the broken plates and both shafts open', () => {
+  const g = geometry(1),
+    backing = data('backing-1');
+  assert.ok(numbers(backing));
+  const relief = schematic(g.data, g.terrainMask, survey(1), [], [], backing);
+  const projected = (m: typeof relief.scene) => {
+    const floor: number[] = [];
+    for (let i = 0; i < m.wallStart; i += 4) {
+      for (let j = 0; j < 3; j++) {
+        const p = entry(m.faces, i + j) * 3;
+        floor.push(entry(m.xyz, p), 0, entry(m.xyz, p + 1));
+      }
+    }
+    return (x: number, z: number) => covers(floor, x, z);
+  };
+  const diagram = projected(relief),
+    scene = projected(relief.scene);
+  const { ground } = navigation(relief.scene);
+  // CorridorBig_04 grillVertical #180320 and CorridorBig_03 grillBottom #180689.
+  for (const [x, z] of [
+    [159.545, 202.812],
+    [159.345, 206.29],
+    [161.935, 212.555],
+    [164.416, 212.17],
+    [165.14, 212.82],
+  ] as const) {
+    assert.ok(diagram(x, z), 'missing grille edge ' + [x, z].join());
+    assert.ok(!scene(x, z));
+    assert.equal(ground(x, z, 0), null);
+  }
+  // Broken tiles #282585 and #287249 are just east of the second grille.
+  for (const [x, z] of [
+    [172.95, 220.05],
+    [51.5, 210.5],
+    [91.5, 214.5],
+  ] as const)
+    assert.ok(!diagram(x, z), 'closed an opening at ' + [x, z].join());
+});
