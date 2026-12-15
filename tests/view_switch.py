@@ -65,6 +65,28 @@ def check_settings(page, opener, panel, dismiss):
     expect(button).to_be_focused()
 
 
+def check_route_focus(page):
+    # Camera centring compensates for elevation even when the route is hidden.
+    # Reopening relief must not apply that offset twice.
+    page.tap('#guide')
+    step = page.locator('#steps button').nth(9)
+    title = page.locator('#steps input').nth(9).get_attribute('aria-label')
+    assert title
+    step.tap()
+    for enabled in (False, True):
+        page.tap('#show')
+        page.locator('#number').set_checked(enabled)
+        page.tap('#closeLayers')
+        page.tap('#openRelief')
+        expect(page.locator('#relief')).to_be_visible()
+        name = page.locator('#object3')
+        if enabled:
+            expect(name).to_have_text(title)
+        else:
+            expect(name).not_to_have_text(title)
+        page.tap('#reliefClose')
+
+
 def main():
     with ProjectServer(('127.0.0.1', 0), ProjectHandler) as server, sync_playwright() as pw:
         threading.Thread(target=server.serve_forever, daemon=True).start()
@@ -85,6 +107,7 @@ def main():
             page.goto(f'http://127.0.0.1:{server.server_port}{PREFIX}?lang={lang}')
             page.wait_for_selector('#steps button', state='attached')
             check_bar(page, 'main', '2D', '#map')
+            check_route_focus(page)
             page.click('#directory')
             page.fill('#term', '181506')
             page.locator('#libRows button').first.click()

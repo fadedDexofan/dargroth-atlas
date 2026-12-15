@@ -127,6 +127,9 @@ function initRelief() {
 
   let layer: number;
 
+  // ox/oy include the camera offset for elevation. Keep the world coordinates
+  // for view switches even when a layer hides the selected marker.
+  let focusCentre: Pixel | null = null;
   let ox: number;
 
   let oy: number;
@@ -681,6 +684,7 @@ function initRelief() {
 
     const link = links[+pairs.value];
     if (!link) return;
+    focusCentre = null;
     paired = fromRow(link.row);
     fullTier = false;
     fitPair = true;
@@ -729,6 +733,7 @@ function initRelief() {
   }
 
   function showTier() {
+    focusCentre = null;
     fullTier = true;
     frameTier();
     select();
@@ -751,6 +756,7 @@ function initRelief() {
     panning = false;
     fullTier = false;
     scale = zoom;
+    focusCentre = [point.u, point.v];
     const offset = (point.h * +$('stretch').value) / Math.tan(pitch);
     ox = point.u - offset * Math.sin(yaw);
     oy = point.v - offset * Math.cos(yaw);
@@ -840,7 +846,8 @@ function initRelief() {
   function openCamera(origin: 'relief' | 'plan') {
     if (!model) return;
     settings(false);
-    const start = selection || (!fullTier ? { u: ox, v: oy, h: model.nearest(ox, oy) } : null);
+    const [u, v] = focusCentre ?? [ox, oy];
+    const start = selection || (!fullTier ? { u, v, h: model.nearest(u, v) } : null);
 
     function back(point: Point, view: 'relief' | 'plan' = origin) {
       if (point.group != null && isLiveGroup(point.group)) {
@@ -903,7 +910,8 @@ function initRelief() {
 
     atlasState.fitMode = 0;
     atlasState.zoom = point ? Math.max(14, scale) : scale;
-    centerPlan(point?.u ?? ox, point?.v ?? oy);
+    const [u, v] = focusCentre ?? [ox, oy];
+    centerPlan(point?.u ?? u, point?.v ?? v);
   }
 
   $('reliefClose').onclick = () => showPlan(selection);
@@ -949,6 +957,7 @@ function initRelief() {
   $('locate3').onclick = go;
 
   function pan(dx: number, dy: number) {
+    if (dx || dy) focusCentre = null;
     fullTier = false;
     fitPair = false;
     const a = dx / scale,
