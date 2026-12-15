@@ -52,6 +52,10 @@ type Translate = (label: string) => string;
 type Catalog = ReadonlyMap<string | null, { name: string; search?: string }>;
 export type Metadata = {
   aliasId?: number;
+  creature?: string;
+  family?: string;
+  item?: string;
+  sizeLabel?: string;
   recordTitle?: string;
   flag?: string;
   hint: string;
@@ -73,6 +77,13 @@ export type Row = [
   id: number | string,
   details?: Metadata,
 ];
+// Keep the uncertainty flag separate from the size of the possible item.
+// Live can report a different item at the same position.
+export function markerFlag(row: Row | undefined, flag: string | undefined, hideStory: boolean) {
+  const size = hideStory ? undefined : row?.[10]?.sizeLabel;
+  return size && flag ? flag + ' · ' + size : flag;
+}
+
 type Activation =
   | 'use'
   | 'rest'
@@ -223,7 +234,7 @@ export function lootPoints(
   const search = (key: string) => catalog.get(key)?.search ?? key;
   if (mask & 4) {
     const names: Map<string, string> = new Map();
-    for (const row of scene) if (row[0] === 22) names.set(row[7], row[4]);
+    for (const row of scene) if (row[0] === 22) names.set(row[7], row[10]?.family ?? row[4]);
     for (const [id, x, y, z, controller] of frame.creatures ?? []) {
       result.push([
         liveCreatures,

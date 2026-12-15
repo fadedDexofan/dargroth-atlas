@@ -9,12 +9,41 @@ from probes import script
 from smoke import PREFIX, RU, ProjectHandler, ProjectServer
 
 
-def open_scene(page):
+def open_scene(page, opener='#reliefBtn'):
     page.locator('#steps button').first.wait_for(state='attached')
-    page.click('#reliefBtn')
+    page.click(opener)
     expect(page.locator('#exFly')).to_have_attribute('aria-pressed', 'true')
     expect(page.locator('#explorer')).to_have_attribute('data-state', 'ready', timeout=35000)
     expect(page.locator('#exCoords')).to_contain_text('Y ')
+
+
+def open_landmark(page):
+    """IV contains both a named landmark and a numbered objective for the Beacon."""
+    page.click('#directory')
+    page.select_option('#which', '')
+    page.fill('#term', 'BEACON')
+    expect(page.locator('.placeMatch[data-entry="landmark:3:7"]')).to_contain_text('Awaken the Beacon')
+    page.locator('.placeMatch[data-entry="landmark:3:Beacon"]').click()
+    expect(page.locator('#info')).to_be_hidden()
+    page.click('#openRelief')
+    expect(page.locator('#object3')).to_have_text('Beacon')
+    expect(page.locator('#read3')).to_contain_text('X 151.0 · Z 156.0')
+    expect(page.locator('#locate3')).to_be_enabled()
+    page.click('#settings3')
+    page.uncheck('#points3')
+    expect(page.locator('#object3')).to_have_text('Beacon')
+    page.check('#points3')
+    page.click('#closeSettings3')
+    open_scene(page, '#explore3')
+    expect(page.locator('#exName')).to_have_text('4 · Beacon')
+    expect(page.locator('#exCard')).to_be_hidden()
+    expect(page.locator('#exGoal span')).to_have_text('Blocked descent')
+    page.click('#exOrbit')
+    expect(page.locator('#exOrbit')).to_have_attribute('aria-pressed', 'true')
+    # Orbit reports its centre in the next frame, after the pressed state changes.
+    page.locator('#exCoords').evaluate(script('tests/map-probes.ts', 'readCoords'))
+    expect(page.locator('#exCoords')).to_contain_text('X 151.0 Z 156.0')
+    page.click('#exFly')
 
 
 def check_motion(page, key):
@@ -124,7 +153,10 @@ def main():
         page.evaluate(script('tests/map-probes.ts', 'workerReady'))
         for tier in range(4):
             page.select_option('#tier', index=tier)
-            open_scene(page)
+            if tier == 3:
+                open_landmark(page)
+            else:
+                open_scene(page)
             expect(page.locator('#exWalk')).to_have_text('Walk')
             expect(page.locator('#exOrbit')).to_have_text('Orbit')
             if tier == 0:
@@ -148,6 +180,8 @@ def main():
                 page.wait_for_function(script('tests/map-probes.ts', 'unlocked'))
                 page.click('#exGoal')
             check_motion(page, 'w')
+            if tier == 3:
+                expect(page.locator('#exName')).to_have_text('4 · Great Librarium')
             page.click('#exOrbit')
             page.eval_on_selector(
                 '#exScene',

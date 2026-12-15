@@ -9,7 +9,7 @@ import type { Position, Marker, Vec, Query } from './interactions.js';
 import type { Row } from './map-layers.js';
 import type { Point as MapPoint } from './relief.js';
 import { probeFrame, recordFrame } from './frame-stats.js';
-import { closestBadge, markerSummary, placeLabel } from './comparison.js';
+import { closestBadge, markerSummary, placeLabel, selectionRing } from './comparison.js';
 import { decorate, pointKeys, describe } from './art.js';
 import { $, atlasState, key } from './ui.js';
 import { translate as tr, compass } from './language.js';
@@ -26,7 +26,7 @@ import {
   interactionIndex,
   linkedPoints,
 } from './catalog.js';
-import { isLiveGroup, containerLoot, liveCreatures } from './map-layers.js';
+import { markerFlag, isLiveGroup, containerLoot, liveCreatures } from './map-layers.js';
 import { attachGeometry, linkButtons, markerQuery, outline, projectedMarkers } from './interactions.js';
 import { layoutScene, paintPoints } from './interiors.js';
 import { visible, detailZoom } from './markers.js';
@@ -243,6 +243,10 @@ export async function explore(
   let query: Query<Pin>;
 
   let allowWaypoint = true;
+  // The camera can display a Live reading for a scene chest without
+  // changing the identity of the player's original guide destination.
+  let returnPoint: MapPoint | null = null;
+  const profile = atlasState.profile;
   const index = entry(interactionIndex, tier);
 
   function markerFor(row: Row): Pin {
@@ -322,6 +326,7 @@ export async function explore(
     if (selected && isLiveGroup(selected.group)) {
       const { id, group } = selected;
       const update = points.find((p) => p.id === id && p.group === group);
+      if (returnPoint?.group === 7 && update?.row?.[10]?.containerId !== returnPoint.id) returnPoint = null;
       if (!card.hidden && update) updateCard(update);
       else if (!update) card.hidden = true;
       selected = update;
@@ -350,22 +355,44 @@ export async function explore(
     return frame ? { x: frame.x, y: frame.y - orbitLift, z: frame.z } : p;
   }
 
-  function showStatus(phase: 'ready' | 'loading' | 'missing' | 'unsupported' | 'error') {
+  type SceneStatus = 'ready' | 'loading' | 'missing' | 'unsupported' | 'error';
+  let state: SceneStatus = 'loading';
+  let previewing = false;
+  function statusMessage() {
+    if (previewing)
+      return world.overviewUnavailable
+        ? tr('Showing the floor plan. Reopen 3D to retry.')
+        : tr('Floor plan · Loading 3D…');
+    switch (state) {
+      case 'ready':
+        return '';
+      case 'loading':
+        return tr('Loading rooms…');
+      case 'missing':
+        return tr('Some rooms are unavailable. Check your connection and reopen the scene.');
+      case 'unsupported':
+        return tr('3D requires WebGL 2 and gzip support. You can still use 2.5D.');
+      case 'error':
+        return tr('Could not load the scene. Check your connection and try again.');
+    }
+  }
+
+  function updateStatus() {
+    const message = statusMessage();
+    // Repeated tile uploads must not repeat the same screen-reader announcement.
+    if (note.textContent !== message) note.textContent = message;
+    note.classList.toggle('preview', previewing);
+    note.hidden = !message;
+  }
+
+  function showStatus(phase: SceneStatus) {
     if (ctrl.signal.aborted || failed) return;
-    note.hidden = phase === 'ready';
     // The last upload can finish inside draw(), after the heading check.
     if (phase === 'ready' && d.dataset.state !== phase && autoFace && mode === 'Walk') schedule();
+    state = phase;
     d.dataset.state = phase;
-    note.textContent =
-      phase === 'ready'
-        ? ''
-        : phase === 'loading'
-          ? tr('Loading rooms…')
-          : phase === 'missing'
-            ? tr('Some rooms are unavailable. Check your connection and reopen the scene.')
-            : phase === 'unsupported'
-              ? tr('3D requires WebGL 2 and gzip support. You can still use 2.5D.')
-              : tr('Could not load the scene. Check your connection and try again.');
+    if (phase === 'unsupported' || phase === 'error' || phase === 'ready') previewing = false;
+    updateStatus();
     if (phase === 'unsupported' || phase === 'error') {
       // Late room uploads cannot restore a failed renderer. Reopening the
       // camera creates a fresh session and retries with the same selection.
@@ -457,6 +484,18 @@ export async function explore(
       world?.overviewFloors,
     );
   }
+
+  function orbitTarget(): Focus {
+    if (focusPoint) return focusPoint;
+    const center = eye && world?.pick(0, 0);
+    if (center || mode !== 'Fly' || !eye || eye[1] < 16) return position(center || foot);
+
+    // A shallow view from above can point past the tier. Look lower in the
+    // frame before falling back to a floor near the camera.
+    const surface = world?.pick(0, -0.4) ?? world?.pick(0, -0.7) ?? nav.snap(foot[0], foot[2]);
+    return surface ? position(surface) : goal;
+  }
+
   function setMode(next: Mode) {
     fitWhenLoaded = false;
     if (mode !== next) {
@@ -471,8 +510,7 @@ export async function explore(
         autoFace = true;
       } else if (next === 'Orbit') {
         unlock();
-        const center = !focusPoint && eye && world?.pick(0, 0);
-        const target = focusPoint || position(center || foot);
+        const target = orbitTarget();
         const at = aim(target);
         foot = [at.x, at.y, at.z];
         pitch = target.frame ? -0.57 : -0.82;
@@ -575,6 +613,7 @@ export async function explore(
   function select(p: Pin, items: Pin[] = [], index: number = 0) {
     setPile(items, index);
     unlock();
+    if (returnPoint?.group === 7) returnPoint = null;
     selected = p;
     options(false);
     updateCard(p);
@@ -614,7 +653,7 @@ export async function explore(
       tier,
       atlasState.live,
       p.note ? tr('Custom marker') : p.group == null ? undefined : groups[p.group]?.[0],
-      flag,
+      markerFlag(p.row, flag, atlasState.veil),
       tr,
     );
     if ($('exMeta').textContent !== text) $('exMeta').textContent = text;
@@ -753,6 +792,11 @@ export async function explore(
       probeFrame(labels),
       range3D,
     );
+    // A change of altitude can switch views without a network event.
+    if (world.previewing !== previewing) {
+      previewing = world.previewing;
+      updateStatus();
+    }
     if (d.dataset.state !== 'unsupported') {
       recordFrame(
         labels,
@@ -796,7 +840,8 @@ export async function explore(
     const live = hero(),
       p = position(foot);
     if ($('exHero').hidden !== !live) $('exHero').hidden = !live;
-    const name = world.simplified(x, z) ? tr('Simplified geometry') : tierName;
+    const landmark = start?.landmark && focusPoint === origin && card.hidden && !atlasState.veil;
+    const name = world.simplified(x, z) ? tr('Simplified geometry') : landmark ? landmarkName : tierName;
     if ($('exName').textContent !== name) $('exName').textContent = name;
     const height = mode === 'Fly' ? eye[1] : orbit ? (framedY ?? y) : y;
     const coords = [
@@ -823,7 +868,13 @@ export async function explore(
     g.clearRect(0, 0, w, h);
     targets = [];
     shapes = [];
-    if (!pins && !live) return;
+    // A named search destination stays selected even when the marker layer is off.
+    const ring =
+      landmark && origin.y <= cut && world.clear(eye, origin) ? world.project(origin.x, origin.y, origin.z) : null;
+    if (!pins && !live) {
+      if (ring) selectionRing(g, ...ring);
+      return;
+    }
     const showDetail = !orbit || sceneScale(h, range3D) >= detailZoom;
     if (detailed !== showDetail) {
       detailed = showDetail;
@@ -881,6 +932,7 @@ export async function explore(
     }
 
     const placed: Pixel[] = [];
+    if (ring) placed.push(ring);
 
     const priority: { u: number; v: number; a: Pin; highlighted: boolean }[] = [];
     const projected: [number, number, number, number, Pin][] = [];
@@ -955,6 +1007,7 @@ export async function explore(
       g.fillStyle = a.color;
       g.fillText(a.group === 22 ? '!' : a.text, u, v + (a.group === 22 ? 2 : 0));
     }
+    if (ring) selectionRing(g, ...ring);
   }
 
   // The selected destination never writes to Live or changes route progress.
@@ -1226,12 +1279,24 @@ export async function explore(
     release();
     const p = focusPoint || position(foot);
     if (!$('relief').open) return;
+    if (returnPoint?.group === 7 && profile !== atlasState.profile) returnPoint = null;
+    if (returnPoint?.row && !allowWaypoint && !activeRows.has(returnPoint.row)) returnPoint = null;
     if (
       !card.hidden &&
       selected &&
       ($('exPins').checked || view === 'plan') &&
       (!selected.row || activeRows.has(selected.row) || (allowWaypoint && !isLiveGroup(selected.group)))
     ) {
+      if (
+        returnPoint?.group === 7 &&
+        selected.group === containerLoot &&
+        selected.row?.[10]?.containerId === returnPoint.id
+      ) {
+        back(returnPoint, view);
+
+        return;
+      }
+
       const { x, y, z, row, group, title, id, step, note, hero } = selected;
       const point: MapPoint = { u: x, v: z, h: y, title };
       if (row) point.row = row;
@@ -1252,11 +1317,8 @@ export async function explore(
     }
 
     back(
-      focusPoint === origin &&
-        start &&
-        (allowWaypoint || !start.row || activeRows.has(start.row)) &&
-        $('exPins').checked
-        ? start
+      focusPoint === origin && returnPoint && (returnPoint.landmark || $('exPins').checked)
+        ? returnPoint
         : { u: p.x, h: nav.snap(p.x, p.z, p.y)?.[1] ?? p.y, v: p.z },
       view,
     );
@@ -1315,6 +1377,7 @@ export async function explore(
   $('exHeight').disabled = true;
   $('exHeight').value = '3';
   const tierName = entry($('tier').selectedOptions, 0).textContent;
+  const landmarkName = start?.landmark ? tier + 1 + ' · ' + start.title : tierName;
   $('exName').textContent = tierName;
   $('exGoal').hidden = !showGoal;
   ($('exGoal').querySelector('span') as HTMLElement).textContent = goal.title;
@@ -1330,8 +1393,10 @@ export async function explore(
     // Carry the selected inventory into the camera, including a matched Live box.
     const target = start.group === 7 && start.id != null ? byId.get(start.id) : null;
     if (target?.group === containerLoot) select(target);
-    else if (isLiveGroup(start.group) || (start.group === 7 && start.row[10]?.hint)) select(markerFor(start.row));
+    else if (isLiveGroup(start.group) || (start.group === 7 && (start.row[10]?.hint || start.row[10]?.item)))
+      select(markerFor(start.row));
   }
+  returnPoint = start;
 
   try {
     const { dungeon } = await import('./dungeon.js');

@@ -3,13 +3,14 @@ import { entry } from './entry.js';
 import type { Pixel, Pin, Rect } from './comparison.js';
 import type { Row } from './map-layers.js';
 import { frameControls, probeFrame, recordFrame } from './frame-stats.js';
-import { isLiveGroup, refreshStack } from './map-layers.js';
+import { markerFlag, isLiveGroup, refreshStack } from './map-layers.js';
 import { describe } from './art.js';
 import { explore } from './explore.js';
 import {
   closestBadge,
   badgeProximity,
   markerSummary,
+  selectionRing,
   describeLink,
   drawPair,
   pairView,
@@ -47,6 +48,7 @@ export type Point = Pin & {
   group?: number;
   id?: number | string;
   title?: string;
+  landmark?: true;
   step?: number;
   hero?: boolean;
   note?: boolean;
@@ -98,6 +100,10 @@ function initRelief() {
   const pointers: Map<number, Pixel> = new Map();
   const schematic = createSchematicCache();
   const pairs = $('pair3');
+  const pairValue = document.createElement('span');
+  pairValue.className = 'pairValue';
+  pairValue.setAttribute('aria-hidden', 'true');
+  pairs.after(pairValue);
 
   let paired: ReturnType<typeof fromRow> | null = null;
 
@@ -380,6 +386,7 @@ function initRelief() {
           )
         : null;
     const reserved = pairLabels ? pairLabels.slice() : [];
+    if (selection?.landmark && selection.h <= cut) reserved.push(project(selection.u, selection.v, selection.h));
     const nearBadge = badgeProximity(reserved, w);
 
     function blocked(x: number, y: number) {
@@ -618,14 +625,7 @@ function initRelief() {
       const [x, y] = highlight
         ? [highlight.x, highlight.y]
         : project(selection.u, selection.v, cutaway?.height(selection.h) ?? selection.h);
-      ctx.beginPath();
-      ctx.arc(x, y, 17, 0, Math.PI * 2);
-      ctx.strokeStyle = '#142631';
-      ctx.lineWidth = 4;
-      ctx.stroke();
-      ctx.strokeStyle = '#ffedbc';
-      ctx.lineWidth = 2;
-      ctx.stroke();
+      selectionRing(ctx, x, y);
     }
   }
 
@@ -646,6 +646,7 @@ function initRelief() {
     fitPair = false;
     links = selection?.row ? linkedPoints(layer, selection.row, atlasState.veil) : [];
     $('target3').hidden = true;
+    pairValue.textContent = '';
     $('pairBar').hidden = !links.length;
     pairs.replaceChildren();
     if (links.length) {
@@ -680,7 +681,7 @@ function initRelief() {
               : group != null
                 ? groups[group]?.[0]
                 : undefined,
-          details?.flag,
+          markerFlag(selection.row, details?.flag, atlasState.veil),
           translate,
         );
         const hint = step != null && !atlasState.veil ? entry(entry(routes, layer), step)[4] : details?.hint;
@@ -705,7 +706,10 @@ function initRelief() {
     fullTier = false;
     fitPair = true;
     if (Math.max(selection.h, paired.h) > +$('cut').value) $('cut').value = '10';
-    $('object3').textContent = 'A · ' + selection.title + '  /  B · ' + paired.title;
+    pairValue.textContent = 'B · #' + paired.id;
+    const destination = document.createElement('span');
+    destination.textContent = 'B · ' + paired.title;
+    $('object3').replaceChildren('A · ' + selection.title + ' ', destination);
     describe(
       $('read3'),
       translate('Straight line') + ' · ' + describeLink(selection.row, paired.row, translate, compass),
@@ -780,7 +784,8 @@ function initRelief() {
     oy = point.v - offset * Math.cos(yaw);
     if (point.h > +$('cut').value) $('cut').value = '10';
     // Recentring on a camera position is not a tap on the floor.
-    select($('points3').checked && point.title ? [point] : []);
+    // A named search destination is independent of the marker layers.
+    select(point.title && (point.landmark || $('points3').checked) ? [point] : []);
   }
 
   function settings(open: boolean) {
@@ -808,7 +813,9 @@ function initRelief() {
     const backing = await loadBacking(tier);
     if (tier !== atlasState.tier || d.open) return;
     layer = tier;
-    $('reliefTitle').textContent = translate('Relief · Tier ') + (layer + 1);
+    const prefix = document.createElement('span');
+    prefix.textContent = translate('Relief') + ' · ';
+    $('reliefTitle').replaceChildren(prefix, translate('Tier ') + (layer + 1));
     $('sceneName').textContent = entry($('tier').selectedOptions, 0).textContent.split(' · ').pop() ?? '';
     notePins = new WeakMap();
     model = schematic(
@@ -840,7 +847,18 @@ function initRelief() {
       const goal = objective();
       const centred =
         $('number').checked && !$('heightFilter').selectedIndex && Math.hypot(goal.u - u, goal.v - v) < 1e-6;
-      focus(centred ? goal : { u, v, h: nearest(u, v) }, atlasState.zoom);
+      // Only an explicit search result owns a name. An old beacon elsewhere
+      // on the map must not follow the camera after a pan.
+      const beacon = atlasState.beacon;
+      if (
+        beacon?.[3] &&
+        beacon[0] === layer &&
+        !atlasState.veil &&
+        !$('heightFilter').selectedIndex &&
+        Math.hypot(beacon[1] - u, beacon[2] - v) < 1e-6
+      ) {
+        focus({ u, v, h: nearest(u, v), title: beacon[3], landmark: true }, atlasState.zoom);
+      } else focus(centred ? goal : { u, v, h: nearest(u, v) }, atlasState.zoom);
     } else showTier();
 
     if (camera) openCamera('plan');
@@ -920,6 +938,7 @@ function initRelief() {
     }
 
     info.hidden = true;
+    if (atlasState.beacon?.[3] && !point?.landmark) atlasState.beacon = null;
     if (!point && fullTier) {
       fit(true);
 
@@ -1101,7 +1120,11 @@ function initRelief() {
     targets = [];
     renderedRows = null;
     frameTier();
-    if (!$('points3').checked || stack.some((p) => p.row && !visible(scale, layer).includes(p.row))) select();
+    if (
+      (!$('points3').checked && !selection?.landmark) ||
+      stack.some((p) => p.row && !visible(scale, layer).includes(p.row))
+    )
+      select();
     else schedule();
   });
 

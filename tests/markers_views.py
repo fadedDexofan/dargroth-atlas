@@ -46,6 +46,45 @@ def check_filters(page):
     page.click('#closeLayers')
 
 
+def check_plan_layers(page):
+    page.tap('#show')
+    names = page.locator('#names')
+    numbers = page.locator('#number')
+    furniture = page.locator('#furniture')
+    page.check('#veil')
+    expect(names).to_be_hidden()
+    expect(furniture).to_be_hidden()
+    expect(numbers).to_be_visible()
+    page.uncheck('#veil')
+    for layer in (names, numbers, furniture):
+        expect(layer).to_be_visible()
+        expect(layer).to_be_checked()
+        layer.uncheck()
+
+    # A height slice hides captions and steps, but still draws furniture at that height.
+    page.select_option('#heightFilter', index=1)
+    expect(names).to_be_hidden()
+    expect(numbers).to_be_hidden()
+    expect(furniture).to_be_enabled()
+    expect(furniture).to_be_visible()
+    page.select_option('#dim', index=2)
+    expect(furniture).to_be_hidden()
+    page.select_option('#dim', index=3)
+    expect(furniture).to_be_visible()
+    page.check('#veil')
+    page.select_option('#heightFilter', index=0)
+    expect(numbers).to_be_visible()
+    expect(names).to_be_hidden()
+    expect(furniture).to_be_hidden()
+    page.uncheck('#veil')
+    for layer in (names, numbers, furniture):
+        expect(layer).to_be_visible()
+        expect(layer).not_to_be_checked()
+        layer.check()
+    page.select_option('#dim', index=0)
+    page.tap('#closeLayers')
+
+
 def check_group(page, press, lang):
     page.select_option('#tier', index=0)
     page.click('#show')
@@ -67,6 +106,43 @@ def check_group(page, press, lang):
         assert info.evaluate(script('tests/session-probes.ts', 'fitsWidth')), 'Clipped group actions'
 
 
+def check_compass(page):
+    view = script('tests/map-probes.ts', 'planView')
+    visible = script('tests/item-probes.ts', 'itemTargetVisible')
+    page.set_viewport_size({'width': 320, 'height': 568})
+    page.wait_for_function(script('tests/guide-probes.ts', 'mapResized'))
+    page.tap('#directory')
+    page.fill('#term', '#205877')
+    page.tap('#libRows article button')
+    expect(page.locator('#info details')).to_contain_text('#205877')
+    chest = page.evaluate(view)
+    assert not chest['fit'] and page.evaluate(visible)
+    page.tap('#rotate')
+    assert page.evaluate(view)['angle'] > 0
+    page.tap('#center')
+    assert page.evaluate(view) == chest, 'Reset rotation must not zoom out to the full tier'
+    assert page.evaluate(visible)
+    for _ in range(4):
+        page.tap('#rotate')
+        assert page.evaluate(visible), 'Rotation hid the chest behind its card'
+    page.tap('#center')
+    assert page.evaluate(view) == chest
+    page.tap('#close')
+    page.tap('#plus')
+    zoomed = page.evaluate(view)
+    page.tap('#rotate')
+    assert page.evaluate(view)['center'] == zoomed['center']
+    page.tap('#center')
+    assert page.evaluate(view) == zoomed
+    page.tap('#all')
+    full = page.evaluate(view)
+    assert full['fit']
+    page.tap('#rotate')
+    assert page.evaluate(view)['fit']
+    page.tap('#center')
+    assert page.evaluate(view) == full
+
+
 def main():
     with ProjectServer(('127.0.0.1', 0), ProjectHandler) as server, sync_playwright() as pw:
         threading.Thread(target=server.serve_forever, daemon=True).start()
@@ -86,6 +162,8 @@ def main():
             page.goto(f'http://127.0.0.1:{server.server_port}{PREFIX}?lang={lang}')
             page.wait_for_selector('#steps button', state='attached')
             page.evaluate(script('tests/map-probes.ts', 'fontsReady'))
+            if lang == 'ru' and touch:
+                check_plan_layers(page)
             check_filters(page)
             for tier in range(4):
                 page.select_option('#tier', index=tier)
@@ -101,6 +179,8 @@ def main():
             if lang == 'ru' and touch:
                 page.set_viewport_size({'width': 480, 'height': 320})
                 check_group(page, press, lang)
+                page.tap('#close')
+                check_compass(page)
             page.close()
         browser.close()
         assert not failures, failures

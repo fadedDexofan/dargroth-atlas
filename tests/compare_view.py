@@ -9,6 +9,37 @@ from probes import script
 from smoke import PREFIX, ProjectHandler, ProjectServer
 
 
+def check_pair_text(page, target):
+    picker = page.locator('#pair3')
+    expect(picker.locator('option:checked')).to_contain_text('#' + target)
+    picker.click(trial=True)
+    fits = script('tests/guide-probes.ts', 'fits')
+    assert page.locator('#object3').evaluate(fits), target
+    if page.viewport_size['width'] <= 679:
+        caption = page.locator('#pairBar .pairValue')
+        expect(caption).to_be_visible()
+        expect(caption).to_contain_text('#' + target)
+        assert caption.evaluate(fits), target
+
+
+def check_narrow_pairs(page):
+    # Long names, a light ID and two identically named call zones.
+    for source, target in [('224955', '215370'), ('260782', 'light-185885'), ('350676', '178790')]:
+        page.click('#directory')
+        page.fill('#term', '#' + source)
+        page.locator('#libRows article button').first.click()
+        page.click('.comparePair')
+        if source == '224955':
+            page.select_option('#pair3', '1')
+        check_pair_text(page, target)
+        if source == '350676':
+            page.select_option('#pair3', '1')
+            check_pair_text(page, '179030')
+        page.wait_for_function(script('tests/map-probes.ts', 'hasBothLabels'))
+        page.click('#reliefClose')
+        page.click('#close')
+
+
 def check_custom_markers(page):
     """Click the actual projected glyphs, including the moving hero."""
     page.evaluate(script('tests/map-probes.ts', 'markCustomPoints'))
@@ -34,6 +65,7 @@ def main():
             (1080, 740, 'ru'),
             (320, 568, 'en'),
             (320, 420, 'ru'),
+            (460, 320, 'ru'),
             (480, 320, 'en'),
             (700, 380, 'ru'),
         ]:
@@ -58,6 +90,7 @@ def main():
             expect(page.locator('#read3')).to_contain_text('34.2')
             expect(page.locator('#pair3')).to_have_value('0')
             expect(page.locator('#pair3 option').last).to_contain_text('182403')
+            check_pair_text(page, '182403')
             assert page.evaluate(script('tests/map-probes.ts', 'pairFits'))
             page.wait_for_function(script('tests/map-probes.ts', 'hasBothLabels'))
             if os.getenv('CAPTURES'):
@@ -69,9 +102,12 @@ def main():
             page.click('#top3')
             page.click('#iso3')
             page.click('#target3')
+            expect(page.locator('#pairBar .pairValue')).to_be_hidden()
             page.click('#locate3')
             expect(page.locator('#info details')).to_contain_text('182403')
             page.click('#close')
+            if locale == 'ru' and width in (320, 460):
+                check_narrow_pairs(page)
             page.click('#show')
             page.check('#veil')
             page.click('#closeLayers')

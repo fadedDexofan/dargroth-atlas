@@ -4,7 +4,15 @@ import type { Pixel, Rect } from './comparison.js';
 import type { Projection, LayerName } from './interactions.js';
 import type { Row } from './map-layers.js';
 import { decorate, pointKeys, describe } from './art.js';
-import { isLiveGroup, layerOrder, groundItems, containerLoot, liveCreatures, refreshStack } from './map-layers.js';
+import {
+  markerFlag,
+  isLiveGroup,
+  layerOrder,
+  groundItems,
+  containerLoot,
+  liveCreatures,
+  refreshStack,
+} from './map-layers.js';
 import { linkButtons, sceneLayers, layerSets, layerNames, outline } from './interactions.js';
 import { closestBadge, connection, describeLink, placeLabel } from './comparison.js';
 import { translate, compass } from './language.js';
@@ -34,7 +42,13 @@ $('clear').onclick = () => {
 $('furniture').onchange = draw;
 
 function sync() {
-  $('furniture').disabled = !!atlasState.veil;
+  // Hide layers the current plan cannot draw, keeping the player's checkbox choices.
+  const filtered = $('heightFilter').selectedIndex !== 0;
+  const mode = $('dim').selectedIndex;
+  $('number').closest('.options')?.toggleAttribute('hidden', filtered);
+  $('names').closest('label')?.toggleAttribute('hidden', !!atlasState.veil);
+  $('furniture').disabled = !!atlasState.veil || (mode !== 0 && mode !== 3);
+  $('furniture').closest('label')?.toggleAttribute('hidden', $('furniture').disabled);
   routeUI();
 
   info.hidden = true;
@@ -249,7 +263,11 @@ function showPins(value: boolean) {
 function applyLayers(reveal = false) {
   if (reveal) showPins(true);
   reflectLayers();
-  info.hidden = true;
+  // The open plan card carries the way back to the guide. Keep it behind
+  // the camera only while its own marker remains enabled.
+  const { inspected } = atlasState;
+  if (!$('relief').open || !currentVisit || !$('mapPins').checked || !inspected || !visible().includes(inspected))
+    info.hidden = true;
   atlasState.bins = [];
   window.dispatchEvent(new Event('atlas-layers'));
   draw();
@@ -385,12 +403,15 @@ function updateHeroRange() {
 if (!standalone) window.addEventListener('atlas-position', updateHeroRange);
 
 function coordinateText([, u, v, h, , , , kind, name, id]: Row) {
-  return 'X ' + u + ' · Z ' + v + ' · Y ' + h + translate(' m') + ' · #' + id + ' · ' + kind + ' · ' + name;
+  return ['X ' + u, 'Z ' + v, 'Y ' + h + translate(' m'), '#' + id, kind, name].join('\u00a0· ');
 }
 
 export type PointAction = (actions: HTMLElement) => void;
 
-function pick(preferred?: Row[9], group?: number, action?: PointAction) {
+type PointVisit = { opener: HTMLElement; action: PointAction | undefined };
+let currentVisit: PointVisit | undefined;
+
+function pick(preferred?: Row[9], group?: number, visit?: PointVisit) {
   const { pressPoint } = atlasState;
   if (!pressPoint) return;
   const pins = $('mapPins').checked || preferred != null;
@@ -407,6 +428,7 @@ function pick(preferred?: Row[9], group?: number, action?: PointAction) {
     }
   }
   hits.sort((a, b) => Number(requested(b)) - Number(requested(a)) || distance(a) - distance(b));
+  currentVisit = undefined;
   refreshCard = null;
   info.hidden = !hits.length;
   if (!hits.length) return;
@@ -449,21 +471,30 @@ function pick(preferred?: Row[9], group?: number, action?: PointAction) {
     close.id = 'close';
     close.title = translate('Close');
     close.ariaLabel = close.title;
-    close.onclick = () => {
+    close.onclick = (event) => {
+      // Esc, Enter and Space should return to the toolbar even after paging
+      // through a stack or coming back from a nested locations dialog.
+      if (!event.detail && info.contains(document.activeElement)) visit?.opener.focus({ preventScroll: true });
+      currentVisit = undefined;
       info.hidden = true;
       draw();
     };
 
-    const item = requested(row) ? action : undefined;
+    currentVisit = requested(row) ? visit : undefined;
+    const item = currentVisit?.action;
     const titleRow = item ? make(info, 'div', '', 'itemPointTitle') : info;
     const heading = make(titleRow, 'h3', title);
+    const { hint, flag: status, stock } = pointInfo(atlasState.tier, row, atlasState.veil);
+    const flag = markerFlag(row, status, atlasState.veil);
     if (item) {
-      const actions = make(titleRow, 'div', '', 'itemPointActions');
+      // Where a status is available it can share a line with the way back,
+      // leaving the full title and the pickup condition visible on phones.
+      const actions = make(flag ? info : titleRow, 'div', '', 'itemPointActions');
+      if (flag) make(actions, 'div', flag, 'pointFlag');
       item(actions);
-      if (header === info) actions.append(close);
+      if (header === info) (flag ? titleRow : actions).append(close);
     }
     heading.style.color = entry(groups, j)[1];
-    const { hint, flag, stock } = pointInfo(atlasState.tier, row, atlasState.veil);
     lastStock = JSON.stringify(stock);
     if (!atlasState.veil) decorate(heading, pointKeys(row));
     if (!standalone) {
@@ -471,7 +502,7 @@ function pick(preferred?: Row[9], group?: number, action?: PointAction) {
       fromHero.title = translate('Straight-line distance and height difference');
       updateHeroRange();
     }
-    if (flag) make(info, 'div', flag, 'pointFlag');
+    if (flag && !item) make(info, 'div', flag, 'pointFlag');
     if (hint || stock) describe(make(info, 'p', '', 'pointHint'), hint, stock);
     const links = linkedPoints(atlasState.tier, row, atlasState.veil);
     if (links.length)
@@ -508,6 +539,7 @@ function pick(preferred?: Row[9], group?: number, action?: PointAction) {
       const next = !info.hidden && refreshStack(hits, index, visible());
       if (!next) {
         refreshCard = null;
+        currentVisit = undefined;
         atlasState.beacon = null;
         atlasState.inspected = null;
         info.hidden = true;
@@ -581,8 +613,13 @@ function jumpTo(
   group?: number,
   id?: Row[9],
   preserveView = false,
-  action?: PointAction,
+  visit?: PointVisit,
 ) {
+  // Relief and 3D restore the selected row on the plan. Keep its way back
+  // only for the same open card, since IDs can repeat across tiers or groups.
+  const { inspected, tier } = atlasState;
+  if (preserveView && !info.hidden && inspected && tier === n && inspected[0] === group && inspected[9] === id)
+    visit ??= currentVisit;
   if (group != null && !preserveView) showPins(true);
   info.hidden = true;
   $('follow').checked = false;
@@ -610,7 +647,7 @@ function jumpTo(
   focus(u, v);
   if (group != null) {
     atlasState.pressPoint = project(u, v);
-    pick(id, group, action);
+    pick(id, group, visit);
   }
 }
 

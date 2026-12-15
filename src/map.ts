@@ -1,10 +1,11 @@
+import { captions as placeNames } from './places.js';
 import type { Source } from './floor.js';
 import { entry, required } from './entry.js';
 import type { Pixel, Rect } from './comparison.js';
 import { frameControls, recordFrame } from './frame-stats.js';
 import { createFloorCache } from './floor-cache.js';
 import { translate } from './language.js';
-import { atlasState, $, g, enabled, c } from './ui.js';
+import { atlasState, $, g, enabled, c, info } from './ui.js';
 import { paintAreas, type AreaHit } from './zones.js';
 import {
   zoneLayers,
@@ -127,59 +128,48 @@ function build() {
   draw();
 }
 
-const captions: [number, number, string][][] = [
-  [
-    [45, 20, translate('Collider')],
-    [129, 107, translate('Great hall')],
-    [210, 307, translate('Prison')],
-    [246, 201, translate('Temple of Sool')],
-    [66, 247, translate('Wounded warrior')],
-    [129, 242, translate('Bell')],
-    [94, 130, translate('Storage')],
-    [176, 185, translate('Workshop')],
-    [114, 234, translate('Camp')],
-    [174, 166, translate('Control room')],
-    [163, 206, translate('Armory')],
-  ],
-  [
-    [72, 147, translate('The Hall of Heroes')],
-    [104, 153, translate('Library')],
-    [145, 81, translate('Alchemy room')],
-    [181, 230, translate('Avallor’s tomb')],
-    [216, 192, translate('Burial hall')],
-    [81, 116, translate('Barracks')],
-    [159, 122, translate('Workshop')],
-    [140, 226, translate('Order altar')],
-    [170, 80, translate('Infirmary')],
-  ],
-  [
-    [71, 76, translate('The Heart of the Forge')],
-    [112, 109, translate('Forge')],
-    [280, 230, translate('Teralixor’s hall')],
-    [53, 139, translate('Gate')],
-    [120, 123, translate('Architect’s quarters')],
-    [145, 200, translate('Weapons store')],
-    [304, 106, translate('Side rooms')],
-  ],
-  [
-    [151, 156, translate('Beacon')],
-    [173, 78, translate('Lift')],
-    [212, 327, translate('Three-Headed One')],
-    [72, 156, translate('Debris')],
-    [118, 248, translate('Museum')],
-    [210, 35, translate('Tower')],
-    [72, 295, translate('Distillery')],
-  ],
-];
+const captions = placeNames.map((tier) => tier.map(([x, z, name]) => [x, z, translate(name)] as const));
 
 const ringRadius = 18;
+const captionFont = '600 12px system-ui';
+const labelOffset = 38;
+
+// Keep clustered pins clear of the search ring and its label. Moving the
+// finished clusters preserves their membership and keeps each pin clickable.
+function reserveLandmark(overlays: Rect[], selection: Pixel | null) {
+  const target = atlasState.beacon;
+  if (!selection || !target?.[3] || !info.hidden || atlasState.veil || $('heightFilter').selectedIndex) return overlays;
+  const [x, y] = selection;
+  if (x < 0 || y < 0 || x > atlasState.width || y > atlasState.height) return overlays;
+  g.save();
+  g.font = captionFont;
+  const half = g.measureText(target[3]).width / 2 + 27;
+  g.restore();
+  const top = y - labelOffset >= 50 ? y - labelOffset : y + labelOffset;
+  const gap = ringRadius + 15;
+  const reserved: Rect[] = [
+    [x - gap, x + gap, y - gap, y + gap],
+    [x - half, x + half, top - 28, top + 28],
+  ];
+  return [...overlays, ...reserved];
+}
 
 function printNames(controls: Rect[], nav: HTMLElement | null, selection: Pixel | null) {
-  if (atlasState.veil || !$('names').checked || $('heightFilter').selectedIndex) return;
+  if (atlasState.veil || $('heightFilter').selectedIndex) return;
+  const names = $('names').checked;
+  const labels = entry(captions, atlasState.tier);
+  const beacon = atlasState.beacon;
+  // A search result labels its ring even if the general label layer is off.
+  const selected =
+    info.hidden && beacon?.[3] && beacon[0] === atlasState.tier
+      ? labels.find(([x, z]) => x === beacon[1] && z === beacon[2])
+      : undefined;
+  if (!names && !selected) return;
+  const visible = selected ? (names ? [selected, ...labels.filter((item) => item !== selected)] : [selected]) : labels;
   const navLeft = nav?.offsetLeft ?? Infinity,
     navTop = nav?.offsetTop ?? Infinity;
   g.save();
-  g.font = '600 12px system-ui';
+  g.font = captionFont;
   g.textAlign = 'center';
   g.textBaseline = 'middle';
   const taken: [number, number, number, number][] = [
@@ -192,7 +182,7 @@ function printNames(controls: Rect[], nav: HTMLElement | null, selection: Pixel 
   for (const [left, right, top, bottom] of controls)
     taken.push([(left + right) / 2, (top + bottom) / 2, (right - left) / 2, (bottom - top) / 2]);
   let count = 0;
-  for (let [u, v, name] of entry(captions, atlasState.tier)) {
+  for (let [u, v, name] of visible) {
     if ((atlasState.zoom < 3 && count >= 4) || (atlasState.width < 580 && atlasState.zoom < 5 && count >= 2)) break;
     let [X, Y] = project(u, v);
     if (X < 0 || Y < 0 || X > atlasState.width || Y > atlasState.height) continue;
@@ -205,6 +195,12 @@ function printNames(controls: Rect[], nav: HTMLElement | null, selection: Pixel 
       [W + 16, -25],
       [-W - 16, 25],
     ];
+    if (selected && name === selected[2]) {
+      positions.unshift([0, -labelOffset], [0, labelOffset]);
+      // Try the sides of the ring when a personal note or a toolbar
+      // occupies both vertical positions on a narrow screen.
+      for (const dy of [-54, 54, -80, 80]) for (const dx of [0, -32, 32, -64, 64]) positions.push([dx, dy]);
+    }
     // When the ring displaces a nearby landmark, try longer leaders
     // before dropping its name. Leave the usual positions first.
     if (selection && Math.abs(X - selection[0]) < W + ringRadius && Math.abs(Y - selection[1]) < 58) {
@@ -384,8 +380,8 @@ function paint(exact = true) {
   const overlays = exact ? [] : planControls(meters);
   const controls = exact ? [] : frameControls(c);
   layers.placeSteps(controls);
-  layers.dots(controls, overlays);
   const selection = layers.spotlight();
+  layers.dots(controls, reserveLandmark(overlays, selection));
   printNames([...controls, ...overlays], exact ? null : $('plus').parentElement, selection);
   layers.paintSteps();
   g.font = 'bold 14px system-ui';

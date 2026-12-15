@@ -89,9 +89,18 @@ def main():
         finally:
             p.keyboard.up('ArrowRight')
         stationary()
-        for width, height in [(320, 568), (844, 390), (390, 844)]:
+        for width, height in [(320, 568), (568, 320), (844, 390), (390, 844)]:
             p.set_viewport_size({'width': width, 'height': height})
             assert badge.evaluate(script('tests/map-probes.ts', 'insideParent'))
+            assert p.locator('#exFly').evaluate(script('tests/map-probes.ts', 'shortFlyTarget'))
+        # A 330 px panel leaves a sliver of the HUD at this width.
+        p.tap('#exOptions')
+        expect(badge).to_be_hidden()
+        expect(p.locator('#exPad')).to_be_hidden()
+        expect(p.locator('#exTools [data-frame-stats]')).to_be_checked()
+        p.tap('#exHide')
+        expect(badge).to_be_visible()
+        expect(p.locator('#exPad')).to_be_visible()
         p.tap('#exOptions')
         p.uncheck('#exTools [data-frame-stats]')
         expect(badge).to_have_count(0)

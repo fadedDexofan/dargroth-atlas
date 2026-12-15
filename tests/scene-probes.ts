@@ -622,8 +622,11 @@ export const checkBar = (root: Element, canvas: string) => {
   if (!target) throw Error('Missing canvas ' + canvas);
   const { top, height } = target.getBoundingClientRect();
   if (innerWidth >= 460 && innerHeight <= 390 && height < 145) return ['canvas too short'];
+  const title = root.querySelector<HTMLElement>('#reliefTitle');
+  if (root.id === 'relief' && (!title?.clientWidth || title.scrollWidth > title.clientWidth + 1))
+    return ['tier hidden or clipped'];
   const list = root.querySelectorAll<HTMLElement>(
-    '.mapTools button,.mapTools select,.sceneTop button,#pairBar select,#pairBar button,.cameraBar button',
+    '.mapTools button,.mapTools select,.sceneTop button,#reliefTitle,#pairBar select,#pairBar button,.cameraBar button',
   );
   return [...list]
     .filter((el) => {
@@ -655,3 +658,32 @@ export const reopenCamera = async () => {
   exit.click();
   if (dialog.open) throw Error('Reopened camera lost its controls');
 };
+
+// With all markers hidden the only non-transparent pixels on this canvas
+// should come from the selected destination, not a marker or its leader.
+export function onlySelectionRing(visible: boolean) {
+  const canvas = document.querySelector<HTMLCanvasElement>('#exLabels');
+  const ctx = canvas?.getContext('2d');
+  if (!canvas || !ctx || !canvas.width || !canvas.height) return false;
+  const { width, height } = canvas;
+  const pixels = ctx.getImageData(0, 0, width, height).data;
+  let left = width,
+    right = 0,
+    top = height,
+    bottom = 0,
+    bright = 0;
+  for (let i = 0; i < pixels.length; i += 4) {
+    if (!pixels[i + 3]) continue;
+    const x = (i / 4) % width,
+      y = Math.floor(i / 4 / width);
+    left = Math.min(left, x);
+    right = Math.max(right, x);
+    top = Math.min(top, y);
+    bottom = Math.max(bottom, y);
+    if (pixels[i]! > 185 && pixels[i + 1]! > 160) bright++;
+  }
+  const w = right - left + 1,
+    h = bottom - top + 1;
+  if (!visible) return left === width;
+  return bright > 60 && w >= 33 && h >= 33 && w <= 41 && h <= 41;
+}

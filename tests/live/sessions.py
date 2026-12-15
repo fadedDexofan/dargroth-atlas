@@ -45,6 +45,7 @@ def exercise(page: Page, root: Path) -> None:
     online = True
     revision = 1
     loot = creatures = False
+    containers = [[850124, 12.25, -1.75, 14.5, False, [SECRET]]]
     observations = [[73, -7, 2, 21, 'SpiderController']]
 
     def serve(route: Route) -> None:
@@ -68,7 +69,7 @@ def exercise(page: Page, root: Path) -> None:
                     'rev': revision,
                     'hasLoot': loot,
                     'items': [[44, 10, -2, 15, 'bandage']] if loot else [],
-                    'containers': [[850124, 12.25, -1.75, 14.5, False, [SECRET]]] if loot else [],
+                    'containers': containers if loot else [],
                     'creatures': observations if creatures else None,
                 }
             )
@@ -214,12 +215,157 @@ def exercise(page: Page, root: Path) -> None:
     page.click('#closeShare')
     expect(actors.locator('button')).to_have_text('2')
     expect(boxes.locator('button')).to_have_text('1')
+
+    # Return from a static item marker while the hero is unavailable. A
+    # reconnect must refresh the open list without switching tabs by hand.
+    page.click('#labButton')
+    tabs = page.locator('#labTabs button')
+    tabs.nth(2).click()
+    body = page.locator('#labBody')
+    search = body.locator('input[type=search]')
+    category = body.locator('select')
+    category.select_option('ring')
+    search.fill('ring_teralixor')
+    ring = body.locator('[data-item=ring_teralixor]')
+    ring.locator('[data-want]').click()
+    tabs.nth(4).click()
+    missing = body.locator('.itemFilters input[type=checkbox]')
+    missing.check()
+    ring.locator('.itemMap').click()
     state.update(live=False)
     expect(status).to_have_text('Waiting for hero')
     expect(actors.locator('button')).to_have_text('0')
     expect(floor.locator('button')).to_have_text('0')
     expect(boxes.locator('button')).to_have_text('0')
     assert SECRET not in page.evaluate(script('tests/session-probes.ts', 'localValues'))
+    info.locator('.itemReturn').click()
+    expect(body).to_contain_text('Load a hero first.')
+    state.update(live=True, quest={'items': ['ring_teralixor']})
+    expect(status).to_contain_text(str(HERO))
+    expect(missing).to_be_checked()
+    expect(ring).to_have_count(0)
+    # Losing the hero while the list is open must not turn an automatically
+    # checked item into a missing one, or allow edits during the gap.
+    missing.focus()
+    state.update(live=False)
+    expect(status).to_have_text('Waiting for hero')
+    expect(body).to_contain_text('Load a hero first.')
+    expect(body.locator('[data-gear], [data-remove]')).to_have_count(0)
+    expect(tabs.nth(4)).to_be_focused()
+    state.update(live=True)
+    expect(status).to_contain_text(str(HERO))
+    expect(missing).to_be_checked()
+    expect(missing).to_be_focused()
+    expect(ring).to_have_count(0)
+    state.update(quest={'items': []})
+    expect(ring).to_be_visible()
+    remove = ring.locator('[data-remove]')
+    remove.focus()
+    state.update(live=False)
+    expect(tabs.nth(4)).to_be_focused()
+    state.update(live=True)
+    expect(remove).to_be_focused()
+    expect(missing).to_be_checked()
+    tabs.nth(2).click()
+    expect(category).to_have_value('ring')
+    expect(search).to_have_value('ring_teralixor')
+
+    # A different hero, even of the same class, must not inherit the list or filters.
+    state.update(id=HERO + 1)
+    expect(status).to_contain_text(str(HERO + 1))
+    expect(page.locator('#lab')).to_be_hidden()
+    page.click('#labButton')
+    tabs.nth(2).click()
+    expect(category).to_have_value('armor')
+    expect(search).to_have_value('')
+    tabs.nth(4).click()
+    expect(missing).not_to_be_checked()
+    expect(ring).to_have_count(0)
+    expect(body).to_contain_text('No items on this list yet.')
+
+    # The calculator and saved builds can also be opened from the menu.
+    # Wait for the class, then keep the form intact through ordinary updates.
+    state.update(live=False)
+    expect(status).to_have_text('Waiting for hero')
+    tabs.nth(0).click()
+    expect(body).to_contain_text('Load a hero first.')
+    state.update(live=True)
+    expect(status).to_contain_text(str(HERO + 1))
+    cargo = body.get_by_label('Other weight')
+    cargo.fill('13')
+    state.update(y=1)
+    expect(status).to_have_attribute('title', 'X 12.25   Y 1   Z 3.5')
+    expect(cargo).to_be_focused()
+    expect(cargo).to_have_value('13')
+    state.update(live=False)
+    expect(status).to_have_text('Waiting for hero')
+    tabs.nth(1).click()
+    expect(body).to_contain_text('Load a hero first.')
+    state.update(live=True)
+    expect(body.get_by_role('button', name='Save current build')).to_be_visible()
+
+    # If the hero changed during the gap, close the pending page before
+    # showing any of the incoming profile's data.
+    state.update(live=False)
+    expect(status).to_have_text('Waiting for hero')
+    tabs.nth(0).click()
+    expect(body).to_contain_text('Load a hero first.')
+    state.update(live=True, id=HERO)
+    expect(status).to_contain_text(str(HERO))
+    expect(page.locator('#lab')).to_be_hidden()
+    page.click('#labButton')
+    expect(cargo).to_have_value('0')
+    tabs.nth(4).click()
+    expect(ring).to_be_visible()
+    state.update(id=HERO + 1)
+    expect(page.locator('#lab')).to_be_hidden()
+    page.click('#labButton')
+    expect(cargo).to_have_value('13')
+
+    # A Live observation can replace a scene chest in 3D. Returning to the
+    # plan must still identify the scene row that the player came from.
+    state.update(tier=1, id=HERO)
+    containers = [[850124, -57.61, 0, -177.75, False, [SECRET]]]
+    revision += 1
+    page.reload()
+    expect(status).to_contain_text(str(HERO))
+    page.click('#show')
+    boxes.locator('input').check()
+    expect(boxes.locator('button')).to_have_text('1')
+    page.click('#closeLayers')
+    page.click('#labButton')
+    tabs.nth(2).click()
+    category.select_option('all')
+    search.fill('grindstone')
+    source = body.locator('[data-item=grindstone_usual] .itemMap')
+    source.click()
+    row = page.locator('#placeRows .placeRow').filter(has_text='#205877')
+    row.click()
+    expect(info.locator('details')).to_contain_text('#205877')
+    expect(info.locator('.inventory')).to_contain_text(SECRET)
+    expect(info.locator('.itemReturn')).to_be_visible()
+    info.locator('.objectsBar button').last.click()
+    meta = page.locator('#exMeta')
+    expect(meta).to_contain_text('Live · Closed')
+    expect(page.locator('#exCard .inventory')).to_contain_text(SECRET)
+    page.click('#exPlan')
+    expect(info.locator('.itemReturn')).to_be_visible(timeout=2500)
+    expect(info.locator('details')).to_contain_text('#205877')
+    info.locator('.itemReturn').click()
+    expect(row).to_have_attribute('aria-current', 'location')
+    expect(row).to_be_focused()
+
+    # A new observation at another address is not the guide destination,
+    # even if its Live ID is unchanged.
+    row.click()
+    info.locator('.objectsBar button').last.click()
+    expect(meta).to_contain_text('Live · Closed')
+    containers = [[850124, 12.25, -1.75, 14.5, True, []]]
+    revision += 1
+    expect(meta).to_contain_text('Live · Open')
+    page.click('#exPlan')
+    expect(info.locator('details')).to_contain_text('#container-850124')
+    expect(info.locator('.itemReturn')).to_have_count(0)
     assert not errors, errors
 
 

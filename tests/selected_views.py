@@ -65,9 +65,78 @@ def run(page, tier, item, lang, mobile, args):
     print(lang, 'touch' if mobile else 'keyboard', states, flush=True)
 
 
+def visit_from_bestiary(page, camera):
+    """An unrelated checkbox must leave the selected creature and return path intact."""
+    page.click('#journalBtn')
+    page.locator('#libSections button').nth(2).click()
+    page.locator('[data-creature="creature_niss"] .beastPlaces').click()
+    page.select_option('#which', '1')
+    result = page.locator('[data-entry="place:1:467019"]')
+    result.click()
+    back = page.locator('#info .itemReturn')
+    expect(back).to_be_visible()
+    if camera:
+        page.click('#reliefBtn')
+        page.click('#exOptions')
+        page.click('#exTraps')
+        page.click('#exHide')
+        page.click('#exPlan')
+    else:
+        page.click('#openRelief')
+        page.click('#settings3')
+        page.click('#scenePanel .areaOptions summary')
+        page.click('#scenePanel [data-area="water"]')
+        page.click('#closeSettings3')
+        page.click('#reliefClose')
+    expect(page.locator('#info details')).to_contain_text('#467019')
+    expect(back).to_be_visible()
+    back.click()
+    expect(result).to_be_focused()
+    expect(page.locator('#which')).to_have_value('1')
+    # Hiding the selected layer itself still ends this visit.
+    result.click()
+    page.click('#openRelief')
+    page.click('#settings3')
+    page.click('#scenePanel .sceneLayers summary')
+    page.uncheck('#isoGroups [data-layer="22"]')
+    page.click('#closeSettings3')
+    page.click('#reliefClose')
+    expect(page.locator('#info')).to_be_hidden()
+
+
+def hidden_marker_target(page, lang):
+    """Keep the requested landmark visible without restoring other markers."""
+    name = 'Great hall' if lang == 'en' else smoke.RU['Great hall']
+    page.click('#directory')
+    page.select_option('#which', '0')
+    page.fill('#term', name)
+    page.locator('.placeMatch').filter(has_text=name).click()
+    page.click('#reliefBtn')
+    expect(page.locator('#explorer')).to_have_attribute('data-state', 'ready', timeout=60000)
+    expect(page.locator('#exName')).to_contain_text(name)
+    page.click('#exOptions')
+    page.uncheck('#exPins')
+    page.click('#exHide')
+    page.wait_for_function(script('tests/scene-probes.ts', 'onlySelectionRing'), arg=True, timeout=8000)
+    expect(page.locator('#exPins')).not_to_be_checked()
+    # The height cutoff still applies to a search destination.
+    page.click('#exOptions')
+    page.select_option('#exSlice', 'manual')
+    page.press('#exHeight', 'Home')
+    page.click('#exHide')
+    page.wait_for_function(
+        script('tests/scene-probes.ts', 'onlySelectionRing'), arg=False, timeout=8000
+    )
+    page.click('#exPlan')
+    expect(page.locator('#mapPins')).not_to_be_checked()
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('web', type=Path)
+    parser.add_argument(
+        '--input', choices=('keyboard', 'touch'), help='Run one input method in both languages'
+    )
     parser.add_argument(
         '--pending', action='store_true', help='Pause dungeon module before initialization'
     )
@@ -84,9 +153,12 @@ def main():
             executable_path=os.getenv('CHROMIUM'),
             args=['--enable-unsafe-swiftshader', '--use-angle=swiftshader'],
         )
-        for index, (lang, mobile) in enumerate(
-            [('en', False), ('ru', True), ('ru', False), ('en', True)]
+        for index, (lang, method) in enumerate(
+            [('en', 'keyboard'), ('ru', 'touch'), ('ru', 'keyboard'), ('en', 'touch')]
         ):
+            if args.input and args.input != method:
+                continue
+            mobile = method == 'touch'
             page = browser.new_page(
                 viewport={'width': 390, 'height': 844} if mobile else {'width': 1280, 'height': 800},
                 is_mobile=mobile,
@@ -110,6 +182,10 @@ def main():
             for tier, item in enumerate([337590, 453813, 328587, 360446]):
                 if not args.sample or tier == index:
                     run(page, tier, item, lang, mobile, args)
+            if not args.sample or index == 0:
+                visit_from_bestiary(page, args.pending)
+                if not args.pending:
+                    hidden_marker_target(page, lang)
             page.close()
             assert not errors, errors
         browser.close()

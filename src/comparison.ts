@@ -61,6 +61,17 @@ export function pairView(
   };
 }
 
+export function selectionRing(ctx: CanvasRenderingContext2D, x: number, y: number) {
+  ctx.beginPath();
+  ctx.arc(x, y, 17, 0, Math.PI * 2);
+  ctx.strokeStyle = '#142631';
+  ctx.lineWidth = 4;
+  ctx.stroke();
+  ctx.strokeStyle = '#ffedbc';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+}
+
 export function connection(ctx: CanvasRenderingContext2D, a: Pixel, b: Pixel) {
   ctx.save();
   ctx.beginPath();
