@@ -1,22 +1,141 @@
 [tools]
-node = "22.24.0"
+node = "22.23.5"
+python = "3.12.16"
+uv = "0.11.0"
 
-[tasks.install]
-run = "npm ci --ignore-scripts"
+[tasks.setup]
+description = "Install locked web and Python dependencies"
+run = ["npm ci --ignore-scripts", "uv sync --locked"]
 
 [tasks.build]
 run = "npm run build"
 
-[tasks.check]
-run = "npm run check"
+[tasks.dev]
+run = ["mise run build", "uv run --locked python start.py"]
 
-[tasks.test]
-depends = ["build"]
-run = "npm test"
+[tasks.typecheck]
+run = "npm run typecheck"
 
-[tasks."test:coverage"]
-depends = ["build"]
-run = "npm run test:coverage"
+[tasks.lint]
+run = ["npm run lint", "uv run --locked ruff check ."]
 
 [tasks.format]
-run = "npm run format"
+description = "Format the web app, developer tools, Rust, Python and C#"
+run = [
+  "npm run format",
+  "cargo fmt --all",
+  "uv run --locked ruff format .",
+  "uv run --locked clang-format -i companion/*.cs tests/live/*.cs",
+]
+
+[tasks."format:check"]
+run = [
+  "npm run format:check",
+  "cargo fmt --all --check",
+  "uv run --locked ruff format --check .",
+  "uv run --locked clang-format --dry-run --Werror companion/*.cs tests/live/*.cs",
+]
+
+[tasks.check]
+description = "Check all sources and build the site"
+run = [
+  "mise run typecheck",
+  "mise run build",
+  "mise run lint",
+  "mise run format:check",
+  "mise run rust:check",
+]
+
+[tasks.test]
+run = ["mise run build", "npm test"]
+
+[tasks."test:watch"]
+run = ["mise run build", "npm run test:watch"]
+
+[tasks."test:coverage"]
+run = ["mise run build", "npm run test:coverage"]
+
+[tasks."test:live"]
+run = "dotnet run --project tests/live -c Release"
+
+[tasks."test:browser"]
+run = ["mise run build", "uv run --locked python tests/smoke.py", "uv run --locked python tests/shared_points.py"]
+
+[tasks."live:build"]
+run = "uv run --locked python tools/package_live.py"
+
+[tasks.wasm]
+run = "npm run wasm"
+
+[tasks."rust:architecture"]
+run = "node tools/check-workspace.mjs"
+
+[tasks."rust:check"]
+run = [
+  "cargo check --workspace --locked --all-targets --all-features",
+  "cargo clippy --workspace --locked --all-targets --all-features -- -D warnings",
+  "cargo clippy --workspace --locked --all-features --target wasm32-unknown-unknown -- -D warnings",
+  "mise run rust:architecture",
+]
+
+[tasks."rust:test"]
+run = [
+  "cargo nextest run --locked --workspace --all-targets --all-features --no-tests fail",
+  "cargo test --workspace --locked --all-targets --all-features",
+  "cargo test -p atlas-render --locked --doc --all-features",
+]
+
+[tasks."rust:mutants"]
+run = '''
+set -eu
+cargo mutants --version | grep -Fx 'cargo-mutants 27.1.0'
+pattern='(in |replace )(near|Scene::decode_flags|Ray::cast|records)( ->|$)'
+inventory=$(cargo mutants --workspace --all-features --list --re "$pattern") || exit 1
+for function in near Scene::decode_flags Ray::cast records; do
+  echo "$inventory" | grep -Eq "(in |replace )$function( ->|$)" || { echo "Missing mutations for $function"; exit 1; }
+done
+# Keep the scene packs out of the temporary build. Compare inventories
+# before testing to catch accidental changes in workspace coverage.
+root=$PWD
+work=$(mktemp -d) || exit 1
+trap 'rm -rf "$work"' EXIT
+cp -R Cargo.toml Cargo.lock rust-toolchain.toml crates .cargo .config "$work/"
+cd "$work"
+staged=$(cargo mutants --workspace --all-features --list --re "$pattern") || exit 1
+test "$inventory" = "$staged" || { echo "Different mutation inventory in temporary workspace"; exit 1; }
+cargo mutants --workspace --all-features --jobs 1 --output "$root" --re "$pattern"
+
+'''
+
+[tasks."rust:dependencies"]
+run = ["cargo shear", "cargo deny --all-features check"]
+
+[tasks."rust:all"]
+run = [
+  "cargo fmt --all --check",
+  "mise run rust:check",
+  "cargo build --workspace --locked --all-targets --all-features",
+  "mise run rust:test",
+  "RUSTDOCFLAGS='-D warnings' cargo doc --workspace --locked --all-features --no-deps",
+  "mise run wasm",
+  "git diff --exit-code -- web/src/layout.wasm",
+]
+
+[tasks.all]
+description = "Run all language checks and test against freshly built WebAssembly"
+run = ["npm run check", "mise run rust:all", "npm test"]
+
+[tasks.bench]
+run = ["mise run build", "mise run bench:2d", "mise run bench:3d"]
+
+[tasks."bench:2d"]
+run = "uv run --locked python bench/run.py 2d"
+
+[tasks."bench:3d"]
+run = "uv run --locked python bench/run.py 3d"
+
+[tasks."bench:layout"]
+run = "node bench/layout.mjs"
+
+[tasks.badges]
+run = "npm run badges"

@@ -3,6 +3,36 @@ on: [push, pull_request, workflow_dispatch]
 permissions:
   contents: read
 jobs:
+  tooling:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@v3
+        with:
+          version: '2026.11.0'
+      - name: Check the Python toolchain and produce the initial public lockfile
+        run: |
+          mise --version
+          mise ls --current
+          uv lock --default-index https://pypi.org/simple
+          echo LOCK-START
+          cat uv.lock
+          echo LOCK-END
+          uv sync --locked
+          uv run --locked ruff check .
+          uv run --locked clang-format --dry-run --Werror companion/*.cs
+          uv run --locked python -m playwright --version
+      - run: mise tasks
+      - run: mise run setup
+      - run: mise run typecheck
+      - run: mise run format
+      - run: mise run format:check
+      - run: git diff --stat && git diff --exit-code
+      - run: mise run test:coverage
+
   quality:
     runs-on: ubuntu-24.04
     timeout-minutes: 8
@@ -45,23 +75,7 @@ jobs:
           version: '3.55.0'
           checksum: '82ed42072d958476ee5da1619366bcc6bff06cc567eb1403e83be3b03a21dd03'
       - run: bash .github/install-rust-tests.sh
-      - name: Inventory first-party sources and check both local entry points
-        run: |
-          git ls-files -- '*.ts' '*.js' '*.mjs' '*.cjs' '*.py' '*.rs' '*.cs' '*.sh' '*.toml' '*.yml' '*.yaml'
-          task --list-all
-          task check
-          task all
-          node tools/web-inventory.mjs > "$RUNNER_TEMP/atlas-modules.json"
-          node -e "const {count, types, unreachable, cycles} = require(process.argv[1]); console.log({count, types, unreachable, cycles})" "$RUNNER_TEMP/atlas-modules.json"
-      - name: Measure strict indexing and optional property diagnostics
-        run: |
-          for config in tsconfig.json worker/tsconfig.json; do
-            report="$RUNNER_TEMP/strict-${config//\//-}.txt"
-            status=0
-            node_modules/.bin/tsc -p "$config" --noEmit --noUncheckedIndexedAccess --exactOptionalPropertyTypes --pretty false > "$report" || status=$?
-            if [ "$status" -ne 0 ] && ! grep -q 'error TS' "$report"; then cat "$report"; exit "$status"; fi
-            awk -F'[(]' '/error TS/ {count[$1]++; total++} END {for (f in count) print f, count[f]; print "Total diagnostics", total+0}' "$report" | sort
-          done
+      - run: task rust:all
       - run: task rust:mutants
       - uses: actions/setup-dotnet@v4
         with:
