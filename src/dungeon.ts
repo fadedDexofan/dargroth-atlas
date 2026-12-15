@@ -562,6 +562,10 @@ export function dungeon(
           mesh.geometry.setAttribute('uv', new T.BufferAttribute(batch.st, 2));
           mesh.geometry.setDrawRange(0, batch.count as number);
           mesh.scenery = batch as Material;
+          // Three sorts opaque draws by shader creation time. At equal depth
+          // the last draw wins, so use the packed material slot instead.
+          // This keeps the wood above the metal pass on tier III chair 433360.
+          if (world?.surfaces[mesh.scenery.surface]) mesh.renderOrder = 1 + mesh.scenery.surface;
         }
 
         mesh.sectionKind = kind;
@@ -693,8 +697,11 @@ export function dungeon(
         'sphere' in batch ? batch.sphere : undefined,
       );
       mesh.geometry.setAttribute('uv', new T.BufferAttribute(batch.st, 2));
-      if (local.textures && batch.texture >= 0) mesh.scenery = { surface: -batch.texture - 1 };
-      else {
+      if (local.textures && batch.texture >= 0) {
+        mesh.scenery = { surface: -batch.texture - 1 };
+        // Container slots follow all 16-bit room slots on depth ties.
+        mesh.renderOrder = 0x10001 + batch.texture;
+      } else {
         const surface = surfaces.get(batch.texture);
         if (surface) mesh.localSurface = surface;
       }

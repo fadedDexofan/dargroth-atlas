@@ -4,6 +4,7 @@
   "Open a container from the item guide and use the back arrow to return to the same search or location.": "Если открыть контейнер из справочника предметов, стрелка назад вернёт к прежнему запросу или выбранному месту в списке.",
   "Secret rooms now have a single outline, even when they span several floor tiles.": "Тайные комнаты теперь обведены по контуру. Внутри больше нет лишних пунктирных линий.",
   "Without hardware acceleration, the 2.5D map draws close-up views faster.": "Без аппаратного ускорения карта в 2.5D быстрее отрисовывает комнаты вблизи.",
+  "In 3D, wooden parts of furniture no longer turn metallic when you return to a room.": "В 3D деревянные детали мебели больше не выглядят металлическими при повторном входе в комнату.",
   "On the container card, use the back arrow to return to the list of locations or to your item.": "В карточке контейнера нажми стрелку назад, чтобы вернуться к списку мест или к предмету.",
   "Live checks off items it recognizes and grimoires you’ve read. Mark the rest yourself.": "Live отмечает распознанные предметы и прочитанные гримуары. Остальное отметь вручную.",
   "Another tab may not have your notes or trail. Before reconnecting, use Guide → My builds → Download backup.": "В новой вкладке может не оказаться твоих заметок и следа. Перед подключением выбери «Справочник» → «Мои билды» → «Скачать резервную копию».",
