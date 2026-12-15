@@ -65,7 +65,9 @@ through its items. Tapping empty terrain still gives the coordinates.
 In 2.5D, an orange star marks a personal note. When notes are close together, the number
 beside the star tells you how many are there. Select the group, then use the
 counter at the bottom to read each note. Zoom in to separate nearby pins.
-Route numbers and game markers stay separate from your notes.
+When you drag the map, pins move with the floor plan. A pin may shift to clear
+another marker, a control or the edge of the screen. Route numbers and game
+markers stay separate from your notes.
 
 Use the same switch in each view to move between **2D** (plan), **2.5D**
 (relief) and **3D** (camera). Select a marker to keep it in focus when
@@ -179,7 +181,7 @@ Open **Layers**. The three light filters distinguish sources that start lit, lig
 
 ## Follow a character in Live
 
-Run the game and browser on the same computer. With Live 0.26.13 installed, choose **Layers → Connect to Live** on the website or a local copy of Atlas. Check **Map address** and select **Connect and open the map**. Keep the mod page open while you play in the new tab. Choose **Disconnect** on the mod page to stop sharing.
+Run the game and browser on the same computer. With Live 0.26.14 installed, choose **Layers → Connect to Live** on the website or a local copy of Atlas. Check **Map address** and select **Connect and open the map**. Keep the mod page open while you play in the new tab. Choose **Disconnect** on the mod page to stop sharing.
 
 Before closing the connected tab, save a private backup to keep your notes and trail. A shared plan opens the planner and cannot establish a Live connection. If you installed the offline package, the [offline map](http://127.0.0.1:19747/) connects directly and keeps progress in your browser between sessions.
 
