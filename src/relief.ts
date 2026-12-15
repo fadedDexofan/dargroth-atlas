@@ -749,8 +749,14 @@ function initRelief() {
   }
 
   function settings(open: boolean) {
-    $('scenePanel').hidden = !open;
+    const panel = $('scenePanel');
+    const fromPanel = panel.contains(document.activeElement);
+    panel.hidden = !open;
     $('settings3').setAttribute('aria-expanded', String(open));
+    if (open) {
+      panel.scrollTop = 0;
+      $('closeSettings3').focus({ preventScroll: true });
+    } else if (fromPanel) $('settings3').focus({ preventScroll: true });
   }
 
   $('closeSettings3').onclick = () => settings(false);

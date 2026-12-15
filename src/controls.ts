@@ -1,6 +1,6 @@
 import type { Equipment, Destination } from './catalog.js';
 import { locale, translate } from './language.js';
-import { $, atlasState } from './ui.js';
+import { $, atlasState, info } from './ui.js';
 import { armorValues } from './mechanics.js';
 import { jumpTo } from './markers.js';
 import { go } from './route.js';
@@ -30,7 +30,7 @@ export function saveFeedback(parent: HTMLElement) {
   };
 }
 
-export const click = (node: HTMLElement, label: string, action: () => void, cls = '') => {
+export const click = (node: HTMLElement, label: string, action: (event: MouseEvent) => void, cls = '') => {
   const b = element(node, 'button', label, cls);
   b.onclick = action;
 
@@ -79,7 +79,19 @@ export function visit(n: number, original: number, dialog: HTMLDialogElement = $
   go(atlasState.plan?.[n]?.indexOf(original) ?? original);
 }
 
-export function visitPoint(point: Destination) {
-  $('lab').close();
+export function visitPoint(
+  point: Destination,
+  event: MouseEvent,
+  dialog: HTMLDialogElement = $('lab'),
+  opener: HTMLElement = $('labButton'),
+) {
+  dialog.close();
   jumpTo(...point);
+  const heading = info.querySelector('h3');
+  if (event.detail || info.hidden || !heading) return;
+  heading.tabIndex = -1;
+  heading.onkeydown = (key) => {
+    if (key.key === 'Escape' && !key.altKey && !key.ctrlKey && !key.metaKey) opener.focus({ preventScroll: true });
+  };
+  heading.focus({ preventScroll: true });
 }

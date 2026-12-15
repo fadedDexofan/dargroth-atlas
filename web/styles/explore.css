@@ -133,6 +133,32 @@
   right: var(--exGap);
   top: var(--exGap);
 }
+#scenePanel,
+#exTools {
+  padding: 0 14px 12px;
+  background: var(--pane);
+  scroll-padding-top: calc(var(--exSize, var(--rail)) + 20px);
+}
+#scenePanel > .line,
+#exTools > .exLine:first-child {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding-block: 8px;
+  background: var(--pane);
+  border-bottom: 1px solid var(--hair);
+}
+#scenePanel > .line b,
+#exTools > .exLine b {
+  margin-right: auto;
+  font:
+    18px Georgia,
+    serif;
+  color: var(--gold);
+}
+#scenePanel > label:first-of-type {
+  border-top: 0;
+}
 #exTools label {
   display: flex;
   align-items: center;

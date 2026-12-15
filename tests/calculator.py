@@ -4,13 +4,17 @@ import os
 import threading
 
 from playwright.sync_api import expect, sync_playwright
+from probes import script
 from smoke import PREFIX, RU, ProjectHandler, ProjectServer
 
 
 def check(page, url, lang):
     page.goto(url + '?lang=' + lang)
     page.click('#labButton')
+    tier = page.locator('.settings select').nth(1)
+    expect(tier).to_be_disabled(timeout=1000)
     page.select_option('#armorPick', index=9)
+    expect(tier).to_be_enabled()
     form = page.locator('.settings')
     form.locator('input[type=number]').nth(2).fill('100')
     name = 'A' * 64
@@ -31,26 +35,22 @@ def check(page, url, lang):
     expect(time.locator('span')).to_be_hidden()
     page.select_option('.buildTools select', index=0)
     page.select_option('#armorPick', index=0)
+    expect(tier).to_be_disabled()
     cargo = form.locator('input[type=number]').first
     stable = stats.element_handle()
     cargo.fill('80')
-    assert stable.evaluate('el=>el.isConnected')
+    assert stable.evaluate(script('tests/guide-probes.ts', 'connected'))
     expect(stats.locator('[data-metric=capacity] b')).to_have_text('-52')
     expect(stats.locator('[data-metric=burden] b')).to_have_text('3')
     page.select_option('.buildTools select', index=1)
     expect(page.locator('.armorComparison')).to_be_visible()
     for width, height in [(820, 680), (320, 568), (390, 740), (1280, 720)]:
         page.set_viewport_size({'width': width, 'height': height})
-        assert page.locator('#labBody').evaluate("""body=>[body,...body.querySelectorAll(
-          '.stat, .armorComparison, .buildTools, .settings'
-        )].every(el=>el.scrollWidth<=el.clientWidth+1)"""), (width, lang)
-    page.evaluate("""()=>{
-      const set=Storage.prototype.setItem;
-      Storage.prototype.setItem=function(k,v){
-        if(k.endsWith('.config')) throw new DOMException('full','QuotaExceededError');
-        set.call(this,k,v)
-      }
-    }""")
+        assert page.locator('#labBody').evaluate(script('tests/guide-probes.ts', 'calculatorLayout')), (
+            width,
+            lang,
+        )
+    page.evaluate(script('tests/guide-probes.ts', 'denyWrites'), 'calculator')
     cargo.fill('5')
     expect(cargo).to_have_value('80')
     expect(stats.locator('[data-metric=capacity] b')).to_have_text('-52')
@@ -63,7 +63,7 @@ def check(page, url, lang):
     wanted.click()
     expect(wanted).to_have_attribute('aria-pressed', 'true')
     expect(page.locator('#labBody [role=alert]')).to_be_hidden()
-    page.evaluate("()=>{Storage.prototype.setItem=()=>{throw new Error('full')}}")
+    page.evaluate(script('tests/guide-probes.ts', 'denyWrites'), 'all')
     wanted.click()
     expect(wanted).to_have_attribute('aria-pressed', 'true')
     expect(page.locator('#labBody [role=alert]')).to_be_visible()
@@ -81,7 +81,10 @@ def check(page, url, lang):
     page.click('#labButton')
     expect(page.locator('.armorComparison')).to_be_hidden()
     expect(stats).to_be_in_viewport()
+    tier = page.locator('.settings select').nth(1)
+    expect(tier).to_be_disabled(timeout=1000)
     page.select_option('#armorPick', index=9)
+    expect(tier).to_be_enabled()
     expect(page.locator('.armorComparison')).to_be_in_viewport()
     page.locator('.settings summary').click()
     expect(resist).to_be_visible()

@@ -4,6 +4,7 @@ import os
 import threading
 
 from playwright.sync_api import expect, sync_playwright
+from probes import script
 from smoke import PREFIX, ProjectHandler, ProjectServer
 
 
@@ -24,23 +25,44 @@ def check_bar(page, parent, active, canvas):
     ]:
         page.set_viewport_size({'width': width, 'height': height})
         failures = root.evaluate(
-            """(root,canvas)=>{
-            const {top,height}=root.querySelector(canvas).getBoundingClientRect();
-            if(innerWidth>=460 && innerHeight<=390 && height < 145) return ['canvas too short'];
-            const list=root.querySelectorAll('.mapTools button,.mapTools select,.sceneTop button,#pairBar select,#pairBar button,.cameraBar button');
-            return [...list].filter(el=>{
-              const r=el.getBoundingClientRect();
-              if(!r.width) return false;
-              const overlaps = r.bottom>top+.5 && (!el.closest('#pairBar') || r.top<top+height);
-              return r.left<0 || r.right>innerWidth+0.5 || overlaps ||
-              (el.closest('.cameraBar') && el.scrollWidth>el.clientWidth+1) ||
-              !el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))
-            }).map(el=>el.id||el.innerText)
-          }""",
+            script('tests/scene-probes.ts', 'checkBar'),
             canvas,
         )
         assert not failures, (parent, width, height, failures)
     page.set_viewport_size({'width': 393, 'height': 656})
+
+
+def check_settings(page, opener, panel, dismiss):
+    button = page.locator(opener)
+    close = page.locator(dismiss)
+    settings = page.locator(panel)
+    stats = settings.locator('[data-frame-stats]')
+    button.press('Enter')
+    expect(close).to_be_focused()
+    expect(button).to_have_attribute('aria-controls', panel[1:])
+    expect(button).to_have_attribute('aria-expanded', 'true')
+    page.keyboard.press('Tab')
+    expect(stats).to_be_focused()
+    if panel == '#exTools':
+        speed = settings.locator('#exSpeed')
+        speed.press('Enter')
+        expect(speed).to_be_focused()
+        expect(speed.locator('strong')).to_have_text('3×')
+    # Expanded layers overflow even on a desktop. The header must stay reachable.
+    settings.locator('summary').click()
+    last = settings.locator('.sceneLayers input').last
+    last.focus()
+    expect(last).to_be_in_viewport()
+    expect(close).to_be_in_viewport(ratio=1)
+    page.keyboard.press('Escape')
+    expect(button).to_be_focused()
+    expect(button).to_have_attribute('aria-expanded', 'false')
+    page.keyboard.press('Enter')
+    expect(close).to_be_focused()
+    expect(stats).to_be_in_viewport(ratio=1)
+    page.keyboard.press('Enter')
+    expect(settings).to_be_hidden()
+    expect(button).to_be_focused()
 
 
 def main():
@@ -70,22 +92,14 @@ def main():
             expect(page.locator('#relief')).to_be_visible()
             expect(page.locator('#pair3')).to_have_value('')
             check_bar(page, '#relief', '2.5D', '#terrain')
+            check_settings(page, '#settings3', '#scenePanel', '#closeSettings3')
             page.click('#explore3')
             expect(page.locator('#explorer')).to_be_visible()
             # A queued close event from the previous dialog must not tear down the next view.
-            page.evaluate("""async () => {
-              const dialog = document.getElementById('explorer');
-              const closed = new Promise(resolve => dialog.addEventListener('close', resolve, {once:true}));
-              document.getElementById('exExit').click();
-              document.getElementById('explore3').click();
-              await closed;
-              await new Promise(resolve => setTimeout(resolve, 0));
-              if (!dialog.open) throw Error('Failed to reopen the camera');
-              document.getElementById('exExit').click();
-              if (dialog.open) throw Error('Reopened camera lost its controls');
-            }""")
+            page.evaluate(script('tests/scene-probes.ts', 'reopenCamera'))
             page.click('#explore3')
             check_bar(page, '#explorer', '3D', '#exScene')
+            check_settings(page, '#exOptions', '#exTools', '#exHide')
             expect(page.locator('#exFit')).to_have_count(0)
             page.click('#exPlan')
             expect(page.locator('#info details')).to_contain_text('181506')

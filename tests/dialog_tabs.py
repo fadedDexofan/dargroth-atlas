@@ -4,16 +4,20 @@ import os
 import threading
 
 from playwright.sync_api import expect, sync_playwright
+from probes import script
 from smoke import PREFIX, ProjectHandler, ProjectServer
 
 
 def check_tabs(page, opener, selector, panel_id, count):
     page.locator('#' + opener).click()
+    if selector == 'labTabs':
+        heading = page.locator('#lab .dialogHead b').bounding_box()
+        assert heading['height'] < 32, (page.viewport_size, heading)
     group = page.locator('#' + selector)
     tabs = group.locator('button:visible')
     expect(tabs).to_have_count(count)
     if page.viewport_size['width'] == 320 and count == 5:
-        rects = tabs.evaluate_all('tabs => tabs.map(el => el.getBoundingClientRect())')
+        rects = tabs.evaluate_all(script('tests/guide-probes.ts', 'rectangles'))
         assert rects[0]['top'] == rects[2]['top'] < rects[3]['top'] == rects[4]['top']
         assert abs(rects[2]['right'] - rects[4]['right']) < 1
     tabs.first.focus()
@@ -38,10 +42,7 @@ def check_tabs(page, opener, selector, panel_id, count):
         expect(panel).to_have_role('tabpanel')
         expect(panel).to_have_attribute('aria-labelledby', current.get_attribute('id'))
         expect(panel).to_have_accessible_name(current.inner_text())
-        assert current.evaluate("""el=>{
-          const r=el.getBoundingClientRect();
-          return r.width>=40 && r.height>=40 && document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)===el;
-        }""")
+        assert current.evaluate(script('tests/guide-probes.ts', 'tabTarget'))
     tabs.first.tap()
     expect(tabs.first).to_have_attribute('aria-selected', 'true')
     page.keyboard.press('Escape')
@@ -55,18 +56,15 @@ def check_character(page, width):
     cards = page.locator('#cards article')
     expect(cards).to_have_count(5)
     expect(cards.locator('.count')).to_have_text(['10', '5', '5', '9', '4'])
-    rects = cards.evaluate_all('els => els.map(e => e.getBoundingClientRect())')
+    rects = cards.evaluate_all(script('tests/guide-probes.ts', 'rectangles'))
     if width >= 850:
         assert len({r['top'] for r in rects}) == 1, 'The five attributes should share one row'
         assert page.locator('#tracker').bounding_box()['height'] < 460
     else:
         assert len({r['top'] for r in rects}) == 5
-    assert cards.locator('.row > b:not(.count)').evaluate_all("""labels =>
-        labels.length===5 && labels.every(el=>{
-          const text=document.createRange();
-          text.selectNodeContents(el);
-          return text.getClientRects().length===1 && el.scrollWidth<=el.clientWidth+1;
-        })"""), (width, 'Attribute name wraps or overflows')
+    assert cards.locator('.row > b:not(.count)').evaluate_all(
+        script('tests/guide-probes.ts', 'attributeLabels')
+    ), (width, 'Attribute name wraps or overflows')
     expect(cards.locator('.detail')).to_have_count(0)
     pin = cards.first.locator('[data-pin]')
     pin.focus()
@@ -81,11 +79,7 @@ def check_character(page, width):
     tabs.nth(1).click()
     expect(cards).to_have_count(6)
     expect(cards.locator('.outcome')).to_have_count(12)
-    assert cards.evaluate_all("""els=>els.every(el=>{
-        const title=el.querySelector('.row');
-        return parseFloat(getComputedStyle(title).borderBottomWidth)>0 &&
-          el.scrollWidth<=el.clientWidth+1;
-    })""")
+    assert cards.evaluate_all(script('tests/guide-probes.ts', 'bookLayout'))
     if width >= 1000:
         for i in (0, 1):
             tops = [cards.nth(j).locator('.pick').nth(i).bounding_box()['y'] for j in range(3)]
@@ -96,10 +90,12 @@ def check_character(page, width):
         picks.nth(i).focus()
         page.keyboard.press('Enter')
         expect(picks.nth(i)).to_be_focused()
-        assert original.evaluate('e=>e.isConnected'), 'Choosing a book outcome replaced the grid'
+        assert original.evaluate(script('tests/guide-probes.ts', 'connected')), (
+            'Choosing a book outcome replaced the grid'
+        )
         expect(picks.nth(1 - i)).to_have_attribute('aria-pressed', 'false')
     expect(picks.nth(1)).to_have_attribute('aria-pressed', 'false')
-    assert page.locator('#cards').evaluate('el=>el.scrollWidth<=el.clientWidth+1')
+    assert page.locator('#cards').evaluate(script('tests/guide-probes.ts', 'fits'))
     page.keyboard.press('Escape')
 
 
@@ -126,13 +122,7 @@ def check_pins(page):
         )
         expect(target).to_be_focused(timeout=1500)
     page.click('#showTracker')
-    page.evaluate(r"""() => {
-        const save = Storage.prototype.setItem;
-        Storage.prototype.setItem = function(key, value) {
-            if (/\.(pins|wishes|goals|count-hardy|targets|order)$/.test(key)) throw new DOMException('Quota', 'QuotaExceededError');
-            save.call(this, key, value);
-        };
-    }""")
+    page.evaluate(script('tests/guide-probes.ts', 'denyWrites'), 'tracker')
     star = page.locator('#cards [data-pin]').first
     star.click()
     expect(star).to_have_attribute('aria-pressed', 'false')
@@ -165,8 +155,8 @@ def check_pins(page):
     expect(pins).to_have_count(0)
 
 
-def check_traits(page):
-    page.set_viewport_size({'width': 320, 'height': 568})
+def check_traits(page, width, height):
+    page.set_viewport_size({'width': width, 'height': height})
     page.click('#showTracker')
     page.locator('#tabsLive button').first.click()
     choices = page.locator('#cards .trait .pick')
@@ -177,11 +167,14 @@ def check_traits(page):
         button.press('Enter')
         expect(button).to_be_focused()
         expect(button).to_contain_text(f'{i + 1} / 3')
-        assert original.evaluate('e=>e.isConnected'), 'Choosing a trait replaced the grid'
+        assert original.evaluate(script('tests/guide-probes.ts', 'connected')), (
+            'Choosing a trait replaced the grid'
+        )
         counter = page.locator('#cards .trait input').nth(i)
         assert abs(button.bounding_box()['y'] - counter.bounding_box()['y']) <= 1
     choices.nth(3).press('Enter')
     expect(alert).to_be_visible(timeout=1000)
+    expect(choices.nth(3)).to_be_in_viewport(ratio=0.98)
     expect(choices.nth(3)).to_have_attribute('aria-pressed', 'false')
     choices.first.press('Enter')
     expect(alert).to_be_hidden()
@@ -214,7 +207,9 @@ def check_skills(page):
         target.select_option(value=level)
         expect(target).to_have_value(level)
         expect(target).to_be_focused()
-        assert handle.evaluate('e=>e.isConnected'), 'Changing one goal replaced the entire grid'
+        assert handle.evaluate(script('tests/guide-probes.ts', 'connected')), (
+            'Changing one goal replaced the entire grid'
+        )
         assert abs(first.bounding_box()['height'] - height) < 1
     first.locator('[data-pin]').click()
     target.select_option(value='6')
@@ -225,9 +220,7 @@ def check_skills(page):
     expect(target).to_have_value('6')
     for w in (320, 390, 768, 1280):
         page.set_viewport_size({'width': w, 'height': 800})
-        assert cards.evaluate_all("""els=>els.every(el=>
-            el.scrollWidth<=el.clientWidth+1 && [...el.querySelectorAll('button, select')].every(c=>
-              c.offsetHeight>=40 && c.getBoundingClientRect().right<=el.getBoundingClientRect().right))""")
+        assert cards.evaluate_all(script('tests/guide-probes.ts', 'skillLayout'))
     first.locator('[data-pin]').click()
     page.keyboard.press('Escape')
 
@@ -236,7 +229,8 @@ def check(browser, url, lang):
     page = browser.new_page(has_touch=True, service_workers='block')
     page.set_default_timeout(6000)
     page.goto(url + '?lang=' + lang)
-    check_traits(page)
+    check_traits(page, 1280, 768)
+    check_traits(page, 320, 568)
     check_pins(page)
     check_skills(page)
     page.click('#showTracker')

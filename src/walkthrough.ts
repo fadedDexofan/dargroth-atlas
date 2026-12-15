@@ -7,13 +7,18 @@ import { atlasState, standalone, originalRoutes } from './ui.js';
 import { branches, branchKey, checkTexts, questFacts } from './story.js';
 import { archiveRows, notePoints } from './catalog.js';
 import { read, save, finished } from './storage.js';
-import { beforeStep, storyHint, routeUI } from './route.js';
-import { element, click, field, options, visit, visitPoint } from './controls.js';
+import { beforeStep, storyHint, toggleDone } from './route.js';
+import { element, click, field, options, saveFeedback, visit, visitPoint } from './controls.js';
 
 const textNames = new Map(archiveRows.map(([key, name]) => [key, name]));
 const textStatus = [translate('Missing'), translate('Found'), translate('Read')];
 
-function renderConditions(container: HTMLElement, id: string, found: Profile['archive'] | null | undefined) {
+function renderConditions(
+  container: HTMLElement,
+  id: string,
+  found: Profile['archive'] | null | undefined,
+  report: ReturnType<typeof saveFeedback>,
+) {
   const checks = checkTexts(id, found);
   for (const { title, ids, threshold, target } of checks) {
     const group = element(container, 'section', '', 'textCheck');
@@ -47,7 +52,7 @@ function renderConditions(container: HTMLElement, id: string, found: Profile['ar
       const actions = element(row, 'div', '', 'entryActions');
       const point = notePoints.get(key);
       if (point && !atlasState.veil) {
-        const link = click(actions, translate('Locate entry'), () => visitPoint(point), 'noteMap');
+        const link = click(actions, translate('Locate entry'), (event) => visitPoint(point, event), 'noteMap');
         link.ariaLabel = translate('Locate entry') + ' · ' + label;
       }
 
@@ -66,9 +71,9 @@ function renderConditions(container: HTMLElement, id: string, found: Profile['ar
       show();
       if (standalone && found)
         state.onclick = () => {
-          found[key] = (Number(found[key] || 0) + 1) % 3;
-          save('archive', found);
-          if (!atlasState.storageAvailable) alert(translate('Browser storage unavailable.'));
+          const next = (Number(found[key] || 0) + 1) % 3;
+          if (!report(save('archive', { ...found, [key]: next }))) return;
+          found[key] = next;
           // A note can be referenced by several stages. Keep them in sync without moving focus.
           for (const sibling of container.closest('#labBody')?.querySelectorAll('[data-entry="' + key + '"]') ?? []) {
             if (sibling !== state) sibling.dispatchEvent(new Event('archive-changed'));
@@ -96,6 +101,7 @@ function renderConditions(container: HTMLElement, id: string, found: Profile['ar
 
 export function storyPage(root: HTMLElement, { selected }: LabActions) {
   const head = element(root, 'div', '', 'labRow');
+  const report = saveFeedback(root);
   const floor = field(head, translate('Tier '), 'select');
   options(
     floor,
@@ -177,7 +183,7 @@ export function storyPage(root: HTMLElement, { selected }: LabActions) {
       emphasize(element(card, 'p', step[4]));
       const hint = storyHint(id);
       if (hint) emphasize(element(card, 'p', hint, 'faint'));
-      renderConditions(card, id, found);
+      renderConditions(card, id, found, report);
       if (expanded === id) {
         const pages = card.querySelector('.diaryPages');
         if (pages instanceof HTMLDetailsElement) pages.open = true;
@@ -185,8 +191,18 @@ export function storyPage(root: HTMLElement, { selected }: LabActions) {
 
       if (branches[id]) {
         const box = element(card, 'section', '', 'branches');
-        const outcomes = read('outcomes', {});
-        const actual = standalone ? outcomes[id] : atlasState.live?.quest?.[branchKey(id)];
+        const actual = standalone ? read('outcomes', {})[id] : atlasState.live?.quest?.[branchKey(id)];
+
+        function chooseOutcome(choice?: string) {
+          const outcomes = read('outcomes', {});
+          const previous = outcomes[id];
+          if (choice === undefined) delete outcomes[id];
+          else outcomes[id] = choice;
+          // The browser has already changed the group by the time change fires.
+          const checked = report(save('outcomes', outcomes)) ? choice : previous;
+          for (const radio of box.querySelectorAll('input')) radio.checked = radio.value === checked;
+        }
+
         element(box, 'h4', translate('Dialogue outcome'));
         if (!standalone && !actual) element(box, 'small', translate('No confirmed outcome'));
         for (const [key, label, clue] of branches[id]) {
@@ -198,9 +214,7 @@ export function storyPage(root: HTMLElement, { selected }: LabActions) {
             radio.name = 'outcome-' + id;
             radio.value = key;
             radio.checked = actual === key;
-            radio.onchange = () => {
-              save('outcomes', { ...read('outcomes', {}), [id]: key });
-            };
+            radio.onchange = () => chooseOutcome(key);
 
             element(name, 'b', translate(label));
           } else
@@ -208,13 +222,7 @@ export function storyPage(root: HTMLElement, { selected }: LabActions) {
           emphasize(element(branch, 'div', translate(clue), 'faint'));
         }
 
-        if (standalone)
-          click(box, translate('Clear outcome'), () => {
-            const current = read('outcomes', {});
-            delete current[id];
-            save('outcomes', current);
-            for (const radio of box.querySelectorAll('input')) radio.checked = false;
-          });
+        if (standalone) click(box, translate('Clear outcome'), () => chooseOutcome());
       }
 
       const actions = element(stage, 'div', '', 'stageActions');
@@ -227,9 +235,7 @@ export function storyPage(root: HTMLElement, { selected }: LabActions) {
           done ? translate('Mark incomplete') : translate('Complete step'),
           () => {
             const focused = document.activeElement === mark;
-            atlasState.done[id] = !atlasState.done[id];
-            save('done', atlasState.done);
-            routeUI();
+            if (!report(toggleDone(id))) return;
             render(true, focused ? id : undefined);
           },
           'stageMark',

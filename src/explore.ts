@@ -362,13 +362,17 @@ export async function explore(
 
   function options(open: boolean) {
     if (!card.hidden || tools.hidden === open) schedule();
+    const fromPanel = tools.contains(document.activeElement);
     tools.hidden = !open;
     $('exOptions').setAttribute('aria-expanded', String(open));
     card.hidden = true;
     if (open) {
       unlock();
       reset();
+      tools.scrollTop = 0;
+      $('exHide').focus({ preventScroll: true });
     } else if (failed) $('exExit').focus();
+    else if (fromPanel) $('exOptions').focus({ preventScroll: true });
     else canvas.focus();
   }
 
@@ -1078,7 +1082,6 @@ export async function explore(
   click('exSpeed', () => {
     speedFactor = speedFactor === 1 ? 3 : speedFactor === 3 ? 0.35 : 1;
     speedLabel.textContent = speedFactor + '×';
-    canvas.focus();
   });
   click('exOptions', () => options(!!tools.hidden));
   click('exHide', () => options(false));

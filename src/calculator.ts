@@ -193,6 +193,7 @@ export function buildPage(root: HTMLElement, { refresh }: LabActions) {
     s.onchange = () => {
       if (!commit(cfg, key, +s.value)) s.value = String(cfg[key]);
     };
+    return s;
   }
 
   function number<K extends string>(
@@ -218,7 +219,7 @@ export function buildPage(root: HTMLElement, { refresh }: LabActions) {
     el.onchange = () => (el.value = String(obj[key] || 0));
   }
 
-  select('floor', translate('Tier found'), [1, 2, 3, 4]);
+  const armorTier = select('floor', translate('Tier where you found the armor'), [1, 2, 3, 4]);
   number(aside, cfg, 'cargo', translate('Other weight'), 0, 999);
   const advanced = element(aside, 'details', '', 'advanced');
   advanced.open = matchMedia('(min-width: 761px)').matches;
@@ -292,6 +293,7 @@ export function buildPage(root: HTMLElement, { refresh }: LabActions) {
 
   function update() {
     const v = values(plan);
+    armorTier.disabled = !cfg.armor;
     view.table.hidden = !cfg.armor && !referenceArmor;
     if (lastArmor !== cfg.armor || lastFloor !== cfg.floor) {
       view.current(className(plan.class), plan, v);
@@ -333,7 +335,7 @@ export function buildPage(root: HTMLElement, { refresh }: LabActions) {
     return !skill.perk && target ? [{ skill, target }] : [];
   });
   element(result, 'h4', translate('Skill progress left'));
-  if (!rows.length) element(result, 'small', translate('Set goals in Skills.'));
+  if (!rows.length) element(result, 'small', translate('Set goals in Character → Skills.'));
   for (const { skill: s, target } of rows)
     element(
       result,

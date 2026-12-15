@@ -5,6 +5,7 @@ import os
 import threading
 
 from playwright.sync_api import expect, sync_playwright
+from probes import script
 from smoke import PREFIX, ROOT, RU, ProjectHandler, ProjectServer
 
 
@@ -32,12 +33,9 @@ def check(page, url, mobile, lang, places):
     note_stage = page.locator('[data-stage="0_1"]')
     activate(note_stage.locator('summary').first)
     entry = note_stage.locator('.textEntry').first
-    assert entry.evaluate("""row => {
-        const a=row.querySelector('.noteMap').getBoundingClientRect();
-        const b=row.querySelector('[data-entry]').getBoundingClientRect();
-        return Math.abs(a.top-b.top)<1 && b.left-a.right>=4 && b.left-a.right<=12 &&
-               a.height>=40 && b.height>=40 && row.scrollWidth<=row.clientWidth+1;
-    }"""), 'Note location and status must form a single action group'
+    assert entry.evaluate(script('tests/guide-probes.ts', 'noteActions')), (
+        'Note location and status must form a single action group'
+    )
     activate(note_stage.locator('summary').first)
     # Marking a later entry must leave the keyboard on the same action,
     # even though the recommendation and prerequisite buttons can change.
@@ -48,7 +46,7 @@ def check(page, url, mobile, lang, places):
         mark.press('Enter')
         assert mark.inner_text() == label(text)
         expect(mark).to_have_attribute('aria-pressed', str(text == 'Mark incomplete').lower())
-        assert mark.evaluate('el => el === document.activeElement'), (lang, text, 'lost focus')
+        assert mark.evaluate(script('tests/guide-probes.ts', 'focused')), (lang, text, 'lost focus')
     page.locator('#labClose').click()
     if mobile:
         page.tap('#guide')
@@ -63,14 +61,16 @@ def check(page, url, mobile, lang, places):
                 page.select_option('#labBody select', index=tier)
             current = page.locator(f'[data-stage="{tier}_{step}"]')
             summary = current.locator(':scope > details > summary')
-            if current.locator(':scope > details').evaluate('details=>details.open'):
+            if current.locator(':scope > details').evaluate(
+                script('tests/guide-probes.ts', 'expanded')
+            ):
                 activate(summary)
-            assert current.evaluate("""stage=>{
-                const box=stage.querySelector('.stageMap').getBoundingClientRect();
-                const summary=stage.querySelector('summary').getBoundingClientRect();
-                return stage.scrollWidth<=stage.clientWidth+1 && box.left>=summary.right &&
-                    box.height>=40 && box.right<=innerWidth;
-            }"""), (lang, tier, key, 'collapsed actions')
+            assert current.evaluate(script('tests/guide-probes.ts', 'collapsedActions')), (
+                lang,
+                tier,
+                key,
+                'collapsed actions',
+            )
             activate(summary)
             title = f'{step + 1} · {label(name)}'
             assert summary.inner_text().endswith(title), (lang, tier, key)
@@ -78,27 +78,15 @@ def check(page, url, mobile, lang, places):
             link = current.locator('.stageMap')
             assert link.get_attribute('aria-label') == label('Show on map') + ' · ' + label(name)
             link.scroll_into_view_if_needed()
-            assert current.evaluate("""stage=>{
-                const link=stage.querySelector('.stageMap'), box=link.getBoundingClientRect();
-                const summary=stage.querySelector('summary').getBoundingClientRect();
-                const mark=stage.querySelector('.stageMark').getBoundingClientRect();
-                return stage.scrollWidth<=stage.clientWidth+1 && box.top>=summary.bottom &&
-                  mark.top===box.top && mark.left-box.right>=4 && mark.left-box.right<=12 &&
-                  mark.right<=innerWidth && mark.height>=40 && box.height>=40 && box.right<=innerWidth &&
-                  document.elementFromPoint(box.x+box.width/2,box.y+box.height/2)===link;
-            }"""), (lang, tier, key, 'overlap or clipped')
+            assert current.evaluate(script('tests/guide-probes.ts', 'expandedActions')), (
+                lang,
+                tier,
+                key,
+                'overlap or clipped',
+            )
             activate(link)
             assert page.evaluate(
-                """async ([tier, number, title, x, z])=>{
-                const {project}=await import('./src/map.js');
-                const [u,v]=project(x,z), map=document.querySelector('#map');
-                return !document.querySelector('#lab').open &&
-                  document.querySelector('#tier').selectedIndex===tier &&
-                  document.querySelector('#brief').textContent===title &&
-                  document.querySelector('#steps [aria-current=step] span').textContent===String(number) &&
-                  !document.querySelector('#steps input:checked') &&
-                  Math.abs(u-map.clientWidth/2)<1 && Math.abs(v-map.clientHeight/2)<1;
-            }""",
+                script('tests/guide-probes.ts', 'destination'),
                 [tier, step + 1, title, x, z],
             ), (lang, tier, key, 'destination')
             visited += 1
@@ -114,8 +102,152 @@ def check(page, url, mobile, lang, places):
     assert visited == 47 and not errors, errors
     walkthrough()
     assert page.locator('[data-stage="3_15"] > details > summary').evaluate(
-        'el=>el===document.activeElement'
+        script('tests/guide-probes.ts', 'focused')
     )
+
+
+def route_focus(page, url, lang, mobile):
+    """Keep a keyboard user on the visible action even when the panel or list is rebuilt."""
+    page.goto(url + '?lang=' + lang)
+    page.wait_for_selector('#steps button', state='attached')
+    guide = page.locator('#guide')
+    brief = page.locator('#brief')
+    walkthrough = page.locator('#walkthrough')
+    if mobile:
+        guide.press('Enter')
+    walkthrough.press('Enter')
+    page.locator('[data-stage="0_6"] .stageMap').press('Enter')
+    if mobile:
+        expect(brief).to_be_focused()
+        page.keyboard.press('Enter')
+    else:
+        expect(walkthrough).to_be_focused()
+    active = page.locator('#steps [aria-current=step] span')
+    expect(active).to_have_text('7')
+    last = page.locator('#steps input').last
+    last.focus()
+    expect(last).to_be_in_viewport(ratio=1)
+    for _ in range(2):
+        page.keyboard.press('Space')
+        expect(last).to_be_focused()
+        expect(last).to_be_in_viewport(ratio=1)
+        expect(active).to_have_text('7')
+    expect(last).not_to_be_checked()
+    if mobile:
+        page.locator('#steps button').first.press('Enter')
+        expect(brief).to_be_focused()
+        page.keyboard.press('Enter')
+        expect(active).to_have_text('1')
+    page.locator('#closeRoute').press('Enter')
+    expect(brief if mobile else guide).to_be_focused()
+    expect(page.locator('#route')).to_be_hidden()
+
+
+def storage_failures(page, url, lang, mobile):
+    """A rejected write must not change progress, including on the next successful write."""
+    page.goto(url + '?lang=' + lang)
+    page.wait_for_selector('#steps button', state='attached')
+    reject = script('tests/session-probes.ts', 'failNextWrite')
+    if mobile:
+        page.click('#guide')
+    complete = page.locator('#complete')
+    checkbox = page.locator('#steps input').first
+    failure = page.locator('#route [role=alert]')
+    page.evaluate(reject, '.done')
+    complete.press('Enter')
+    expect(checkbox).not_to_be_checked(timeout=1000)
+    expect(failure).to_be_visible()
+    complete.press('Enter')
+    expect(checkbox).to_be_checked()
+    expect(failure).to_be_hidden()
+    page.evaluate(reject, '.done')
+    checkbox.press('Space')
+    expect(checkbox).to_be_checked()
+    expect(checkbox).to_be_focused()
+    expect(failure).to_be_visible()
+    checkbox.press('Space')
+    expect(checkbox).not_to_be_checked()
+    expect(failure).to_be_hidden()
+    if mobile:
+        page.click('#closeRoute')
+
+    page.click('#labButton')
+    page.locator('#labTabs button').nth(3).click()
+    warning = page.locator('#labBody [role=alert]')
+    tier = page.locator('#labBody select')
+
+    def stage(key):
+        section = page.locator(f'[data-stage="{key}"]')
+        if not section.locator(':scope > details').evaluate(
+            script('tests/guide-probes.ts', 'expanded')
+        ):
+            section.locator(':scope > details > summary').click()
+        return section
+
+    mark = stage('0_0').locator('.stageMark')
+    page.evaluate(reject, '.done')
+    mark.press('Enter')
+    expect(mark).to_have_attribute('aria-pressed', 'false', timeout=1000)
+    expect(mark).to_be_focused()
+    expect(warning).to_be_visible()
+    mark.press('Enter')
+    expect(mark).to_have_attribute('aria-pressed', 'true')
+    expect(warning).to_be_hidden()
+
+    # A failed edit must not advance either copy of the same diary entry.
+    tier.select_option(index=2)
+    first = stage('2_1').locator('[data-entry=n3007]')
+    second = stage('2_6').locator('[data-entry=n3007]')
+    before = first.inner_text()
+    page.evaluate(reject, '.archive')
+    first.press('Enter')
+    expect(first).to_have_text(before)
+    expect(second).to_have_text(before)
+    expect(warning).to_be_visible()
+    first.press('Enter')
+    found = RU['Found'] if lang == 'ru' else 'Found'
+    expect(first).to_have_text(found)
+    expect(second).to_have_text(found)
+    expect(warning).to_be_hidden()
+
+    # Roll back to the last saved choice, even when it was made after opening the panel.
+    tier.select_option(index=1)
+    branch = stage('1_3').locator('.branches')
+    peace = branch.locator('[value=peace]')
+    curse = branch.locator('[value=curse]')
+    clear = branch.locator('button')
+    page.evaluate(reject, '.outcomes')
+    peace.click()
+    expect(peace).not_to_be_checked()
+    expect(warning).to_be_visible()
+    peace.click()
+    expect(peace).to_be_checked()
+    expect(warning).to_be_hidden()
+    page.evaluate(reject, '.outcomes')
+    curse.click()
+    expect(peace).to_be_checked()
+    expect(curse).not_to_be_checked()
+    expect(warning).to_be_visible()
+    curse.click()
+    expect(curse).to_be_checked()
+    expect(warning).to_be_hidden()
+    page.evaluate(reject, '.outcomes')
+    clear.click()
+    expect(curse).to_be_checked()
+    expect(warning).to_be_visible()
+    clear.click()
+    expect(curse).not_to_be_checked()
+    expect(warning).to_be_hidden()
+
+    # Reload the guide from storage, independently of the previous controls.
+    page.reload()
+    page.click('#labButton')
+    page.locator('#labTabs button').nth(3).click()
+    expect(stage('0_0').locator('.stageMark')).to_have_attribute('aria-pressed', 'true')
+    tier.select_option(index=1)
+    expect(stage('1_3').locator('input:checked')).to_have_count(0)
+    tier.select_option(index=2)
+    expect(stage('2_1').locator('[data-entry=n3007]')).to_have_text(found)
 
 
 def main():
@@ -130,7 +262,10 @@ def main():
                 is_mobile=mobile,
                 service_workers='block',
             )
-            check(page, f'http://127.0.0.1:{server.server_port}{PREFIX}', mobile, lang, places)
+            url = f'http://127.0.0.1:{server.server_port}{PREFIX}'
+            check(page, url, mobile, lang, places)
+            route_focus(page, url, lang, mobile)
+            storage_failures(page, url, lang, mobile)
             page.close()
         browser.close()
 

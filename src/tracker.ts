@@ -120,11 +120,16 @@ function initTracker() {
   warning.setAttribute('role', 'alert');
   warning.hidden = true;
   grid.before(warning);
+  function revealFocusedControl() {
+    const active = document.activeElement;
+    if (active && grid.contains(active)) active.scrollIntoView({ block: 'nearest' });
+  }
   function reportSave(saved: boolean) {
     warning.hidden = saved;
     warning.textContent = saved
       ? ''
       : translate('Could not save this change. Check your browser storage settings or free up space.');
+    if (!saved) revealFocusedControl();
     return saved;
   }
 
@@ -285,7 +290,7 @@ function initTracker() {
     if (standalone)
       hint.textContent =
         [
-          translate('Choose up to three targets. Edit counters manually. Goals '),
+          translate('Choose up to three traits. Update the counters as you play. Selected '),
           translate(
             'Choose an outcome for each book to see how it affects your build. In the game, a roll decides the outcome.',
           ),
@@ -356,7 +361,7 @@ function initTracker() {
     for (const t of p.traits.filter((t) => !t.book)) {
       const left = () =>
         t.state === 'active' && t.goal && t.value != null
-          ? translate(' · remaining ') + Math.max(0, t.goal - t.value)
+          ? (standalone ? translate('Remaining ') : translate(' · remaining ')) + Math.max(0, t.goal - t.value)
           : '';
       const conflict =
         t.state === 'conflict'
@@ -365,7 +370,7 @@ function initTracker() {
             )
           : null;
       const badge = () =>
-        (standalone ? translate('Manual') : label(t)) +
+        (standalone ? '' : label(t)) +
         left() +
         (conflict ? ' · ' + conflict.name : '') +
         (t.negative ? translate(' · negative') : '');
@@ -399,6 +404,7 @@ function initTracker() {
                 ? translate('Choose up to three traits.')
                 : translate('You can’t combine Nerves of Steel and Marked by Darkness.');
             warning.hidden = false;
+            revealFocusedControl();
             return;
           }
           if (!reportSave(save('goals', next))) return;
