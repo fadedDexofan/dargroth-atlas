@@ -16,7 +16,7 @@ Use **×** or **Esc** to close a window. You can also click the dimmed area arou
 
 ## Start a run
 
-Choose a class at the top of the map. To play the same class again, open **Runs**, enter a name and choose whether to copy the build without its progress. Select **Create**. The button now shows the name of your run.
+Choose a class at the top of the map. To play the same class again, open **Runs**, enter a name you haven’t used for this class and choose whether to copy the build without its progress. Select **Create**. The button now shows the name of your run.
 
 Select a step in **Route** to see the destination. On a phone, tap the current task under the map to expand the list. Check a step when you finish it. In **Character → Route**, select the name to see the destination or use ↑ and ↓ to reorder steps. Each check stays with its objective.
 
@@ -105,6 +105,12 @@ in its card to see which ones. Locations are taken from the level before a run.
 They cannot tell you which creatures survived generation or where they moved.
 Enable **Live · Living creatures** with the companion to see current observations.
 
+## Look up a creature
+
+Open **Collections → Bestiary**. Search by name, health or immunity. Select **Mark** when you study a creature. Live shows the game’s kill count and study status when available.
+
+The number beside the arrow counts possible locations across all tiers. For example, the Bile Matriarch card links to all spider positions. The level files don’t distinguish the variants at those points. Choose a tier and **Show on map**, or use **← Bestiary** to return to the same card. **Fewer spoilers** hides location links. Rats and prisoners have positions but no journal stats. Skeletons have stats but no confirmed starting positions.
+
 ## Explore in 3D
 
 Open **3D** from the map or an object card. With the whole tier in view, the camera starts near your current objective.
@@ -148,13 +154,13 @@ On a phone, expand **Character and run settings** to change base health, the tie
 
 Select **Save build**, adjust the inputs and pick the saved build under **Compare with**. The armor table appears when either build has armor. A signed number beside a stat shows how much it changed. Higher overload and faster Darkness gain are penalties. **Never** means Darkness won’t reach 80% under the selected conditions.
 
-Search **Items** with the in-game name in any of 14 languages. Use English for the eight missing Hungarian names. If names repeat, compare weight and protection. The outline of a breastplate stands in for a missing armor icon. Select **Add to list** on an item card, then open the **Item list** tab in **Guide**. It includes marked items, armor used in the calculator and selected grimoires. Select **Missing only** to hide the ones you have.
+In **Guide → Items**, change **Armor** to **All items** to browse the full catalog. Search with the in-game name in any of 14 languages. Use English for the eight missing Hungarian names. If names repeat, compare armor weight and defense or use the item key. Some entries have only a name and an icon. With one known container, the map button opens its marker. For several containers, select **Locations** and choose a row by tier, coordinates or ID. Press **Esc** to return to the item. **Possible loot** means that the game can choose a subset. The outline of a breastplate stands in for a missing armor icon. Select **Add to list** on an item card, then open the **Item list** tab in **Guide**. It includes marked items, armor used in the calculator and selected grimoires. Select **Missing only** to hide the ones you have.
 
 ## Collections and story
 
 Click a collection entry’s status to cycle through **Missing**, **Found** and **Read**. The walkthrough uses those marks too. Some texts appear randomly. Notes with a known location link to the map unless **Fewer spoilers** is enabled.
 
-With the keyboard, press **Space** on a status to change it. Focus stays on that entry. Press **Enter** on **Show on map** to move to the note’s card. Press **Esc** to return focus to the **Collections** button.
+Under **Collections → Texts**, type the exact ID shown on a card, such as `#1017`, to find that entry. With the keyboard, press **Space** on a status to change it. Focus stays on that entry. Press **Enter** on **Show on map** to move to the note’s card. Press **Esc** to return focus to the **Collections** button.
 
 Record conversation outcomes separately from step completion. For additional requirements, open the step from the route panel.
 
@@ -181,7 +187,7 @@ Open **Layers**. The three light filters distinguish sources that start lit, lig
 
 ## Follow a character in Live
 
-Run the game and browser on the same computer. With Live 0.27.0 installed, choose **Layers → Connect to Live** on the website or a local copy of Atlas. Check **Map address** and select **Connect and open the map**. Keep the mod page open while you play in the new tab. Choose **Disconnect** on the mod page to stop sharing.
+Run the game and browser on the same computer. With Live 0.28.0 installed, choose **Layers → Connect to Live** on the website or a local copy of Atlas. Check **Map address** and select **Connect and open the map**. Keep the mod page open while you play in the new tab. Choose **Disconnect** on the mod page to stop sharing.
 
 Before closing the connected tab, save a private backup to keep your notes and trail. A shared plan opens the planner and cannot establish a Live connection. If you installed the offline package, the [offline map](http://127.0.0.1:19747/) connects directly and keeps progress in your browser between sessions.
 

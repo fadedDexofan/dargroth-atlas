@@ -26,7 +26,7 @@ Atlas is an unofficial map and run planner for Spark in the Dark 0.4. The public
 
 ## Checks
 
-- Use the Go compiler shipped with TypeScript 7, Oxfmt, Oxlint and Vitest. Run `mise run check` before `mise run test:coverage` so tests exercise the fresh build. Keep local and CI commands in [mise](.mise.toml). Write tools, tests and benchmark probes in TypeScript. The [source check](tools/source-check.ts) compares files tracked by Git with the compiler’s project lists and requires `strict`, `exactOptionalPropertyTypes` and `noUncheckedIndexedAccess` in every project.
+- Use the Go compiler shipped with TypeScript 7, Oxfmt, Oxlint and Vitest. Run `mise run check` before `mise run test:coverage` so tests exercise the fresh build. Keep local and CI commands in [mise](.mise.toml). Write tools, tests and benchmark probes in TypeScript. Keep browser code out of Python strings. Use the [probe loader](bench/browser_scripts.py) and run the [probe checks](tests/browser_sources.py). The [source check](tools/source-check.ts) compares files tracked by Git with the compiler’s project lists and requires `strict`, `exactOptionalPropertyTypes` and `noUncheckedIndexedAccess` in every project.
 - For a bug fix, reproduce the failure on the original code and run the same test on the fix. Check that the test hits the intended branch. Keep existing assertions and coverage thresholds intact. Validate data at the boundary before trusting a type. Report what the available fixtures leave untested.
 
 Run from the repository root with [mise](https://mise.jdx.dev/), rustup and cargo-nextest 0.9.152. Review and trust the mise configuration before installing tools.

@@ -30,6 +30,16 @@ The four indices contain 3,263 `Container` components and 755 box actions. The t
 
 The private check compares 4,913 catalog rows with their scene components, active state and coordinates. It also checks 334 light positions and 47 route locations. At eight tier II and III points, one coordinate differs by more than 5.01 mm from the transformed scene origin. The largest difference is 5.061 mm. All differences are at most 5 mm after rounding both positions to millimetres. These checks cover transform origins. A player's interaction target can be elsewhere on the same object.
 
+## Bestiary and item guide
+
+[Bestiary checks](../tests/bestiary.test.ts) cover all 18 journal entries, eight shared game sprites and 939 possible placements. The NightVision values 0 to 4 are ordered ratings from low to exceptional. Zero means low. The journal lists base health and three immunity flags. These values say nothing about hostility, damage or the chance of an encounter.
+
+In the 0.4.0.2 assembly, `DamageType` lists None, Low, Normal and Critical. It does not identify weapon categories or weaknesses. The creature class also has flags for stellar dust and trap immunity, but neither the journal nor the scene indexes give their values per variant. Atlas cannot infer vulnerability multipliers from those flags.
+
+The [group index](../src/bestiary.ts) links 17 entries to 896 placements by controller. Three of those placements start disabled. Multiple variants share a group. Skeletons have no confirmed living placement. Rats (15) and prisoners (28) appear only in the location list. A missing link does not mean that a creature cannot appear.
+
+The [item guide](../tests/item-guide.test.ts) covers all 283 keys in the Atlas dictionary. Several armor pieces share a key. There are 110 distinct armor IDs, 55 entries with effect descriptions and 183 additional names. Three blacksmith plans describe existing enhancements. The guide displays 280 cards with a matching game icon. The 92 links to item locations come from starting lists, including the conditional list in chest 324458. A translated name alone does not establish stats, a drop rate or a location.
+
 ## Passages and geometry
 
 Run `python tests/passages.py` to check the published marker pairs, route points and geometry. With `--exports /path/to/export`, the same script reads the four 0.4.0.2 scene indices. It compares all 38,306 navigation polygons vertex by vertex at centimetre precision, including height. It also checks the positions and active states of 217 scene markers and resolves 63 directed references. This check needs no game saves or item lists.

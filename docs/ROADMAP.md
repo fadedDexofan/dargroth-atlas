@@ -6,6 +6,8 @@
 
 ## Next
 
+- **Complete the game data for both guides.** Check the 183 name-only entries against item definitions from the matching game build. Verify the mapping from journal variants to creature placements before adding more specific map links. Keep the [coverage checks](DATA.md#bestiary-and-item-guide) in sync.
+
 - **Check variable loot in the game.** Compare chest [324458](LOOT.md#scene-lists) before and after opening it with different characters. Record which of its nine candidates appear in each run.
 - **Check the map against the game.** Compare lower floors, stairs, hidden doors and the [five uncertain pickup heights](DATA.md#hidden-geometry-and-pickup-heights) in a running game with the [scene data](DATA.md#passages-and-geometry). Start on tier I at X 152.56, Z 220.59, where the gap is largest. On tier IV, verify both ends of the new rope, the effect of the Beacon on nearby curses and the first and return crossings between tiers.
 

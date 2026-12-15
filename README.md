@@ -6,7 +6,7 @@
 [![Dargroth Atlas](.github/images/atlas.svg)](https://fadeddexofan.github.io/dargroth-atlas/?lang=en)
 
 <p align="center">
-  <a href="https://fadeddexofan.github.io/dargroth-atlas/?lang=en"><img src=".github/images/badges/atlas.svg" alt="Atlas 0.27.0"></a>
+  <a href="https://fadeddexofan.github.io/dargroth-atlas/?lang=en"><img src=".github/images/badges/atlas.svg" alt="Atlas 0.28.0"></a>
   <a href="docs/DATA.md"><img src=".github/images/badges/game.svg" alt="Game 0.4.0.2"></a>
   <a href="LICENSE"><img src=".github/images/badges/code.svg" alt="Code MIT"></a>
   <br>
@@ -47,6 +47,8 @@ Select the **map version** in the header or in **Guide** to see what changed. Th
 
 ## Web map and Live
 
+**Collections → Bestiary** shows 18 creatures with game icons, base health, night vision and immunities. Open a group to see its possible locations. **Guide → Items → All items** lists 348 entries, including 110 armor pieces. You can check known container contents and add items to a run.
+
 **The web map** lets you compare routes, plan a build, keep notes and track collections. Search accepts item names in 14 game languages. Eight Hungarian names are missing from the game files. Use English for those items.
 
 **Dargroth Live** is an optional MelonLoader mod. One DLL works with the web map and local copies of Atlas. To play with the web map, install only the mod on the computer running the game. Your browser loads the map and 3D scenery from GitHub Pages.
@@ -59,13 +61,13 @@ Select the **map version** in the header or in **Guide** to see what changed. Th
 | Loot | 745 containers, including 76 with starting item lists | Also shows loose items and readable container contents |
 | Character | Compare armor, traits and grimoires | See current stats and progress alongside your plan |
 
-**Use a web plan in Live.** Load a character of the same class, then choose **Share → Open in mod** on the website. A shared plan contains the build and route. To transfer notes and progress, use **Guide → My builds → Download backup**. Keep backups private.
+**Use a web plan in Live.** Load a character of the same class, then choose **Share → Open in Live** on the website. A shared plan contains the build and route. To transfer notes and progress, use **Guide → My builds → Download backup**. Keep backups private.
 
 ## Install Live
 
-Version **0.27.0** targets the Unity Mono build of Spark in the Dark 0.4.0.2. Live is experimental. Tests use simulated game data. In-game checks on Windows and macOS are still pending.
+Version **0.28.0** targets the Unity Mono build of Spark in the Dark 0.4.0.2. Live is experimental. Tests use simulated game data. In-game checks on Windows and macOS are still pending.
 
-1. Close the game and install [MelonLoader 0.7.3](https://github.com/LavaGang/MelonLoader/releases/tag/v0.7.3). Live 0.27.0 has no compiled release yet. [Build the mod from source](companion/INSTALL.md#build-from-source) if you don’t already have the DLL.
+1. Close the game and install [MelonLoader 0.7.3](https://github.com/LavaGang/MelonLoader/releases/tag/v0.7.3). Live 0.28.0 has no compiled release yet. [Build the mod from source](companion/INSTALL.md#build-from-source) if you don’t already have the DLL.
 2. Copy `Dargroth.Live.dll` into the game’s `Mods` folder.
 3. Load a character. On the same computer, open the [web map](https://fadeddexofan.github.io/dargroth-atlas/?lang=en) or your local Atlas and choose **Layers → Connect to Live**.
 4. Check **Map address** on the [mod page](http://127.0.0.1:19747/connect.html?lang=en) and select **Connect and open the map**. Keep that page open. The new tab shows your hero and tier. **Fewer spoilers** hides creature and loot observations.
