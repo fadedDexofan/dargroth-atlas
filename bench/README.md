@@ -53,7 +53,17 @@ node bench/relief-parity.ts "$BASE"
 
 The geometry probe alternates build order over five rounds. Both rasterizers draw the same current schematic, including the bell and furniture supports. Scene and raster digests must match throughout. The p95 and p99 of five build samples both equal the maximum. The parity probe compares rendered colours and picking results.
 
-For the 0.30.0 candidate, `node bench/raster.ts` over all four tiers measured 11.25 ms median user CPU per frame, down from 14.45 ms in 0.29.3. Total CPU time fell from 5.05 to 4.14 seconds on the same Linux host. All image and picking digests matched. The benchmark excludes browser composition and GPU drawing. In a separate stress test that discarded the renderer for every frame, tier IV at 3 pixels per metre slowed after 210 fresh pairs. Starting on tier IV did not reproduce the slowdown. Report repeated initialisation separately from movement within a loaded tier.
+For the software renderer, run `node bench/raster.ts "$BASE"` and `node bench/raster.ts .` on the same machine. Repeat the pair three times, reversing the order for the middle pair. Check all four frame and picking digests before comparing the median of each set of three measurements.
+
+| Software relief on Linux, four tiers at 640 × 360 | 0.29.3 | 0.30.0 |
+| --- | ---: | ---: |
+| Median user CPU per frame | 13.55 ms | 10.81 ms |
+| p95 user CPU per frame | 24.04 ms | 18.26 ms |
+| Total user CPU for 256 measured frames | 3.60 s | 2.76 s |
+
+The probe warms up once per tier. Timings include hashing the image and exclude picking, browser composition and GPU drawing. All four digests matched in all three pairs. These measurements describe work on the CPU. Use the browser probe above to check the frame rate.
+
+Check re-entry separately. In a stress test that recreated the renderer every frame, tier IV at 3 pixels per metre slowed after 210 fresh pairs. Starting on tier IV did not reproduce it. In Chromium, eight trips through the four tiers with WebGL disabled produced matching frames and picks. After returning to 2D and collecting garbage, none of the 32 frame buffers remained in use.
 
 ### Wall sections in 3D
 
