@@ -1,9 +1,9 @@
 import type { Pixel } from './comparison.js';
 import { translate } from './language.js';
-import { $, atlasState, c, fingers, dist } from './ui.js';
+import { $, atlasState, c, fingers, dist, info } from './ui.js';
 import { build, fit, zoom, world, focus, draw, paint, project } from './map.js';
 import { routeHit } from './route.js';
-import { pick } from './markers.js';
+import { pick, spotlight } from './markers.js';
 import { save } from './storage.js';
 
 function initGestures() {
@@ -16,20 +16,30 @@ function initGestures() {
   };
 
   $('dim').onchange = $('heightFilter').onchange = build;
-  $('center').onclick = () => {
-    atlasState.angle = 0;
-    fit(true);
-  };
+  function turn(angle: number) {
+    const { width, height, fitMode } = atlasState;
+    if (fitMode) {
+      atlasState.angle = angle;
+      fit(true);
+      return;
+    }
 
+    // A point shown above its card can rotate underneath it if we pivot at the map centre.
+    const point = info.hidden ? null : spotlight();
+    const [x, y] =
+      point && point[0] >= 0 && point[0] <= width && point[1] >= 0 && point[1] <= height
+        ? point
+        : [width / 2, height / 2];
+    const anchor = world(x, y);
+    atlasState.angle = angle;
+    focus(...anchor, x, y);
+  }
+
+  $('center').onclick = () => turn(0);
   $('all').onclick = () => fit(true);
   $('plus').onclick = () => zoom(1.45);
   $('minus').onclick = () => zoom(1 / 1.45);
-  $('rotate').onclick = () => {
-    let p = world(atlasState.width / 2, atlasState.height / 2);
-    atlasState.angle = (atlasState.angle + Math.PI / 4) % (2 * Math.PI);
-    if (atlasState.fitMode) fit(true);
-    else focus(...p);
-  };
+  $('rotate').onclick = () => turn((atlasState.angle + Math.PI / 4) % (2 * Math.PI));
 
   $('marker').onclick = () => {
     if (atlasState.profile === 'offline') return alert(translate('Load a hero first.'));
