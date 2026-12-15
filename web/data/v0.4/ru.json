@@ -1,4 +1,7 @@
 {
+  "The 3D map now uses ground heights from the game on all four tiers. In 2.5D you can see the broken edges of the floor near the bell and the cabinets on tier I.": "В 3D рельеф всех четырёх ярусов теперь построен по данным игры. В 2.5D на I ярусе видны края проломов у колокола и шкафов.",
+  "In Walk mode, the camera now lands where you step off a rope, ladder or grate. After you move away, the map no longer jumps back to the previous marker.": "В режиме ходьбы камера теперь встаёт в точку выхода с верёвки, лестницы или из лаза. Если отойти, карта больше не вернётся к прошлой метке.",
+  "When you switch characters in Live, the previous character’s open note closes.": "При смене персонажа в Live открытая заметка предыдущего персонажа закрывается.",
   "Showing the floor plan. Reopen 3D to retry.": "Видна только схема яруса. Открой 3D заново, чтобы повторить загрузку.",
   "Floor plan · Loading 3D…": "Схема яруса · Загружается 3D…",
   "Fixed a gap in the 3D floor behind the blocked descent on tier IV.": "На IV ярусе за заваленным спуском в 3D больше нет щели в полу.",

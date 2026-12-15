@@ -6,7 +6,7 @@
 [![Dargroth Atlas](.github/images/atlas.svg)](https://fadeddexofan.github.io/dargroth-atlas/?lang=ru)
 
 <p align="center">
-  <a href="https://fadeddexofan.github.io/dargroth-atlas/?lang=ru"><img src=".github/images/badges/atlas.svg" alt="Atlas 0.30.2"></a>
+  <a href="https://fadeddexofan.github.io/dargroth-atlas/?lang=ru"><img src=".github/images/badges/atlas.svg" alt="Atlas 0.30.3"></a>
   <a href="docs/DATA.md"><img src=".github/images/badges/game.svg" alt="Игра 0.4.0.2"></a>
   <a href="LICENSE"><img src=".github/images/badges/code.svg" alt="Код MIT"></a>
   <br>
@@ -71,7 +71,7 @@
 
 [**Скачать Live 0.30.0 alpha**](https://github.com/fadedDexofan/dargroth-atlas/releases/download/v0.30.0/Dargroth-Live-0.30.0-alpha.zip) · [SHA-256](https://github.com/fadedDexofan/dargroth-atlas/releases/download/v0.30.0/Dargroth-Live-0.30.0-alpha.zip.sha256) · [Описание релиза](https://github.com/fadedDexofan/dargroth-atlas/releases/tag/v0.30.0)
 
-Для **Spark in the Dark 0.4.0.2** (Unity Mono). Для веб-карты установи только DLL мода. Для Atlas 0.30.2 подходит Live 0.30.0. Пункт про совпадение версий в инструкции из архива можно пропустить. Подключение в браузере мы проверили с имитацией мода. В самой игре на Windows и macOS мод ещё предстоит проверить.
+Для **Spark in the Dark 0.4.0.2** (Unity Mono). Для веб-карты установи только DLL мода. Для Atlas 0.30.3 подходит Live 0.30.0. Пункт про совпадение версий в инструкции из архива можно пропустить. Подключение в браузере мы проверили с имитацией мода. В самой игре на Windows и macOS мод ещё предстоит проверить.
 
 1. Закрой игру и установи [MelonLoader 0.7.3](https://github.com/LavaGang/MelonLoader/releases/tag/v0.7.3).
 2. Распакуй архив Live. Скопируй файл `Mods/Dargroth.Live.dll` в папку `Mods` игры.
