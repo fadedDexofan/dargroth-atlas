@@ -49,11 +49,17 @@ Offsets are decimal bytes from the start of each method body, including the head
 
 `SaveGameSystem.LoadGame` restores static objects and registers dynamic instances before setting `IsLoaded` at 849. `Container.ApplyState` restores ordinary box state and starts `WaitBeforeActions`. Its iterator `<WaitBeforeActions>d__39.MoveNext` waits for load completion, clears the list, resolves each saved ID through `SaveGameManager.GetSaveableObject`, reparents found instances and checks interaction. A scan during restoration can be incomplete. Creature and dead-creature components take separate paths.
 
+## Pouches
+
+Search for **Pouch** or `BagOfCoins` in **Guide → Items → All items**. The map marks 17 possible pouches on tier I and one on tier II. An empty pouch can disappear. Select a marker to see its contents if Live has inspected it. To look for loose coins or the starting lists that include coins, search for `item_coin` instead.
+
+The [interaction export](../tools/build_interactions.py) matches the container name, enabled interaction and transform. Tier I uses IDs 256252–256268. Tier II uses 337501. All 18 match models already in the 3D environment. At three bodies on tier I (256252, 256254 and 256257), the scene data cannot confirm the exact supporting surface. Atlas keeps the original coordinates. The list for 256252 contains an unresolved reference and is excluded from the verified starting lists.
+
 ## Coverage by family
 
 The four scenes contain **3,263** objects with a `Container` component. Bodies, bags, creatures and traps account for some of these. **755** also have `BoxAction` (149, 217, 178 and 211 by tier). Ten tier I boxes belong to the start menu, leaving **745** boxes on the map.
 
-All 745 entries in map group 7 have `BoxAction`, `Container`, `ObjectInteraction` and `SaveableObject` on the same GameObject. They share the ordinary list and opening path. Even a box marked active in the scene can disappear when the game generates a run.
+Group 7 includes 745 boxes and 18 [pouches](#pouches). The table counts boxes only. All 745 boxes have `BoxAction`, `Container`, `ObjectInteraction` and `SaveableObject` on the same GameObject. They share the ordinary list and opening path. Even a box marked active in the scene can disappear when the game generates a run.
 
 | Type | Mapped | Active without a placement flag |
 | --- | ---: | ---: |

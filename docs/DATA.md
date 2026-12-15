@@ -16,6 +16,7 @@ Run `python tests/data_coverage.py` with Node.js 22 to check these counts agains
 | Mapped boxes with model IDs | 139 | 217 | 178 | 211 | 745 |
 | Active boxes without a placement flag | 120 | 188 | 175 | 189 | 672 |
 | Mounted compartments in that group | 10 | 0 | 4 | 0 | 14 |
+| Pouches with a separate interaction | 17 | 1 | 0 | 0 | 18 |
 | Nonempty scene lists | 30 | 28 | 18 | 0 | 76 |
 | Fully identified lists | 30 | 28 | 18 | 0 | 76 |
 | Hidden doors | 10 | 8 | 7 | 14 | 39 |
@@ -65,25 +66,55 @@ Room outlines come from enclosed plan walls or verified wooden floors. They cove
 
 In the 0.4.0.2 assembly, `DamageType` lists None, Low, Normal and Critical. It does not identify weapon categories or weaknesses. The creature class also has flags for stellar dust and trap immunity, but neither the journal nor the scene indexes give their values per variant. Atlas cannot infer vulnerability multipliers from those flags.
 
-The [group index](../src/bestiary.ts) links 17 entries to 896 placements by controller. Three of those placements start disabled. Multiple variants share a group. Skeletons have no confirmed living placement. Rats (15) and prisoners (28) appear only in the location list. A missing link does not mean that a creature cannot appear.
+The [guide export](../tools/README.md#check-items-and-creature-variants) records `CharacterBase.CharacterName` for each scene transform. Atlas matches the tier and transform, checks the controller and uses that journal key for the name, icon and map link. There are 896 placements for 17 journal entries, including three disabled objects on tier IV (382540, 545133 and 552188). The game files leave open whether they can later become active. The other 43 placements are 28 prisoners and 15 rats. Neither has a journal entry. Skeleton has a journal entry and no matching placement.
 
-Each of the 939 placements has a `CharacterBase` component. The scene indexes omit its `CharacterName` field. A controller can cover several variants and a container can belong to a dead creature. Use the [guide export](../tools/README.md#check-items-and-creature-variants) to check the journal key before narrowing a group to a variant.
+The Bile Matriarch has 11 placements among 452 spiders. The [bestiary](../src/bestiary.ts) links its card to just those 11. A free search for `Spider` includes the whole family. Live supplies a controller and a temporary ID, so a live observation can identify the family without identifying the variant.
 
 The [item guide](../tests/item-guide.test.ts) covers all 283 keys in the Atlas dictionary. Several armor pieces share a key. The 348 cards cover 110 armor IDs, 55 entries with effects and 183 other items. Of those 348 cards, 280 have a matching game icon. Three blacksmith plans describe existing enhancements.
 
-The [size and weight table](../src/item-guide.ts) covers 13 of the 183 other items. All 942 matching `HandItem` records in the 0.4.0.2 scenes agree within each key. The other 170 keys still need item definitions. Zero is a recorded weight. Atlas leaves unknown values blank and uses no weight unit.
+The [importer](../tools/import-guides.ts) reads 2,167 item references for 171 of the 183 additional items. Each has a size. Of the 15 keys with conflicting definitions, 14 have two sizes. The remaining key, `grindstone_usual`, has two weights, 0.15 and 0.2. The guide lists both values on the item card. For [103 loose items](#destinations-in-the-item-guide) the scene ID identifies the size at that location.
 
-| Items | Scene records | Size | Weight |
-| --- | ---: | --- | ---: |
-| Five kinds of keys | 17 | XS | 0 |
-| Ancient books | 271 | S | 0 |
-| Three kinds of notes | 24 | S | 0 |
-| Three kinds of lamps | 13 | S | 0.6 |
-| Bear traps | 617 | M | 0.5 |
+Nine container lists include a grindstone. For seven of those entries the export gives a local file number without identifying the asset file it refers to. The map leaves the weight of individual grindstones in chests unspecified.
 
-The guide links 30 items to 125 locations. [Starting lists](LOOT.md#scene-lists) account for 92 links, including the conditional list in chest 324458. The other 33 are 18 loose notes, 13 bodies, a backpack and a creature. Eight of the 41 key and note locations already appear in the starting lists. On tier III a Cruel (332410) can carry text #303 away from its starting point. The nearby note marker 354765 would put it in the wrong place. Bear traps remain hazards on the map.
+| Weight in the guide | Keys | Evidence |
+| --- | ---: | --- |
+| Zero | 16 | All matching definitions record zero and keep that value. |
+| A positive value | 21 | The definitions agree. |
+| Two values | 1 | Both weights occur in the grindstone definitions. |
+| Omitted | 133 | The game generates equipment stats or updates the weight with the contents of a bottle. |
+
+The last group includes 98 weapons, 19 shields, 13 crossbows and three bottles. In 0.4.0.2, `GenerateSpecs`, `RecalculateWeight` and `SetPortionCount` can replace the initial zero.
+
+### Names without an item definition
+
+Twelve dictionary entries have no matching `ItemName` in the export. Atlas keeps them searchable without inventing a weight or size.
+
+| Key | What the scene or game code establishes |
+| --- | --- |
+| `BagOfCoins` | The name of a container. Its coin contents, if any, have their own key, `item_coin`. |
+| `lamp_usual`, `book_usual`, `crowbar_usual` | Generic labels from `HandItem.GetItemType` and `GetItemExternalName`. |
+| `trap_bear_broken`, `trap_bear_deactivated` | `ActionZone.ShowLabel` selects a label for the current state of the trap. |
+| `water`, `alcohol_miruvor` | Names of effects. The map can locate water taps independently. |
+| `lamp_blue`, `lamp_green`, `lamp_magic`, `trap_usual` | No direct item match. The two blue lamp models (I 210961 and II 275954) have the item key `underground_scouts_lantern`. |
+
+### Destinations in the item guide
+
+The guide links 108 entries to 851 destinations. One location can hold several items.
+
+- [Starting lists](LOOT.md#scene-lists) account for 92 links, including the conditional list in chest 324458.
+- Another 33 links lead to 18 loose notes, 13 bodies, a backpack and a creature. Eight of the 41 key and note locations already appear in starting lists. On tier III a Krael (332410) can carry text #303 away from its starting point. The nearby marker 354765 would put it in the wrong place.
+- 699 links lead to possible loose items, with 193 on tier I, 134 on II, 210 on III and 162 on IV. A flask in chest 182643 (I 192129) and a dagger inside cabinet 333127 (III 275616) are excluded here. Bear traps remain hazards on the map.
+- For 103 of those loose items, the same item key has more than one size. Atlas uses the tier and scene ID to show the size at that location (29 on I, 14 on II, 46 on III and 14 on IV). Even on a single tier two items with the same name can differ in size. These are possible placements. The size shown here does not describe a different item found there during a run.
+- 18 links lead to [pouches](LOOT.md#pouches), 17 on tier I and one on II. Their locations are independent of the coin list.
+- The nine links for water use [the taps](#rest-water-and-hazards) across all four tiers. A handle can move between containers.
+
+Four objects have a `StuckItem` component (I 184129, 187724, 213014 and II 247953). Manual pickup compares current Strength with `StrengthRequired`. The export omits the threshold and automatic pickup can skip this check. The hint only applies to these four locations.
 
 ## Passages and geometry
+
+Across the break in the tier I barracks, two possible items (185970 and 310919) sit on a separate landing. The [contour builder](../tools/build_contours.py) checks the three 4 × 4 m floor panels against the 3D mesh, uses the wall cross section at 1.1 m and restores 18 original navigation polygons. The floor covers 48 m². The navigation polygons cover 16.11 m². The [platform tests](../tests/platforms.test.ts) check both points and keep the gap open at X 219.5, Z 330.5. The scene alone does not establish how to cross it.
+
+The [2.5D support checks](../tests/box-supports.test.ts) cover eight wall shelves across the map and seven chests on the tilted floor in the tier II barracks. Two low shelves sit in recesses. The diagram cuts the front lip at 0.75 m and retains the back and side walls. For the chests, the [contour builder](../tools/build_contours.py) reads the two floor panels (240224 and 245047) from the 3D scene. The eastern edge meets the stone below the cobweb. At the western edge the wall and grille overlap the sloping panel. The diagram follows their outline instead of flattening the joint. These adjustments leave the original navigation surface and 3D models unchanged.
 
 Run `python tests/passages.py` to check the published marker pairs, route points and geometry. With `--exports /path/to/export`, the same script reads the four 0.4.0.2 scene indices. It compares all 38,306 navigation polygons vertex by vertex at centimetre precision, including height. It also checks the positions and active states of 218 scene markers and resolves 63 directed references. This check needs no game saves or item lists.
 
@@ -140,6 +171,8 @@ Compare these positions with the game before changing any heights. Start with `2
 ## Distant 3D scenery
 
 The [overview builder](../tools/build_overview.py) reads each verified ATW1 room tile. It keeps the distant floor and stair triangles on a shared 2 cm grid. Across the four tiers, 296,029 distinct floor triangles remain after rounding and removing duplicates and collapsed faces. Cave surfaces use a 16 cm grid. The renderer blends these models into the detailed rooms over 17–22 m in Orbit. The distant view uses material colours and directional light. Walking and collision queries continue to use the detailed scene.
+
+High in **Fly**, the renderer can show a temporary floor plan while the overview downloads. It uses the floor and wall faces already in memory. The transition starts 17 m above the lower of the height cutoff and Y = 2.8 m. The plan has no furniture and does not affect collision. If the download fails, the plan stays available until you leave 3D.
 
 The full-tier overview omits the detached `TransitionWay` on each tier. The game builds those passages separately from the fixed map. Their centres are more than 46 m from the nearest navigation polygon vertex. [Scene checks](../tests/scenery.test.ts) verify the excluded triangles against the 0.4.0.2 data. The Deep Tower, its shaft and the detached playable rooms remain visible.
 

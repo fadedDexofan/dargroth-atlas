@@ -186,7 +186,14 @@ python3 tools/build_item_names.py "$data/sharedassets0.assets"
 
 The floor plan and flight mini-map share two rock sections at 1.1 and 2.25 metres. Their outlines are simplified for drawing. Wall cavities use the same bounds as the 3D backing. None of these overlays affects picking or pathfinding.
 
-After rebuilding a survey, run `uv run --python 3.12 tools/build_contours.py` to restore the 2.5D rock walls from the checked-in contours. Pass the export directory as above if the game geometry changed. The builder simplifies the 1.1 m section, then checks that the new walls leave all navigation faces and stairs clear, including passages on other levels. The 3D view uses its own rock meshes.
+After rebuilding a survey, regenerate the backing before the contours.
+
+```sh
+uv run --python 3.12 tools/build_foundations.py
+uv run --python 3.12 tools/build_contours.py
+```
+
+The second command reads the checked-in contours to restore the 2.5D rock walls. On tier II it also matches the edges of the broken floor to the backing triangles. A mismatch stops the rebuild. Pass the export directory as above if the game geometry changed. The builder simplifies the 1.1 m section, then checks that the new walls leave all navigation faces and stairs clear, including passages on other levels. The 3D view uses its own rock meshes.
 
 The second command reads `sharedassets0.assets`, `sharedassets1.assets` and `globalgamemanagers.assets` from the same directory. Keep the files together and use a single game build. It checks the English names against the equipment catalog and adds short names for pickup prefabs and supplies used in Live search.
 
@@ -346,7 +353,7 @@ python3 "$release/start.py" --port 8131
 
 The default path is the macOS Steam installation. The same tool accepts a Unity Mono data directory with the matching audited assembly. Use `--tier 1` for a single tier. Keep the four generated gzip files `containers-N.bin` under `~/.dargroth-atlas/v0.4/` and out of Git. The companion and the standalone server serve these four names over loopback only to requests with the local header. The public site has no access to these files.
 
-The importer starts from all 745 group 7 transforms. It checks positions against the scene origins, includes active descendants and reads MeshFilter and MeshRenderer references, static batches, UV0, material scale and offset, and supported base-colour textures. Textures are converted to JPEG at up to 2048 pixels per side. It skips illustrative fill meshes, shares cabinet bodies across sections, and keeps owners for the individual doors. It does not reproduce animation, game lighting, normal maps, equipment state or shader-specific effects. A material without a recognised texture uses Atlas shading. A counted owner has at least one mesh. Check the messages for missing parts and texture failures.
+The importer starts from the 745 box transforms in `places.json`. Pouches already have models in the environment. It checks positions against the scene origins, includes active descendants and reads MeshFilter and MeshRenderer references, static batches, UV0, material scale and offset, and supported base-colour textures. Textures are converted to JPEG at up to 2048 pixels per side. It skips illustrative fill meshes, shares cabinet bodies across sections, and keeps owners for the individual doors. It does not reproduce animation, game lighting, normal maps, equipment state or shader-specific effects. A material without a recognised texture uses Atlas shading. A counted owner has at least one mesh. Check the messages for missing parts and texture failures.
 
 By default the map shows only 672 unflagged active locations. Opening 3D for a conditional point or with a matching Live inventory can add it to that view. Missing entries in an installed pack do not receive generated replacement chests. Remove or move the local pack and reopen 3D to return to the standalone fallback.
 
@@ -366,9 +373,21 @@ uv run --python 3.12 tools/atlas_export.py --guides-only --data "D:\SteamLibrary
 
 Only `Atlas-Guides/Atlas-guides.json` on your desktop is needed for review. You can choose a directory outside the game with `--out`. The script checks the game build and all 939 mapped creature placements. It reads no saves and uploads nothing. The report contains only the build hash, known catalog keys and types, numeric fields, object references and coverage checks. Unknown creature names become `null`.
 
-The check covers 183 item keys, including the 13 already checked against scene records. Each item reference lists the source asset, transform, GameObject and component IDs. The four creature lists follow tier order. Each row gives the transform, GameObject, controller ID and type, CharacterBase ID and journal key. A placement is a possible encounter.
+The check covers 183 item keys. Each reference lists the source asset, transform, GameObject and component IDs. The four creature lists follow tier order. Each row gives the transform, GameObject, controller ID and type, CharacterBase ID and journal key.
 
-If you see **Incomplete coverage**, keep the JSON. It lists missing item keys and conflicting definitions and counts unresolved creature variants. Rats and prisoners have no journal entry. A different game build or a mismatch in the mapped controllers stops the export before it writes a report.
+For game version 0.4.0.2, expect **171 of 183** item keys, **12 missing**, **15 with multiple definitions** and **939 creature placements** with no unresolved journal links. The command saves the JSON and exits with status 1 when an entry needs review. Keep the file. Repeating the export on the same game files cannot resolve these differences. See the [coverage notes](../docs/DATA.md#bestiary-and-item-guide) for the size and weight variants and the [twelve names](../docs/DATA.md#names-without-an-item-definition) without direct matches. Rats and prisoners have no journal key.
+
+To regenerate the public lookup from that report, run
+
+```sh
+mise exec -- node tools/import-guides.ts "$HOME/Desktop/Atlas-Guides/Atlas-guides.json"
+mise run check
+npm test -- tests/import-guides.test.ts tests/guide-data.test.ts tests/catalog.test.ts
+```
+
+The [importer](import-guides.ts) checks the build, scene transforms, reference counts and SHA-256 of the generated lookup. A swap between two creatures or two item locations can leave all counts unchanged. If the fingerprint differs, compare the individual placements before accepting a new value. It keeps only the keys, dimensions and tier-specific links used by Atlas. Keep the raw report outside the repository.
+
+Before replacing [guides.json](../web/data/v0.4/guides.json), the importer compares the SHA-256 of the generated file with the reviewed result for 0.4.0.2. Swapping two items or two creature variants can leave every count unchanged. If the checksum differs, check the affected IDs and their tiers against the scene files. For a new game build, verify the changes and update the checks in the importer, [browser](../src/guide-data.ts) and tests together.
 
 ## Selective map and icon export
 
