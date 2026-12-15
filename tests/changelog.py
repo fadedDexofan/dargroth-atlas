@@ -135,10 +135,14 @@ def main():
         browser = pw.chromium.launch(executable_path=os.getenv('CHROMIUM'))
         check_updates(browser, url)
 
-        # Existing installs through 0.26.1 had only the project cache.
+        # An old cache by itself says nothing about which notes the player has seen.
         returning = browser.new_page(service_workers='block')
         returning.goto(url + 'icon.svg')
         returning.evaluate("scope => caches.open('dargroth:' + scope + ':49')", url)
+        visit(returning, url)
+        expect(returning.locator('#changelog')).to_be_hidden()
+        assert seen(returning) == VERSION
+        returning.evaluate("key => localStorage.setItem(key, '0.26.14')", KEY)
         visit(returning, url)
         expect(returning.locator('#changelog')).to_be_visible()
         assert seen(returning) == VERSION

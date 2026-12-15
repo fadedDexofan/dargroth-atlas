@@ -47,16 +47,16 @@ function site(version = '1.2.3') {
 
 afterEach(() => vi.unstubAllGlobals());
 
-test('a first visit stays on the map, updates open once across languages and the button always works', async () => {
+test('a first visit stays on the map, updates open once across languages and the button always works', () => {
   const app = site();
   app.names.push('dargroth:https://example.org/another-map/:49', 'dargroth:' + scope.href + ':50');
-  await app.load();
+  app.load();
   assert.equal(app.storage.get(key), '1.2.3');
   assert.equal(app.showModal.mock.calls.length, 0);
   app.storage.set(key, '1.2.2');
-  await app.load();
+  app.load();
   app.location.search = '?lang=ru';
-  await app.load();
+  app.load();
   assert.equal(app.storage.get(key), '1.2.3');
   assert.equal(app.showModal.mock.calls.length, 1);
   assert.equal(app.notes.scrollTop, 0);
@@ -64,65 +64,76 @@ test('a first visit stays on the map, updates open once across languages and the
   assert.equal(app.showModal.mock.calls.length, 2);
 });
 
-test('the existing project cache counts as a returning visit before the preference existed', async () => {
+test('a saved version triggers one update even when the cache has been replaced', () => {
   const app = site();
-  app.names.push('dargroth:' + scope.href + ':49');
-  await app.load();
-  await app.load();
+  app.storage.set(key, '1.2.2');
+  app.names.push('dargroth:' + scope.href + ':64');
+  app.load();
+  app.load();
   assert.equal(app.showModal.mock.calls.length, 1);
   assert.equal(app.storage.get(key), '1.2.3');
 });
 
-test('a shared plan, Live and an existing dialog leave the update for the next visit', async () => {
+test('leftover cached files do not trigger a first-visit dialog', () => {
   const app = site();
-  app.storage.set(key, '1.2.2');
-  app.location.hash = '#plan=abc';
-  await app.load();
-  app.location.hash = '';
-  await app.load(false);
-  app.location.search = '?live=1';
-  await app.load();
-  app.location.search = '';
-  app.busy.mockReturnValueOnce(true);
-  await app.load();
+  app.names.push('dargroth:' + scope.href + ':49');
+  app.load();
   assert.equal(app.showModal.mock.calls.length, 0);
-  assert.equal(app.storage.get(key), '1.2.2');
-  await app.load();
+  assert.equal(app.storage.get(key), '1.2.3');
+  app.button.onclick?.();
   assert.equal(app.showModal.mock.calls.length, 1);
 });
 
-test('a blocked cache lookup leaves the map open and records the first visit', async () => {
+test('a shared plan, Live and an existing dialog leave the update for the next visit', () => {
+  const app = site();
+  app.storage.set(key, '1.2.2');
+  app.location.hash = '#plan=abc';
+  app.load();
+  app.location.hash = '';
+  app.load(false);
+  app.location.search = '?live=1';
+  app.load();
+  app.location.search = '';
+  app.busy.mockReturnValueOnce(true);
+  app.load();
+  assert.equal(app.showModal.mock.calls.length, 0);
+  assert.equal(app.storage.get(key), '1.2.2');
+  app.load();
+  assert.equal(app.showModal.mock.calls.length, 1);
+});
+
+test('a blocked cache lookup leaves the map open and records the first visit', () => {
   const app = site();
   vi.stubGlobal('caches', {
     keys: async () => {
       throw new DOMException('Blocked', 'SecurityError');
     },
   });
-  await app.load();
+  app.load();
   assert.equal(app.showModal.mock.calls.length, 0);
   assert.equal(app.storage.get(key), '1.2.3');
   app.button.onclick?.();
   assert.equal(app.showModal.mock.calls.length, 1);
 });
 
-test('an unversioned button opens notes manually without changing the stored version', async () => {
+test('an unversioned button opens notes manually without changing the stored version', () => {
   const app = site('');
   app.storage.set(key, '1.2.2');
-  await app.load();
+  app.load();
   assert.equal(app.showModal.mock.calls.length, 0);
   app.button.onclick?.();
   assert.equal(app.showModal.mock.calls.length, 1);
   assert.equal(app.storage.get(key), '1.2.2');
 });
 
-test('manual reading still works if browser storage is blocked', async () => {
+test('manual reading still works if browser storage is blocked', () => {
   const app = site();
   vi.stubGlobal('localStorage', {
     getItem() {
       throw Error('blocked');
     },
   });
-  await app.load();
+  app.load();
   assert.equal(app.showModal.mock.calls.length, 0);
   app.button.onclick?.();
   assert.equal(app.showModal.mock.calls.length, 1);
@@ -141,9 +152,11 @@ test('the newest entry matches the shipped version and every note has a Russian 
   const entries = [...dialog.matchAll(/<article>([\s\S]*?)<\/article>/g)];
   assert.ok(entries.length > 0);
   for (const [, release] of entries) {
+    assert.ok(release);
     assert.match(release, /<time datetime="\d{4}-\d{2}-\d{2}">/);
     assert.match(release, /<li>/);
     for (const [, text] of release.matchAll(/<(?:li|time)[^>]*>([^<]+)</g)) {
+      assert.ok(text);
       const label = text.trim().replace(/\s+/g, ' ');
       assert.ok(Object.hasOwn(ru, label), label);
     }

@@ -110,7 +110,7 @@ window.onresize = resize;
 if (standalone) initRuns(selectClass, snapshot, writePlan);
 startLive();
 // Check for a shared plan before initSharing consumes its URL fragment.
-void initChangelog($('showChanges'), $('changelog'), standalone);
+initChangelog($('showChanges'), $('changelog'), standalone);
 initSharing();
 // The catalog loads asynchronously. Do not accept clicks before handlers exist.
 const header = document.querySelector('body > header');
