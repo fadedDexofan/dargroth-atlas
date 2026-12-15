@@ -38,11 +38,28 @@ export function validZones(value: unknown): value is ZoneData[] {
 }
 
 export function areas(data: ZoneData, points: Row[], index: ReturnType<typeof indexInteractions>) {
+  // Equal floor edges are shared by adjacent tiles. Drawing them would divide
+  // one room into several apparent compartments. Keep the actual tile union.
+  const borders = new Map<string, [number, number, number, number]>();
+  for (const tile of data.secrets) {
+    for (let i = 0; i < tile.length; i += 2) {
+      const j = (i + 2) % tile.length;
+      const x = entry(tile, i),
+        z = entry(tile, i + 1),
+        u = entry(tile, j),
+        v = entry(tile, j + 1);
+      const key = x < u || (x === u && z < v) ? [x, z, u, v] : [u, v, x, z];
+      const id = key.join(',');
+      if (!borders.delete(id)) borders.set(id, [x, z, u, v]);
+    }
+  }
+
   const beds = [];
   for (const row of points) {
     const mode = restMode(row, index.links.get(row[9]) ?? [], index.unsafeRest);
     if (!mode) continue;
-    beds.push({ row, mode, room: data.rooms[row[9]] });
+    const room = data.rooms[row[9]];
+    beds.push({ row, mode, room, roomKey: room?.join(',') });
   }
   return {
     beds,
@@ -50,6 +67,7 @@ export function areas(data: ZoneData, points: Row[], index: ReturnType<typeof in
       .filter((row) => row[7] === 'ReservoirTapAction' && row[6])
       .map((row) => ({ row, anchor: index.anchors[row[9]] })),
     secrets: data.secrets,
+    borders: [...borders.values()],
     curses: data.curses,
   };
 }
@@ -73,16 +91,15 @@ export function paintAreas(
   }
   ctx.save();
   ctx.lineJoin = 'round';
-  function floor(ring: number[], fill: string, edge: string, dashed = false) {
-    ctx.beginPath();
+  function trace(ring: number[]) {
     for (let i = 0; i < ring.length; i += 2) {
       const p = project(entry(ring, i) / 100, entry(ring, i + 1) / 100, 0);
       if (i === 0) ctx.moveTo(...p);
       else ctx.lineTo(...p);
     }
     ctx.closePath();
-    ctx.fillStyle = fill;
-    ctx.fill();
+  }
+  function outline(edge: string, dashed: boolean) {
     ctx.lineWidth = 1.6;
     ctx.strokeStyle = edge;
     if (dashed) ctx.setLineDash([4, 3]);
@@ -90,18 +107,28 @@ export function paintAreas(
     if (dashed) ctx.setLineDash([]);
   }
   if (activeAreas.has('secrets') && shown(0)) {
-    for (const tile of scene.secrets) floor(tile, '#a051cb88', '#612f87', true);
+    ctx.beginPath();
+    for (const tile of scene.secrets) trace(tile);
+    ctx.fillStyle = '#a051cb88';
+    ctx.fill('evenodd');
+    ctx.beginPath();
+    for (const [x, z, u, v] of scene.borders) {
+      ctx.moveTo(...project(x / 100, z / 100, 0));
+      ctx.lineTo(...project(u / 100, v / 100, 0));
+    }
+    outline('#612f87', true);
   }
   const drawn = new Set<string>();
-  for (const { mode, row, room } of scene.beds) {
+  for (const { mode, row, room, roomKey } of scene.beds) {
     const safe = mode === 'doors';
     if (!activeAreas.has(safe ? 'rest' : 'risk') || !shown(row[3])) continue;
-    if (room && shown(0)) {
-      const key = room.join(',');
-      if (!drawn.has(key)) {
-        floor(room, safe ? '#18b18480' : '#ec663a75', safe ? '#095c4c' : '#923821', !safe);
-        drawn.add(key);
-      }
+    if (room && roomKey && shown(0) && !drawn.has(roomKey)) {
+      ctx.beginPath();
+      trace(room);
+      ctx.fillStyle = safe ? '#18b18480' : '#ec663a75';
+      ctx.fill();
+      outline(safe ? '#095c4c' : '#923821', !safe);
+      drawn.add(roomKey);
     }
     const [x, y] = project(row[1], row[2], row[3]);
     const r = Math.min(21, Math.max(9, zoom * 1.2));

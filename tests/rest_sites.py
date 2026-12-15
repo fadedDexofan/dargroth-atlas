@@ -45,7 +45,9 @@ def check_rest_site(browser, port, software):
     page.click('#clear')
     page.uncheck('#mapPins')
     page.click('#mapLayers .areaOptions summary')
-    page.check('#mapLayers [data-area=rest]')
+    overlays = ('rest', 'risk', 'water', 'curses', 'secrets')
+    for name in overlays:
+        page.check(f'#mapLayers [data-area={name}]')
     page.check('#boundary')
     page.click('#closeLayers')
     page.locator('#map').click()
@@ -64,7 +66,8 @@ def check_rest_site(browser, port, software):
     if page.locator('#terrain').get_attribute('data-renderer') == 'webgl2':
         expect(page.locator('#reliefGround')).to_be_visible()
     page.click('#settings3')
-    expect(page.locator('#scenePanel [data-area=rest]')).to_be_checked()
+    for name in overlays:
+        expect(page.locator(f'#scenePanel [data-area={name}]')).to_be_checked()
     page.uncheck('#points3')
     page.click('#closeSettings3')
     page.locator('#terrain').click()
@@ -73,7 +76,13 @@ def check_rest_site(browser, port, software):
     page.click('#reliefClose')
     page.click('#show')
     page.check('#veil')
-    expect(page.locator('#mapLayers [data-area=rest]')).to_be_disabled()
+    for name in overlays:
+        switch = page.locator(f'#mapLayers [data-area={name}]')
+        expect(switch).to_be_disabled()
+        expect(switch).not_to_be_checked()
+    page.uncheck('#veil')
+    for name in overlays:
+        expect(page.locator(f'#mapLayers [data-area={name}]')).to_be_checked()
     page.close()
     assert not errors, errors
 

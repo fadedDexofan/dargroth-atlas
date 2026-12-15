@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
-import { data, geometry, interiors, pointTiers } from '#tests/geometry-fixture';
+import { data, geometry, interiors, pointTiers, rasterContext } from '#tests/geometry-fixture';
 import { entry } from '#atlas/entry';
-import { validZones } from '#atlas/zones';
+import { indexInteractions } from '#atlas/interactions';
+import type { Row } from '#atlas/map-layers';
+import { areas, activeAreas, paintAreas, validZones } from '#atlas/zones';
 import { suspendedAnchors } from '#atlas/surface';
 
 test('area overlays keep finite coordinates and reject incomplete shapes', () => {
@@ -103,4 +105,130 @@ test('wooden rest floors match the projected mesh area and keep cave beds as poi
   assert.deepEqual(entry(zones, 0).rooms[208811], entry(zones, 0).rooms[208816]);
   assert.equal(entry(zones, 2).rooms[404681], undefined);
   assert.equal(entry(zones, 3).rooms[464221], undefined);
+});
+
+function zoneCanvas() {
+  const ctx = rasterContext(600, 400);
+  const strokes: number[] = [];
+  let edges = 0,
+    circles = 0,
+    drops = 0;
+  ctx.beginPath = () => {
+    edges = 0;
+  };
+  ctx.lineTo = ctx.closePath = () => {
+    edges++;
+  };
+  ctx.bezierCurveTo = () => {
+    drops++;
+  };
+  ctx.arc = () => {
+    circles++;
+  };
+  ctx.stroke = () => {
+    strokes.push(edges);
+  };
+  return { ctx, strokes, symbols: () => [circles, drops] };
+}
+
+test('secret floor outlines exclude shared tile edges on every tier', ({ onTestFinished }) => {
+  onTestFinished(() => activeAreas.clear());
+  const zones = data('zones');
+  assert.ok(validZones(zones));
+  activeAreas.add('secrets');
+  const index = indexInteractions({ anchors: {}, unsafeRest: [], boxes: {}, links: [] }, []);
+  for (const [tier, zone] of zones.entries()) {
+    const { ctx, strokes } = zoneCanvas();
+    const layer = areas(zone, [], index);
+    const project = (x: number, z: number): [number, number] => [x, z];
+    paintAreas(ctx, layer, project, 2, Infinity, 1);
+    paintAreas(ctx, layer, project, 0, -1, 1);
+    assert.equal(strokes.length, 0);
+    assert.deepEqual(paintAreas(ctx, layer, project, 1, 0, 1), []);
+    // Four sides per tile, less both copies of every shared side.
+    assert.equal(
+      strokes.reduce((sum, n) => sum + n, 0),
+      entry([24, 18, 6, 24], tier),
+    );
+  }
+});
+
+test('only known rest sites get a symbol, and two beds share one room fill', ({ onTestFinished }) => {
+  onTestFinished(() => activeAreas.clear());
+  const points: Row[] = [
+    [1, 1, 2, 0, '', 0, 1, 'SleepingPlace', '', 1],
+    [1, 2, 2, 0, '', 0, 1, 'SleepingPlace', '', 2],
+    [1, 5, 6, -4, '', 0, 1, 'SleepingPlace', '', 3],
+    [1, 3, 2, 0, '', 0, 1, 'SleepingPlace', '', 4],
+    [1, 3, 2, 0, '', 0, 0, 'SleepingPlace', '', 5],
+    [3, 0, 2, 0, '', 0, 1, 'Door', '', 6],
+    [21, 3, 2, 0, '', 0, 1, 'ReservoirTapAction', '', 7],
+    [21, 8, 2, 2, '', 0, 1, 'ReservoirTapAction', '', 8],
+    [21, 4, 2, 0, '', 0, 0, 'ReservoirTapAction', '', 9],
+    [1, 6, 6, 0, '', 0, 1, 'SleepingPlace', '', 10],
+  ];
+  const index = indexInteractions(
+    {
+      unsafeRest: [3, 5, 10],
+      links: [
+        [1, 'shelter', 6],
+        [2, 'shelter', 6],
+      ],
+      boxes: {},
+      anchors: { 7: [5, 4, 1.55] },
+    },
+    points,
+  );
+  const room = [0, 0, 400, 0, 400, 400, 0, 400];
+  const layer = areas(
+    {
+      rooms: { 1: room, 2: room.slice(), 10: [500, 500, 700, 500, 700, 700, 500, 700] },
+      secrets: [],
+      curses: [
+        [2, 3, 2],
+        [2, 4, -3],
+      ],
+    },
+    points,
+    index,
+  );
+  const { ctx, strokes, symbols } = zoneCanvas();
+  const draw = (filter = 0, cut = Infinity, zoom = 1) =>
+    paintAreas(ctx, layer, (x, z, h) => [x, z - h], filter, cut, zoom);
+  assert.deepEqual(draw(), []);
+  assert.deepEqual(strokes, []);
+  activeAreas.add('rest');
+  assert.deepEqual(
+    draw().map((hit) => [hit.row[9], hit.radius]),
+    [
+      [1, 15],
+      [2, 15],
+    ],
+  );
+  assert.equal(strokes.filter((n) => n === 4).length, 1);
+  assert.deepEqual(symbols(), [2, 0]);
+  activeAreas.add('risk');
+  assert.deepEqual(
+    draw(2, 0, 40).map((hit) => [hit.row[9], hit.radius]),
+    [[3, 21]],
+  );
+  activeAreas.add('water');
+  assert.deepEqual(
+    draw(3).map((hit) => [hit.row[9], hit.x, hit.y]),
+    [[8, 8, 0]],
+  );
+  assert.deepEqual(draw(1).at(-1), { row: points[6], x: 5, y: 2.45, radius: 15 });
+  assert.deepEqual(
+    draw(1, 1.5).map((hit) => hit.row[9]),
+    [1, 2, 10],
+  );
+  assert.deepEqual(symbols(), [6, 2]);
+  activeAreas.clear();
+  activeAreas.add('curses');
+  const crosses = zoneCanvas();
+  assert.deepEqual(
+    paintAreas(crosses.ctx, layer, (x, z) => [x, z], 2, 0, 1),
+    [],
+  );
+  assert.deepEqual(crosses.strokes, [2, 2]);
 });
