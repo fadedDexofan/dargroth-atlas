@@ -23,7 +23,7 @@ You can also open the [mod page](http://127.0.0.1:19747/connect.html?lang=en) di
 
 If the map does not respond, check whether the new tab loaded. Use **Cancel** on the connection page to change the address. **Use GitHub Pages** restores the public map. If a session ends, choose **Layers → Reconnect** and confirm the connection on the mod page.
 
-The connected tab keeps manual progress, notes and trails for the session. Use **Guide → My builds → Download backup** before reconnecting or closing the tab to keep them.
+The connected tab keeps manual progress, notes and trails for the session. Before reconnecting or closing the tab, select **Guide → My builds → Download backup**. When the same hero appears in the new tab, select **Restore backup** in **My builds**. Keep the backup private.
 
 **Installed the offline package?** Open the [offline map](http://127.0.0.1:19747/) to follow your hero directly. The mod serves it without Python or a separate browser tab. This map saves progress in the browser between sessions.
 

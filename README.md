@@ -63,7 +63,7 @@ Select the **map version** in the header or in **Guide** to see what changed. Th
 | Loot | 745 containers, including 76 with starting item lists | Also shows loose items and readable container contents |
 | Character | Compare armor, traits and grimoires | See current stats and progress alongside your plan |
 
-**Use a web plan in Live.** Load a character of the same class, then choose **Share → Open in Live** on the website. A shared plan contains the build and route. To transfer notes and progress, use **Guide → My builds → Download backup**. Keep backups private.
+**Use a web plan in Live.** Load a character of the same class, then choose **Share → Open in Live** on the website. The link carries your build and route. Notes and progress stay with the original profile.
 
 ## Install Live
 
@@ -74,9 +74,13 @@ For **Spark in the Dark 0.4.0.2** (Unity Mono). The ZIP contains the mod and ins
 1. Close the game and install [MelonLoader 0.7.3](https://github.com/LavaGang/MelonLoader/releases/tag/v0.7.3).
 2. Extract the Live ZIP. Copy `Mods/Dargroth.Live.dll` into the game’s `Mods` folder.
 3. Load a character. On the same computer, open the [web map](https://fadeddexofan.github.io/dargroth-atlas/?lang=en) or your local Atlas and choose **Layers → Connect to Live**.
-4. Check **Map address** on the [mod page](http://127.0.0.1:19747/connect.html?lang=en) and select **Connect and open the map**. Keep that page open. The new tab shows your hero and tier. **Fewer spoilers** hides creature and loot observations.
+4. On the page that opens, check **Map address** and select **Connect and open the map**. Keep that page open. The new tab shows your hero and tier. **Fewer spoilers** hides creature and loot observations.
 
-Use **Layers → Reconnect** if the connection drops. Choose **Disconnect** on the mod page to stop updates. Back up your notes and trail before reconnecting or closing the tab. [Troubleshooting and offline setup](companion/INSTALL.md) · [Build from source](companion/INSTALL.md#build-from-source)
+Choose **Disconnect** on the mod page to stop updates. If the connection drops, choose **Layers → Reconnect** and confirm the address again.
+
+**Keep your notes and trail.** Before closing the connected tab or reconnecting, select **Guide → My builds → Download backup**. When the same hero appears in the new tab, choose **Restore backup** in **My builds**. Keep the file private.
+
+[Troubleshooting and offline setup](companion/INSTALL.md) · [Build from source](companion/INSTALL.md#build-from-source)
 
 ## What the map can tell you
 

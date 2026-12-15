@@ -53,7 +53,15 @@ def recovery(context: BrowserContext, root: Path) -> None:
             {'width': 320, 'height': 568} if lang == 'en' else {'width': 568, 'height': 320}
         )
         launcher.goto(site + '?lang=' + lang + '&live=1')
+        launcher.click('#showHelp')
+        topic = launcher.locator('[data-topic=live]')
+        topic.locator('summary').click()
+        text = topic.inner_text()
+        assert label in text and (ru['Download backup'] if lang == 'ru' else 'Download backup') in text, text
+        assert (ru['Connect to Live'] if lang == 'ru' else 'Connect to Live') not in text, text
+        launcher.click('#closeHelp')
         launcher.click('#show')
+        expect(launcher.locator('#liveHelp a[target="_blank"]')).to_be_hidden()
         retry = launcher.locator('#retryLive')
         expect(retry).to_be_visible()
         expect(launcher.locator('#loc')).to_be_disabled()
@@ -74,12 +82,20 @@ def recovery(context: BrowserContext, root: Path) -> None:
         assert len(context.pages) == 1 and not calls and not errors, errors
 
     launcher.goto(SITE + '?lang=en')
+    launcher.click('#showHelp')
+    topic = launcher.locator('[data-topic=live]')
+    topic.locator('summary').click()
+    expect(topic.locator('a')).to_be_visible()
+    assert 'Connect to Live' in topic.inner_text() and 'Map address' in topic.inner_text()
+    launcher.click('#closeHelp')
     launcher.click('#show')
     expect(launcher.locator('#retryLive')).to_be_hidden()
     install = launcher.locator('#liveHelp a[target="_blank"]')
     expect(install).to_be_visible()
     expect(install).to_have_attribute('rel', 'noreferrer')
-    assert install.get_attribute('href').startswith(RELEASE)
+    url = install.get_attribute('href')
+    assert url.startswith(RELEASE)
+    assert 'Live ' + url.removeprefix(RELEASE + 'v') in install.inner_text()
     launcher.click('#connectLive')
     expect(launcher.locator('#launchWeb')).to_be_enabled()
     assert not calls and not errors, errors
@@ -133,6 +149,55 @@ def recovery(context: BrowserContext, root: Path) -> None:
     expect(live.locator('#mapAddress')).to_have_value(SITE)
     expect(live.locator('#launchWeb')).to_be_enabled()
     assert len(calls) == count and not errors, errors
+
+    # Change position to distinguish a restored trail from its first new sample.
+    state.update(x=75, z=36)
+    # A fresh launcher has no opener from which to inherit the old tab's private data.
+    launcher = context.new_page()
+    launcher.goto(SITE + '?lang=en')
+    launcher.click('#show')
+    launcher.click('#connectLive')
+    expect(launcher.locator('#launchWeb')).to_be_enabled()
+    assert len(calls) == count
+    with launcher.expect_popup() as launched:
+        launcher.click('#launchWeb')
+    restored = launched.value
+    expect(restored.locator('#status')).to_contain_text('706')
+    restored.click('#labButton')
+    restored.get_by_role('tab', name='My builds').click()
+    with restored.expect_download() as empty:
+        restored.get_by_text('Download backup', exact=True).click()
+    fresh = dict(json.loads(empty.value.path().read_bytes())['entries'])
+    assert 'sid-live04.706.notes' not in fresh
+    assert fresh['sid-live04.706.trail'][0] != entries['sid-live04.706.trail'][0]
+    prompts = []
+
+    def accept(dialog):
+        prompts.append(dialog.message)
+        dialog.accept()
+
+    restored.on('dialog', accept)
+    with restored.expect_file_chooser() as upload:
+        restored.get_by_text('Restore backup', exact=True).click()
+    with restored.expect_event('domcontentloaded'):
+        upload.value.set_files({
+            'name': 'Dargroth-private.json',
+            'mimeType': 'application/json',
+            'buffer': downloaded.value.path().read_bytes(),
+        })
+    assert len(prompts) == 1 and 'Restore backup?' in prompts[0], prompts
+    expect(restored.locator('#status')).to_contain_text('706')
+    expect(restored.locator('#loc')).to_be_enabled()
+    expect(launcher.locator('#stopWeb')).to_have_text('Disconnect')
+    restored.click('#labButton')
+    restored.get_by_role('tab', name='My builds').click()
+    with restored.expect_download() as exported:
+        restored.get_by_text('Download backup', exact=True).click()
+    result = dict(json.loads(exported.value.path().read_bytes())['entries'])
+    assert result['sid-live04.706.notes'] == entries['sid-live04.706.notes']
+    assert result['sid-live04.706.trail'][0] == entries['sid-live04.706.trail'][0]
+    assert result['sid-live04.706.trail'][-1] == fresh['sid-live04.706.trail'][-1]
+    assert len(calls) > count and not errors, errors
 
 
 if __name__ == '__main__':

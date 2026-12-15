@@ -135,6 +135,18 @@ test('players can reach the matching Live release from the map and both installa
     html.match(/<small[^>]+id="liveHelp"[^>]*>([\s\S]*?)<\/small>/)?.[1],
     html.match(/<details data-topic="live">([\s\S]*?)<\/details>/)?.[1],
   ]) {
-    assert.ok(block?.includes('href="' + release + 'tag/v' + version + '"'));
+    assert.ok(block);
+    const href = 'href="' + release + 'tag/v' + version + '"';
+    const parts = block.split(href);
+    assert.equal(parts.length, 2);
+    assert.ok(parts[1]?.match(/^[^>]*>([^<]+)<\/a>/)?.[1]?.includes('Live ' + version));
+  }
+});
+
+test('the installer keeps the map address and shared plan chosen in the browser', () => {
+  for (const path of readmes) {
+    const step = read(path).match(/^4\. .*$/m)?.[0];
+    assert.ok(step, path);
+    assert.ok(!step.includes('127.0.0.1:19747'), path);
   }
 });

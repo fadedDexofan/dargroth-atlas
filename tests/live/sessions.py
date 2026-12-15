@@ -88,6 +88,13 @@ def exercise(page: Page, root: Path) -> None:
     page.goto(ORIGIN + '?lang=en')
     status = page.locator('#status')
     expect(status).to_contain_text(str(HERO))
+    page.click('#showHelp')
+    topic = page.locator('[data-topic=live]')
+    topic.locator('summary').click()
+    text = topic.inner_text()
+    assert 'Connect to Live' not in text and 'automatically' in text, text
+    expect(topic.locator('a')).to_be_hidden()
+    page.click('#closeHelp')
     page.click('#show')
     boxes = page.locator('#groups [data-group="20"]')
     boxes.locator('input').check()
