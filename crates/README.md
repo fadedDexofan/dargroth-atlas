@@ -68,7 +68,9 @@ Review survivors separately from compile failures and timeouts. Add a test for e
 
 ### Reading a mutation report
 
-The [0.30.1 audit](https://github.com/fadedDexofan/dargroth-atlas/actions/runs/49507464711) tested 1,239 changes. The tests caught 1,040, 156 failed to compile and 43 survived. Replaying the 43 changes with the new tests caught 28 more. The table accounts for the 15 remaining changes under the stated caller bounds. The height calculation has a counterexample outside the range of the four shipped tiers.
+The [0.30.1 audit](https://github.com/fadedDexofan/dargroth-atlas/actions/runs/49507464711) tested 1,239 changes. The tests caught 1,040, 156 failed to compile and 43 survived. A local rerun of those 43 changes with the 0.30.2 tests caught 28 more. The table below explains the remaining 15 under the stated caller bounds.
+
+The local 0.30.2 inventory contains 1,278 changes, 213 per shard. cargo-mutants 27.1.0 skipped the method named `new`. Renaming it to [`Gradient::from_vertices`](atlas-render/src/surface.rs) exposed 39 additional changes. Local tests caught all 37 that compiled, including all seven in the determinant check. Two failed to compile. This targeted run covers only the 39 additions.
 
 For a picking failure, start with a 2,048 × 1,024 frame. Multiplying the depth buffer length by the width instead of dividing by it wraps the row limit to zero on wasm32. Even a visible pixel fails the hit test. The [native regression](atlas-render/src/surface/contracts/picking.rs) also checks the opposite failure, where an invalid row could wrap onto a valid pixel.
 

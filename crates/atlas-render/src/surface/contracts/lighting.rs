@@ -50,7 +50,7 @@ fn rotated_stone_joints_only_appear_at_rest() -> Result<()> {
             kind,
             ..face_at(22., 8.)
         };
-        let actual = Gradient::new(&face.vertices())
+        let actual = Gradient::from_vertices(&face.vertices())
             .ok_or(Coordinate)?
             .slant(&face, scale);
         assert_eq!(actual, slant);
@@ -189,7 +189,7 @@ fn stone_joints_and_slope_shading_follow_the_gpu_detail_thresholds() -> Result<(
             ..FACE
         };
         assert_eq!(
-            Gradient::new(&face.vertices())
+            Gradient::from_vertices(&face.vertices())
                 .ok_or(Coordinate)?
                 .slant(&face, scale),
             0.8

@@ -76,7 +76,7 @@ fn clipped_scanlines_match_direct_barycentric_sampling() -> Result<()> {
 
 #[test]
 fn scanline_clipping_is_conservative_under_reflection_and_vertex_exchange() -> Result<()> {
-    let unit = Gradient::new(&FACE.vertices()).ok_or(Coordinate)?;
+    let unit = Gradient::from_vertices(&FACE.vertices()).ok_or(Coordinate)?;
     // At 32 pixels per barycentric unit, an edge at x = 8 expands to
     // 7.999968 under the raster tolerance. Round *out* to the adjacent
     // pixel, then let the sample test decide coverage. Reflect about x = 20.
@@ -170,7 +170,7 @@ fn both_pixel_paths_include_each_edge_up_to_its_tolerance() -> Result<()> {
             assert_eq!(Triangle::inside(u, v), inside);
             if u.is_finite() && v.is_finite() {
                 assert_eq!(
-                    Gradient::new(&face.vertices())
+                    Gradient::from_vertices(&face.vertices())
                         .ok_or(Coordinate)?
                         .start(-ax, -ay),
                     [u, v]

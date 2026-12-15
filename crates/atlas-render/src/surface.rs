@@ -319,7 +319,7 @@ impl Frame {
             return false;
         };
         let vertices = [[ax, ay, ha], [bx, by, hb], [cx, cy, hc]];
-        let Some(gradient) = Gradient::new(&vertices) else {
+        let Some(gradient) = Gradient::from_vertices(&vertices) else {
             return false;
         };
         let [u, v] = gradient.start(px - ax, py - ay);
@@ -338,7 +338,7 @@ impl Frame {
         let width = self.width;
         input.validate(width, self.depth.len())?;
         let vertices = input.vertices();
-        let Some(gradient) = Gradient::new(&vertices) else {
+        let Some(gradient) = Gradient::from_vertices(&vertices) else {
             return Ok(());
         };
         let left_px = left.to_f64().ok_or(Coordinate)?;
@@ -659,7 +659,7 @@ struct Gradient {
 }
 
 impl Gradient {
-    fn new(&[[ax, ay, _], [bx, by, _], [cx, cy, _]]: &[[f64; 3]; 3]) -> Option<Self> {
+    fn from_vertices(&[[ax, ay, _], [bx, by, _], [cx, cy, _]]: &[[f64; 3]; 3]) -> Option<Self> {
         let p = (bx - ax) * (cy - ay);
         let q = (by - ay) * (cx - ax);
         let det = p - q;
