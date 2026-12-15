@@ -705,26 +705,32 @@ fn short_spans_preserve_signed_depth_at_the_first_sample() -> Result<()> {
     // edge from (24, 0) to (0, 0), the first barycentric weight is -0.
     // Adding a zero horizontal offset can turn that weight into +0.
     let mut frame = Frame::default();
-    for right in [23, 24] {
-        frame.begin(&CAMERA)?;
-        frame.triangle(&Triangle {
-            left: 0,
-            right,
-            top: 0,
-            bottom: 0,
-            ax: 24.,
-            ay: 0.,
-            ux: 0.,
-            uy: -1.,
-            vx: -1. / 24.,
-            vy: 0.,
-            za: -0.,
-            zb: 1.,
-            zc: -0.,
-            ..FACE
-        })?;
-        let first = frame.depth().first().ok_or(Buffer)?;
-        assert_eq!(first.to_bits(), (-0_f32).to_bits(), "span {right}");
+    for detail in [CAMERA.detail, 10.] {
+        for right in [23, 24] {
+            frame.begin(&Camera { detail, ..CAMERA })?;
+            frame.triangle(&Triangle {
+                left: 0,
+                right,
+                top: 0,
+                bottom: 0,
+                ax: 24.,
+                ay: 0.,
+                ux: 0.,
+                uy: -1.,
+                vx: -1. / 24.,
+                vy: 0.,
+                za: -0.,
+                zb: 1.,
+                zc: -0.,
+                ..FACE
+            })?;
+            let first = frame.depth().first().ok_or(Buffer)?;
+            assert_eq!(
+                first.to_bits(),
+                (-0_f32).to_bits(),
+                "span {right}, detail {detail}"
+            );
+        }
     }
     Ok(())
 }
@@ -735,7 +741,14 @@ fn level_stone_matches_row_at_a_time_for_each_material_and_zoom() -> Result<()> 
     let mut rows = Frame::default();
     for scale in [7., 7.01, 17., 48.] {
         for kind in [0, 3, 4] {
-            for (right, bottom) in [(9, 4), (10, 3), (10, 4), (26, 17), (67, 17)] {
+            for (right, top, bottom) in [
+                (9, 1, 4),
+                (10, 1, 3),
+                (10, 1, 4),
+                (26, 1, 17),
+                (67, 1, 17),
+                (10, 0, 3),
+            ] {
                 let camera = Camera {
                     scale,
                     detail: scale,
@@ -745,14 +758,15 @@ fn level_stone_matches_row_at_a_time_for_each_material_and_zoom() -> Result<()> 
                 rows.begin(&camera)?.fill(COLOR);
                 let face = Triangle {
                     ax: 2.,
-                    ay: 1.,
+                    ay: top.to_f64().ok_or(Coordinate)?,
+                    top,
                     right,
                     bottom,
                     kind,
                     ..FACE
                 };
                 full.triangle(&face)?;
-                for y in 1..=bottom {
+                for y in top..=bottom {
                     rows.triangle(&Triangle {
                         top: y,
                         bottom: y,
@@ -762,6 +776,302 @@ fn level_stone_matches_row_at_a_time_for_each_material_and_zoom() -> Result<()> 
                 assert_eq!(full.depth(), rows.depth());
                 assert_eq!(full.color, rows.color);
                 assert_eq!(full.finish()?, rows.finish()?);
+            }
+        }
+    }
+    Ok(())
+}
+
+const WALL_CAMERA: Camera = Camera {
+    scale: 5.,
+    detail: 5.,
+    tilt: 0.6,
+    rise: 0.8,
+    y: 8.,
+    ..CAMERA
+};
+
+#[test]
+fn narrow_wall_cut_keeps_only_rows_at_or_below_the_plane() -> Result<()> {
+    // Project a one-metre wall to A(0,0), B(16,0), C(16,8).
+    // Its diagonal edge is x = 2y and the height falls by 1/8 m per row.
+    let face = Triangle {
+        left: 0,
+        right: 16,
+        top: 0,
+        bottom: 8,
+        ax: 0.,
+        ay: 0.,
+        ux: 1. / 16.,
+        uy: -1. / 8.,
+        vx: 0.,
+        vy: 1. / 8.,
+        za: 1.2,
+        zb: 0.,
+        zc: -1.2,
+        hc: 0.,
+        kind: 2,
+        ..FACE
+    };
+    let mut frame = Frame::default();
+    for (cut, first_row) in [(0., 8), (0.5_f64.next_down(), 5), (0.5, 4), (1., 0)] {
+        frame.begin(&Camera { cut, ..WALL_CAMERA })?;
+        frame.triangle(&face)?;
+        for (i, (&color, &depth)) in frame.color.iter().zip(frame.depth()).enumerate() {
+            let (x, y) = (i % CAMERA.width, i / CAMERA.width);
+            let expected = if (first_row..=8).contains(&y) && (2 * y..=16).contains(&x) {
+                (
+                    COLOR,
+                    ((8 - y).to_f64().ok_or(Coordinate)? * 0.15)
+                        .to_f32()
+                        .ok_or(Coordinate)?,
+                )
+            } else {
+                (0, f32::NEG_INFINITY)
+            };
+            assert_eq!((color, depth), expected, "cut {cut} at ({x}, {y})");
+        }
+    }
+    Ok(())
+}
+
+// A(0,0) and B(w,2) are one metre above the floor. Only C(w,10) touches it.
+fn sloping_wall(right: usize) -> Result<Triangle> {
+    let w = right.to_f64().ok_or(Coordinate)?;
+    Ok(Triangle {
+        left: 0,
+        right,
+        top: 0,
+        bottom: 10,
+        ax: 0.,
+        ay: 0.,
+        ux: 10. / (8. * w),
+        uy: -1. / 8.,
+        vx: -2. / (8. * w),
+        vy: 1. / 8.,
+        za: 1.2,
+        zb: 8. / 15.,
+        zc: -2. / 3.,
+        hc: 0.,
+        kind: 2,
+        ..FACE
+    })
+}
+
+#[test]
+fn sloping_wall_floor_vertex_survives_a_cut_at_floor_level() -> Result<()> {
+    let mut frame = Frame::default();
+    for right in 23..=27 {
+        frame.begin(&Camera {
+            cut: 0.,
+            ..WALL_CAMERA
+        })?;
+        frame.triangle(&sloping_wall(right)?)?;
+        let pixel = 10 * CAMERA.width + right;
+        assert_eq!(frame.color.get(pixel), Some(&COLOR), "width {right}");
+        assert_eq!(
+            frame.depth().get(pixel),
+            Some(&(8_f32 / 15.)),
+            "width {right}"
+        );
+        assert_eq!(frame.depth().iter().filter(|z| z.is_finite()).count(), 1);
+    }
+    Ok(())
+}
+
+#[test]
+fn sloping_wall_wins_the_depth_tie_where_it_meets_the_floor() -> Result<()> {
+    // Centre the camera on the floor edge. The floor and wall have depth
+    // zero at C, so the later face owns the pixel at the junction.
+    let mut frame = Frame::default();
+    let floor = Triangle {
+        left: 0,
+        right: 50,
+        top: 10,
+        bottom: 18,
+        ax: 0.,
+        ay: 10.,
+        ux: 1. / 50.,
+        uy: 0.,
+        vx: 0.,
+        vy: 1. / 8.,
+        za: 0.,
+        zb: 0.,
+        zc: 32. / 15.,
+        ha: 0.,
+        hb: 0.,
+        hc: 0.,
+        solid: 1,
+        ..FACE
+    };
+    for right in 23..=34 {
+        frame.begin(&Camera {
+            y: 10.,
+            cut: 2.,
+            ..WALL_CAMERA
+        })?;
+        let pixel = 10 * CAMERA.width + right;
+        frame.triangle(&floor)?;
+        assert_eq!(frame.color.get(pixel), Some(&1));
+        frame.triangle(&Triangle {
+            za: 2. / 3.,
+            ..sloping_wall(right)?
+        })?;
+        assert_eq!(frame.color.get(pixel), Some(&COLOR), "width {right}");
+    }
+    Ok(())
+}
+
+#[test]
+fn a_cut_clips_each_corner_of_a_sloped_surface() -> Result<()> {
+    let mut frame = Frame::default();
+    for (ha, hb, hc, hidden) in [
+        (1., 0., 0., 0),
+        (0., 1., 0., 16),
+        (0., 0., 1., 8 * CAMERA.width),
+    ] {
+        frame.begin(&Camera {
+            cut: 0.5,
+            ..WALL_CAMERA
+        })?;
+        frame.triangle(&Triangle {
+            left: 0,
+            right: 16,
+            top: 0,
+            bottom: 8,
+            ax: 0.,
+            ay: 0.,
+            ux: 1. / 16.,
+            uy: 0.,
+            vx: 0.,
+            vy: 1. / 8.,
+            ha,
+            hb,
+            hc,
+            kind: 2,
+            ..FACE
+        })?;
+        for index in [0, 16, 8 * CAMERA.width] {
+            let expected = if index == hidden { 0 } else { COLOR };
+            assert_eq!(
+                frame.color.get(index),
+                Some(&expected),
+                "hidden {hidden}, pixel {index}"
+            );
+        }
+    }
+    Ok(())
+}
+
+#[test]
+fn an_oblique_face_keeps_the_viewport_corner_in_both_windings() -> Result<()> {
+    // A(1.25,1.25), B(11.5,9.25), C(0,0). The projected position of
+    // the floor corner is exact but its computed weight rounds below one.
+    let mut frame = Frame::default();
+    let det = -2.8125;
+    let face = Triangle {
+        left: 0,
+        right: 11,
+        top: 0,
+        bottom: 9,
+        ax: 1.25,
+        ay: 1.25,
+        ux: -1.25 / det,
+        uy: 1.25 / det,
+        vx: -8. / det,
+        vy: 10.25 / det,
+        hc: 0.,
+        kind: 2,
+        ..FACE
+    };
+    let reverse = Triangle {
+        ux: face.vx,
+        uy: face.vy,
+        vx: face.ux,
+        vy: face.uy,
+        hb: face.hc,
+        hc: face.hb,
+        zb: face.zc,
+        zc: face.zb,
+        ..face
+    };
+    for triangle in [&face, &reverse] {
+        frame.begin(&Camera { cut: 0., ..CAMERA })?;
+        frame.triangle(triangle)?;
+        assert_eq!(frame.color.first(), Some(&COLOR));
+        assert_eq!(frame.depth().first(), Some(&1.));
+        assert_eq!(frame.depth().iter().filter(|z| z.is_finite()).count(), 1);
+    }
+    Ok(())
+}
+
+#[test]
+fn edge_coverage_does_not_extend_the_height_cut() -> Result<()> {
+    // The raster's inclusion rule accepts v=-1e-7 beside A. Its interpolated
+    // height is positive even though none of the vertices is above zero.
+    let mut frame = Frame::default();
+    frame.begin(&Camera { cut: 0., ..CAMERA })?;
+    frame.triangle(&Triangle {
+        left: 0,
+        right: 23,
+        top: 0,
+        bottom: 7,
+        ax: 23.,
+        ay: 0.,
+        ux: -1. / 23.,
+        uy: 0.,
+        vx: 1e-7,
+        vy: 1. / 7.,
+        ha: 0.,
+        hb: 0.,
+        hc: -1.,
+        kind: 6,
+        ..FACE
+    })?;
+    assert_eq!(frame.color.get(22), Some(&0));
+    assert_eq!(frame.color.get(23), Some(&COLOR));
+    Ok(())
+}
+
+#[test]
+fn tier_one_wall_edge_stays_visible_only_at_the_inclusive_cut() -> Result<()> {
+    // Tier I at (91.5, 214.5) looking straight down the Z axis. Translate
+    // each projection by integer pixels to fit this small test frame.
+    let mut frame = Frame::default();
+    for (width, top) in [
+        (694.419_982_910_156_2 - 682., 207.257_888_793_945_3 - 210.),
+        (48., 166.126_327_514_648_44 - 210.),
+    ] {
+        let right = width.to_usize().ok_or(Coordinate)?;
+        let wall = Triangle {
+            left: 0,
+            right,
+            top: 0,
+            bottom: 0,
+            ax: 0.,
+            ay: top,
+            ux: 1. / width,
+            uy: 0.,
+            vx: -1. / width,
+            vy: -1. / top,
+            za: 0.,
+            zb: 0.,
+            zc: 0.,
+            ha: f64::from(1.1_f32),
+            hb: 0.,
+            hc: 0.,
+            kind: 2,
+            ..FACE
+        };
+        for (cut, expected) in [(0., COLOR), (0_f64.next_down(), 0)] {
+            frame.begin(&Camera { cut, ..CAMERA })?;
+            frame.triangle(&wall)?;
+            for x in 0..=right {
+                assert_eq!(
+                    frame.color.get(x),
+                    Some(&expected),
+                    "width {width}, cut {cut}, x {x}"
+                );
             }
         }
     }

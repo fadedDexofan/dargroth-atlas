@@ -139,6 +139,14 @@ fn shade(rgb: u32, factor: f64) -> Result<u32> {
     Ok(0xff00_0000 | channel(0)? | (channel(8)? << 8) | (channel(16)? << 16))
 }
 
+fn stone_palette(solid: u32) -> Result<[u32; TONES.len()]> {
+    let mut colors = [0; TONES.len()];
+    for (color, tone) in colors.iter_mut().zip(TONES) {
+        *color = shade(solid, tone)?;
+    }
+    Ok(colors)
+}
+
 impl Frame {
     fn ramp_color(&self, height: f64) -> Result<u32> {
         let index = (2000. + height * 100. + 0.5)
@@ -201,7 +209,7 @@ impl Frame {
             {
                 if Triangle::inside(u, v) {
                     let depth_value = input.depth_at(u, v);
-                    let height = input.ha + u * (input.hb - input.ha) + v * (input.hc - input.ha);
+                    let height = input.height_at(u, v);
                     if depth_value >= f64::from(*depth) && height <= self.cut {
                         *depth = depth_value.to_f32().ok_or(Coordinate)?;
                         *color = solid;
@@ -284,14 +292,8 @@ impl Frame {
     /// # Errors
     /// Rejects spans outside the frame, nonfinite heights and unrepresentable coordinates.
     pub fn triangle(&mut self, input: &Triangle) -> Result<()> {
-        let Triangle {
-            left,
-            right,
-            top,
-            bottom,
-            solid,
-            ..
-        } = *input;
+        let (left, right) = (input.left, input.right);
+        let (top, bottom) = (input.top, input.bottom);
         let width = self.width;
         input.validate(width, self.depth.len())?;
         let left_px = left.to_f64().ok_or(Coordinate)?;
@@ -303,22 +305,26 @@ impl Frame {
         let solid = if input.kind == 0 && level {
             self.ramp_color(input.ha)?
         } else {
-            solid
+            input.solid
         };
+        // Match the projected vertex outcodes before interpolating: a face
+        // entirely above the cut cannot contribute even a boundary pixel.
+        if input.ha > self.cut && input.hb > self.cut && input.hc > self.cut {
+            return Ok(());
+        }
+        let clipped =
+            !level && (input.ha >= self.cut || input.hb >= self.cut || input.hc >= self.cut);
         // In the overview most walls and props span a few pixels. No
         // horizontal clipping, palette or per-pixel ramp is needed here.
-        if !joints && span <= SHORT_SPAN && (level || input.kind != 0) && !self.preview {
+        if !joints && span <= SHORT_SPAN && (level || input.kind != 0) && !self.preview && !clipped
+        {
             return self.solid_face(input, left_px, solid);
         }
         // Level stone has one base colour. Only build the nine shades
         // for larger triangles, where the table pays for itself.
         let flat = level && input.slant.to_bits() == 1_f64.to_bits();
         let palette = if flat && joints && span >= 8 && bottom - top >= 3 {
-            let mut colors = [0; TONES.len()];
-            for (color, tone) in colors.iter_mut().zip(TONES) {
-                *color = shade(solid, tone)?;
-            }
-            Some(colors)
+            Some(stone_palette(solid)?)
         } else {
             None
         };
@@ -353,8 +359,11 @@ impl Frame {
                     let pixel_index = y * width + x;
                     let depth_value = input.depth_at(u, v);
                     if depth_value >= f64::from(*self.depth.get(pixel_index).ok_or(Buffer)?) {
-                        let height =
-                            input.ha + u * (input.hb - input.ha) + v * (input.hc - input.ha);
+                        let height = if clipped {
+                            input.cut_height(x.to_f64().ok_or(Coordinate)?, row, self.cut)
+                        } else {
+                            input.height_at(u, v)
+                        };
                         if height <= self.cut {
                             *self.depth.get_mut(pixel_index).ok_or(Buffer)? =
                                 depth_value.to_f32().ok_or(Coordinate)?;
@@ -561,6 +570,44 @@ impl Triangle {
     fn inside(u: f64, v: f64) -> bool {
         u >= -1e-6 && v >= -1e-6 && u + v <= 1.000_001
     }
+
+    fn height_at(&self, u: f64, v: f64) -> f64 {
+        self.ha + u * (self.hb - self.ha) + v * (self.hc - self.ha)
+    }
+
+    // Repeated horizontal steps can drift across an inclusive cut.
+    // Evaluate the height at the pixel independently of scan direction.
+    fn cut_height(&self, x: f64, y: f64, cut: f64) -> f64 {
+        let [u, v] = self.start(x, y);
+        let height = self.height_at(u, v);
+        if height <= cut {
+            return height;
+        }
+        // A vertex or edge on the plane is inclusive. For normal f64
+        // products the determinant uses two rounding stages (products,
+        // difference), each weight three (division, products, sum). Unit
+        // roundoff is EPSILON/2. Six units cover these five stages and
+        // using rounded magnitudes. Allow two more for the sum at BC.
+        // This bounds coefficient arithmetic, never the cut height.
+        let magnitude = |horizontal: f64, vertical: f64| {
+            (horizontal * (x - self.ax)).abs() + (vertical * (y - self.ay)).abs()
+        };
+        let mag_u = magnitude(self.ux, self.uy);
+        let mag_v = magnitude(self.vx, self.vy);
+        let at_cut = |h: f64| h.partial_cmp(&cut) == Some(std::cmp::Ordering::Equal);
+        let zero_u = u.abs() <= 3. * f64::EPSILON * mag_u;
+        let zero_v = v.abs() <= 3. * f64::EPSILON * mag_v;
+        let boundary = match (at_cut(self.ha), at_cut(self.hb), at_cut(self.hc)) {
+            (true, true, false) => zero_v,
+            (true, false, true) => zero_u,
+            (false, true, true) => (1. - (u + v)).abs() <= 4. * f64::EPSILON * (mag_u + mag_v),
+            (false, true, false) => zero_v && (1. - u).abs() <= 3. * f64::EPSILON * mag_u,
+            (false, false, true) => zero_u && (1. - v).abs() <= 3. * f64::EPSILON * mag_v,
+            _ => false,
+        };
+        if boundary { cut } else { height }
+    }
+
     fn depth_at(&self, u: f64, v: f64) -> f64 {
         self.za + u * self.zb + v * self.zc
     }
