@@ -7,7 +7,7 @@ if (!serviceWorker(self)) throw Error('A service worker is required');
 const worker: ServiceWorkerGlobalScope = self;
 // Scope both the key and interception to this project on a shared github.io origin.
 const root = worker.registration.scope;
-const cacheKey = 'dargroth:' + root + ':66';
+const cacheKey = 'dargroth:' + root + ':67';
 const assets = [
   './',
   'index.html',
@@ -16,6 +16,7 @@ const assets = [
   'src/layout.wasm',
   ...['atlas', 'tracker', 'library', 'lab', 'explore'].map((n) => 'styles/' + n + '.css'),
   ...[
+    'zones',
     'changelog',
     'frame-stats',
     'core',
@@ -65,12 +66,14 @@ const assets = [
     'walk',
     'explore',
     'dungeon',
+    'overview',
     'world',
     'spectator',
     'sections',
     'foundations',
     'rooms',
     'three',
+    'supports',
     'surface',
     'route',
     'terms',
@@ -85,6 +88,7 @@ const assets = [
   ...[
     'interiors',
     'art',
+    'zones',
     'heroes',
     'places',
     'prefills',
@@ -143,7 +147,7 @@ worker.addEventListener('fetch', (e) => {
   const pack =
     url.href.startsWith(root) &&
     (url.href === root + 'data/v0.4/world/index.json' ||
-      /^data\/v0\.4\/(?:world\/[a-f0-9]{64}|rooms-[1-4]--?\d+--?\d+|art\/(?:containers-[1-4]|[a-f0-9]{64}))\.bin$/.test(
+      /^data\/v0\.4\/(?:world\/[a-f0-9]{64}|(?:overview|terrain)-[1-4]|rooms-[1-4]--?\d+--?\d+|art\/(?:containers-[1-4]|[a-f0-9]{64}))\.bin$/.test(
         url.href.slice(root.length),
       ));
   if (!pack && !known.has(url.href)) return;

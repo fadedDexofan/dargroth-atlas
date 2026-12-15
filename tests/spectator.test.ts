@@ -2,7 +2,9 @@ import { entry } from '#atlas/entry';
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { fitTier, flyDelta, furnitureBatches } from '#atlas/spectator';
+import { gunzipSync } from 'node:zlib';
+import { rooms } from '#atlas/rooms';
+import { fitTier, flyDelta, furnitureBatches, orbitFit, fov } from '#atlas/spectator';
 import { reliefTile, beyondRooms } from '#atlas/walk';
 import { terrain } from '#atlas/surface';
 import type { Furniture } from '#atlas/containers';
@@ -98,6 +100,46 @@ for (const n of [1, 2, 3, 4]) {
 
         for (let j = 0; j < m.floorCount; j += 3) check(entry(m.xyz, j), entry(m.xyz, j + 1), entry(m.xyz, j + 2));
         for (const [, x, z, y] of rows) check(x, z, y);
+      }
+    }
+  });
+  test('tier ' + n + ' fits navigation and detached 3D floors at maximum orbit zoom', () => {
+    const m = model(n);
+    const floors: ArrayLike<number>[] = [];
+    const data = gunzipSync(readFileSync(new URL('../web/data/v0.4/overview-' + n + '.bin', import.meta.url)));
+    rooms(data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength), n, (vertices, _, kind) => {
+      if (kind === 2) floors.push(vertices);
+    });
+    assert.ok(floors.length);
+    for (const aspect of [320 / 640, 920 / 510, 1920 / 780]) {
+      for (const [yaw, pitch] of [
+        [0.32, -0.82],
+        [-1.5, -1.54],
+        [2.34, -0.3],
+      ] as const) {
+        const fit = orbitFit(m, yaw, pitch, 0.7, aspect, floors);
+        assert.ok(fit.distance <= 980 && fit.distance > 150);
+        const tangent = Math.tan((fov * Math.PI) / 360);
+        const cos = Math.cos(yaw),
+          sin = Math.sin(yaw),
+          c = Math.cos(pitch),
+          s = Math.sin(pitch);
+        function check(x: number, z: number, y: number) {
+          const along = (z - fit.z) * cos - (x - fit.x) * sin;
+          const horizontal = (x - fit.x) * cos + (z - fit.z) * sin;
+          const vertical = along * s + (y - 0.7) * c;
+          const depth = fit.distance - along * c + (y - 0.7) * s;
+          if (!(
+            depth > 0.25 &&
+            depth < 1600 &&
+            Math.abs(horizontal) < depth * aspect * tangent &&
+            Math.abs(vertical) < depth * tangent
+          ))
+            assert.fail('clipped floor ' + [x, z, y].join());
+        }
+        for (let j = 0; j < m.floorCount; j += 3) check(entry(m.xyz, j), entry(m.xyz, j + 1), entry(m.xyz, j + 2));
+        for (const floor of floors)
+          for (let j = 0; j < floor.length; j += 3) check(entry(floor, j), entry(floor, j + 2), entry(floor, j + 1));
       }
     }
   });

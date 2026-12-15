@@ -1,3 +1,4 @@
+import { overview } from './overview.js';
 import { entry, required } from './entry.js';
 import type { Vec } from './interactions.js';
 import type { Pixel } from './comparison.js';
@@ -12,7 +13,7 @@ import { localModels } from './local-models.js';
 import { containerBatches, remainingFurniture, floorPositions } from './containers.js';
 import { createRoomLoader } from './room-worker.js';
 import { buildIndex, createScene, createTracer } from './scene-index.js';
-import { foundations, nestSurface } from './foundations.js';
+import { foundations, nestSurface, terrainBatches, campRecesses } from './foundations.js';
 import { sectionCaps } from './sections.js';
 import { reliefTile, beyondRooms } from './walk.js';
 import { fov, furnitureBatches } from './spectator.js';
@@ -45,7 +46,7 @@ void main(){
 const fragmentShader = `
 varying vec3 pos;
 varying float mat;
-uniform float cut, light, reach;
+uniform float cut, light, reach, clarity;
 uniform vec3 lamp;
 uniform sampler2D occluders;
 #ifdef LOCAL_MODEL
@@ -63,13 +64,16 @@ float shadow(vec3 p,vec3 n){
  vec4 s=lightVP*vec4(p+n*.025,1.);
  if(s.w<=0.)return 1.;
  vec3 v=s.xyz/s.w*.5+.5;
- if(v.z>=1.||max(abs(v.x-.5),abs(v.y-.5))>.49)return 1.;
+ float edge=max(abs(v.x-.5),abs(v.y-.5));
+ if(v.z>=1.||edge>=.49)return 1.;
  float lit=0.;
  for(int i=-1;i<=1;i++)for(int j=-1;j<=1;j++){
   float depth=texture2D(occluders,v.xy+vec2(float(i),float(j))/768.).r;
   lit+=step(v.z-.00032,depth);
  }
- return .22+lit*.0866667;
+ // The shadow map follows the camera. Fade the outer texels so
+ // rotating past its border cannot switch a shadow off in one frame.
+ return mix(.22+lit*.0866667,1.,smoothstep(.45,.49,edge));
 }
 float hash(vec2 p){
  vec3 q=fract(vec3(p.xyx)*vec3(.1031,.11369,.13787));
@@ -162,8 +166,10 @@ void main(){
  float sky=clamp(normal.y*.46+.54,.13,1.);
  float bounce=.5+.5*sin(pos.x*.59+pos.z*.31+sin(pos.z*.67));
  vec3 cold=mix(vec3(.085,.145,.18),vec3(.32,.54,.63),sky)*(.38+.86*bounce);
+ // Skylight for distant plans. Keep the warm lamp and the original albedo.
+ cold=mix(cold,vec3(.19,.215,.24)+sky*vec3(.45,.47,.48),clarity*.8);
  float warmth=light*(.095+1.18*lambert)/(1.+.235*r*r);
- if(light>0.&&r<15.)warmth*=shadow(pos,n);
+ if(light>0.&&r<15.)warmth*=mix(shadow(pos,n),1.,smoothstep(13.,15.,r));
  float vein=noise(uv*1.6)+noise(uv*3.7)*.38;
  tone*=.69+.43*vein;
  if(m<9&&m!=4&&m!=5){
@@ -195,15 +201,21 @@ void main(){
  col+=vec3(.065,.1,.115)*pow(1.-abs(dot(n,eye)),3.);
  col=pow(1.-exp(-col*1.43),vec3(.83));
  float haze=pow(smoothstep(.6,reach,dist),.64);
+ // Blend into the same background before the existing streaming boundary.
+ haze=mix(haze,smoothstep(.82*reach,reach,dist),clarity);
  gl_FragColor=vec4(mix(col,vec3(.063,.11,.136),haze),1.);
 }`;
 
 // Depth discontinuities give contact shadows without a light per room.
 const postShader = `
 varying vec2 v;
-uniform sampler2D image,depth;
+uniform sampler2D image,depth,distantImage,distantDepth;
+uniform float blend;
 uniform vec2 pixel;
-float z(vec2 p){return .045/(1.-texture2D(depth,p).r*(1.-.045/120.));}
+float z(vec2 p){
+ if(blend>=.5) return .25/(1.-texture2D(distantDepth,p).r*(1.-.25/1600.));
+ return .045/(1.-texture2D(depth,p).r*(1.-.045/120.));
+}
 void main(){
  float a=z(v),shade=0.;
  // Compare against the local depth slope so flat floors do not shade themselves.
@@ -217,7 +229,11 @@ void main(){
   shade+=smoothstep(.02,.135,d)*(1.-smoothstep(.2,1.7,d));
  }
  vec2 p=v-.5;
- vec3 color=texture2D(image,v).rgb*(1.-shade*.062)*(1.-.99*dot(p,p));
+ vec3 base;
+ if(blend<=0.)base=texture2D(image,v).rgb;
+ else if(blend>=1.)base=texture2D(distantImage,v).rgb;
+ else base=mix(texture2D(image,v).rgb,texture2D(distantImage,v).rgb,blend);
+ vec3 color=base*(1.-shade*.062)*(1.-mix(.99,.5,blend)*dot(p,p));
  gl_FragColor=vec4(color,1.);
 }`;
 
@@ -284,11 +300,13 @@ export function dungeon(
     light: { value: 4 },
     cut: { value: 80 },
     reach: { value: 31 },
+    clarity: { value: 0 },
   } as {
     lamp: { value: T.Vector3 };
     light: { value: number };
     cut: { value: number };
     reach: { value: number };
+    clarity: { value: number };
     occluders: { value: T.DepthTexture | null };
     lightVP: { value: T.Matrix4 };
   };
@@ -321,6 +339,11 @@ export function dungeon(
     fragmentShader,
   });
   const frame = new T.WebGLRenderTarget(1, 1, { depthTexture: new T.DepthTexture(1, 1) });
+  const farFrame = new T.WebGLRenderTarget(1, 1, {
+    samples: Math.min(4, renderer.capabilities.maxSamples),
+    depthTexture: new T.DepthTexture(1, 1),
+  });
+  const blend = { value: 0 };
   const post = new T.Scene(),
     flat = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1),
     pixel = new T.Vector2();
@@ -331,6 +354,9 @@ export function dungeon(
         image: { value: frame.texture },
         depth: { value: frame.depthTexture },
         pixel: { value: pixel },
+        distantImage: { value: farFrame.texture },
+        distantDepth: { value: farFrame.depthTexture },
+        blend,
       },
       vertexShader: 'varying vec2 v; void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}',
       fragmentShader: postShader,
@@ -526,7 +552,10 @@ export function dungeon(
       while (upload.index < batches.length && count < limit) {
         const batch = entry(batches, upload.index++);
         const { xyz, indices, kind, spatial } = batch;
-        const mesh = add(xyz, indices, batch.st && kind === 11 ? 13 : kind, tile.meshes, spatial, batch.sphere);
+        // A single table may have wooden legs, metal clamps and bronze trim.
+        // A finish affects shading only. Keep the source kind for section cuts.
+        const finish = batch.surface === undefined ? kind : (world?.fallbacks?.[batch.surface] ?? kind);
+        const mesh = add(xyz, indices, batch.st && finish === 11 ? 13 : finish, tile.meshes, spatial, batch.sphere);
         // worldRoom always supplies a complete material together with UVs.
         if (batch.st) {
           mesh.geometry.setAttribute('uv', new T.BufferAttribute(batch.st, 2));
@@ -548,6 +577,41 @@ export function dungeon(
     if (count) generation++;
     if (pendingUploads.length) invalidate();
     pump();
+  }
+
+  // A tier-wide mesh shares the room worker, but never replaces its collision
+  // tree. A slow or unavailable download must leave the room camera usable.
+  let patches: Batch[] = [];
+  let distant: ReturnType<typeof overview> | undefined;
+  let fetching = false,
+    missingOverview = false,
+    missingTerrain = false;
+  async function readTerrain() {
+    try {
+      const response = await get('terrain-' + tier + '.bin');
+      return await loader.decode(await response.arrayBuffer());
+    } catch {
+      missingTerrain = true;
+      return [];
+    }
+  }
+  async function loadOverview() {
+    fetching = true;
+    status('loading');
+    try {
+      const file = await get('overview-' + tier + '.bin');
+      const parts = await loader.decode(await file.arrayBuffer());
+      if (!parts.length) throw Error('Empty overview');
+      if (!stop.signal.aborted) distant = overview([...parts, ...patches], loader, stop.signal, repaint);
+    } catch {
+      missingOverview = true;
+    } finally {
+      fetching = false;
+      if (!stop.signal.aborted) {
+        pump();
+        repaint();
+      }
+    }
   }
 
   async function get(name: string, signal = stop.signal) {
@@ -655,8 +719,8 @@ export function dungeon(
     ) as [FileEntry[], Furniture, number[]];
     if (stop.signal.aborted) return;
     precise = !!world || files[0]?.[4] === 32;
+    const terrainReady = world ? readTerrain() : null;
     if (!world) buildFoundations(backing);
-
     let local;
     try {
       local = await localModels(tier, modelIds, stop.signal, !!world, loader.models);
@@ -664,6 +728,16 @@ export function dungeon(
       modelCount = -1;
     }
 
+    if (terrainReady) {
+      const groundPatches = await terrainReady;
+      if (!stop.signal.aborted) {
+        patches = [...terrainBatches(tier, terrain), ...campRecesses(tier, terrain), ...groundPatches];
+        for (const patch of patches) {
+          const surface = add(patch.xyz, patch.indices, patch.kind, null, patch.spatial, patch.sphere);
+          surface.infill = surface.derived = true;
+        }
+      }
+    }
     if (stop.signal.aborted) {
       if (local) for (const bitmap of local.images.values()) bitmap.close();
 
@@ -755,7 +829,13 @@ export function dungeon(
     }
 
     failed = wanted.some((t) => t.error);
-    status(failed || skins?.missing ? 'missing' : wanted.some((t) => !t.meshes || t.staged) ? 'loading' : 'ready');
+    status(
+      failed || skins?.missing || missingOverview || missingTerrain
+        ? 'missing'
+        : fetching || wanted.some((t) => !t.meshes || t.staged)
+          ? 'loading'
+          : 'ready',
+    );
   }
 
   function stream(x: number, z: number, reach: number) {
@@ -907,53 +987,76 @@ export function dungeon(
     // Match Fly at the 1.55 m jewelry-box framing. Compensate for the
     // shader's distance attenuation up to the existing room light limit.
     const falloff = (distance: number) => 1 + 0.235 * distance * distance;
+    // Flying a few millimetres across 4 m used to multiply lamp power by
+    // 7.5. Ease into the overhead exposure as the camera rises from 4 to 9 m.
+    const ascent = aerial ? Math.min(1, Math.max(0, (eye[1] - 4) / 5)) : 0;
+    const lift = ascent * ascent * (3 - 2 * ascent);
     const strength = orbit
       ? Math.min(31, (4.1 * falloff(Math.max(1.55, orbitDistance))) / falloff(1.55))
-      : aerial
-        ? 31
-        : 4.1;
+      : 4.1 + (31 - 4.1) * lift;
     const light = torch ? strength : 0;
+    // Keep close inspections unchanged. At 30 m the walking fog previously
+    // replaced over 90% of the room colour with the background.
+    const t = orbit ? Math.min(1, Math.max(0, (orbitDistance - 4) / 11)) : 0;
+    const clarity = orbit ? t * t * (3 - 2 * t) : lift * Math.min(1, Math.max(0, (eye[1] - 9) / 7));
     if (world) {
-      const view = [...eye, yaw, pitch, cut, light, orbit, aerial, sourceOnly, w, h, W, H].join();
+      const view = [...eye, yaw, pitch, cut, light, clarity, orbit, aerial, sourceOnly, w, h, W, H].join();
       if (!probe && view === lastView && !pendingUploads.length) return;
       lastView = view;
       if (skins?.missing) status('missing');
     }
 
+    const range = orbit ? orbitDistance : aerial && eye[1] > cut ? eye[1] - cut : 0;
+    if (Number.isFinite(range) && range >= 13 && !distant && !fetching && !missingOverview) void loadOverview();
+    const mix = distant && Number.isFinite(range) ? Math.min(1, Math.max(0, (range - 17) / 5)) : 0;
+    blend.value = mix * mix * (3 - 2 * mix);
     camera.near = 0.045;
     camera.far = 120;
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
     camera.position.set(...eye);
     camera.rotation.set(pitch, -yaw, 0, 'YXZ');
-    const reach = world
-      ? orbit || aerial
-        ? 37
-        : 23
-      : precise
-        ? orbit || aerial
-          ? 44
-          : 26
-        : orbit || aerial
-          ? 68
-          : 35;
+    // Blend fog in the shader while keeping discrete streaming radii.
+    // A continuous stream key would rescan every tile on every vertical move.
+    const groundReach = world ? 23 : precise ? 26 : 35;
+    const overheadReach = world ? 37 : precise ? 44 : 68;
+    const reach = orbit || aerial ? overheadReach : groundReach;
     u.cut.value = cut;
-    u.reach.value = reach;
+    u.reach.value = orbit ? reach : groundReach + (reach - groundReach) * lift;
+    u.clarity.value = clarity;
     requestedSection = undefined;
     scene.background.setRGB(0.063, 0.11, 0.136);
     lamp.set(-0.36, 0.29, -0.28).applyQuaternion(camera.quaternion).add(camera.position);
     u.light.value = light;
-    stream(eye[0], eye[2], reach);
+    if (blend.value < 1) stream(eye[0], eye[2], reach);
     if (pendingUploads.length) publish(active);
+    if (distant && blend.value > 0) {
+      // The wider depth interval is isolated from room-scale shadows.
+      farFrame.setSize(W, H);
+      camera.near = 0.25;
+      camera.far = 1600;
+      camera.updateProjectionMatrix();
+      renderer.setRenderTarget(farFrame);
+      distant.render(renderer, camera, cut);
+      if (blend.value === 1) {
+        renderer.setRenderTarget(null);
+        renderer.render(post, flat);
+        return true;
+      }
+      camera.near = 0.045;
+      camera.far = 120;
+      camera.updateProjectionMatrix();
+    }
     const slicingVisible = !sourceOnly && cut < 45 && eye[1] > cut;
     const showLid = slicingVisible && closeWalls(cut, eye);
     trimSolids(cut);
-    const nearMeshes = spatialScene.select(scene.children, eye, cut, reach, aerial, !!(sourceOnly || world), lid);
+    const nearMeshes = spatialScene.select(scene.children, eye, cut, reach, aerial, sourceOnly, lid);
     for (const m of nearMeshes) {
       m.material = m.localSurface ?? (m.spatial && required(m.spatial.bounds[4]) <= cut ? unclipped : material);
     }
 
-    if (torch) {
+    // The shader never samples shadows beyond 15 m. Include the cut tolerance.
+    if (torch && lamp.y - cut < 15.001) {
       lightCamera.position.copy(lamp);
       lightCamera.quaternion.copy(camera.quaternion);
       lightCamera.updateMatrixWorld();
@@ -1000,6 +1103,7 @@ export function dungeon(
 
   function hitAt(x: number, y: number) {
     ray.setFromCamera({ x, y }, camera);
+    if (distant && blend.value >= 0.5) return distant.pick(ray);
     const hit = trace(scene.children, ray, u.cut.value + 0.0001);
 
     return hit;
@@ -1052,6 +1156,8 @@ export function dungeon(
     shadowMap.dispose();
     shadowMaterial.dispose();
     frame.dispose();
+    farFrame.dispose();
+    distant?.dispose();
     renderer.dispose();
   }
 
@@ -1115,6 +1221,15 @@ export function dungeon(
     },
     get precise() {
       return precise;
+    },
+    get overviewFloors() {
+      return distant?.floors;
+    },
+    get overviewUnavailable() {
+      return missingOverview;
+    },
+    get hasOverview() {
+      return !!distant;
     },
     get streaming() {
       return pendingUploads.length > 0 || !!skins?.streaming;

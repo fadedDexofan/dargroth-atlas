@@ -17,8 +17,14 @@ if __name__ == '__main__':
             executable_path=os.getenv('CHROMIUM'),
             args=['--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
         )
-        samples = browser.new_page().evaluate(PROBE, fragment)
+        report = browser.new_page().evaluate(PROBE, fragment)
+        samples = report['stats']
         browser.close()
         print('Material, responds to unlit lamp, responds to lit lamp', samples)
+        print('Shadow boundaries', report['cone'], report['range'], report['interior'])
+        for key in ('cone', 'range'):
+            inside, outside = report[key]
+            assert max(abs(a - b) for a, b in zip(inside, outside, strict=True)) <= 1, report
+        assert report['cone'][1][0] - report['interior'][0] > 10, 'Lost interior shadow'
         assert all(lit for _, _, lit in samples)
         assert not any(off for _, off, _ in samples), 'Moving an unlit lamp changes the material'

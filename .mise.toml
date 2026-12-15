@@ -63,7 +63,7 @@ run = ["mise run build", "npm run test:coverage"]
 run = "dotnet run --project tests/live -c Release"
 
 [tasks."test:browser"]
-run = ["uv run --locked python tests/smoke.py", "uv run --locked python tests/shared_points.py"]
+run = ["uv run --locked python tests/smoke.py", "uv run --locked python tests/shared_points.py", "uv run --locked python tests/rest_sites.py"]
 
 [tasks."live:build"]
 depends = ["build"]
@@ -196,6 +196,8 @@ uv run --locked python tests/help.py
 uv run --locked python tests/panel_focus.py
 uv run --locked python tests/personal_notes.py
 uv run --locked python tests/camera_input.py
+uv run --locked python tests/distant.py
+uv run --locked python tests/lamp.py --software
 uv run --locked python tests/relief_gpu.py
 uv run --locked python tests/room_worker.py
 uv run --locked python bench/models.py --runs 1 --verify

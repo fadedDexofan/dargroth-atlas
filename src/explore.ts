@@ -15,13 +15,23 @@ import { $, atlasState, key } from './ui.js';
 import { translate as tr, compass } from './language.js';
 import { outlinesPath, planDetails, paintContours } from './contours.js';
 import { chamber } from './containers.js';
-import { containers, contours, surveys, groups, routes, pointInfo, interactionIndex, linkedPoints } from './catalog.js';
+import {
+  suspended,
+  containers,
+  contours,
+  surveys,
+  groups,
+  routes,
+  pointInfo,
+  interactionIndex,
+  linkedPoints,
+} from './catalog.js';
 import { isLiveGroup, containerLoot, liveCreatures } from './map-layers.js';
 import { attachGeometry, linkButtons, markerQuery, outline, projectedMarkers } from './interactions.js';
 import { layoutScene, paintPoints } from './interiors.js';
 import { visible, detailZoom } from './markers.js';
 import { finished } from './storage.js';
-import { sceneScale, flyDelta, miniTarget, miniSpan } from './spectator.js';
+import { orbitFit, sceneScale, flyDelta, miniTarget, miniSpan } from './spectator.js';
 import { navigation } from './walk.js';
 
 type Frame = ReturnType<typeof chamber>;
@@ -184,7 +194,13 @@ export async function explore(
     failed = false;
   const nav = navigation(model),
     mini = minimap(model, tier);
-  const objectives = entry(routes, tier).map(([x, z, title, , hint], step) => ({
+  const anchors = entry(suspended, tier);
+  function suspension(id: number | string | null, x: number, z: number) {
+    const y = id == null ? undefined : anchors.get(id);
+    return y === undefined ? {} : { anchor: { x, y, z } };
+  }
+  const objectives = entry(routes, tier).map(([x, z, title, , hint, id], step) => ({
+    ...suspension(id, x, z),
     x,
     z,
     y: entry(heights, step),
@@ -234,7 +250,10 @@ export async function explore(
     const [, color, text] = entry(groups, group);
     const key = group === 7 ? id : meta?.containerId;
 
-    return attachGeometry({ x, z, y, title, group, id, color, text, row, frame: frames.get(key) ?? null }, index);
+    return attachGeometry(
+      { ...suspension(id, x, z), x, z, y, title, group, id, color, text, row, frame: frames.get(key) ?? null },
+      index,
+    );
   }
 
   const noteGroup = groups.length;
@@ -416,7 +435,26 @@ export async function explore(
         : tr('Drag to look around · WASD to move');
   }
 
+  let fitWhenLoaded = false;
+  function displayedRange() {
+    return world?.hasOverview ? zoom : Math.min(zoom, 30);
+  }
+  function cancelPendingFit() {
+    fitWhenLoaded = false;
+    zoom = displayedRange();
+  }
+  function fitOrbit() {
+    return orbitFit(
+      model,
+      yaw,
+      pitch,
+      foot[1] + 0.7,
+      canvas.clientWidth / Math.max(1, canvas.clientHeight),
+      world?.overviewFloors,
+    );
+  }
   function setMode(next: Mode) {
+    fitWhenLoaded = false;
     if (mode !== next) {
       reset();
       if (next === 'Walk') {
@@ -436,7 +474,11 @@ export async function explore(
         pitch = target.frame ? -0.57 : -0.82;
         zoom = target.frame?.range ?? 11;
       } else if (mode === 'Orbit' && eye) {
-        foot = [eye[0], eye[1] - 1.53, eye[2]];
+        if (zoom > 25) {
+          // Fly starts facing the orbit target, within the room streaming radius.
+          translateFoot(foot, flyDelta(yaw, pitch, 0, -1, 0, 14));
+          foot[1] -= 0.83;
+        } else foot = [eye[0], eye[1] - 1.53, eye[2]];
       }
     }
 
@@ -451,6 +493,7 @@ export async function explore(
   }
 
   function visit(p: Focus) {
+    fitWhenLoaded = false;
     const floor = mode === 'Walk' ? nav.snap(p.x, p.z, p.y) : null;
     if (mode === 'Walk' && !floor) return;
     focusPoint = p;
@@ -476,20 +519,34 @@ export async function explore(
     focusPoint = null;
     if (mode === 'Orbit') {
       // Keep a container close-up until the user zooms back out to the room.
-      const next = clamp(zoom * Math.exp(delta), zoom < 3 ? 1.4 : 3, 30);
-      if (event && world) {
+      if (delta < 0) cancelPendingFit();
+      const requested = Math.min(world?.overviewUnavailable ? 30 : 980, zoom * Math.exp(delta));
+      const fit = delta > 0 && requested > 60 ? fitOrbit() : null;
+      const next = clamp(requested, zoom < 3 ? 1.4 : 3, fit ? Math.min(980, fit.distance) : 980);
+      fitWhenLoaded = !!fit && next >= fit.distance && !world?.hasOverview;
+      if (event && world && next !== zoom && (world.hasOverview || zoom < 30)) {
         const box = canvas.getBoundingClientRect();
         const at = world.pick(
           (2 * (event.clientX - box.left)) / box.width - 1,
           1 - (2 * (event.clientY - box.top)) / box.height,
         );
         if (at) {
-          const scale = 1 - next / zoom;
+          const scale = 1 - (world.hasOverview ? next : Math.min(next, 30)) / zoom;
           foot[0] += (at[0] - foot[0]) * scale;
           foot[2] += (at[2] - foot[2]) * scale;
         }
       }
 
+      // Keep cursor anchoring inside a room. At the end of the outward
+      // gesture, ease the whole floor into view even from a corner.
+      if (fit && next > 60 && world?.hasOverview) {
+        // Wheel and pinch deltas are logarithmic, so spend equal parts of
+        // the gesture centring the tier instead of snapping on the last tick.
+        const from = Math.max(60, zoom);
+        const part = next >= fit.distance ? 1 : Math.log(next / from) / Math.log(fit.distance / from);
+        foot[0] += (fit.x - foot[0]) * part;
+        foot[2] += (fit.z - foot[2]) * part;
+      }
       zoom = next;
     } else if (mode === 'Fly') {
       const v = flyDelta(
@@ -585,10 +642,15 @@ export async function explore(
     focusPoint = null;
     autoFace = false;
     card.hidden = true;
+    if (mode === 'Orbit' && (side || forward)) cancelPendingFit();
     yaw += turn * dt * 1.9;
     pitch += tilt * dt * 1.4;
     const speed =
-      mode === 'Walk' ? 2.9 : mode === 'Orbit' ? zoom * 0.68 : speedFactor * Math.max(7, Math.abs(foot[1]) * 0.75);
+      mode === 'Walk'
+        ? 2.9
+        : mode === 'Orbit'
+          ? displayedRange() * 0.68
+          : speedFactor * Math.max(7, Math.abs(foot[1]) * 0.75);
     if (mode === 'Fly') {
       const velocity = flyDelta(
         yaw,
@@ -629,7 +691,16 @@ export async function explore(
 
     const orbit = mode === 'Orbit';
     // Releasing the waypoint during a drag must not change the camera distance.
-    zoom = clamp(zoom, 1.4, 30);
+    if (orbit && fitWhenLoaded && (world.hasOverview || world.overviewUnavailable)) {
+      fitWhenLoaded = false;
+      if (world.hasOverview) {
+        const fit = fitOrbit();
+        foot[0] = fit.x;
+        foot[2] = fit.z;
+        zoom = fit.distance;
+      }
+    }
+    zoom = clamp(zoom, 1.4, world.overviewUnavailable ? 30 : 980);
     pitch = orbit ? clamp(pitch, -1.54, -0.16) : clamp(pitch, -1.51, 1.51);
     if (mode !== 'Walk') {
       const margin = mode === 'Fly' ? Math.max(32, foot[1]) : 32;
@@ -639,11 +710,13 @@ export async function explore(
     }
 
     const [x, y, z] = foot;
+    // Keep the last readable camera range until the distant mesh is ready.
+    const range3D = displayedRange();
     eye = orbit
       ? [
-          x - Math.sin(yaw) * zoom * Math.cos(pitch),
-          y + 0.7 - zoom * Math.sin(pitch),
-          z + Math.cos(yaw) * zoom * Math.cos(pitch),
+          x - Math.sin(yaw) * range3D * Math.cos(pitch),
+          y + 0.7 - range3D * Math.sin(pitch),
+          z + Math.cos(yaw) * range3D * Math.cos(pitch),
         ]
       : [x, y + 1.53, z];
     const aerial = mode === 'Fly' && eye[1] > 4;
@@ -666,7 +739,7 @@ export async function explore(
       now < movingUntil,
       aerial,
       probeFrame(labels),
-      zoom,
+      range3D,
     );
     if (d.dataset.state !== 'unsupported') {
       recordFrame(
@@ -738,7 +811,7 @@ export async function explore(
     targets = [];
     shapes = [];
     if (!pins && !live) return;
-    const showDetail = !orbit || sceneScale(h, zoom) >= detailZoom;
+    const showDetail = !orbit || sceneScale(h, range3D) >= detailZoom;
     if (detailed !== showDetail) {
       detailed = showDetail;
       refreshPoints();
@@ -777,7 +850,7 @@ export async function explore(
     // Orbit already limits the query to the small area around its target.
     const projectedPins = pins && !orbit ? projectedMarkers(projectPin) : null;
     const use = pins
-      ? query(p, orbit ? zoom * 1.65 : 120, cut, false, goal, destination, live, waypoint, projectedPins?.accept)
+      ? query(p, orbit ? range3D * 1.65 : 120, cut, false, goal, destination, live, waypoint, projectedPins?.accept)
       : [live as Pin];
     const bounds = canvas.getBoundingClientRect();
     const controls: [number, number, number, number][] = [];
@@ -873,6 +946,7 @@ export async function explore(
 
   // The selected destination never writes to Live or changes route progress.
   function teleport(p: Focus, fromMini: boolean = false) {
+    cancelPendingFit();
     const previousYaw = yaw;
     // A visible ledge can have another floor far below it.
     const ground = nav.ground(p.x, p.z, p.y, fromMini ? Infinity : 1.5);
@@ -1017,7 +1091,8 @@ export async function explore(
     }
 
     if (mode === 'Orbit' && (b || e.buttons === 2 || e.shiftKey)) {
-      const s = ((zoom * 1.35) / canvas.clientHeight) * (b ? 0.5 : 1);
+      if (!b) cancelPendingFit();
+      const s = ((displayedRange() * 1.35) / canvas.clientHeight) * (b ? 0.5 : 1);
       foot[0] -= (dx * Math.cos(yaw) - dy * Math.sin(yaw)) * s;
       foot[2] -= (dx * Math.sin(yaw) + dy * Math.cos(yaw)) * s;
     } else if (!b) {

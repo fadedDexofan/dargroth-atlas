@@ -31,7 +31,7 @@ LAUNCHER = frozenset(
 )
 MAP_FILE = re.compile(
     r'index\.html|src/[a-z0-9_-]+\.(?:js|wasm)|styles/[a-z0-9_-]+\.css|'
-    r'data/v0\.4/(?:[a-z0-9_-]+\.json|rooms-[1-4]--?\d+--?\d+\.bin|art/(?:[a-f0-9]{64}|containers-[1-4])\.bin)'
+    r'data/v0\.4/(?:[a-z0-9_-]+\.json|(?:overview|terrain)-[1-4]\.bin|rooms-[1-4]--?\d+--?\d+\.bin|art/(?:[a-f0-9]{64}|containers-[1-4])\.bin)'
 )
 
 

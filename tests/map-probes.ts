@@ -658,7 +658,28 @@ export const materialTest = (source: string) => {
       d = sample(1, 4);
     stats.push([id, a.some((n, i) => n !== b[i]), c.some((n, i) => n !== d[i])]);
   }
-  return stats;
+  // Keep a single receiver fully occluded and move its projection by
+  // less than one shadow texel across the edge of the light's frustum.
+  gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+  gl.uniform1f(u('kind'), 2);
+  gl.uniform1f(u('light'), 31);
+  const receiver = (x: number, distance: number) => {
+    gl.uniformMatrix4fv(u('lightVP'), false, [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x - 1 / 64, 0, 0, 1]);
+    gl.uniform3f(u('lamp'), 1 / 64, 1 / 64, distance);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    const pixel = new Uint8Array(4);
+    gl.readPixels(32, 32, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
+    if (gl.getError() !== gl.NO_ERROR) throw Error('Shadow readback failed');
+    return Array.from(pixel.slice(0, 3));
+  };
+  return {
+    stats,
+    cone: [receiver(0.9799, 4), receiver(0.9801, 4)],
+    range: [receiver(0, 14.999), receiver(0, 15.001)],
+    interior: receiver(0, 4),
+  };
 };
 
 export const headerBounds = () => {
@@ -792,3 +813,101 @@ export const settledZoom = async () => {
   await new Promise<number>(requestAnimationFrame);
   return window.orbitProbe.zoom;
 };
+
+export async function planCluster() {
+  const { atlasState, c } = await import('./src/ui.js');
+  const { paint } = await import('./src/map.js');
+  paint(false);
+  const cluster = atlasState.bins.find((bin) => bin.rows.length > 1);
+  if (!cluster) throw Error('No grouped markers on the plan');
+  const { left, top } = c.getBoundingClientRect();
+  return [left + cluster.u, top + cluster.v];
+}
+
+export function mapNavigation(header: HTMLElement) {
+  const issues: string[] = [];
+  const controls = header.ownerDocument.querySelectorAll('#destinations button, #marker, #goal3, #settings3');
+  if (controls.length !== 8) issues.push('Missing navigation control');
+  for (const button of controls) {
+    const text = button.querySelector('span');
+    const label = text?.textContent.trim();
+    if (!label || button.ariaLabel !== label || !button.getAttribute('title')) issues.push(button.id + ': name');
+    if (!text?.clientWidth || !button.closest('#destinations')) continue;
+    const rect = button.getBoundingClientRect();
+    const span = text.getBoundingClientRect();
+    if (span.left < rect.left + 2 || span.right > rect.right - 2 || text.scrollWidth > text.clientWidth + 1)
+      issues.push(button.id + ': spacing');
+  }
+  const pick = header.querySelector<HTMLSelectElement>('#classPick');
+  const ctx = document.createElement('canvas').getContext('2d');
+  if (!pick || !ctx) throw Error('Missing class selector or canvas');
+  const style = getComputedStyle(pick);
+  ctx.font = style.font;
+  ctx.letterSpacing = style.letterSpacing;
+  const width = ctx.measureText(pick.selectedOptions[0]?.textContent ?? '').width;
+  const available = pick.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+  if (width > available + 1) issues.push('classPick: ' + width + ' in ' + available);
+  return issues;
+}
+
+// The scene is already streamed around this position by lampTest. Vary
+// height only, so each frame samples the same rooms and cut geometry.
+export const orbitExposure = (range: number) => {
+  const { draw, canvas } = window.probe;
+  const gl = canvas.getContext('webgl2');
+  if (!gl) throw Error('Missing WebGL 2');
+  draw([109.3653091157451, range + 0.7, 243.6028707601955], 0.32, -1.5, 2.5, true, true, false, false, true, range);
+  const w = Math.floor(canvas.width * 0.4),
+    h = Math.floor(canvas.height * 0.4);
+  const pixels = new Uint8Array(w * h * 4);
+  gl.readPixels(
+    Math.floor(canvas.width * 0.3),
+    Math.floor(canvas.height * 0.3),
+    w,
+    h,
+    gl.RGBA,
+    gl.UNSIGNED_BYTE,
+    pixels,
+  );
+  if (gl.getError() !== gl.NO_ERROR) throw Error('Orbit readback failed');
+  const levels: number[] = [];
+  for (let i = 0; i < pixels.length; i += 4) {
+    const r = pixels[i],
+      g = pixels[i + 1],
+      b = pixels[i + 2];
+    if (r === undefined || g === undefined || b === undefined) throw Error('Missing RGB channel');
+    levels.push(Math.round((r * 21 + g * 72 + b * 7) / 100));
+  }
+  levels.sort((a, b) => a - b);
+  const p = (percent: number) => levels[Math.floor((levels.length * percent) / 100)];
+  return { low: p(10), high: p(90), peak: p(99), image: canvas.toDataURL() };
+};
+
+// Vary only eye height across Fly's aerial threshold. The user-set cut
+// prevents an automatic roof change from hiding a lighting discontinuity.
+export function flyExposure() {
+  const { draw, canvas } = window.probe;
+  const gl = canvas.getContext('webgl2');
+  if (!gl) throw Error('Missing WebGL 2');
+  const sample = (height: number, lit: boolean) => {
+    draw([109.3653091157451, height, 243.6028707601955], 0.32, -1.2, 2.5, lit, false, true, height > 4, true);
+    const pixels = new Uint8Array(canvas.width * canvas.height * 4);
+    gl.readPixels(0, 0, canvas.width, canvas.height, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
+    if (gl.getError() !== gl.NO_ERROR) throw Error('Fly readback failed');
+    let sum = 0;
+    for (let i = 0; i < pixels.length; i += 4) {
+      const r = pixels[i],
+        g = pixels[i + 1],
+        b = pixels[i + 2];
+      if (r === undefined || g === undefined || b === undefined) throw Error('Missing channel');
+      sum += 0.21 * r + 0.72 * g + 0.07 * b;
+    }
+    return (4 * sum) / pixels.length;
+  };
+  const below = sample(3.999, true),
+    above = sample(4.001, true);
+  const offBelow = sample(3.999, false),
+    offAbove = sample(4.001, false);
+  const repeat = sample(3.999, true);
+  return { below, above, offBelow, offAbove, repeat };
+}

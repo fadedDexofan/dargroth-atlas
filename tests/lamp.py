@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import base64
 import functools
 import os
 import statistics
@@ -67,6 +68,23 @@ def main():
         assert not page.evaluate(script('tests/map-probes.ts', 'staleCap')), (
             'A superseded cap was committed'
         )
+        # The room must remain distinguishable from the fog at maximum zoom.
+        # Read the WebGL buffer directly to exclude text and marker overlays.
+        for distance in (4, 15, 30):
+            sample = page.evaluate(script('tests/map-probes.ts', 'orbitExposure'), distance)
+            png = sample.pop('image')
+            if out := os.getenv('ORBIT_CAPTURES'):
+                Path(out).mkdir(parents=True, exist_ok=True)
+                (Path(out) / f'orbit-{distance}.png').write_bytes(base64.b64decode(png.split(',')[1]))
+            print('Orbit metres', distance, sample, flush=True)
+            assert sample['peak'] < 245 and sample['high'] >= 50, (distance, sample)
+            assert sample['high'] - sample['low'] >= 24, (distance, sample)
+        fly = page.evaluate(script('tests/map-probes.ts', 'flyExposure'))
+        print('Fly exposure at 3.999 and 4.001 metres', fly, flush=True)
+        assert fly['below'] - fly['offBelow'] > 1, fly
+        assert abs(fly['below'] - fly['above']) < 1, fly
+        assert abs(fly['offBelow'] - fly['offAbove']) < 1, fly
+        assert abs(fly['repeat'] - fly['below']) < 0.1, fly
         browser.close()
         server.shutdown()
         assert not errors, errors
