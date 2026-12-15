@@ -15,6 +15,7 @@ import { initRuns } from './runs.js';
 import { selectClass } from './planner.js';
 import { createRun } from './profiles.js';
 import { initSharing } from './sharing.js';
+import { hosted, webLive } from './bridge.js';
 
 // Older browsers ignore closedby. A drag or a tap on the dialog's padding must stay inside.
 if (!('closedBy' in HTMLDialogElement.prototype)) {
@@ -102,6 +103,11 @@ $('veil').onchange = () => {
   build();
   atlasState.renderProgress(true);
 };
+
+const liveTopic = webLive ? 'session' : hosted ? 'setup' : standalone ? 'unsupported' : 'offline';
+for (const section of document.querySelectorAll<HTMLElement>('[data-live-help]')) {
+  section.hidden = section.dataset.liveHelp !== liveTopic;
+}
 
 const help = $('helpDialog');
 for (const button of document.querySelectorAll<HTMLButtonElement>('button[data-help]')) {

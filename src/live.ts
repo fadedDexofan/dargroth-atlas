@@ -330,11 +330,6 @@ function startLive() {
     if (atlasState.width !== c.clientWidth || atlasState.height !== c.clientHeight) resize();
   }).observe(c);
   startPlanner();
-  const help = webLive ? 'session' : hosted ? 'setup' : standalone ? 'unsupported' : 'offline';
-  for (const section of document.querySelectorAll<HTMLElement>('[data-live-help]')) {
-    section.hidden = section.dataset.liveHelp !== help;
-  }
-
   if (hosted) {
     const connect = $('connectLive');
     connect.hidden = false;
