@@ -57,7 +57,7 @@ function isContactList(value: unknown): value is number[][] {
   return Array.isArray(value) && value.every((row: unknown) => Array.isArray(row) && row.every(Number.isFinite));
 }
 
-export async function readWorld(tier: number, signal?: AbortSignal) {
+export async function readWorld(tier: number, signal: AbortSignal | null = null) {
   if (!live() && !bundledWorld()) return null;
   const r = live()
     ? await fetch('/world/index.json', { signal, headers, cache: 'no-store' })
@@ -81,7 +81,7 @@ export async function readWorld(tier: number, signal?: AbortSignal) {
   return { tiles, surfaces, contacts, web: !live() };
 }
 
-export async function worldFile(id: string, signal?: AbortSignal, art = false) {
+export async function worldFile(id: string, signal: AbortSignal | null = null, art = false) {
   if (!hash.test(id)) throw Error('Invalid world file');
   const response =
     live() && !art

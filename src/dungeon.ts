@@ -238,7 +238,7 @@ type Tile = {
   z: number;
   size: number;
   margin: number;
-  loading?: AbortController;
+  loading: AbortController | null;
   staged?: boolean;
   error?: boolean;
   meshes?: RoomMesh[];
@@ -614,7 +614,10 @@ export function dungeon(
       );
       mesh.geometry.setAttribute('uv', new T.BufferAttribute(batch.st, 2));
       if (local.textures && batch.texture >= 0) mesh.scenery = { surface: -batch.texture - 1 };
-      else mesh.localSurface = surfaces.get(batch.texture);
+      else {
+        const surface = surfaces.get(batch.texture);
+        if (surface) mesh.localSurface = surface;
+      }
       mesh.containerIds = batch.owners;
     }
   }
@@ -666,7 +669,7 @@ export function dungeon(
     if (!world)
       for (const { xyz, indices, material } of furnitureBatches(remainingFurniture(furniture, containers)))
         add(new Float32Array(xyz), new Uint32Array(indices), material).derived = true;
-    tiles = files.map(([name, x, z, , size = 64, margin = 0]) => ({ size, name, x, z, margin }));
+    tiles = files.map(([name, x, z, , size = 64, margin = 0]) => ({ size, name, x, z, margin, loading: null }));
     lastKey = '';
     repaint();
   };
@@ -718,7 +721,7 @@ export function dungeon(
       }
     } finally {
       busy--;
-      tile.loading = undefined;
+      tile.loading = null;
       if (!stop.signal.aborted) {
         pump();
         if (world) refreshWorld();

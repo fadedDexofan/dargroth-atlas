@@ -182,7 +182,7 @@ export function createRoomLoader(tier: number, signal: AbortSignal) {
       return result;
     },
     decode(payload: ArrayBuffer, contacts?: number[][]) {
-      return batches({ payload, contacts }, () => prepare(payload, tier, contacts));
+      return batches(contacts ? { payload, contacts } : { payload }, () => prepare(payload, tier, contacts));
     },
 
     section(parts: Layer[], cut: number) {

@@ -225,7 +225,7 @@ export async function explore(
     const [, color, text] = groups[group];
     const key = group === 7 ? id : meta?.containerId;
 
-    return attachGeometry({ x, z, y, title, group, id, color, text, row, frame: frames.get(key) }, index);
+    return attachGeometry({ x, z, y, title, group, id, color, text, row, frame: frames.get(key) ?? null }, index);
   }
 
   const noteGroup = groups.length;
@@ -307,7 +307,7 @@ export async function explore(
         x: start.u,
         y: start.h,
         z: start.v,
-        frame: frames.get(start.group === 7 ? start.id : start.row?.[10]?.containerId),
+        frame: frames.get(start.group === 7 ? start.id : start.row?.[10]?.containerId) ?? null,
       }
     : goal;
 
@@ -1122,7 +1122,14 @@ export async function explore(
       (!selected.row || activeRows.has(selected.row) || (allowWaypoint && !isLiveGroup(selected.group)))
     ) {
       const { x, y, z, row, group, title, id, step, note, hero } = selected;
-      back({ u: x, v: z, h: y, row, group, title, id, step, note, hero }, view);
+      const point: MapPoint = { u: x, v: z, h: y, title };
+      if (row) point.row = row;
+      if (group !== undefined) point.group = group;
+      if (id !== undefined) point.id = id;
+      if (step !== undefined) point.step = step;
+      if (note !== undefined) point.note = note;
+      if (hero !== undefined) point.hero = hero;
+      back(point, view);
 
       return;
     }

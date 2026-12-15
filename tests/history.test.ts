@@ -97,7 +97,7 @@ async function picker(t: TestContext) {
     action,
     bins: atlasState.bins,
     choose(this: void, ...args: Parameters<typeof pick>): Row | undefined {
-      atlasState.inspected = undefined;
+      delete atlasState.inspected;
       assert.throws(
         () => pick(...args),
         (e) => e === selected,

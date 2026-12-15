@@ -57,10 +57,12 @@ test('published world uses the project path, with no companion files or credenti
   vi.stubGlobal('location', { origin: 'https://example.org' });
   const key = 'a'.repeat(64);
   const requests: [string, HeadersInit | undefined][] = [];
+  const signals: (AbortSignal | null | undefined)[] = [];
   vi.spyOn(globalThis, 'fetch').mockImplementation(async (url, options) => {
     assert.ok(options);
     assert.ok(url instanceof URL);
     requests.push([url.href, options.headers]);
+    signals.push(options.signal);
 
     return Response.json({ version: 1, tiers: [[[key, 16, 32, 245, 16, 2]]], surfaces: {} });
   });
@@ -71,8 +73,10 @@ test('published world uses the project path, with no companion files or credenti
   const world = await readWorld(1);
   assert.ok(world);
   assert.ok(world.web);
-  await worldFile(world.tiles[0][0]);
+  const { signal } = new AbortController();
+  await worldFile(world.tiles[0][0], signal);
   await worldFile(key, undefined, true);
+  assert.deepEqual(signals, [null, signal, null]);
   const base = new URL('../web/data/v0.4/', import.meta.url);
   assert.deepEqual(
     requests,

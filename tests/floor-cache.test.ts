@@ -33,7 +33,7 @@ function setup(t: TestContext) {
       jobs.push(job);
     }
     terminate() {
-      active.worker = undefined;
+      delete active.worker;
     }
   }
   function send(data: Reply) {

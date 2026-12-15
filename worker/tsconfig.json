@@ -10,7 +10,6 @@
     "outDir": "../web",
     "types": [],
     "noUncheckedIndexedAccess": true,
-    "exactOptionalPropertyTypes": true,
     "noEmit": false
   },
   "include": [

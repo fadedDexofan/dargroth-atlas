@@ -637,7 +637,7 @@ function initRelief() {
       const { u: x, v: z, h: y, group, step } = selection;
       if (selection.row || selection.note || selection.hero || step != null) {
         const summary = markerSummary(
-          { x, y, z, step, title: selection.title ?? '', hero: selection.hero },
+          { ...selection, x, y, z, title: selection.title ?? '' },
           layer,
           atlasState.live,
           selection.hero

@@ -335,7 +335,7 @@ for (const [tier, scene] of staticRows.entries()) {
     const choices = tier === 1 && row[9] === 324458 ? keys.length : undefined;
     row[10] = {
       keys,
-      choices,
+      ...(choices === undefined ? {} : { choices }),
       hint: sceneLabel(choices) + ' · ' + inventory(keys, lootCatalog, translate),
       search: [...new Set(keys)].map((key) => lootCatalog.get(key)?.search).join(' '),
     };
@@ -440,10 +440,17 @@ export function pointInfo(
   hideStory: boolean,
 ): { flag?: string; hint: string; stock?: ReturnType<typeof contents> } {
   const [group, , , , , chance, active, , name, id] = row;
-  if (group === containerLoot && !hideStory)
-    return { flag: row[10]?.flag, hint: '', stock: row[10] && contents(row[10], true) };
-  if ((group >= 16 && group <= 18) || isLiveGroup(group))
-    return hideStory ? { flag: !isLiveGroup(group) ? row[10]?.flag : '', hint: '' } : (row[10] ?? { hint: '' });
+  const details = row[10];
+  if (group === containerLoot && !hideStory) {
+    if (!details) return { hint: '' };
+    return { flag: details.flag ?? '', hint: '', stock: contents(details, true) };
+  }
+
+  if ((group >= 16 && group <= 18) || isLiveGroup(group)) {
+    if (hideStory) return { flag: isLiveGroup(group) ? '' : (details?.flag ?? ''), hint: '' };
+    return details ?? { hint: '' };
+  }
+
   let stock;
   let hint = '';
   if (!hideStory) {
@@ -481,5 +488,5 @@ export function pointInfo(
 
   const flag = !active ? translate('May be absent') : chance || group === 15 ? translate('Possible location') : '';
 
-  return { hint, flag, stock };
+  return stock ? { hint, flag, stock } : { hint, flag };
 }

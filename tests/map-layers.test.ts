@@ -99,6 +99,10 @@ test('live loot projects coordinates, preserves duplicates, and distinguishes em
   assert.match(details(matched).search ?? '', /verband/);
   assert.match(details(empty).hint, /Empty/);
   assert.match(details(unknown).hint, /unknown/);
+  assert.equal(details(empty).search, '');
+  assert.equal(Object.hasOwn(details(unknown), 'search'), false);
+  assert.equal(Object.hasOwn(details(matched), 'containerId'), true);
+  assert.equal(Object.hasOwn(details(unknown), 'containerId'), false);
   assert.equal(details(lootPoints(frame, [-10, 20], [chest, chest], catalog, tr, 2)[0]).containerId, undefined);
   assert.equal(lootPoints(frame, [-10, 20], [chest], catalog, tr, 1).length, 1);
   assert.equal(liveMask(new Set([19, 20]), true), 0);

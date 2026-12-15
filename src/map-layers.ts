@@ -278,8 +278,8 @@ export function lootPoints(
           flag,
           keys,
           hint: inventory(keys, catalog, tr),
-          search: keys?.map(search).join(' '),
-          containerId: match?.[9],
+          ...(keys && { search: keys.map(search).join(' ') }),
+          ...(match && { containerId: match[9] }),
         },
       ]);
     }
