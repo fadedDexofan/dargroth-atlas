@@ -30,12 +30,19 @@ def main():
         help='Desktop typing, backspacing and clearing the map search',
     )
     args = parser.parse_args()
-    # Search indexes the nine movable handles by their tap rather than listing
-    # duplicate editor positions. Keep both versions of the measured input exact.
-    tiers = json.loads((args.docs / 'data/v0.4/interactions.json').read_text())
-    aliases = [len(t.get('tapHandles', {})) for t in tiers]
-    assert aliases in ([0, 0, 0, 0], [1, 3, 2, 3])
-    total, two = (5238, 3784) if sum(aliases) else (5247, 3790)
+    # The search lists a movable handle at its tap. The nine Astral
+    # Collider markers are one complete group when present in the input.
+    root = args.docs / 'data/v0.4'
+    tiers = json.loads((root / 'interactions.json').read_text())
+    assert [len(t['tapHandles']) for t in tiers] == [1, 3, 2, 3]
+    points = json.loads((root / 'places.json').read_text())['poi'][0] + tiers[0]['points']
+    collider = {189884, 196001, 202930, 211408, 328895, 211170, 310302, 323404, 333375}
+    extra = [str(row[9]) for row in points if row[9] in collider]
+    assert not extra or (len(extra) == len(collider) and set(map(int, extra)) == collider)
+    queries = ['', '2', '20', '205', '2058', '20587', '205877']
+    expected = [5238, 3784, 454, 38, 14, 10, 1] if args.all_tiers else [981, 711, 279, 24, 13, 10, 1]
+    for index, query in enumerate(queries):
+        expected[index] += sum(query in marker for marker in extra)
     handler = functools.partial(Handler, directory=str(args.docs.resolve()))
     with ThreadingHTTPServer(('127.0.0.1', 0), handler) as server, sync_playwright() as pw:
         threading.Thread(target=server.serve_forever, daemon=True).start()
@@ -48,7 +55,6 @@ def main():
         )
         page.goto(f'http://127.0.0.1:{server.server_port}/?lang=ru')
         page.click('#directory')
-        queries = ['', '2', '20', '205', '2058', '20587', '205877']
         if args.all_tiers:
             page.select_option('#which', '')
             queries.extend([*reversed(queries[:-1]), '205877', ''])
@@ -59,20 +65,12 @@ def main():
             rows = page.evaluate(SCRIPT, queries)
             if args.all_tiers:
                 counts = [count for _, count in rows]
-                assert counts == [total, two, 454, 38, 14, 10, 1, 10, 14, 38, 454, two, total, 1, total]
+                assert counts == [*expected, *reversed(expected[:-1]), 1, expected[0]], counts
                 times.append(sum(ms for ms, _ in rows[1:7]))
                 erase.append(sum(ms for ms, _ in rows[7:13]))
                 clear.append(rows[-1][0])
                 continue
-            assert [count for _, count in rows] == [
-                982 - aliases[0],
-                712 - aliases[0],
-                279,
-                24,
-                13,
-                10,
-                1,
-            ]
+            assert [count for _, count in rows] == expected, rows
             times.append(sum(ms for ms, _ in rows[1:]))
         print('Six input events in ms after warm-up', times[1:])
         print('Median ms', round(statistics.median(times[1:]), 2))

@@ -53,15 +53,20 @@ node bench/relief-parity.ts "$BASE"
 
 The geometry probe alternates build order over five rounds. Both rasterizers draw the same current schematic, including the bell and furniture supports. Scene and raster digests must match throughout. The p95 and p99 of five build samples both equal the maximum. The parity probe compares rendered colours and picking results.
 
-For the software renderer, run `node bench/raster.ts "$BASE"` and `node bench/raster.ts .` on the same machine. Repeat the pair three times, reversing the order for the middle pair. Check all four frame and picking digests before comparing the median of each set of three measurements.
+For the software renderer, run `node bench/raster.ts "$BASE"` and `node bench/raster.ts .` in separate processes on the same machine. Repeat in reverse order. Check all four image and picking digests before comparing the results.
 
-| Software relief on Linux, four tiers at 640 × 360 | 0.29.3 | 0.30.0 |
+To isolate camera position, use `node bench/raster.ts "$BASE" .`, then `node bench/raster.ts . "$BASE"`. The probe alternates the builds at each pose. Each draws first twice in the four measured sweeps. A difference in the digests stops the run. The last line gives the median of the individual frame differences, second argument minus first. Reverse the sign when reversing the arguments.
+
+| Software relief on Linux, four tiers at 640 × 360 | 0.30.0 | 0.30.1 |
 | --- | ---: | ---: |
-| Median user CPU per frame | 13.55 ms | 10.81 ms |
-| p95 user CPU per frame | 24.04 ms | 18.26 ms |
-| Total user CPU for 256 measured frames | 3.60 s | 2.76 s |
+| Median user CPU per frame, alternating | 10.93 ms | 10.57 ms |
+| p95, alternating | 16.49 ms | 16.40 ms |
+| p95, separate processes | 15.88 ms | 17.04 ms |
+| Total user CPU per process, 256 frames | 2.69 s | 2.74 s |
 
-The probe warms up once per tier. Timings include hashing the image and exclude picking, browser composition and GPU drawing. All four digests matched in all three pairs. These measurements describe work on the CPU. Use the browser probe above to check the frame rate.
+The table gives the median across six pairs per method, alternating launch order. All four digests matched. The median paired frame took 0.18–0.46 ms less CPU in each alternating run. Separate processes showed a slower p95. The data do not establish an improvement for slow frames.
+
+Each tier has 16 warm-up frames and 64 measured frames. Timings include hashing the image and exclude picking, browser composition and GPU drawing. Use the browser probe above to check frame rate.
 
 Check re-entry separately. In a stress test that recreated the renderer every frame, tier IV at 3 pixels per metre slowed after 210 fresh pairs. Starting on tier IV did not reproduce it. In Chromium, eight trips through the four tiers with WebGL disabled produced matching frames and picks. After returning to 2D and collecting garbage, none of the 32 frame buffers remained in use.
 
@@ -180,7 +185,7 @@ python bench/scenery.py --compare bench-results/rooms.jsonl
 
 ## Map search
 
-Run `python bench/search.py --all-tiers --docs web` and repeat with `--docs "$BASE/web"`. This opens **Search → All tiers** in Chromium at 1440 × 900 with the Russian interface. It types `205877`, deletes one digit at a time, then restores and clears the full query. The script checks counts for all 15 states, including the 5,238 initial results and the single matching chest. Omit `--all-tiers` to run the tier I typing test at 390 × 844.
+Run `python bench/search.py --all-tiers --docs web` and repeat with `--docs "$BASE/web"`. This opens **Search → All tiers** in Chromium at 1440 × 900 with the Russian interface. It types `205877`, deletes one digit at a time, then restores and clears the full query. The script checks counts for all 15 states, including 5,247 initial results (5,238 without the nine Astral Collider markers) and the single matching chest. Omit `--all-tiers` to run the tier I typing test at 390 × 844.
 
 ## Calculator
 
