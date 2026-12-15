@@ -1,0 +1,75 @@
+import { vi } from 'vitest';
+import type { Hero, Point } from '../../types/atlas.js';
+
+export const standalone = false;
+export const enabled = new Set<number>();
+export const origins = [
+  [10, 20],
+  [30, 40],
+];
+export const localizeProgress = <T>(value: T) => value;
+export const replaceLoot = vi.fn();
+export const routeUI = vi.fn();
+export const save = vi.fn();
+export const startPlanner = vi.fn();
+export const build = vi.fn();
+export const fit = vi.fn();
+export const focus = vi.fn();
+export const draw = vi.fn();
+export const resize = vi.fn();
+export const project = (x: number, y: number) => [x, y];
+export const dist = (a: Point, b: Point) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+export const g = {
+  save: vi.fn(),
+  restore: vi.fn(),
+  moveTo: vi.fn(),
+  lineTo: vi.fn(),
+  stroke: vi.fn(),
+  fill: vi.fn(),
+  translate: vi.fn(),
+  beginPath: vi.fn(),
+  closePath: vi.fn(),
+  setLineDash: vi.fn(),
+  arc: vi.fn(),
+  rotate: vi.fn(),
+};
+export const c = { clientWidth: 320, clientHeight: 600 };
+export const atlasState = {
+  live: null as Hero | null,
+  profile: 'offline',
+  tier: 0,
+  lastAdvance: 0,
+  lastFrame: -1,
+  zoom: 1,
+  angle: 0,
+  track: [] as [number, number, number][],
+  veil: false,
+  lastSave: 0,
+  lastEvent: '',
+  automatic: {},
+  renderProgress: vi.fn(),
+};
+
+export function switchHero(profile: string) {
+  atlasState.profile = profile;
+  atlasState.track = [];
+}
+
+function element() {
+  return Object.assign(new EventTarget(), {
+    textContent: '',
+    title: '',
+    hidden: true,
+    disabled: false,
+    checked: false,
+    selectedIndex: 0,
+    open: false,
+    onclick: undefined as (() => void) | undefined,
+    onchange: undefined as (() => void) | undefined,
+    close: vi.fn(),
+  });
+}
+const controls: Record<string, ReturnType<typeof element>> = {};
+export function $(id: string) {
+  return (controls[id] ??= element());
+}

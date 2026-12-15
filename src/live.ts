@@ -18,14 +18,14 @@ const pollLoot = lootSource(
   (frame, mask) => {
     replaceLoot(frame, mask);
     const status = $('lootStatus');
-    status.hidden = !!frame || !liveMask(enabled, atlasState.veil);
+    status.hidden = !atlasState.live || !!frame || !liveMask(enabled, atlasState.veil);
     window.dispatchEvent(new Event('atlas-loot'));
   },
 );
 
 function updateLoot() {
   const mask = liveMask(enabled, atlasState.veil);
-  if (!mask) $('lootStatus').hidden = true;
+  if (!atlasState.live || !mask) $('lootStatus').hidden = true;
   else if (!Number.isInteger(atlasState.live?.lootRev)) $('lootStatus').hidden = false;
 
   // Position updates must continue while the separate loot request is in flight.
@@ -134,18 +134,35 @@ function avatar() {
 
 type State = { live: false } | Omit<Hero, 'point'>;
 
+// Atlas.Links appends Cartography's passage type after the two cell coordinates.
+const passageKinds = new Set<NonNullable<Hero['links']>[number][4]>(['grill', 'rope', 'ladder', 'portal', 'other']);
+
+function validPassage(link: NonNullable<Hero['links']>[number]) {
+  return (
+    Array.isArray(link) &&
+    link.length === 5 &&
+    Number.isFinite(link[0]) &&
+    Number.isFinite(link[1]) &&
+    Number.isFinite(link[2]) &&
+    Number.isFinite(link[3]) &&
+    passageKinds.has(link[4])
+  );
+}
+
 function update(s: State) {
-  if (!s.live) {
+  if (s.live === false) {
     offline(translate('Waiting for hero'));
 
     return;
   }
 
   if (
-    !Number.isInteger(s.id) ||
+    s.live !== true ||
+    !Number.isSafeInteger(s.id) ||
     !Number.isInteger(s.tier) ||
     !origins[s.tier - 1] ||
-    ![s.x, s.y, s.z, s.dx, s.dz, s.frame].every(Number.isFinite)
+    ![s.x, s.y, s.z, s.dx, s.dz, s.frame].every(Number.isFinite) ||
+    (s.links != null && (!Array.isArray(s.links) || !s.links.every(validPassage)))
   )
     throw Error('Invalid position');
   if (atlasState.lastFrame !== s.frame || atlasState.profile !== String(s.id)) {
@@ -161,6 +178,7 @@ function update(s: State) {
 
   const previous = atlasState.live;
   const first = !previous || previous.id !== s.id || previous.tier !== s.tier;
+  if (!previous) $('loc').disabled = $('resetTrack').disabled = false;
   const newHero = atlasState.profile !== String(s.id);
   if (newHero && previous) save('trail', atlasState.track);
   if (newHero) {
@@ -199,25 +217,28 @@ function update(s: State) {
   if (first || previous.x !== s.x || previous.z !== s.z || previous.y !== s.y)
     window.dispatchEvent(new Event('atlas-position'));
   $('status').textContent = translate('● Hero ') + s.id + ' · ' + translate('Tier ') + s.tier;
-  $('metrics').textContent =
-    translate('Health ') +
-    s.hp +
-    '/' +
-    s.maxHp +
-    translate('   · Stamina ') +
-    s.sp +
-    '/' +
-    s.maxSp +
-    translate('   · Kills ') +
-    s.kills +
-    translate('   · Secrets ') +
-    s.secrets +
-    '/' +
-    s.total +
-    translate('   · Locks ') +
-    s.locks +
-    translate('   · Artifacts ') +
-    s.artifacts;
+  $('metrics').textContent = [s.hp, s.maxHp, s.sp, s.maxSp, s.kills, s.secrets, s.total, s.locks, s.artifacts].every(
+    Number.isFinite,
+  )
+    ? translate('Health ') +
+      s.hp +
+      '/' +
+      s.maxHp +
+      translate('   · Stamina ') +
+      s.sp +
+      '/' +
+      s.maxSp +
+      translate('   · Kills ') +
+      s.kills +
+      translate('   · Secrets ') +
+      s.secrets +
+      '/' +
+      s.total +
+      translate('   · Locks ') +
+      s.locks +
+      translate('   · Artifacts ') +
+      s.artifacts
+    : '';
   atlasState.renderProgress();
   if ($('lab').open) window.dispatchEvent(new Event('live-update'));
   $('status').title = 'X ' + s.x + '   Y ' + s.y + '   Z ' + s.z;
@@ -226,6 +247,7 @@ function update(s: State) {
 }
 
 function offline(msg: string) {
+  $('loc').disabled = $('resetTrack').disabled = true;
   if (atlasState.live) {
     save('trail', atlasState.track);
     atlasState.live = null;
@@ -245,24 +267,48 @@ function offline(msg: string) {
   draw();
 }
 
+function disconnected() {
+  if (webLive) {
+    const help = $('liveHelp');
+    if (ended) {
+      const hint = help.querySelector('span');
+      if (hint)
+        hint.textContent =
+          atlasState.notes.length || atlasState.track.length
+            ? translate(
+                'Another tab may not have your notes or trail. Before reconnecting, use Guide → My builds → Download backup.',
+              )
+            : translate('Confirm the connection again on the mod page.');
+    }
+    help.hidden = false;
+  }
+  offline(translate('Game disconnected'));
+}
+
 async function poll() {
+  if (ended) return;
   try {
-    let c = new AbortController(),
+    const c = new AbortController(),
       tm = setTimeout(() => c.abort(), 1800);
     try {
       const mask = liveMask(enabled, atlasState.veil);
-      update((await readLive('state', mask, c.signal)) as State);
+      const state = await readLive('state', mask, c.signal);
+      if (ended) return;
+      c.signal.throwIfAborted();
+      update(state as State);
+      if (webLive) $('liveHelp').hidden = true;
     } finally {
       clearTimeout(tm);
     }
   } catch {
-    offline(translate('Game disconnected'));
+    disconnected();
   }
 
   if (!ended) setTimeout(poll, atlasState.live ? 110 : 950);
 }
 
 function startLive() {
+  $('loc').disabled = $('resetTrack').disabled = true;
   $('loc').onclick = () => here(true);
   $('follow').onchange = () => {
     if ($('follow').checked) here(true);
@@ -293,7 +339,11 @@ function startLive() {
     if (webLive) {
       connect.textContent = translate('Return to planner');
       connect.onclick = endSession;
-      window.addEventListener('atlas-disconnected', () => offline(translate('Game disconnected')));
+      const retry = $('retryLive');
+      retry.href = connectUrl(document.documentElement.lang);
+      retry.onclick = endSession;
+      retry.hidden = false;
+      window.addEventListener('atlas-disconnected', disconnected);
     } else $('liveHelp').hidden = false;
   }
 

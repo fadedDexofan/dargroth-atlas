@@ -48,9 +48,11 @@ function close() {
 }
 
 export function endSession() {
+  if (ended) return;
   ended = true;
   port?.postMessage({ kind: 'disconnect' });
   close();
+  window.dispatchEvent(new Event('atlas-disconnected'));
 }
 
 function open() {
@@ -61,16 +63,11 @@ function open() {
 
   const channel = new MessageChannel();
   port = channel.port1;
-  port.onmessage = ({ data }) => {
-    if (data.closed) {
-      ended = true;
-      close();
-      window.dispatchEvent(new Event('atlas-disconnected'));
-
-      return;
-    }
-
-    pending.get(data.id)?.finish(data.payload);
+  port.onmessage = ({ data }: MessageEvent<unknown>) => {
+    // A restored tab can have a new port by the time a queued message arrives.
+    if (port !== channel.port1 || !data || typeof data !== 'object') return;
+    if ('closed' in data && data.closed === true) return endSession();
+    if ('id' in data && typeof data.id === 'number' && 'payload' in data) pending.get(data.id)?.finish(data.payload);
   };
 
   window.opener.postMessage(handshake, local, [channel.port2]);
@@ -89,6 +86,8 @@ export async function readLive(kind: 'state' | 'loot', mask: number, signal: Abo
     return response.json();
   }
 
+  // A closed or crashed opener may never deliver the disconnect message.
+  if (port && (!window.opener || window.opener.closed)) endSession();
   if (ended) throw Error('Disconnected');
   if (signal.aborted) throw Error('Live unavailable');
   if (!port) open();

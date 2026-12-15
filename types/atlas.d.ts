@@ -23,7 +23,7 @@ export type Hero = HeroIdentity & {
   dx: number;
   dz: number;
   point: Point;
-  links?: [number, number, number, number][] | null;
+  links?: [number, number, number, number, 'grill' | 'rope' | 'ladder' | 'portal' | 'other'][] | null;
   quest?: Quest | null;
   hp: number;
   maxHp: number;
