@@ -1953,6 +1953,7 @@
   "Possible locations": "Возможные позиции",
   "Map locations without a bestiary entry": "Есть на карте, в бестиарии игры нет",
   "Health can vary during a run. Night vision is a rating. Several variants can share the same map locations.": "Здоровье в забеге может отличаться. Ночное зрение указано по шкале игры. У нескольких разновидностей могут быть общие точки на карте.",
+  "In 3D, wall sections now keep the same shape whichever room loads first.": "В 3D форма среза стены больше не зависит от порядка загрузки комнат.",
   "Open Collections → Bestiary to compare 18 creatures and see their possible locations. Some variants share the same map points.": "В разделе «Коллекции → Бестиарий» можно сравнить 18 существ и найти их на карте. У некоторых разновидностей общие точки появления.",
   "If the browser runs out of space while importing a plan or copying a run, Atlas now restores the previous values.": "Если при импорте плана или копировании забега в браузере закончится место, Атлас восстановит прежние значения.",
   "Find a creature": "Найти существо",
