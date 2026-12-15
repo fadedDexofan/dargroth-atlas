@@ -389,6 +389,42 @@ class GuideExport(unittest.TestCase):
                     export.run(data, out, False, 1024, guides_only=True)
             self.assertFalse(out.exists())
 
+    def test_guide_summary(self):
+        from io import StringIO
+
+        report = dict(
+            complete=False,
+            items={'lamp_white': [{}, {}]},
+            missing=['lamp_green'],
+            conflicts=['lamp_white'],
+            creatures=[[None], [], [None, None], []],
+            unresolved=1,
+        )
+        with (
+            patch.object(sys, 'argv', ['atlas_export.py', '--guides-only']),
+            patch.object(export, 'run', return_value=report),
+            patch.object(sys, 'stdout', new_callable=StringIO) as output,
+        ):
+            with self.assertRaisesRegex(SystemExit, 'Keep Atlas-guides.json for review'):
+                export.main()
+            text = output.getvalue()
+            self.assertIn('Saved ', text)
+            self.assertIn('Atlas-guides.json', text)
+            self.assertIn('Item keys found: 1 of 2. Missing: 1.', text)
+            self.assertIn('Keys with multiple definitions: 1. All variants saved.', text)
+            self.assertIn('Creature placements: 3. Unresolved journal links: 1.', text)
+            self.assertNotIn('passed', text)
+
+            report.update(
+                complete=True, items={'lamp_white': [{}]}, missing=[], conflicts=[], unresolved=0
+            )
+            output.seek(0)
+            output.truncate()
+            export.main()
+            self.assertIn('Item keys found: 1 of 1. Missing: 0.', output.getvalue())
+            self.assertIn('All guide checks passed.', output.getvalue())
+            self.assertNotIn('variants', output.getvalue())
+
     def test_coverage_and_conflicts(self):
         items, actors = self.extract(*self.fixture())
         tiers = [actors, [], [], []]

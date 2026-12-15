@@ -486,6 +486,19 @@ def guide_report(items, tiers):
     )
 
 
+def guide_summary(report):
+    found = len(report['items'])
+    missing = len(report['missing'])
+    lines = [f'Item keys found: {found} of {found + missing}. Missing: {missing}.']
+    if variants := len(report['conflicts']):
+        lines.append(f'Keys with multiple definitions: {variants}. All variants saved.')
+    lines.append(
+        f'Creature placements: {sum(map(len, report["creatures"]))}. '
+        f'Unresolved journal links: {report["unresolved"]}.'
+    )
+    return '\n'.join(lines)
+
+
 def export_guides(root, out, files):
     required = {
         'globalgamemanagers.assets',
@@ -538,18 +551,7 @@ def export_guides(root, out, files):
         gc.collect()
     report = guide_report(found, tiers)
     out.mkdir(parents=True, exist_ok=True)
-    path = out / 'Atlas-guides.json'
-    save(path, report)
-    print('Report', path)
-    print(
-        'Item keys',
-        len(report['items']),
-        'missing',
-        len(report['missing']),
-        'conflicts',
-        len(report['conflicts']),
-    )
-    print('Creature placements', sum(map(len, tiers)), 'unresolved journal keys', report['unresolved'])
+    save(out / 'Atlas-guides.json', report)
     return report
 
 
@@ -1163,8 +1165,11 @@ def main():
     if args.guides_only:
         out = (args.out or Path.home() / 'Desktop' / 'Atlas-Guides').expanduser().resolve()
         report = run(args.data.expanduser().resolve(), out, False, args.size, guides_only=True)
+        print('Saved', out / 'Atlas-guides.json')
+        print(guide_summary(report), flush=True)
         if not report['complete']:
-            sys.exit('Incomplete coverage. Keep Atlas-guides.json for review.')
+            sys.exit('Some entries need checking. Keep Atlas-guides.json for review.')
+        print('All guide checks passed.')
         return
     if args.verify:
         report = verify(args.verify.expanduser().resolve())
