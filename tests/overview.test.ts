@@ -1,5 +1,5 @@
 import * as T from '#atlas/three';
-import { compactOverview, overview } from '#atlas/overview';
+import { compactOverview, overview, surveyOverview } from '#atlas/overview';
 import { buildIndex } from '#atlas/scene-index';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -203,5 +203,29 @@ test('height cuts retain crossing faces, keep patches intact and restore picking
   draw(0, 3);
   draw(70, 9);
   stop.abort();
+  layer.dispose();
+});
+
+test('temporary high flight picks the visible survey and excludes furniture', () => {
+  // These three faces overlap at different heights. The last is a prop.
+  const xyz = [-2, 1, 3].flatMap((y) => [0, 0, y, 0, 1, y, 1, 0, y]);
+  const faces = [0, 1, 2, 0, 3, 4, 5, 3, 6, 7, 8, 10];
+  const terrain = { xyz, faces, floorCount: 9, wallStart: 4, propStart: 8 };
+  const layer = surveyOverview(terrain, new AbortController().signal, () => assert.fail('Unexpected worker section'));
+  const camera = new T.PerspectiveCamera(68, 1, 0.25, 1600);
+  const ray = {
+    ray: { origin: new T.Vector3(0.25, 10, 0.25), direction: new T.Vector3(0, -1, 0) },
+    near: 0,
+    far: 1600,
+    intersectObject: () => [],
+  };
+  function target(cut: number) {
+    layer.render({ render() {} }, camera, cut);
+    return layer.pick(ray)?.point.y;
+  }
+  assert.equal(target(70), 1);
+  assert.equal(target(0), -2);
+  assert.equal(target(-3), undefined);
+  assert.equal(target(70), 1);
   layer.dispose();
 });

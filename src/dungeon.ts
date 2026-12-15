@@ -1,5 +1,5 @@
 import { colliderRoom, inColliderRoom } from './scenery.js';
-import { overview } from './overview.js';
+import { overview, surveyOverview } from './overview.js';
 import { entry, required } from './entry.js';
 import type { Vec } from './interactions.js';
 import type { Pixel } from './comparison.js';
@@ -588,9 +588,14 @@ export function dungeon(
   // tree. A slow or unavailable download must leave the room camera usable.
   let patches: Batch[] = [];
   let distant: ReturnType<typeof overview> | undefined;
+  let preview: typeof distant;
   let fetching = false,
     missingOverview = false,
     missingTerrain = false;
+  function clearPreview() {
+    preview?.dispose();
+    preview = undefined;
+  }
   async function readTerrain() {
     try {
       const response = await get('terrain-' + tier + '.bin');
@@ -1031,7 +1036,14 @@ export function dungeon(
     // start() installs terrain before publishing the tile list and requesting a repaint.
     if (tiles.length && Number.isFinite(range) && range >= 13 && !distant && !fetching && !missingOverview)
       void loadOverview();
-    const mix = distant && Number.isFinite(range) ? Math.min(1, Math.max(0, (range - 17) / 5)) : 0;
+    // A click after delivery but before this frame still sees the survey.
+    if (distant && preview) clearPreview();
+    // Keep the requested Fly pose during a delayed or failed download.
+    // The temporary survey neither enables Orbit fitting nor changes room collision.
+    const fallback = tiles.length && !distant && aerial && !orbit && !sourceOnly && range > 17;
+    if (fallback && !preview) preview = surveyOverview(terrain, stop.signal, repaint);
+    const far = fallback ? preview : distant;
+    const mix = far && Number.isFinite(range) ? Math.min(1, Math.max(0, (range - 17) / 5)) : 0;
     blend.value = mix * mix * (3 - 2 * mix);
     camera.near = 0.045;
     camera.far = 120;
@@ -1053,14 +1065,14 @@ export function dungeon(
     u.light.value = light;
     if (blend.value < 1) stream(eye[0], eye[2], reach);
     if (pendingUploads.length) publish(active);
-    if (distant && blend.value > 0) {
+    if (far && blend.value > 0) {
       // The wider depth interval is isolated from room-scale shadows.
       farFrame.setSize(W, H);
       camera.near = 0.25;
       camera.far = 1600;
       camera.updateProjectionMatrix();
       renderer.setRenderTarget(farFrame);
-      distant.render(renderer, camera, cut);
+      far.render(renderer, camera, cut);
       if (blend.value === 1) {
         renderer.setRenderTarget(null);
         renderer.render(post, flat);
@@ -1126,7 +1138,7 @@ export function dungeon(
 
   function hitAt(x: number, y: number) {
     ray.setFromCamera({ x, y }, camera);
-    if (distant && blend.value >= 0.5) return distant.pick(ray);
+    if (blend.value >= 0.5) return (preview ?? distant)?.pick(ray);
     const hit = trace(scene.children, ray, u.cut.value + 0.0001);
 
     return hit;
@@ -1181,6 +1193,7 @@ export function dungeon(
     frame.dispose();
     farFrame.dispose();
     distant?.dispose();
+    clearPreview();
     renderer.dispose();
   }
 
@@ -1250,6 +1263,9 @@ export function dungeon(
     },
     get overviewUnavailable() {
       return missingOverview;
+    },
+    get previewing() {
+      return !!preview && blend.value > 0;
     },
     get hasOverview() {
       return !!distant;

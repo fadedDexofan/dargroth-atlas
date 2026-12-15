@@ -1,6 +1,7 @@
 import type { Batch, createRoomLoader } from './room-worker.js';
 import type { RoomMesh, Caster } from './scene-index.js';
-import { createTracer } from './scene-index.js';
+import type { Terrain } from './foundations.js';
+import { buildIndex, createTracer } from './scene-index.js';
 import * as T from './three.js';
 import { required } from './entry.js';
 
@@ -22,11 +23,56 @@ export function compactOverview(part: Pick<Batch, 'xyz' | 'indices'>, output: Ba
   return count;
 }
 
+type Part = Omit<Batch, 'spatial'> & Partial<Pick<Batch, 'spatial'>>;
+
+// Only for high Fly while the real overview is unavailable. The survey's
+// capped walls are already closed. Do not send them to the room worker:
+// its retained mesh ids must stay reserved for the actual distant scene.
+export function surveyOverview(
+  { xyz, faces, wallStart, propStart }: Terrain,
+  signal: AbortSignal,
+  invalidate: () => void,
+) {
+  function layer(start: number, end: number, kind: number): Part {
+    const indices = new Uint32Array(((end - start) / 4) * 3);
+    let first = Infinity,
+      last = -1,
+      n = 0;
+    for (let i = start; i < end; i += 4) {
+      for (let j = 0; j < 3; j++) {
+        const id = required(faces[i + j]);
+        first = Math.min(first, id);
+        last = Math.max(last, id);
+        indices[n++] = id;
+      }
+    }
+    // The floor and the walls occupy consecutive ranges in the survey.
+    // Keep shared vertices and change only the axis order, XZY to XYZ.
+    for (let i = 0; i < n; i++) indices[i] = required(indices[i]) - first;
+    const positions = new Float32Array(3 * (last - first + 1));
+    let radius2 = 0;
+    for (let i = 0; i < positions.length; i += 3) {
+      const p = first * 3 + i;
+      const x = required(xyz[p]),
+        y = required(xyz[p + 2]),
+        z = required(xyz[p + 1]);
+      positions[i] = x;
+      positions[i + 1] = y;
+      positions[i + 2] = z;
+      radius2 = Math.max(radius2, x * x + y * y + z * z);
+    }
+    return { xyz: positions, indices, kind, sphere: [0, 0, 0, Math.sqrt(radius2)] };
+  }
+  const parts = wallStart ? [layer(0, wallStart, 2)] : [];
+  if (propStart > wallStart) parts.push(layer(wallStart, propStart, 0));
+  return overview(parts, null, signal, invalidate);
+}
+
 // These batches use the world coordinates and material families of the room
 // tiles. Keep the coarse triangles out of collision, shadow and container queries.
 export function overview(
-  parts: Batch[],
-  loader: Pick<ReturnType<typeof createRoomLoader>, 'section'>,
+  parts: Part[],
+  loader: Pick<ReturnType<typeof createRoomLoader>, 'section'> | null,
   signal: AbortSignal,
   invalidate: () => void,
 ) {
@@ -78,7 +124,7 @@ export function overview(
         gl_FragColor = vec4(col,1.);
       }`,
   });
-  function add({ xyz, indices, kind, spatial, sphere }: Batch) {
+  function add({ xyz, indices, kind, spatial, sphere }: Part) {
     const geometry = new T.BufferGeometry();
     geometry.setAttribute('position', new T.BufferAttribute(xyz, 3));
     geometry.setAttribute('kind', new T.BufferAttribute(new Uint8Array(xyz.length / 3).fill(kind), 1));
@@ -86,20 +132,21 @@ export function overview(
     if (sphere) geometry.boundingSphere = new T.Sphere(new T.Vector3(sphere[0], sphere[1], sphere[2]), sphere[3]);
     else geometry.computeBoundingSphere();
     const mesh = new T.Mesh(geometry, shader) as RoomMesh;
-    mesh.spatial = spatial;
+    if (spatial) mesh.spatial = spatial;
     scene.add(mesh);
     return mesh;
   }
   let meshes = parts.map(add);
   // The worker's spatial tree refers to the original face IDs. Keep its
   // attribute for picking. Only the compact attribute is ever sent to WebGL.
-  const ranges = meshes.map(({ geometry }, i) => {
+  const ranges = meshes.map((mesh, i) => {
+    const { geometry } = mesh;
     const part = required(parts[i]);
     const source = geometry.index;
     const output = part.indices.slice();
     const visible = new T.BufferAttribute(output, 1);
     geometry.setIndex(visible);
-    return { geometry, part, source, visible, output };
+    return { mesh, geometry, part, source, visible, output };
   });
   let drawnCut: number | undefined;
   function clip(height: number) {
@@ -133,7 +180,7 @@ export function overview(
   }
   function slice(height: number) {
     if (lid) lid.visible = height === lastHeight;
-    if (busy || height === lastHeight || height >= 45) return;
+    if (!loader || busy || height === lastHeight || height >= 45) return;
     busy = true;
     loader
       .section(walls, height)
@@ -164,8 +211,12 @@ export function overview(
       renderer.render(scene, camera);
     },
     pick(ray: Caster) {
-      for (const { geometry, source } of ranges) geometry.setIndex(source);
       try {
+        for (const { mesh, geometry, part, source } of ranges) {
+          // Survey picks are rare. Defer their spatial trees until needed.
+          mesh.spatial ??= buildIndex(part.xyz, part.indices);
+          geometry.setIndex(source);
+        }
         return trace(meshes, ray, cut.value);
       } finally {
         for (const { geometry, visible } of ranges) geometry.setIndex(visible);

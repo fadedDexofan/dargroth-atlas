@@ -3,6 +3,9 @@ import type { Row } from '#atlas/map-layers';
 import type { Bin } from '#atlas/interiors';
 
 type World = ReturnType<typeof dungeon>;
+type Flight = [angle: number, heading: number, height?: number, free?: boolean];
+type FlightHits = ReturnType<World['pick']>[];
+type Vec = [number, number, number];
 type Pin = { title: string; row?: Row; group?: number; note?: boolean };
 type Orbit = { mode: string; zoom: number; yaw: number };
 declare const window: Window & {
@@ -16,7 +19,13 @@ declare const window: Window & {
   };
   staleCap?: boolean;
   orbitProbe: Orbit;
-  positionFly: (args: [number, number]) => Promise<number[]>;
+  positionFly: (args: Flight) => Promise<number[]>;
+  flightState: (watch?: boolean) => {
+    foot: Vec;
+    focus: number[] | null;
+    hits: FlightHits;
+    delivered: FlightHits | undefined;
+  };
   readPins: () => {
     pins: {
       x: number;
@@ -37,7 +46,8 @@ declare const u: { cut: { value: number } },
   clear: World['clear'],
   lastCut: number | undefined;
 declare let lastView: string | undefined;
-declare let foot: [number, number, number], pitch: number, yaw: number;
+declare let foot: Vec, pitch: number, yaw: number, focusPoint: { x: number; y: number; z: number } | null;
+declare const world: World;
 declare const schedule: () => void;
 declare const mode: string, zoom: number, targets: { u: number; v: number; a: Pin; items?: Pin[] }[], bins: Bin<Row>[];
 
@@ -346,6 +356,16 @@ export const stopPlan = () => {
   cancelAnimationFrame(window.nextPaint);
 };
 
+// The Russian label is wide enough to conceal a collapsed touch target.
+export function shortFlyTarget(button: HTMLButtonElement) {
+  const label = button.textContent;
+  button.textContent = 'Fly';
+  const { width, height } = button.getBoundingClientRect();
+  button.textContent = label;
+
+  return width >= height && height >= 34;
+}
+
 export const insideParent = (el: HTMLElement) => {
   if (!el.parentElement) throw Error('Missing parent');
   const b = el.getBoundingClientRect(),
@@ -503,6 +523,13 @@ export const pinsReady = () => typeof window.readPins === 'function' && window.r
 export const readPins = () => window.readPins().pins;
 
 export const fontsReady = () => document.fonts.ready;
+
+export async function planView() {
+  const { atlasState: s } = await import('./src/ui.js');
+  const { world } = await import('./src/map.js');
+  const center = world(s.width / 2, s.height / 2).map((value) => Math.round(value * 1000));
+  return { angle: s.angle, fit: s.fitMode, zoom: s.zoom, center };
+}
 
 export const planMarkers = async () => {
   const { paint, focus, fit, zoom } = await import('./src/map.js');
@@ -928,9 +955,26 @@ export function flyExposure() {
 // Set only the Fly pose. The normal frame, section, streaming and lighting
 // paths still run. The eye is 1.53 m above the stored camera foot.
 export function exposeFlight() {
-  window.positionFly = async ([angle, heading]) => {
+  const hits = () => [0, -0.4, -0.7, -0.9].map((y) => world.pick(0, y));
+  let delivered: FlightHits | undefined;
+  window.flightState = (watch) => {
+    if (watch) {
+      const panel = document.getElementById('explorer');
+      if (!panel || world.hasOverview) throw Error('Expected pending overview');
+      // Delivery changes the status before the next frame presents the new mesh.
+      const observer = new MutationObserver(() => {
+        if (!world.hasOverview) return;
+        observer.disconnect();
+        delivered = hits();
+      });
+      observer.observe(panel, { attributeFilter: ['data-state'] });
+    }
+    return { foot, focus: focusPoint && [focusPoint.x, focusPoint.y, focusPoint.z], hits: hits(), delivered };
+  };
+  window.positionFly = async ([angle, heading, height = 30, free]) => {
     if (mode !== 'Fly') throw Error('Expected Fly camera');
-    foot = [78.2, 30, 222.4];
+    if (free) focusPoint = null;
+    foot = [78.2, height, 222.4];
     pitch = angle;
     yaw = heading;
     schedule();
@@ -938,4 +982,5 @@ export function exposeFlight() {
     return [...foot, pitch, yaw];
   };
 }
-export const setFlight = (pose: [number, number]) => window.positionFly(pose);
+export const setFlight = (pose: Flight) => window.positionFly(pose);
+export const flightState = (watch = false) => window.flightState(watch);
