@@ -52,6 +52,12 @@ def walkable(tier):
             # Every sampled point on this face is missing, including two
             # narrow edge triangles that close the 17 cm lip of the path.
             grade = 1.42
+        elif tier == 4 and i in (637, 1047, 1088, 1094, 1536, 1558, 1719, 3307, 3705, 5179, 6270):
+            # Keep the slopes along AREA_Exit behind the blocked gate.
+            # The native tiles 298513, 298761 and 298707 stop at X 69.634.
+            # These adjoining navigation faces have no exported floor west
+            # of that line. Preserve their cutout at X 69.4 Z 153.95.
+            grade = 1.0
         elif tier == 4 and i in (788, 1539):
             # Preserve the uncertain cave lips alongside the deeper drop.
             low, grade = -10, 0.10
@@ -107,11 +113,35 @@ def ground(index, tier, *, floors_only=False):
                 yield tri[substantial]
 
 
+def exit_seams(tri):
+    # West edge of Floor_002ATLCells 298513 / 298761 / 298707 in both
+    # ATW1 detail levels. Join only existing terrain edges to these tiles.
+    x, y, start = 69.6337890625, -0.0498046875, 150.283203125
+    seams = []
+    for face in tri[(tri[:, :, 0] == x).sum(axis=1) == 2]:
+        a, b = face[face[:, 0] == x].astype(float)
+        if min(a[2], b[2]) < start or max(a[2], b[2]) > start + 12:
+            continue
+        c, d = (x, y, a[2]), (x, y, b[2])
+        if (a[1] - y) * (b[1] - y) < 0:
+            # Crossing the tile plane splits the strip into two wedges.
+            z = a[2] + (b[2] - a[2]) * (y - a[1]) / (b[1] - a[1])
+            seams.extend([(a, c, (x, y, z)), (b, d, (x, y, z))])
+        else:
+            if a[1] != y:
+                seams.append((a, c, b))
+            if b[1] != y:
+                seams.append((b, c, d))
+    return np.concatenate((tri, np.asarray(seams, dtype='<f4'))) if seams else tri
+
+
 def encode(tier, tri):
     raw = bytearray(struct.pack('<4sI', b'ATX2', tier))
     ab = tri[:, 1] - tri[:, 0]
     ac = tri[:, 2] - tri[:, 0]
     tri = tri[np.abs(ab[:, 0] * ac[:, 2] - ab[:, 2] * ac[:, 0]) > 1e-7]
+    if tier == 4:
+        tri = exit_seams(tri)
     cells = np.floor(tri[:, :, [0, 2]].mean(axis=1) / 64).astype(int)
     key = cells[:, 0] * 4096 + cells[:, 1]
     for token in np.unique(key):

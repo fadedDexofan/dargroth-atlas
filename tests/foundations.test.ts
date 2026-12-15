@@ -1,11 +1,11 @@
 import { colliderRoom } from '#atlas/scenery';
 import { gunzipSync } from 'node:zlib';
 import { readFileSync } from 'node:fs';
-import { rooms } from '#atlas/rooms';
+import { rooms, worldRoom } from '#atlas/rooms';
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import { entry } from '#atlas/entry';
-import { data, geometry, numbers, survey } from '#tests/geometry-fixture';
+import { data, geometry, numbers, survey, worldManifest } from '#tests/geometry-fixture';
 import { campRecesses, foundations, nestSurface, terrainBatches } from '#atlas/foundations';
 import { schematic, terrain } from '#atlas/surface';
 import { navigation } from '#atlas/walk';
@@ -228,9 +228,14 @@ test.each([
       }
     });
     assert.ok(batches > 0 && batches <= 50);
+    let floorFaces = 0;
     // Check the original gradient even after splitting a triangle around
     // an existing mesh. All three interior samples must match within 1 mm.
     for (let i = 0; i < v.length; i += 9) {
+      // The vertical seam has no floor area. Its profile is checked against
+      // both the sloping terrain and the native tile in the test below.
+      if (tier === 4 && [0, 3, 6].every((j) => entry(v, i + j) === tileX)) continue;
+      floorFaces++;
       for (const j of [0, 3, 6]) {
         const sample = (axis: number) =>
           (entry(v, i + axis) + entry(v, i + axis + 3) + entry(v, i + axis + 6) + entry(v, i + j + axis)) / 4;
@@ -241,6 +246,27 @@ test.each([
     assert.ok(covers(v, x, z));
     assert.equal(covers(v, shaftX, shaftZ), false);
     if (tier === 4) {
+      assert.equal(floorFaces, 12_644);
+      assert.equal(v.length / 9 - floorFaces, 30);
+      assert.equal(batches, 20);
+      // AREA_Exit, west of the blocked gate. Respect the navigation cutout
+      // and stop at the edge of Floor_002ATLCells rather than covering it.
+      for (const [px, pz] of [
+        [68.5, 153.04],
+        [68.65, 154.16],
+        [68.86, 154.98],
+        [68.87, 157.52],
+        [68.25, 156.03],
+        [67.62, 159.83],
+        [68.86, 152.74],
+      ] as const) {
+        assert.notEqual(nav.ground(px, pz, 0, 0.4), null);
+        assert.ok(covers(v, px, pz), 'missing exit slope at ' + [px, pz].join());
+      }
+      assert.equal(nav.ground(69.4, 153.95, 0, 0.4), null);
+      assert.equal(covers(v, 69.4, 153.95), false);
+      assert.equal(covers(v, 69.7, 156.3), false);
+      assert.equal(covers(v, 66.99, 156.3), false);
       assert.equal(covers(v, 197.875, 116.625), false);
       assert.equal(covers(v, 209.125, 118.875), false);
       assert.equal(covers(v, 158.125, 305.375), false);
@@ -256,6 +282,87 @@ test.each([
     }
   },
 );
+
+const tileX = 69.6337890625;
+const tileY = -0.0498046875;
+const firstZ = 150.283203125;
+
+test('the three floor tiles at the blocked descent meet the sloping terrain from either side', () => {
+  const root = new URL('../web/data/v0.4/world/', import.meta.url);
+  const { tiers } = worldManifest(root);
+  const starts: number[] = [];
+  for (const [key, x, z] of entry(tiers, 3)) {
+    if (x !== 64 || (z !== 144 && z !== 160)) continue;
+    const tile = gunzipSync(readFileSync(new URL(key + '.bin', root)));
+    worldRoom(Uint8Array.from(tile).buffer, 4, (xyz, indices, kind, { surface, count, lod }) => {
+      if (surface !== 312 || kind !== 2) return;
+      for (const range of [indices.subarray(0, count), lod ? indices.subarray(count) : indices])
+        for (let i = 0; i < range.length; i += 3) {
+          const ends = [0, 1, 2]
+            .map((j) => entry(range, i + j) * 3)
+            .filter((j) => entry(xyz, j) === tileX && entry(xyz, j + 1) === tileY)
+            .map((j) => entry(xyz, j + 2));
+          if (ends.length === 2 && Math.max(...ends) - Math.min(...ends) === 4) starts.push(Math.min(...ends));
+        }
+    });
+  }
+  // Both detailed and distant ATW1 draw ranges must have all three edges.
+  for (const z of [firstZ, firstZ + 4, firstZ + 8]) assert.equal(starts.filter((n) => n === z).length, 2);
+  const payload = gunzipSync(readFileSync(new URL('../terrain-4.bin', root)));
+  const seam: number[] = [];
+  const slopes: { y: number; z: number }[][] = [];
+  rooms(Uint8Array.from(payload).buffer, 4, (xyz, indices) => {
+    for (let i = 0; i < indices.length; i += 3) {
+      const ends = [0, 1, 2]
+        .map((j) => entry(indices, i + j) * 3)
+        .filter((j) => entry(xyz, j) === tileX)
+        .map((j) => ({ y: entry(xyz, j + 1), z: entry(xyz, j + 2) }));
+      if (ends.length === 3) for (const { y, z } of ends) seam.push(y, 0, z);
+      if (ends.length === 2) slopes.push(ends.sort((a, b) => a.z - b.z));
+    }
+  });
+  assert.equal(seam.length / 9, 30, 'open seam on tier IV');
+  assert.equal(slopes.length, 15);
+  // Every section of wall follows one existing slope. It stops exactly
+  // at the tile height, even when the slope crosses the tile midway.
+  let area = 0;
+  for (let i = 0; i < seam.length; i += 9) {
+    const ys = [0, 3, 6].map((j) => entry(seam, i + j));
+    const zs = [2, 5, 8].map((j) => entry(seam, i + j));
+    const dy = (j: number) => entry(ys, j) - entry(ys, 0);
+    const dz = (j: number) => entry(zs, j) - entry(zs, 0);
+    area += Math.abs(dy(1) * dz(2) - dy(2) * dz(1)) / 2;
+    assert.ok(ys.includes(tileY) && (Math.max(...ys) === tileY || Math.min(...ys) === tileY));
+    assert.ok(Math.min(...zs) >= firstZ && Math.max(...zs) <= firstZ + 12);
+    assert.ok(
+      slopes.some((edge) => {
+        const a = entry(edge, 0),
+          b = entry(edge, 1);
+        return (
+          Math.min(...zs) >= a.z &&
+          Math.max(...zs) <= b.z &&
+          ys.every(
+            (y, j) => y === tileY || Math.abs(y - a.y - ((entry(zs, j) - a.z) * (b.y - a.y)) / (b.z - a.z)) < 1e-6,
+          )
+        );
+      }),
+    );
+  }
+  // Integral of the height difference along the 15 shared edges.
+  // Allow for float32 rounding where the two levels cross.
+  assert.ok(Math.abs(area - 0.4839018883) < 1e-5);
+  for (const edge of slopes) {
+    const a = entry(edge, 0),
+      b = entry(edge, 1);
+    for (const t of [0.1, 0.5, 0.9]) {
+      const z = a.z + t * (b.z - a.z),
+        y = a.y + t * (b.y - a.y);
+      if (Math.abs(y - tileY) < 1e-4) continue;
+      for (const h of [0.1, 0.5, 0.9]) assert.ok(covers(seam, tileY + h * (y - tileY), z), 'open seam at ' + z);
+    }
+  }
+  assert.equal(covers(seam, -0.1, 153.95), false);
+});
 
 test('Astral Collider has a room around step 10 and leaves the capsule and three consoles clear', () => {
   const g = geometry(1);

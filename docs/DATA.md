@@ -186,6 +186,8 @@ The [terrain builder](../tools/build_terrain.py) fills gaps left by missing Unit
 
 At the tier I camp, the main floor needs a separate outline around the lift and two spider nests. Two narrow gaps there use 196 triangles clipped from the navigation surface and the checked backing around it. The lift shaft stays open. The reconstructed patch approximates the ground level. It cannot recover the original texture or exact relief.
 
+On tier IV, 11 sloping navigation faces mark the ground behind the blocked descent. The 3D map uses them to fill 5.48 m² missing from the exported floor. A vertical strip joins the slope to the edges of three floor tiles at both levels of detail. The [floor tests](../tests/foundations.test.ts) check the seam against those tiles and keep the notch at X 69.4, Z 153.95 open. The reconstruction does not imply a way through the barricade.
+
 For 30 materials without a diffuse texture, the renderer chooses the surface colour from the material ID. This keeps details such as bronze trim and cobwebs distinct from the wall or furniture they belong to. These colour choices do not change wall cuts or collision checks.
 
 ## Lighting
