@@ -6,7 +6,7 @@
 [![Dargroth Atlas](.github/images/atlas.svg)](https://fadeddexofan.github.io/dargroth-atlas/?lang=en)
 
 <p align="center">
-  <a href="https://fadeddexofan.github.io/dargroth-atlas/?lang=en"><img src=".github/images/badges/atlas.svg" alt="Atlas 0.30.0"></a>
+  <a href="https://fadeddexofan.github.io/dargroth-atlas/?lang=en"><img src=".github/images/badges/atlas.svg" alt="Atlas 0.30.1"></a>
   <a href="docs/DATA.md"><img src=".github/images/badges/game.svg" alt="Game 0.4.0.2"></a>
   <a href="LICENSE"><img src=".github/images/badges/code.svg" alt="Code MIT"></a>
   <br>
@@ -47,7 +47,9 @@ Select the **map version** in the header or in **Guide** to see what changed. Th
 
 ## Web map and Live
 
-**Collections → Bestiary** shows 18 creatures with game icons, base health, night vision and immunities. Open a group to see its possible locations. **Guide → Items → All items** lists 348 entries, including 110 armor pieces. You can check known container contents and add items to a run.
+**Collections → Bestiary** shows 18 creatures with game icons, base health, night vision and immunities. Open a group to see its possible locations.
+
+**Guide → Items → All items** lists 348 entries, including 110 armor pieces. Try **Bronze Key** and select **Locations**. Pick a tier and follow the arrow back to your results after checking the map.
 
 **The web map** lets you compare routes, plan a build, keep notes and track collections. Search accepts item names in 14 game languages. Eight Hungarian names are missing from the game files. Use English for those items.
 
@@ -67,7 +69,7 @@ Select the **map version** in the header or in **Guide** to see what changed. Th
 
 [**Download Live 0.30.0 alpha**](https://github.com/fadedDexofan/dargroth-atlas/releases/download/v0.30.0/Dargroth-Live-0.30.0-alpha.zip) · [SHA-256](https://github.com/fadedDexofan/dargroth-atlas/releases/download/v0.30.0/Dargroth-Live-0.30.0-alpha.zip.sha256) · [Release notes](https://github.com/fadedDexofan/dargroth-atlas/releases/tag/v0.30.0)
 
-For **Spark in the Dark 0.4.0.2** (Unity Mono). The ZIP contains the mod and instructions. To use the web map, install just the DLL. Tests use simulated game data. In-game checks on Windows and macOS are pending.
+For **Spark in the Dark 0.4.0.2** (Unity Mono). The ZIP contains the mod and instructions. To use the web map, install just the DLL. Live 0.30.0 works with Atlas 0.30.1. Tests use simulated game data. In-game checks on Windows and macOS are pending.
 
 1. Close the game and install [MelonLoader 0.7.3](https://github.com/LavaGang/MelonLoader/releases/tag/v0.7.3).
 2. Extract the Live ZIP. Copy `Mods/Dargroth.Live.dll` into the game’s `Mods` folder.

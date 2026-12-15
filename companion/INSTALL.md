@@ -41,7 +41,7 @@ A creature can move between updates. Its marker does not tell you whether it is 
 | Symptom | What to check |
 | --- | --- |
 | The map opens in planner mode | Select **Layers → Connect to Live** in the planner and confirm in the local prompt. |
-| The new tab does not connect | Keep the prompt open, allow pop-ups from 127.0.0.1, and retry in the same browser. Check that both Atlas and Live are at version 0.30.0. |
+| The new tab does not connect | Keep the prompt open, allow pop-ups from 127.0.0.1, and retry in the same browser. Refresh the map and check that MelonLoader loaded Live 0.30.0. The map has its own version number. |
 | The local link will not open | Check that MelonLoader loaded the mod. Look for `Dargroth` in `MelonLoader/Latest.log` and check whether another program uses port `19747`. |
 | The map is waiting for the hero | Load a character and wait for the tier to finish loading. |
 | Some layers are missing | Check **Fewer spoilers** and the individual Live switches. Objects outside the game registry may never appear. |

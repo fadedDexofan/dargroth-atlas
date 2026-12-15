@@ -6,7 +6,7 @@
 [![Dargroth Atlas](.github/images/atlas.svg)](https://fadeddexofan.github.io/dargroth-atlas/?lang=ru)
 
 <p align="center">
-  <a href="https://fadeddexofan.github.io/dargroth-atlas/?lang=ru"><img src=".github/images/badges/atlas.svg" alt="Atlas 0.30.0"></a>
+  <a href="https://fadeddexofan.github.io/dargroth-atlas/?lang=ru"><img src=".github/images/badges/atlas.svg" alt="Atlas 0.30.1"></a>
   <a href="docs/DATA.md"><img src=".github/images/badges/game.svg" alt="Игра 0.4.0.2"></a>
   <a href="LICENSE"><img src=".github/images/badges/code.svg" alt="Код MIT"></a>
   <br>
@@ -47,7 +47,9 @@
 
 ## Карта и мод
 
-В разделе **Коллекции → Бестиарий** собраны 18 существ. В карточках есть игровые иконки, базовое здоровье, ночное зрение и иммунитеты. Нажми на название группы, чтобы увидеть возможные места появления. В разделе **Справочник → Предметы → Все предметы** — 348 карточек, включая 110 доспехов. Можно найти контейнеры с нужным предметом и добавить его в список на забег.
+В разделе **Коллекции → Бестиарий** собраны 18 существ. В карточках есть игровые иконки, базовое здоровье, ночное зрение и иммунитеты. Нажми на название группы, чтобы увидеть возможные места появления.
+
+В разделе **Справочник → Предметы → Все предметы** — 348 карточек, включая 110 доспехов. Введи «Бронзовый ключ» и нажми **Где найти**. Выбери место, посмотри его на карте и вернись к списку по стрелке.
 
 **Веб-карта** помогает найти проход, сравнить снаряжение, вести заметки и отмечать находки. Ищи предметы по названиям на 14 языках игры. Для восьми предметов без венгерского перевода используй английские названия.
 
@@ -67,7 +69,7 @@
 
 [**Скачать Live 0.30.0 alpha**](https://github.com/fadedDexofan/dargroth-atlas/releases/download/v0.30.0/Dargroth-Live-0.30.0-alpha.zip) · [SHA-256](https://github.com/fadedDexofan/dargroth-atlas/releases/download/v0.30.0/Dargroth-Live-0.30.0-alpha.zip.sha256) · [Описание релиза](https://github.com/fadedDexofan/dargroth-atlas/releases/tag/v0.30.0)
 
-Для **Spark in the Dark 0.4.0.2** (Unity Mono). В архиве есть мод и инструкция. Скачивать карту отдельно не нужно. Подключение проверили на имитации данных игры. В самой игре на Windows и macOS мод ещё предстоит проверить.
+Для **Spark in the Dark 0.4.0.2** (Unity Mono). В архиве есть мод и инструкция. Скачивать карту отдельно не нужно. Live 0.30.0 работает с картой Atlas 0.30.1. Подключение проверили на имитации данных игры. В самой игре на Windows и macOS мод ещё предстоит проверить.
 
 1. Закрой игру и установи [MelonLoader 0.7.3](https://github.com/LavaGang/MelonLoader/releases/tag/v0.7.3).
 2. Распакуй архив Live. Скопируй файл `Mods/Dargroth.Live.dll` в папку `Mods` игры.

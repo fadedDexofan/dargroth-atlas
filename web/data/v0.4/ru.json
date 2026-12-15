@@ -1,4 +1,10 @@
 {
+  "Search for a key or note by name to see where to look. The item guide also tells you when to check a body or a backpack.": "Ищи ключи и записки на карте по названию. Если нужно обыскать тело или заглянуть в рюкзак, в справочнике будет подсказка.",
+  "The map now shows the warden’s record and all three consoles in the Astral Collider room on tier I.": "На первом ярусе отмечены запись смотрителя и все три пульта Астрального Коллайдера.",
+  "The item guide now shows the size and weight of 13 items, including five keys and three lanterns.": "В справочнике появились размер и вес 13 предметов, в том числе пяти ключей и трёх фонарей.",
+  "In 2D, the selected spot stands out on light floors and stays clear of labels and controls on small screens.": "В 2D выбранное место лучше видно на светлом полу. На маленьких экранах подписи и кнопки больше не закрывают его.",
+  "In 2.5D, moving the height cutoff no longer changes the colour of visible slopes. You can select a container along the cut edge.": "В 2.5D при изменении высоты среза видимые склоны сохраняют свой цвет. Теперь можно выбрать контейнер, нажав на край у линии среза.",
+  "If you already use Live 0.30.0, you can keep it.": "Если у тебя уже стоит Live 0.30.0, обновлять мод не нужно.",
   "Get the Live mod from Layers. If the connection drops, choose Reconnect there and confirm on the mod page.": "В «Слоях» появилась ссылка на мод Live. Если связь прервалась, там же нажми «Подключиться заново» и подтверди подключение на странице мода.",
   "Live waits for your hero before you can mark route steps, so they go to the right character.": "В Live отметить шаги маршрута можно после загрузки героя. Так отметки сохранятся у нужного персонажа.",
   "Open a container from the item guide and use the back arrow to return to the same search or location.": "Если открыть контейнер из справочника предметов, стрелка назад вернёт к прежнему запросу или выбранному месту в списке.",
