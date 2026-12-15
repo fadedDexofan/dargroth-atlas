@@ -101,6 +101,7 @@ jobs:
           python tests/item_layout.py
           python tests/markers_views.py
           python bench/relief_targets.py --output "$RUNNER_TEMP/relief-targets"
+          python bench/relief_pan.py --output "$RUNNER_TEMP/relief-pan"
           python tests/calculator.py
           python tests/runs_journey.py
           python tests/changelog.py
