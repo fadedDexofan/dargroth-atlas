@@ -5,6 +5,7 @@ import type { Row } from '#atlas/map-layers';
 // hit order and the distance to every badge without painting the detail card.
 export const selected = new Error('stop before rendering the selection card');
 export const standalone = true;
+export const areaHits = [];
 export const panel = { classList: { add() {} } };
 export const info = {
   replaceChildren() {

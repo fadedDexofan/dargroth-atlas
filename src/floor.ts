@@ -19,7 +19,9 @@ type Prop = [
   angle: number,
   id?: number,
 ];
+type Navigation = { data: number[][]; mask: number[]; clip: Record<number, number[]> };
 export type Source = {
+  navigation?: Navigation;
   mode: number;
   tier: number;
   filter: number;
@@ -41,6 +43,7 @@ export type Frame = {
   pad: number;
   furniture: boolean;
   secrets: boolean;
+  boundary?: boolean;
 };
 export type Job = { source: Source | null; frame: Frame; preview: boolean };
 export type Result = { view: Frame; image: ImageBitmap; preview: boolean; failed?: false };
@@ -50,6 +53,107 @@ const woods = new Set(['chest', 'box', 'safe', 'jewel', 'cabinet']);
 
 function floorBand(y: number) {
   return y < -160 ? 2 : y > 160 ? 3 : 1;
+}
+
+// Use exactly the triangle fans and clipped fragments that terrain() exposes
+// to walking. A single nonzero fill must behave as a union at stacked levels,
+// even where a clipped triangle has the opposite winding to its source face.
+export function navigationPath({ data, mask, clip }: Navigation, filter: number) {
+  const path = new Path2D();
+  function triangle(a: number, b: number, x: number, y: number, u: number, v: number) {
+    const area = (x - a) * (v - b) - (y - b) * (u - a);
+    if (area === 0) return;
+    path.moveTo(a / 100, b / 100);
+    path.lineTo((area > 0 ? x : u) / 100, (area > 0 ? y : v) / 100);
+    path.lineTo((area > 0 ? u : x) / 100, (area > 0 ? v : y) / 100);
+    path.closePath();
+  }
+  for (const i of mask) {
+    const row = entry(data, i);
+    if (filter && floorBand(entry(row, 0)) !== filter) continue;
+    const fragments = clip[i];
+    if (fragments) {
+      for (let j = 0; j < fragments.length; j += 9)
+        triangle(
+          entry(fragments, j),
+          entry(fragments, j + 1),
+          entry(fragments, j + 3),
+          entry(fragments, j + 4),
+          entry(fragments, j + 6),
+          entry(fragments, j + 7),
+        );
+    } else {
+      for (let j = 6; j < row.length; j += 2)
+        triangle(entry(row, 2), entry(row, 3), entry(row, j - 2), entry(row, j - 1), entry(row, j), entry(row, j + 1));
+    }
+  }
+  return path;
+}
+
+export function hatch(g: Context, left: number, top: number, width: number, height: number) {
+  g.fillStyle = '#08182199';
+  g.fillRect(left, top, width, height);
+  g.strokeStyle = '#b4cfc327';
+  g.lineWidth = 1;
+  g.beginPath();
+  for (let x = 12 * Math.floor((left + top) / 12) - top; x < left + width + height; x += 12) {
+    g.moveTo(x, top);
+    g.lineTo(x - height, top + height);
+  }
+  g.stroke();
+}
+
+// Erase the full navigation union from a temporary sheet. Inverting each
+// triangle with evenodd would hatch overlaps between otherwise valid paths.
+function shadeBoundary(g: Context, path: Path2D, r: number) {
+  const { width, height } = g.canvas;
+  const sheet = typeof document === 'undefined' ? new OffscreenCanvas(width, height) : document.createElement('canvas');
+  if (sheet.width !== width) sheet.width = width;
+  if (sheet.height !== height) sheet.height = height;
+  const mask = sheet.getContext('2d', { willReadFrequently: true });
+  if (!mask) throw Error('Navigation overlay canvas unavailable');
+  mask.scale(r, r);
+  hatch(mask, 0, 0, width / r, height / r);
+  mask.globalCompositeOperation = 'destination-out';
+  mask.setTransform(g.getTransform());
+  mask.fillStyle = '#000';
+  mask.fill(path);
+  g.save();
+  g.resetTransform();
+  g.drawImage(sheet, 0, 0);
+  g.restore();
+}
+
+// Plan view in centimetres. The stone cap spans the mouth and two side
+// supports carry the axle. Keep the aperture visible at the overview scale.
+function bell(g: Context, zoom: number) {
+  function ring(radius: number, color: string) {
+    g.beginPath();
+    g.arc(0, 0, radius, 0, 2 * Math.PI);
+    g.fillStyle = color;
+    g.fill();
+    g.stroke();
+  }
+  g.lineWidth = Math.max(4, 92 / zoom);
+  g.strokeStyle = '#42352a';
+  ring(355, '#cbbd9e');
+  ring(216, '#a89f8a');
+  ring(176, '#253438');
+  for (const x of [-225, 225]) {
+    g.fillStyle = '#9c917c';
+    g.fillRect(x - 55, -55, 110, 110);
+    g.strokeRect(x - 55, -55, 110, 110);
+  }
+  g.fillStyle = '#e3bc76';
+  g.fillRect(-280, -13, 560, 26);
+  g.strokeRect(-280, -13, 560, 26);
+  // The upper lip and crown obscure the middle of the axle from above.
+  ring(125, '#995f30');
+  if (zoom >= 7) {
+    ring(92, '#bd8651');
+    ring(63, '#d5a463');
+    ring(33, '#ebc786');
+  }
 }
 
 function paintInteriors(
@@ -67,6 +171,11 @@ function paintInteriors(
     g.translate(x / 100, z / 100);
     g.rotate((Math.PI * angle) / 180);
     g.scale(0.01, 0.01);
+    if (kind === 'bell') {
+      bell(g, zoom);
+      g.restore();
+      continue;
+    }
     const a = -w / 2,
       b = -d / 2;
     g.lineWidth = Math.max(2, 78 / zoom);
@@ -113,7 +222,18 @@ function paintInteriors(
   }
 }
 
-export function createFloor({ tier, mode, filter: F, plans, data, outlines, contours, survey, props }: Source) {
+export function createFloor({
+  navigation,
+  tier,
+  mode,
+  filter: F,
+  plans,
+  data,
+  outlines,
+  contours,
+  survey,
+  props,
+}: Source) {
   const raw = mode === 2,
     highlight = mode === 3,
     planMode = highlight || mode === 0;
@@ -150,7 +270,9 @@ export function createFloor({ tier, mode, filter: F, plans, data, outlines, cont
   }
 
   const lines = planMode && F < 2 ? planLines(plans) : null;
-  return { layers, paths, lines, overlay, planMode, highlight, filter: F, props };
+  let path: Path2D | undefined;
+  const boundary = () => navigation && (path ??= navigationPath(navigation, F));
+  return { layers, paths, lines, overlay, planMode, highlight, filter: F, props, boundary };
 }
 
 function planLines(plans: Source['plans']) {
@@ -185,7 +307,14 @@ function planLines(plans: Source['plans']) {
   return { jamb, pass, tip, hidden, joints };
 }
 
-function drawPaths(g: Context, view: Bounds, scene: ReturnType<typeof createFloor>, zoom: number, secrets: boolean) {
+function drawPaths(
+  g: Context,
+  view: Bounds,
+  scene: ReturnType<typeof createFloor>,
+  zoom: number,
+  secrets: boolean,
+  walkable?: Path2D,
+) {
   const { layers, paths, lines, overlay, planMode, highlight } = scene;
   const { detail } = layers;
   const tiles = layers.tiles?.(view),
@@ -199,6 +328,11 @@ function drawPaths(g: Context, view: Bounds, scene: ReturnType<typeof createFloo
     g.stroke(p);
   }
 
+  // The simplified plan can miss narrow pieces of the actual walking surface.
+  if (walkable) {
+    g.fillStyle = scene.filter === 2 ? '#78bac6' : scene.filter === 3 ? '#e7a359' : '#e2d6b8';
+    g.fill(walkable);
+  }
   for (const [key, layer] of paths) {
     const p = layer(view);
     if (tiles && key[0] === '1') {
@@ -225,7 +359,7 @@ function drawPaths(g: Context, view: Bounds, scene: ReturnType<typeof createFloo
   if (detail) paintContours(g, detail, zoom, false, view);
   if (highlight) {
     g.fillStyle = '#0a968477';
-    g.fill(overlay);
+    g.fill(walkable ?? overlay);
   }
 
   if (treads && zoom >= 3) {
@@ -287,7 +421,8 @@ export function renderFloor(g: Context, scene: ReturnType<typeof createFloor>, f
   g.scale(zoom, zoom);
   g.lineJoin = 'round';
   g.lineWidth = 0.72 / zoom;
-  drawPaths(g, windowBounds(corners, zoom), scene, zoom, secrets);
+  const walkable = frame.boundary ? scene.boundary() : undefined;
+  drawPaths(g, windowBounds(corners, zoom), scene, zoom, secrets, walkable);
   if (scene.planMode && furniture) {
     paintInteriors(g, scene.props, zoom, scene.filter, (u, v, size) => {
       const px = x + zoom * (u * cos - v * sin),
@@ -298,5 +433,6 @@ export function renderFloor(g: Context, scene: ReturnType<typeof createFloor>, f
     });
   }
 
+  if (walkable) shadeBoundary(g, walkable, frame.r);
   g.restore();
 }

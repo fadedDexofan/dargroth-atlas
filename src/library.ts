@@ -119,7 +119,7 @@ function initLibrary() {
         openLib(true);
         section = 'beasts';
         search.value = saved.term;
-        changeType();
+        changeSection();
         filter.value = saved.status;
         show();
         list.scrollTop = saved.scroll;
@@ -340,7 +340,11 @@ function initLibrary() {
       }
       const identifier = query.startsWith('#') ? query.slice(1).trim() : '';
       const matches = (point: Row) =>
-        !query || (identifier ? String(point[9]).toLowerCase() === identifier : searchText(point).includes(query));
+        !query ||
+        (identifier
+          ? String(point[9]).toLowerCase() === identifier ||
+            (point[10]?.aliasId !== undefined && String(point[10].aliasId) === identifier)
+          : searchText(point).includes(query));
       const included = (point: Row) => {
         const group = point[0];
         if (k === 'scene') return group === 7 && !!point[10]?.hint && !atlasState.veil;
@@ -484,18 +488,18 @@ function initLibrary() {
               .map((j) => [j, entry(groups, j)[0]] as const),
           ],
     );
-    options(
-      filter,
-      view
-        ? [['', translate('All statuses')], ...labels.map((l, j) => [j, l] as const)]
-        : [['', translate('All tiers')], ...[0, 1, 2, 3].map((n) => [n, translate('Tier ') + (n + 1)] as const)],
-    );
-    if (creature) type.value = '22';
-    else if (!view) filter.value = String(atlasState.tier);
+    if (!view) {
+      options(
+        filter,
+        [['', translate('All tiers')], ...[0, 1, 2, 3].map((n) => [n, translate('Tier ') + (n + 1)] as const)],
+        creature ? '' : String(atlasState.tier),
+      );
+      if (creature) type.value = '22';
+    }
     initialHint = $('libHint').textContent ?? '';
     controls.hidden = !view;
     if (!view) selectTab(null);
-    changeType();
+    changeSection();
     if (!box.open) box.showModal();
     search.focus();
   }
@@ -534,13 +538,13 @@ function initLibrary() {
       section = key;
       type.value = '';
       search.value = '';
-      changeType();
+      changeSection();
     };
   }
 
   const selectTab = initTabs(controls, list);
 
-  function changeType() {
+  function changeSection() {
     type.hidden = !!section;
     if (journal) {
       const rec = !!section;
@@ -583,8 +587,8 @@ function initLibrary() {
     }
   };
 
-  type.onchange = changeType;
-  search.oninput = filter.onchange = () => show();
+  // Type and status are independent filters. Only a section switch needs new statuses.
+  search.oninput = type.onchange = filter.onchange = () => show();
 }
 
 export { initLibrary };

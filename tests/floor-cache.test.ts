@@ -127,3 +127,18 @@ test('an interrupted worker import switches to direct drawing without a blank fr
   assert.equal(c.images.length, 0);
   assert.equal(c.jobs.length, 1);
 });
+
+test('toggling the navigation boundary rejects stale hatching even during a worker job', (t) => {
+  const c = setup(t);
+  assert.equal(c.draw(), false);
+  const base = c.finish();
+  assert.equal(c.draw({ boundary: true }), false);
+  assert.ok(base.closed);
+  assert.equal(entry(c.jobs, 0).frame.boundary, true);
+  assert.equal(c.draw({ boundary: false }), false);
+  assert.ok(c.finish().closed);
+  assert.equal(c.draw(), false);
+  const fresh = c.finish();
+  assert.equal(c.draw(), true);
+  assert.deepEqual(c.images, [fresh]);
+});

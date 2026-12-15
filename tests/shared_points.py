@@ -46,8 +46,9 @@ def main():
         page.click('#directory')
         page.select_option('#which', '')
         entries = page.locator('#libRows article')
-        expect(entries).to_have_count(5247)
-        expect(page.locator('#libInfo')).to_contain_text('5247')
+        # Nine reservoir handles are searchable aliases for the taps across all tiers.
+        expect(entries).to_have_count(5247 - 9)
+        expect(page.locator('#libInfo')).to_contain_text('5238')
         last = entries.last
         expected = last.locator('b').text_content()
         last.locator('button').click()

@@ -1,3 +1,4 @@
+import { paintAreas } from './zones.js';
 import { entry } from './entry.js';
 import type { Pixel, Pin, Rect } from './comparison.js';
 import type { Row } from './map-layers.js';
@@ -19,6 +20,8 @@ import { outline } from './interactions.js';
 import { translate, compass } from './language.js';
 import { $, atlasState, info, key } from './ui.js';
 import {
+  suspended,
+  zoneLayers,
   terrainMask,
   containers,
   loadBacking,
@@ -325,6 +328,9 @@ function initRelief() {
       ctx.drawImage(surface, 0, 0, sw / pickScale, sh / pickScale);
     }
 
+    const areaHits = atlasState.veil
+      ? []
+      : paintAreas(ctx, entry(zoneLayers, layer), project, $('heightFilter').selectedIndex, cut, scale);
     // Replacing text invalidates layout immediately before the hit regions are measured.
     const ruler = $('scale3'),
       angle = $('pitch3');
@@ -348,7 +354,7 @@ function initRelief() {
       $('iso3').setAttribute('aria-pressed', String(!top));
     }
 
-    targets = [];
+    targets = areaHits.map(({ x, y, radius, row }) => ({ x, y, radius, items: [fromRow(row)] }));
     renderedRows = null;
 
     recordFrame(canvas, gpu ? 'WebGL 2' : 'Rust · WASM', frameTime, [ox, oy, scale, yaw, pitch, cut, stretch]);
@@ -380,7 +386,9 @@ function initRelief() {
       return false;
     }
 
-    let highlight: Target | undefined;
+    let highlight: Target | undefined = selection?.row
+      ? targets.find((t) => t.items[0]?.row === selection?.row)
+      : undefined;
 
     let bins: Bin<Row>[] = [];
     type Label = { u: number; v: number; target: Target; badge: Badge; active: boolean };
@@ -518,12 +526,15 @@ function initRelief() {
 
       const current: Row[] = visible(scale, layer);
       // visible() returns a new list when the layers, tier or Live data change.
+      const suspendedY = entry(suspended, layer);
       if (clipped?.source !== current || clipped.cut !== cut) {
-        clipped = { source: current, cut, rows: current.filter((row) => row[3] <= cut) };
+        clipped = { source: current, cut, rows: current.filter((row) => (suspendedY.get(row[9]) ?? row[3]) <= cut) };
       }
       const rows = clipped.rows;
 
       const anchor = (u: number, v: number, y: number, row: Row) => {
+        const axis = suspendedY.get(row[9]);
+        if (axis !== undefined) return project(u, v, axis);
         if (!decor || fullTier) return project(u, v, y);
         const id = containerId(row);
         const frame = typeof id === 'number' && model.frames.get(id);
@@ -602,7 +613,7 @@ function initRelief() {
   function fromRow(row: Row) {
     const [group, u, v, h, title, , , , , id] = row;
 
-    return { group, u, v, h, title, id, row };
+    return { group, u, v, h: entry(suspended, layer).get(id) ?? h, title, id, row };
   }
 
   let stack: Point[] = [];
@@ -779,7 +790,10 @@ function initRelief() {
       backing,
     );
     const { nearest } = model;
-    routeY = entry(routes, layer).map(([u, v]) => nearest(u, v));
+    const anchors = entry(suspended, layer);
+    routeY = entry(routes, layer).map(
+      ([u, v, , , , id]) => (id === null ? undefined : anchors.get(id)) ?? nearest(u, v),
+    );
     viewKey = '';
     settings(false);
     move = false;

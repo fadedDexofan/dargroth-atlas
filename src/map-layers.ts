@@ -51,6 +51,7 @@ export const layerOrder = [
 type Translate = (label: string) => string;
 type Catalog = ReadonlyMap<string | null, { name: string; search?: string }>;
 export type Metadata = {
+  aliasId?: number;
   flag?: string;
   hint: string;
   search?: string;

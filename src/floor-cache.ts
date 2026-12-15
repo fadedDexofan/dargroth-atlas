@@ -1,12 +1,30 @@
 import type { Frame, Result, Source, Reply, Job } from './floor.js';
+import { hatch } from './floor.js';
 import { previewTransform } from './viewport.js';
 
-function project(ctx: CanvasRenderingContext2D, { image, view }: Result, frame: Frame) {
+function project(ctx: CanvasRenderingContext2D, { image, view, preview }: Result, frame: Frame) {
   const k = frame.zoom / view.zoom;
   ctx.save();
   ctx.translate(frame.x, frame.y);
   ctx.rotate(frame.angle - view.angle);
   ctx.scale(k / view.r, k / view.r);
+  if (view.boundary && preview) {
+    // During a gesture the projected overview may cover only part of the
+    // viewport. Extend its hatch outside the bitmap, never across the map.
+    const outside = new Path2D();
+    const radius = Math.ceil((Math.hypot(frame.width, frame.height) * view.r) / k);
+    const origin = ctx.getTransform().inverse().transformPoint({ x: 0, y: 0 });
+    const left = origin.x - radius,
+      top = origin.y - radius;
+    outside.rect(left, top, 2 * radius, 2 * radius);
+    outside.rect(-view.x * view.r, -view.y * view.r, image.width, image.height);
+    ctx.save();
+    ctx.clip(outside, 'evenodd');
+    ctx.translate(-view.x * view.r, -view.y * view.r);
+    ctx.scale(view.r, view.r);
+    hatch(ctx, left / view.r + view.x, top / view.r + view.y, (2 * radius) / view.r, (2 * radius) / view.r);
+    ctx.restore();
+  }
   ctx.drawImage(image, -(view.x + view.pad) * view.r, -(view.y + view.pad) * view.r);
   ctx.restore();
 }
@@ -113,7 +131,7 @@ export function createFloorCache(invalidate: () => void) {
   function draw(ctx: CanvasRenderingContext2D, source: Source, frame: Frame) {
     // Keep the worker surface within a bounded allocation on high-DPI displays.
     if (direct || !frame.width || !frame.height || frame.width * frame.height * frame.r ** 2 > 10_000_000) return false;
-    const key = [frame.furniture, frame.secrets].join('/');
+    const key = [frame.furniture, frame.secrets, !!frame.boundary].join('/');
     if (source !== scene || signature !== key) {
       clear();
       scene = source;

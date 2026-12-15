@@ -46,6 +46,17 @@ def check_collections(page):
     status.press('Enter')
     expect(status).to_have_count(0)
     expect(term).to_be_focused()
+    # Changing text type must narrow the active status, not silently clear it.
+    page.select_option('#kind', 'n')
+    expect(page.locator('#which')).to_have_value('0', timeout=1000)
+    expect(status).to_have_count(0)
+    page.select_option('#which', '1')
+    expect(status).to_have_count(1)
+    page.select_option('#kind', 'b')
+    expect(status).to_have_count(0)
+    page.select_option('#kind', '')
+    expect(page.locator('#which')).to_have_value('1')
+    expect(status).to_have_count(1)
     page.select_option('#which', '')
     note = page.locator('#libRows .locateNote')
     name = page.locator('#libRows .bookName').inner_text()
@@ -117,12 +128,12 @@ def check(page, url, mobile):
     term.fill('205877')
     page.evaluate(script('tests/guide-probes.ts', 'dispatchLoot'))
     expect(page.locator('#libInfo')).to_contain_text(
-        '1 ' + (RU[' of '].strip() if mobile else 'of') + ' 982'
+        '1 ' + (RU[' of '].strip() if mobile else 'of') + ' 981'
     )
     term.fill('')
     assert first.evaluate(script('tests/guide-probes.ts', 'firstResult'))
     term.fill('2')
-    expect(rows).to_have_count(712)
+    expect(rows).to_have_count(711)
     term.fill('20')
     expect(rows).to_have_count(279)
     term.press('Enter')

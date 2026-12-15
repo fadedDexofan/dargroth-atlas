@@ -49,7 +49,7 @@ def check_settings(page, opener, panel, dismiss):
         expect(speed).to_be_focused()
         expect(speed.locator('strong')).to_have_text('3×')
     # Expanded layers overflow even on a desktop. The header must stay reachable.
-    settings.locator('summary').click()
+    settings.locator('.sceneLayers > summary').click()
     last = settings.locator('.sceneLayers input').last
     last.focus()
     expect(last).to_be_in_viewport()

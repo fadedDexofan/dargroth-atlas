@@ -31,11 +31,11 @@ def actions(data: bytes) -> list[int]:
     return [pointer(data, 36 + 12 * i) for i in range(count)]
 
 
-def read_scene(folder: Path, tier: int):
+def read_scene(folder: Path, tier: int, *, assembly: str = ASSEMBLY):
     links = {}
     with ZipFile(folder / f'tier-{tier}-index.zip') as index:
         report = json.loads(index.read('report.json'))
-        if report['assembly'] != ASSEMBLY or report['level'] != tier + 1:
+        if report['assembly'] != assembly or report['level'] != tier + 1:
             raise ValueError('Expected matching Spark 0.4 indices')
         with index.open('links.bin') as source:
             while header := source.read(12):

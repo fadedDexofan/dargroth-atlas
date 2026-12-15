@@ -207,12 +207,16 @@ def test_site(page: Page, url: str, server: ProjectServer) -> str:
     interactions = json.loads((ROOT / 'data/v0.4/interactions.json').read_text())
     extra = sum(len(tier['points']) for tier in interactions)
     assert extra == 1374
-    expect(page.locator('#libRows article')).to_have_count(3539 + sum(map(len, lights)) + extra)
+    handles = {handle for tier in interactions for handle in tier['tapHandles'].values()}
+    assert len(handles) == 9
+    # A handle moves on game start. Search returns the reservoir for both IDs.
+    places = 3539 - len(handles)
+    expect(page.locator('#libRows article')).to_have_count(places + sum(map(len, lights)) + extra)
     expect(
         page.locator(
             '#libRows article:not([data-group="16"],[data-group="17"],[data-group="18"],[data-group="21"],[data-group="22"],[data-group="23"])'
         )
-    ).to_have_count(3539)
+    ).to_have_count(places)
     expect(page.locator('#kind option[value="19"]')).to_have_count(0)
     page.fill('#term', 'light-185885')
     page.locator('#libRows button').first.click()

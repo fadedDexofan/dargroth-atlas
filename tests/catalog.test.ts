@@ -92,3 +92,48 @@ test('every authored item links once to each original container, with translated
   assert.equal(links, 92);
   assert.equal([...catalog.itemContainers.values()].flat().length, links);
 });
+
+test('the nine relocatable handles lead to taps without claiming a fixed loot location', () => {
+  const pairs = [
+    [1, 247129, 246273],
+    [2, 285344, 283760],
+    [2, 325936, 324797],
+    [2, 392432, 287591],
+    [3, 331112, 329714],
+    [3, 361135, 450334],
+    [4, 407670, 530790],
+    [4, 469229, 311336],
+    [4, 525925, 523667],
+  ] as const;
+  for (const [tier, id, handle] of pairs) {
+    const rows = entry(catalog.poi, tier - 1);
+    assert.ok(!rows.some((row) => row[9] === handle), String(handle));
+    const raw = entry(catalog.interiors, tier - 1).items.find((row) => row[9] === handle);
+    const tap = rows.find((row) => row[9] === id);
+    assert.ok(raw && tap);
+    assert.equal(tap[0], 21);
+    assert.equal(tap[7], 'ReservoirTapAction');
+    assert.equal(tap[10]?.aliasId, handle);
+    for (const term of [raw[8], 'Tap handle', ru['Tap handle'], 'water', names.ru.water.toLowerCase()]) {
+      assert.ok(tap[10]?.search?.includes(term), term);
+    }
+    assert.ok(catalog.pointInfo(tier - 1, tap, false).hint);
+    assert.equal(catalog.pointInfo(tier - 1, tap, true).hint, '');
+  }
+});
+
+test('a handle actually reported by Live is still shown at its observed position', () => {
+  catalog.replaceLoot(
+    { id: 1, tier: 1, rev: 1, items: [[246273, 1, 2, 3, 'DistilleryReservoirKranHandle']], containers: [] },
+    1,
+  );
+  try {
+    const live = entry(catalog.poi, 0).find((row) => row[9] === 'item-246273');
+    assert.ok(live);
+    assert.equal(live[0], 19);
+    assert.equal(live[3], 2);
+    assert.equal(live[8], 'DistilleryReservoirKranHandle');
+  } finally {
+    catalog.replaceLoot(null, 0);
+  }
+});

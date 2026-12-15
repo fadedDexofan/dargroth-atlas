@@ -55,7 +55,16 @@ The geometry probe alternates build order over five rounds. Scene and raster dig
 
 ### Wall sections in 3D
 
-Run `node bench/sections.ts "$BASE/web"` after building both sites. The probe decodes the current tier III rooms around X 94, Z 139.7 once. It compares the two renderers at a cut height of 2.8 m. The current mesh must have identical vertex and index hashes in forward and reverse room order. Inspect the release hashes for order dependence before interpreting the timings.
+Build both sites and run the two probes separately.
+
+```sh
+node bench/sections.ts "$BASE/web"
+node bench/sections.ts "$BASE/web" --dense
+```
+
+The first probe uses tier III rooms around X 94, Z 139.7. The dense case includes every wall batch from tier IV cells whose origins lie within 32 m of X 192, Z 336. It includes offscreen walls, so expect more work than a typical camera view.
+
+Each probe decodes the current rooms once and gives both renderers the same data at a cut height of 2.8 m. It checks the vertex and index hashes against the release in forward and reverse room order. Both orders must give the same mesh.
 
 The probe alternates which renderer runs first. It skips six warmups and reports median and p95 over 30 calls per renderer. These timings cover the wall section calculation only. Worker messages, the spatial index, texture loading and GPU drawing contribute to the time a player waits.
 
@@ -157,7 +166,7 @@ python bench/scenery.py --compare bench-results/rooms.jsonl
 
 ## Map search
 
-Run `python bench/search.py --all-tiers --docs web` and repeat with `--docs "$BASE/web"`. This opens **Search → All tiers** in Chromium at 1440 × 900 with the Russian interface. It types `205877`, deletes one digit at a time, then restores and clears the full query. The script checks counts for all 15 states, including the 5,247 initial results and the single matching chest. Omit `--all-tiers` to run the tier I typing test at 390 × 844.
+Run `python bench/search.py --all-tiers --docs web` and repeat with `--docs "$BASE/web"`. This opens **Search → All tiers** in Chromium at 1440 × 900 with the Russian interface. It types `205877`, deletes one digit at a time, then restores and clears the full query. The script checks counts for all 15 states, including the 5,238 initial results and the single matching chest. Omit `--all-tiers` to run the tier I typing test at 390 × 844.
 
 ## Calculator
 

@@ -1,3 +1,5 @@
+import { suspendedAnchors } from './surface.js';
+import { areas, validZones } from './zones.js';
 import { additionalItems } from './item-guide.js';
 import { entry } from './entry.js';
 import type { Snapshot } from './live-loot.js';
@@ -122,6 +124,12 @@ export function loadBacking(tier: number) {
   return request;
 }
 
+async function readAreas() {
+  const value: unknown = await load('zones');
+  if (!validZones(value)) throw Error('Invalid area data');
+  return value;
+}
+
 type Layers = {
   geometry: Pick<Floor, 'data' | 'plans' | 'outlines'> & {
     terrainMask: number[];
@@ -137,6 +145,7 @@ function loadTiers<K extends keyof Layers>(layer: K): Promise<Layers[K][]> {
 }
 
 const [
+  areaData,
   places,
   heroes,
   collections,
@@ -152,6 +161,7 @@ const [
   prefills,
   art,
 ] = await Promise.all([
+  readAreas(),
   load('places') as Promise<Places>,
   load('heroes') as Promise<Heroes>,
   load('collections') as Promise<Collections>,
@@ -163,7 +173,7 @@ const [
   loadTiers('contours'),
   loadTiers('containers'),
   load('lights') as Promise<Light[][]>,
-  load('interactions') as Promise<(Interactions & { points: Row[] })[]>,
+  load('interactions') as Promise<(Interactions & { points: Row[]; tapHandles: Record<string, number> })[]>,
   load('prefills') as Promise<Record<string, (string | null)[]>[]>,
   load('art').then((value: unknown) => {
     if (!isArt(value)) throw Error('Invalid art index');
@@ -228,6 +238,7 @@ export const outlines = geometry.map((t) => t.outlines);
 export const terrainMask = geometry.map((t) => t.terrainMask);
 
 export { equipment, interiors };
+export const suspended = interiors.map(({ props }) => suspendedAnchors(props));
 
 export const standalone = location.origin !== local && !webLive;
 
@@ -238,9 +249,13 @@ export function groupAvailable(group: number, veil: boolean) {
 }
 
 groups.push(['Items', '#a4e1ef', '◇'], ...layerGroups);
+const waterSearch = itemSearch({ id: 'water' }, itemNames);
 for (const [i, layer] of interiors.entries()) {
   const rows = entry(poi, i);
+  const scene = entry(interactions, i);
   for (const row of rows) {
+    if (row[7] === 'SleepingPlace' && typeof row[9] === 'number' && scene.unsafeRest.includes(row[9]))
+      row[4] = 'Unsafe rest site';
     if (row[0] !== 7) continue;
     if (/JewelryBox/.test(row[8])) row[4] = 'Jewelry box';
     else if (/Safe/.test(row[8])) row[4] = 'Safe';
@@ -259,7 +274,23 @@ for (const [i, layer] of interiors.entries()) {
     else if (/^Flask_/.test(name)) row[4] = 'Flask';
   }
 
-  rows.push(...layer.items, ...entry(interactions, i).points);
+  // ReservoirTapAction.Init can move TapItem into a nearby container.
+  // Its editor position is a search alias for the tap, not guaranteed loot.
+  const handles = new Set<number | string>();
+  for (const tap of scene.points) {
+    if (tap[7] !== 'ReservoirTapAction') continue;
+    const id = scene.tapHandles[tap[9]];
+    if (id === undefined) continue;
+    const handle = layer.items.find((row) => row[9] === id && row[7] === 'HandItem');
+    if (!handle) continue;
+    handles.add(id);
+    tap[10] = {
+      aliasId: id,
+      hint: '',
+      search: [id, handle[8], 'Tap handle', translate('Tap handle'), waterSearch].join(' '),
+    };
+  }
+  rows.push(...layer.items.filter((row) => !handles.has(row[9])), ...scene.points);
 }
 
 function localizeCatalog() {
@@ -314,6 +345,8 @@ installTerms(
 for (const [tier, rows] of lights.entries()) entry(poi, tier).push(...rows.map((row) => lightPoint(row, translate)));
 
 export const interactionIndex = interactions.map((scene, tier) => indexInteractions(scene, entry(poi, tier)));
+
+export const zoneLayers = areaData.map((data, tier) => areas(data, entry(poi, tier), entry(interactionIndex, tier)));
 
 export function linkedPoints(tier: number, row: Row | undefined, hideStory: boolean) {
   if (hideStory || !row) return [];
@@ -497,7 +530,12 @@ export function pointInfo(
   }
 
   if (!hideStory) {
-    const extra = interactionHint(row, linkedPoints(tier, row, false), places.mountedRopes[tier]);
+    const extra = interactionHint(
+      row,
+      linkedPoints(tier, row, false),
+      places.mountedRopes[tier],
+      entry(interactionIndex, tier).unsafeRest,
+    );
     if (extra) hint = [hint, translate(extra)].filter(Boolean).join(' ');
   }
 

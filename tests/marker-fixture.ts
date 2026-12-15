@@ -4,14 +4,15 @@ import type { Interactions, Vec } from '#atlas/interactions';
 import type { Light, Row } from '#atlas/map-layers';
 
 const counts = [
-  [10, 41, 190, 63, 149],
-  [8, 55, 249, 68, 228],
-  [7, 30, 232, 55, 205],
-  [14, 78, 268, 45, 340],
+  [10, 41, 190, 63, 158],
+  [8, 55, 249, 68, 240],
+  [7, 30, 232, 55, 214],
+  [14, 78, 268, 45, 348],
 ];
 type Link = Interactions['links'][number];
 const relations: Record<Link[1], [number[], number[]]> = {
   calls: [[23], [22]],
+  shelter: [[1], [12]],
   paired: [[4], [4]],
   leads: [[5], [5]],
   hatch: [[5], [12]],
@@ -48,6 +49,7 @@ function sceneData(value: unknown): value is Interactions & { points: Row[] } {
     value.points.every(row) &&
     Array.isArray(value.links) &&
     value.links.every(link) &&
+    numbers(value.unsafeRest) &&
     record(value.anchors) &&
     Object.values(value.anchors).every(vector) &&
     record(value.boxes) &&

@@ -56,7 +56,7 @@ def main():
         p.click('#closeLayers')
         p.click('#openRelief')
         p.click('#settings3')
-        p.click('#scenePanel summary')
+        p.click('#scenePanel .sceneLayers > summary')
         assert p.eval_on_selector_all(
             '#isoGroups input:checked', script('tests/map-probes.ts', 'layerNumbers')
         ) == [22]

@@ -1,3 +1,4 @@
+import { activeAreas } from './zones.js';
 import { entry, required } from './entry.js';
 import type { Rect } from './comparison.js';
 import type { Projection, LayerName } from './interactions.js';
@@ -8,7 +9,7 @@ import { linkButtons, sceneLayers, layerSets, layerNames, outline } from './inte
 import { closestBadge, connection, describeLink, placeLabel } from './comparison.js';
 import { translate, compass } from './language.js';
 import { panel, $, info, enabled, standalone, atlasState, cycle, g, dist, rr } from './ui.js';
-import { draw, build, focus, project } from './map.js';
+import { areaHits, draw, build, focus, project } from './map.js';
 import { routeUI } from './route.js';
 import { layoutPoints, paintPoints } from './interiors.js';
 import { groups, poi, pointInfo, groupAvailable, poiRevision, linkedPoints, interactionIndex } from './catalog.js';
@@ -16,6 +17,7 @@ import { groups, poi, pointInfo, groupAvailable, poiRevision, linkedPoints, inte
 panel.classList.add('hide');
 $('show').onclick = (event) => {
   const closed = panel.classList.toggle('hide');
+  if (!closed) panel.scrollTop = 0;
   info.hidden = true;
   rr.classList.remove('mobile');
   routeUI();
@@ -191,7 +193,24 @@ function toggleLayer(id: number, value: boolean) {
   else enabled.delete(id);
 }
 
+const areaBoxes = document.querySelectorAll<HTMLInputElement>('input[data-area]');
+for (const box of areaBoxes) {
+  const key = box.dataset.area;
+  if (key !== 'water' && key !== 'rest' && key !== 'risk' && key !== 'curses' && key !== 'secrets')
+    throw Error('Unknown map area');
+  box.onchange = () => {
+    if (box.checked) activeAreas.add(key);
+    else activeAreas.delete(key);
+    applyLayers();
+  };
+}
+
 function reflectLayers() {
+  for (const box of areaBoxes) {
+    box.disabled = !!atlasState.veil;
+    box.checked = !box.disabled && Array.from(activeAreas).some((key) => key === box.dataset.area);
+  }
+
   const veil = atlasState.veil;
   for (const id of autoBoxes) {
     $(id).checked = $('autoLoot').checked;
@@ -357,13 +376,20 @@ function coordinateText([, u, v, h, , , , kind, name, id]: Row) {
 
 function pick(preferred?: Row[9], group?: number) {
   const { pressPoint } = atlasState;
-  if (!pressPoint || (!$('mapPins').checked && !preferred)) return;
+  if (!pressPoint) return;
+  const pins = $('mapPins').checked || preferred != null;
   // One transform can host both a quest action and an ordinary door.
   const requested = (row: Row) => row[9] === preferred && row[0] === group;
 
   const distance = (o: Row) => dist(pressPoint, project(o[1], o[2]));
-  const bin = !preferred && closestBadge(atlasState.bins, ...pressPoint, 14);
-  let hits = bin ? bin.rows.slice() : visible().filter((o) => distance(o) < 14);
+  const bin = pins && !preferred && closestBadge(atlasState.bins, ...pressPoint, 14);
+  let hits = bin ? bin.rows.slice() : pins ? visible().filter((o) => distance(o) < 14) : [];
+  if (!preferred && !atlasState.veil && !bin) {
+    for (const hit of areaHits) {
+      if (Math.hypot(hit.x - pressPoint[0], hit.y - pressPoint[1]) <= hit.radius && !hits.includes(hit.row))
+        hits.push(hit.row);
+    }
+  }
   hits.sort((a, b) => Number(requested(b)) - Number(requested(a)) || distance(a) - distance(b));
   refreshCard = null;
   info.hidden = !hits.length;
@@ -374,7 +400,7 @@ function pick(preferred?: Row[9], group?: number) {
   let lastStock: string | undefined;
   let coordinates: HTMLDivElement;
 
-  function card() {
+  function card(restoreDirection?: number) {
     const row = entry(hits, index);
     const [j, , , , title] = row;
     atlasState.inspected = row;
@@ -389,7 +415,21 @@ function pick(preferred?: Row[9], group?: number) {
       return el;
     }
 
-    const close = make(info, 'button', '', 'dismiss');
+    const header = hits.length > 1 ? make(info, 'div', '', 'pointPager') : info;
+    if (hits.length > 1) {
+      for (const delta of [-1, 1]) {
+        if (delta === 1) make(header, 'span', index + 1 + ' / ' + hits.length);
+        const b = make(header, 'button', delta < 0 ? '‹' : '›');
+        b.ariaLabel = translate(delta < 0 ? 'Previous object' : 'Next object');
+        if (restoreDirection === delta) b.focus({ preventScroll: true });
+        b.onclick = (event) => {
+          index = (index + delta + hits.length) % hits.length;
+          card(event.detail === 0 ? delta : undefined);
+        };
+      }
+    }
+
+    const close = make(header, 'button', '', 'dismiss');
     close.id = 'close';
     close.title = translate('Close');
     close.ariaLabel = close.title;
@@ -421,18 +461,6 @@ function pick(preferred?: Row[9], group?: number) {
     }
 
     const bar = make(info, 'div', '', 'objectsBar');
-    if (hits.length > 1) {
-      for (const delta of [-1, 1]) {
-        if (delta === 1) make(bar, 'span', index + 1 + ' / ' + hits.length);
-        const b = make(bar, 'button', delta < 0 ? '‹' : '›');
-        b.ariaLabel = translate(delta < 0 ? 'Previous object' : 'Next object');
-        b.onclick = () => {
-          index = (index + delta + hits.length) % hits.length;
-          card();
-        };
-      }
-    }
-
     const zoom = make(bar, 'button', '+');
     zoom.ariaLabel = zoom.title = translate('Zoom in');
     zoom.onclick = () => {
@@ -511,7 +539,8 @@ function spotlight() {
         ? atlasState.beacon
         : null;
   if (!coords) return;
-  const [X, Y] = project(coords[1], coords[2]);
+  const area = areaHits.find((hit) => hit.row === coords);
+  const [X, Y] = area ? [area.x, area.y] : project(coords[1], coords[2]);
   g.save();
   g.strokeStyle = '#fff5b4';
   g.lineWidth = 2;

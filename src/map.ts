@@ -5,7 +5,19 @@ import { frameControls, recordFrame } from './frame-stats.js';
 import { createFloorCache } from './floor-cache.js';
 import { translate } from './language.js';
 import { atlasState, $, g, enabled, c } from './ui.js';
-import { bounds, contours, planData as data, outlines, plans, surveys, interiors } from './catalog.js';
+import { paintAreas, type AreaHit } from './zones.js';
+import {
+  zoneLayers,
+  bounds,
+  contours,
+  planData as data,
+  data as navigationData,
+  terrainMask,
+  outlines,
+  plans,
+  surveys,
+  interiors,
+} from './catalog.js';
 import { createFloor, renderFloor } from './floor.js';
 
 type Layers = {
@@ -87,6 +99,11 @@ function build() {
       tier,
       mode,
       filter,
+      navigation: {
+        data: entry(navigationData, tier),
+        mask: entry(terrainMask, tier),
+        clip: entry(surveys, tier).clip,
+      },
       plans: entry(plans, tier),
       data: entry(data, tier),
       outlines: entry(outlines, tier),
@@ -101,12 +118,12 @@ function build() {
   const raw = mode === 2;
   layers.sync();
   $('meta').textContent = highlight
-    ? translate(' · Teal shows navigation')
+    ? translate('Teal shading shows walkable areas.')
     : planMode
-      ? translate(' · Copper marks thresholds')
+      ? translate('Copper lines mark openings.')
       : raw
-        ? translate(' · Original mesh')
-        : translate(' · Outlines');
+        ? translate('The game uses this mesh to calculate paths.')
+        : translate('Outlines follow the edges of the navigation mesh.');
   draw();
 }
 
@@ -290,11 +307,14 @@ function paintFloor(r: number, width: number, height: number, meters: number, ex
     pad: 0,
     r,
     furniture: $('furniture').checked && !veil,
+    boundary: $('boundary').checked,
     secrets: enabled.has(4) && !veil,
   };
   background(g, width, height, meters);
   if (exact || !cache.draw(g, source, frame)) renderFloor(g, scene, frame);
 }
+
+$('boundary').onchange = draw;
 
 function planControls(meters: number) {
   const hint = atlasState.pin
@@ -330,6 +350,8 @@ function planControls(meters: number) {
   return controls;
 }
 
+export let areaHits: AreaHit[] = [];
+
 function paint(exact = true) {
   let r = c.width / atlasState.width;
   g.setTransform(r, 0, 0, r, 0, 0);
@@ -338,6 +360,16 @@ function paint(exact = true) {
 
   paintFloor(r, w, h, meters, exact);
 
+  areaHits = atlasState.veil
+    ? []
+    : paintAreas(
+        g,
+        entry(zoneLayers, atlasState.tier),
+        project,
+        $('heightFilter').selectedIndex,
+        Infinity,
+        atlasState.zoom,
+      );
   layers.behind();
   const overlays = exact ? [] : planControls(meters);
   const controls = exact ? [] : frameControls(c);

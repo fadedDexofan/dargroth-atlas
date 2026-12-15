@@ -17,6 +17,7 @@ from zipfile import ZipFile
 
 import numpy as np
 from build_lights import ROOT, actions, pointer, read_scene
+from build_prefills import HOTFIX_0402
 
 # Controller classes derived from Creature. Labels describe the scene, not
 # the post-generation enemy roster or a bestiary variant inferred from a mesh.
@@ -80,6 +81,79 @@ ARRAYS = {
 }
 
 
+def rest_sites(scripts, links, enabled, rows):
+    """Only an empty SleepingPlace door list confirms danger. Missing targets are unknown."""
+    interactive = set()
+    for component, key in scripts['ObjectInteraction'].items():
+        if enabled(key) and links[component][12]:
+            interactive.update(actions(links[component]))
+    sites = {r[9] for r in rows if r[7] == 'SleepingPlace'}
+    doors = {r[9] for r in rows if r[7] == 'DoorAction'}
+    unsafe = []
+    edges = set()
+    for component, key in scripts['SleepingPlace'].items():
+        if (
+            key not in sites
+            or component not in interactive
+            or not enabled(key)
+            or not links[component][12]
+        ):
+            continue
+        raw = links[component]
+        # DoorAction local pointers immediately follow the component header.
+        count = struct.unpack_from('<I', raw, 32)[0]
+        if 36 + 12 * count > len(raw):
+            raise ValueError(f'Invalid SleepingPlace door list on {key}')
+        if count == 0:
+            unsafe.append(key)
+            continue
+        targets = set()
+        for i in range(count):
+            ref = pointer(raw, 36 + 12 * i)
+            target = scripts['DoorAction'].get(ref)
+            if target not in doors or not enabled(target) or not links[ref][12]:
+                # Never present a partial list as sufficient for safe rest.
+                break
+            targets.add(target)
+        else:
+            edges.update((key, 'shelter', target) for target in targets)
+    return sorted(unsafe), edges
+
+
+def tap_handles(scripts, links, enabled, points, items):
+    """Link each visible reservoir tap to the item its Init can move to a container."""
+    handles = {r[9] for r in items if r[7] == 'HandItem'}
+    taps = {r[9] for r in points if r[7] == 'ReservoirTapAction'}
+    result = {}
+    for component, key in scripts['ReservoirTapAction'].items():
+        raw = links[component]
+        if key not in taps or not enabled(key) or not raw[12]:
+            continue
+        # The last three serialized references are TapItem, TapItemPoint and WaterBuff.
+        handle = scripts['HandItem'].get(pointer(raw, len(raw) - 36))
+        if handle not in handles or handle in result.values():
+            raise ValueError(f'Invalid tap handle {handle} for {key}')
+        result[key] = handle
+    if taps != result.keys():
+        raise ValueError(f'Unresolved taps {taps - result.keys()}')
+    return dict(sorted(result.items()))
+
+
+def refresh_actions(folder: Path, tier: int, scene: dict) -> dict:
+    # The hotfix exports contain new indices but no matching collider archives.
+    _, links, scripts, enabled, _, _, world, _ = read_scene(folder, tier, assembly=HOTFIX_0402)
+    rows = json.loads((ROOT / 'places.json').read_text())['poi'][tier - 1]
+    unsafe, doors = rest_sites(scripts, links, enabled, rows)
+    edges = [edge for edge in scene['links'] if edge[1] != 'shelter']
+    scene['links'] = sorted([*edges, *doors], key=lambda r: (r[0], r[1], str(r[2])))
+    scene['unsafeRest'] = unsafe
+    items = json.loads((ROOT / 'interiors.json').read_text())[tier - 1]['items']
+    scene['tapHandles'] = tap_handles(scripts, links, enabled, scene['points'], items)
+    print(tier, 'unsafe sites', len(unsafe), 'shelter links', len(doors))
+    world.cache_clear()
+    return scene
+
+
 def build(folder: Path, tier: int) -> dict:
     nodes, links, scripts, enabled, point, chain, world, objects = read_scene(folder, tier)
     types = {i: (key, kind) for kind, entries in scripts.items() for i, key in entries.items()}
@@ -95,7 +169,7 @@ def build(folder: Path, tier: int) -> dict:
 
     extra = []
     anchors = {}
-    edges = set()
+    unsafe, edges = rest_sites(scripts, links, enabled, rows)
 
     def add(k: int, tag: str, title: str, group: int) -> None:
         if k in keys or not included(k):
@@ -203,14 +277,25 @@ def build(folder: Path, tier: int) -> dict:
         'points': sorted(extra),
         'anchors': dict(sorted(anchors.items())),
         'links': sorted(edges, key=lambda r: (r[0], r[1], str(r[2]))),
+        'unsafeRest': unsafe,
+        'tapHandles': tap_handles(scripts, links, enabled, extra, items),
     }
 
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('folder', type=Path)
-    source = parser.parse_args().folder
-    result = [build(source, tier) for tier in range(1, 5)]
+    parser.add_argument(
+        '--refresh-actions',
+        action='store_true',
+        help='Refresh rest sites and tap handles from 0.4.0.2 indices',
+    )
+    args = parser.parse_args()
+    if args.refresh_actions:
+        existing = json.loads((ROOT / 'interactions.json').read_text())
+        result = [refresh_actions(args.folder, tier, existing[tier - 1]) for tier in range(1, 5)]
+    else:
+        result = [build(args.folder, tier) for tier in range(1, 5)]
     (ROOT / 'interactions.json').write_text(
         json.dumps(result, ensure_ascii=False, separators=(',', ':')) + '\n'
     )

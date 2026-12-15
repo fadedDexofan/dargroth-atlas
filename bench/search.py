@@ -2,6 +2,7 @@
 
 import argparse
 import functools
+import json
 import os
 import statistics
 import threading
@@ -29,6 +30,12 @@ def main():
         help='Desktop typing, backspacing and clearing the map search',
     )
     args = parser.parse_args()
+    # Search indexes the nine movable handles by their tap rather than listing
+    # duplicate editor positions. Keep both versions of the measured input exact.
+    tiers = json.loads((args.docs / 'data/v0.4/interactions.json').read_text())
+    aliases = [len(t.get('tapHandles', {})) for t in tiers]
+    assert aliases in ([0, 0, 0, 0], [1, 3, 2, 3])
+    total, two = (5238, 3784) if sum(aliases) else (5247, 3790)
     handler = functools.partial(Handler, directory=str(args.docs.resolve()))
     with ThreadingHTTPServer(('127.0.0.1', 0), handler) as server, sync_playwright() as pw:
         threading.Thread(target=server.serve_forever, daemon=True).start()
@@ -52,12 +59,20 @@ def main():
             rows = page.evaluate(SCRIPT, queries)
             if args.all_tiers:
                 counts = [count for _, count in rows]
-                assert counts == [5247, 3790, 454, 38, 14, 10, 1, 10, 14, 38, 454, 3790, 5247, 1, 5247]
+                assert counts == [total, two, 454, 38, 14, 10, 1, 10, 14, 38, 454, two, total, 1, total]
                 times.append(sum(ms for ms, _ in rows[1:7]))
                 erase.append(sum(ms for ms, _ in rows[7:13]))
                 clear.append(rows[-1][0])
                 continue
-            assert [count for _, count in rows] == [982, 712, 279, 24, 13, 10, 1]
+            assert [count for _, count in rows] == [
+                982 - aliases[0],
+                712 - aliases[0],
+                279,
+                24,
+                13,
+                10,
+                1,
+            ]
             times.append(sum(ms for ms, _ in rows[1:]))
         print('Six input events in ms after warm-up', times[1:])
         print('Median ms', round(statistics.median(times[1:]), 2))

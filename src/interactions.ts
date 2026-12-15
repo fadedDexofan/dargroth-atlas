@@ -16,6 +16,7 @@ const labels = {
   calls: ['Can call', 'Called from'],
   hatch: ['Hatch', 'Ladder'],
   leads: ['Leads to', 'Arrival from'],
+  shelter: ['Close for safe rest', 'Protects rest site'],
 } as const;
 
 type Id = string | number;
@@ -25,6 +26,7 @@ export type Projection = (x: number, z: number, y: number) => Pixel | null;
 type Link = { row: Row; label: string; kind: keyof typeof labels };
 export type Interactions = {
   links: [Id, keyof typeof labels, Id][];
+  unsafeRest: number[];
   anchors: Record<Id, Vec>;
   boxes: Record<Id, Vec[][]>;
 };
@@ -40,7 +42,7 @@ const hints: Record<string, string> = {
   CreatureCallTrigger:
     'Entering this area can draw nearby creatures here. The linked markers show their starting positions.',
   BatteryBoxAction: 'Insert a charged battery into the socket.',
-  ReservoirTapAction: 'Check the reservoir for a missing tap handle.',
+  ReservoirTapAction: 'Bring an empty flask. If the tap handle is missing, search nearby containers.',
 };
 
 export function indexInteractions(data: Interactions, rows: Row[]) {
@@ -64,10 +66,21 @@ export function indexInteractions(data: Interactions, rows: Row[]) {
   for (const [a, kind, b] of data.links) connect(a, b, kind, false);
   for (const [a, kind, b] of data.links) connect(b, a, kind, true);
 
-  return { links, anchors: data.anchors, boxes: data.boxes };
+  return { links, unsafeRest: new Set<Id>(data.unsafeRest), anchors: data.anchors, boxes: data.boxes };
 }
 
-export function interactionHint(row: Row, links: Link[], mountedRopes: Id[] = []) {
+// A missing door reference is not evidence of an unsafe site.
+export function restMode(row: Row, links: readonly Link[], unsafeRest?: ReadonlySet<Id>) {
+  if (row[7] !== 'SleepingPlace' || !row[6]) return;
+  if (unsafeRest?.has(row[9])) return 'unsafe';
+  if (links.some((link) => link.kind === 'shelter')) return 'doors';
+}
+
+export function interactionHint(row: Row, links: Link[], mountedRopes: Id[] = [], unsafeRest?: ReadonlySet<Id>) {
+  const rest = restMode(row, links, unsafeRest);
+  if (rest === 'doors') return 'Close all linked doors before resting.';
+  if (rest === 'unsafe') return 'Resting here always carries a risk.';
+
   if (
     row[7] === 'RopeTransition' &&
     (mountedRopes.includes(row[9]) || links.some((p) => p.kind === 'leads' && mountedRopes.includes(p.row[9])))

@@ -31,6 +31,7 @@ const relations: Interactions['links'][number][1][] = [
   'calls',
   'hatch',
   'leads',
+  'shelter',
 ];
 function link(value: unknown): value is Interactions['links'][number] {
   return Array.isArray(value) && value.length === 3 && id(value[0]) && relations.includes(value[1]) && id(value[2]);
@@ -41,6 +42,7 @@ function sceneData(value: unknown): value is Interactions & { points: Row[] } {
     record(value) &&
     list(value.points, row) &&
     list(value.links, link) &&
+    numbers(value.unsafeRest) &&
     record(value.anchors) &&
     Object.values(value.anchors).every(vector) &&
     record(value.boxes) &&
@@ -90,7 +92,7 @@ for (const [tier, scene] of scenes.entries()) {
       ...scene.points,
       ...entry(lights, tier).map((r) => lightPoint(r, (x) => x)),
     ];
-    const { links, anchors, boxes } = indexInteractions(scene, rows);
+    const { links, anchors, boxes, unsafeRest } = indexInteractions(scene, rows);
     const ids = new Set(rows.map((r) => r[9]));
     assert.equal(scene.points.length, [294, 372, 317, 391][tier]);
     for (const [id, kind, to] of scene.links) {
@@ -113,7 +115,7 @@ for (const [tier, scene] of scenes.entries()) {
       }
 
       if (row[0] >= 21) assert.ok(ru[row[4]], row[4]);
-      const hint = interactionHint(row, links.get(row[9]) ?? []);
+      const hint = interactionHint(row, links.get(row[9]) ?? [], [], unsafeRest);
       if (hint) assert.ok(ru[hint], hint);
     }
 
@@ -223,4 +225,57 @@ test('Only confirmed rope pairs start attached, with a hint in both directions',
   }
 
   assert.deepEqual(count, [0, 2, 4, 6]);
+});
+
+test('Only interactive beds with confirmed door lists get rest advice', () => {
+  for (const [tier, scene] of scenes.entries()) {
+    const rows: Row[] = [
+      ...entry(poi, tier),
+      ...entry(items, tier).items,
+      ...scene.points,
+      ...entry(lights, tier).map((r) => lightPoint(r, (x) => x)),
+    ];
+    const beds = rows.filter((r) => r[7] === 'SleepingPlace');
+    const { links, unsafeRest } = indexInteractions(scene, rows);
+    const shelter = scene.links.filter(([, kind]) => kind === 'shelter');
+    assert.equal(shelter.length, [9, 12, 9, 8][tier]);
+    assert.equal(unsafeRest.size, [6, 12, 6, 3][tier]);
+    assert.equal(new Set(shelter.map(([key]) => key)).size, [9, 11, 8, 8][tier]);
+    for (const bed of beds) {
+      const refs = links.get(bed[9]) ?? [];
+      const doors = refs.filter((ref) => ref.kind === 'shelter');
+      const hint = interactionHint(bed, refs, [], unsafeRest);
+      if (bed[9] === 299451) {
+        // Inactive duplicate at the same coordinates as the unsafe bed 292019.
+        assert.equal(hint, '');
+        assert.equal(doors.length, 0);
+        assert.ok(!unsafeRest.has(bed[9]));
+      } else if (doors.length) {
+        assert.ok(!unsafeRest.has(bed[9]));
+        assert.equal(hint, 'Close all linked doors before resting.');
+        for (const ref of doors) {
+          assert.equal(ref.row[7], 'DoorAction');
+          assert.equal(ref.label, 'Close for safe rest');
+          assert.equal(links.get(ref.row[9])?.find((r) => r.row === bed)?.label, 'Protects rest site');
+        }
+      } else {
+        assert.ok(unsafeRest.has(bed[9]));
+        assert.equal(hint, 'Resting here always carries a risk.');
+      }
+      // No data is different from a confirmed zero-length list.
+      assert.equal(interactionHint(bed, []), '');
+    }
+  }
+  for (const [tier, bed, doors] of [
+    [1, 273263, [257591, 385188]],
+    [2, 275860, [263282, 264779]],
+  ] as const) {
+    const targets: Interactions['links'] = entry(scenes, tier).links.filter(
+      ([id, kind]) => id === bed && kind === 'shelter',
+    );
+    assert.deepEqual(
+      targets.map(([, , to]) => to),
+      doors,
+    );
+  }
 });
