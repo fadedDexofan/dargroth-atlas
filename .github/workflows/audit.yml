@@ -2,7 +2,7 @@ name: Renderer audit
 on:
   workflow_dispatch:
   push:
-    branches: [main, 'codex/atlas-0.27-tooling']
+    branches: [main]
     paths:
       - 'crates/**'
       - 'Cargo.*'
@@ -41,7 +41,6 @@ jobs:
           echo "Compare $GITHUB_SHA against Pages $sha" >> "$GITHUB_STEP_SUMMARY"
 
   mutations:
-    if: github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     strategy:
