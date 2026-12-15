@@ -1,17 +1,7 @@
 import type { Batch } from './room-worker.js';
 import { buildIndex } from './scene-index.js';
 import { entry, required } from './entry.js';
-
-// Active pivot_Wall_Hole{1,2}_001ATL_SpiderEggs transforms in the 0.4 index.
-// Local depth points from the opening back into the rubble. The baked Web
-// navigation island over each nest is a collision proxy, not a tiled bridge.
-export const nests = [
-  [73.5, 208.5, 1, 0],
-  [111.5, 258.5, 0, 1],
-  [117.5, 244.5, 1, 0],
-  [117.5, 216.5, 1, 0],
-  [185.5, 208.5, -1, 0],
-] as const;
+import { nests } from './contours.js';
 
 type Vertex = [x: number, y: number, z: number];
 export type Terrain = {
