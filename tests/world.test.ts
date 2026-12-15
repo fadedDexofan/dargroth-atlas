@@ -253,3 +253,19 @@ test('reject invalid fallback shaders and overrides for textured materials', asy
     await assert.rejects(readWorld(1), /Invalid world manifest/);
   }
 });
+
+test('only an explicit tier I Collider room flag replaces the survey fallback', async (t) => {
+  const { readWorld } = await import('#atlas/world');
+  vi.stubGlobal('location', { origin: 'http://127.0.0.1:19747' });
+  const tiles = [['a'.repeat(64), 32, 16, 245, 16, 2]];
+  let colliderRoom: unknown;
+  vi.stubGlobal('fetch', async () => Response.json({ version: 1, tiers: [tiles, tiles], surfaces: {}, colliderRoom }));
+  t.onTestFinished(() => {
+    vi.unstubAllGlobals();
+  });
+  for (colliderRoom of [undefined, false, true]) {
+    assert.equal((await readWorld(1))?.colliderRoom, colliderRoom === true);
+    assert.equal((await readWorld(2))?.colliderRoom, false);
+  }
+  for (colliderRoom of [null, 0, 1, 'true', {}, []]) await assert.rejects(readWorld(1), /Invalid world manifest/);
+});

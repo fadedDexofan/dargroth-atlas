@@ -10,6 +10,7 @@ import tempfile
 import unittest
 from pathlib import Path
 from types import SimpleNamespace as Obj
+from unittest.mock import Mock, patch
 from zipfile import ZipFile
 
 import numpy as np
@@ -23,6 +24,79 @@ class AtlasExport(unittest.TestCase):
     def test_coordinates(self):
         data = Path(__file__).resolve().parents[1] / 'web/data/v0.4/places.json'
         self.assertEqual(export.ORIGINS, json.loads(data.read_bytes())['origins'])
+
+    def test_audited_hotfix(self):
+        self.assertEqual(
+            export.ASSEMBLY, '892a12894170c4633feca30b5170cb377995e459990ac6c0f5ca525f89b19159'
+        )
+
+    def test_astral_room_selection(self):
+        # Leaf IDs are transform IDs from level2 except synthetic decoys.
+        objects = {}
+
+        def add(key, kind, **fields):
+            objects[key] = Obj(type=Obj(name=kind), **fields)
+
+        def node(tid, parent, name, render=False):
+            go = tid + 1000000
+            add(go, 'GameObject', get_raw_data=lambda: (name, True))
+            add(tid, 'Transform', get_raw_data=lambda: (go, parent, ()))
+            if render:
+                obj = Obj(m_PathID=go)
+                mesh = Obj(m_FileID=0, m_PathID=tid)
+                add(
+                    go + 1000000,
+                    'MeshFilter',
+                    parse_as_object=lambda: Obj(m_GameObject=obj, m_Mesh=mesh),
+                )
+                add(
+                    go + 2000000,
+                    'MeshRenderer',
+                    parse_as_object=lambda: Obj(
+                        m_GameObject=obj, m_Enabled=True, m_Materials=[], m_StaticBatchInfo=None
+                    ),
+                )
+
+        node(180464, 0, 'LevelStructure')
+        node(180795, 180464, 'pivot_Room_StartMenu')
+        node(219839, 180795, 'Room_StartMenu')
+        node(179476, 219839, 'HolyRoom')
+        node(215185, 179476, 'AltarCapsule', True)
+        node(200855, 215185, 'pivot_for1Consol')
+        node(211170, 200855, 'Altar_Console_1', True)
+        node(179336, 219839, 'StartMenuCave')
+        node(180470, 179336, 'ROCK_Floors', True)
+        node(179471, 219839, 'ROOM_StartScene')
+        node(242369, 179471, 'floor', True)
+        node(180165, 179471, 'BONES_StartMenu', True)
+        node(180503, 219839, 'ROOM')
+        node(228564, 219839, 'pivot_LandslideHole')
+        node(179406, 219839, 'pivot')
+        node(243724, 179406, 'RockWall02_BrokenNL8Ground', True)
+        node(1, 180464, 'Hall', True)
+        node(2, 179476, 'VFX', True)
+        node(3, 219839, 'Menu decoration', True)
+        node(4, 180464, 'Room_StartMenu')
+        node(5, 4, 'HolyRoom', True)
+        node(6, 180464, 'StartMenuCave', True)
+        node(7, 179476, 'ChestFill', True)
+        node(8, 180503, 'Wall_HoleBottom', True)
+        node(9, 228564, 'SteelGate', True)
+        node(10, 179476, 'StartMenu_Preview', True)
+        scene = Obj(objects=objects, name='level2', externals=[])
+        for tier in (1, 2):
+            parts = export.Parts(Path('.'), 'test')
+            with (
+                patch.object(export, 'source', side_effect=[scene, Obj(objects={})]),
+                patch.object(export, 'name_record', side_effect=lambda pair: pair),
+                patch.object(export, 'transform_record', side_effect=lambda row: row),
+                patch.object(parts, 'json', Mock()) as capture,
+            ):
+                export.export_scene(None, tier, parts)
+            ids = {r[0] for r in capture.call_args.args[1]['renderers']}
+            self.assertEqual(
+                ids, {1, 8, 9, 215185, 211170, 180470, 242369, 243724} if tier == 1 else {1}
+            )
 
     def test_batch_selection(self):
         mesh = Obj(

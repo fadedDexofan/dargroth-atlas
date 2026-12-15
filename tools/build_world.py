@@ -93,6 +93,33 @@ def select(src, tier):
         name = nodes[t][3]
         return t in houses or name in RIG_ROOTS or bool(SKIP.search(name)) or excluded(nodes[t][1])
 
+    # The altar and both sides of the secret door must actually reach
+    # the tile writer. A parent Transform or a nearby loot box is not proof.
+    @lru_cache(None)
+    def room_part(t):
+        if not t:
+            return None
+        parent = nodes[t][1]
+        name = nodes[t][3]
+        if t == 219839 and name == 'Room_StartMenu':
+            return 'room'
+        branch = room_part(parent)
+        if branch == 'room':
+            if t == 179476 and name == 'HolyRoom':
+                return 'chamber'
+            if t == 179471 and name == 'ROOM_StartScene':
+                return 'approach'
+            return None
+        if branch in ('chamber', 'approach'):
+            if branch == 'chamber' and t == 215185 and name == 'AltarCapsule':
+                return 'altar'
+            if name.startswith(('StoneWall_', 'Wall_', 'BlockWall')):
+                return branch + '-wall'
+            if t in (242369, 180446, 178982):
+                return 'floor'
+        return branch
+
+    check_room = tier == 1 and 219839 in nodes
     for tid, key, mats, basis, first, count, off, skin, owner in scene['renderers']:
         if owner:
             counts['container'] += 1
@@ -106,7 +133,8 @@ def select(src, tier):
         elif excluded(tid):
             counts['shared_cabinet_or_helper'] += 1
         else:
-            grouped[key].append((basis, first, count, mats, nodes[tid][3]))
+            role = room_part(tid) if check_room else None
+            grouped[key].append((basis, first, count, mats, nodes[tid][3], role))
             counts['selected'] += 1
     print(tier, 'selection', dict(counts), 'missing', sorted(missing), flush=True)
     return grouped, world, counts
@@ -153,10 +181,11 @@ def cook(src, tier, dest):
     keys = {k: i for i, k in enumerate(sorted(src.materials))}
     cells = collections.defaultdict(lambda: collections.defaultdict(list))
     seen = set()
+    room = set()
     for key, items in grouped.items():
         xyz, uv, indices, ranges = src.mesh(key)
         cache = {}
-        for basis, first, count, slots, label in items:
+        for basis, first, count, slots, label, role in items:
             for j, sub in enumerate(range(first, first + count) if count else ranges):
                 mat = slots[min(j, len(slots) - 1)] if slots else None
                 name = src.materials[mat][0] if mat else label
@@ -182,6 +211,12 @@ def cook(src, tier, dest):
                         stats['coincident'] += 1
                         continue
                     seen.add(fingerprint)
+                if role and role not in room:
+                    # Use transformed positions: a static batch's basis may
+                    # be the world root, even for the altar's own children.
+                    x, _, z = v[:, :3].mean(axis=0)
+                    if 0 < x < 80 and 0 < z < 55:
+                        room.add(role)
                 small = bool(PROPS.search(name))
                 k = kind(name)
                 mk = keys.get(mat, 65535)
@@ -239,6 +274,8 @@ def cook(src, tier, dest):
         data = gzip.compress(raw, compresslevel=2, mtime=0)
         index.append([save(dest, data), x * CELL, z * CELL, len(data), CELL, math.ceil(margin)])
     meta = dict(tiles=sorted(index, key=lambda r: (r[1], r[2])), materials=sorted(used), counts=stats)
+    if {'altar', 'chamber-wall', 'approach-wall', 'floor'} <= room:
+        meta['colliderRoom'] = True
     (dest.parent / f'tier{tier}.json').write_bytes(encoded(meta))
     print(tier, len(index), 'tiles', sum(row[3] for row in index), 'bytes', flush=True)
 
@@ -344,6 +381,8 @@ def finish(src, root):
         surfaces=mats,
         fallbacks=fallback_shaders(src.materials, used, mats),
     )
+    if tiers[0].get('colliderRoom') is True:
+        manifest['colliderRoom'] = True
     (dest / 'index.json').write_bytes(encoded(manifest))
 
 

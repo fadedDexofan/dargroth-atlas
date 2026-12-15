@@ -2,7 +2,7 @@
 # requires-python = ">=3.11,<3.14"
 # dependencies = ["UnityPy==1.25.4", "numpy>=1.26,<3", "Pillow>=10", "TypeTreeGeneratorAPI==0.0.10"]
 # ///
-"""Local map and icon export for Spark in the Dark 0.4 Mono. No network or game writes."""
+"""Local map and icon export for Spark in the Dark 0.4.0.2 Mono. No network or game writes."""
 
 import argparse
 import collections
@@ -25,7 +25,7 @@ from UnityPy.helpers.Tpk import get_typetree_node
 from UnityPy.helpers.TypeTreeGenerator import TypeTreeGenerator
 
 GAME = Path.home() / 'Library/Application Support/Steam/steamapps/common/Spark in the Dark/sid.app'
-ASSEMBLY = '61bb0c529a355f12894f2c51b85a4981018abd20d7b477d4e505b8e798cebfad'
+ASSEMBLY = '892a12894170c4633feca30b5170cb377995e459990ac6c0f5ca525f89b19159'
 ORIGINS = [
     [-229.500015, 24.5],
     [-7.133334, 286.199982],
@@ -411,6 +411,43 @@ def chain(nodes, tid):
     return path
 
 
+# On tier I the fifth secret grate leads into a room also used by the
+# opening scene. Only these level2 branches belong to the playable area.
+ASTRAL_BRANCHES = {
+    179336: 'StartMenuCave',
+    179406: 'pivot',  # rock walls and collapsed floor
+    179471: 'ROOM_StartScene',
+    179476: 'HolyRoom',
+    179645: 'pivot',  # corpse and containers
+    179945: 'pivot',  # dropped item
+    180503: 'ROOM',
+    228564: 'pivot_LandslideHole',
+}
+
+
+def skip_renderer(tier, path, nodes, names):
+    # chain() runs from the renderer to the root. Do not exempt siblings,
+    # menu props, or helpers nested inside the playable branches.
+    def title(t):
+        return names[nodes[t][0]][0]
+
+    if (
+        tier == 1
+        and len(path) >= 4
+        and path[-3:] == [219839, 180795, 180464]
+        and title(219839) == 'Room_StartMenu'
+        and title(180795) == 'pivot_Room_StartMenu'
+        and ASTRAL_BRANCHES.get(path[-4]) == title(path[-4])
+    ):
+        path = path[:-3]
+        if path[-1] == 179336:
+            path = path[:-1]
+    return any(
+        SKIP.search(title(t)) or title(t).startswith(('ChestFill', 'CupboardTechnicalLong_Filling'))
+        for t in path
+    )
+
+
 def export_scene(root, tier, parts, boxes_only=False):
     scene = source(root, TIERS[tier - 1])
     names, ids, nodes, filters = {}, {}, {}, {}
@@ -462,11 +499,7 @@ def export_scene(root, tier, parts, boxes_only=False):
             if boxes_only and owner is None:
                 parts.counts['outside_containers'] += 1
                 continue
-            if any(
-                SKIP.search(names[nodes[t][0]][0])
-                or names[nodes[t][0]][0].startswith(('ChestFill', 'CupboardTechnicalLong_Filling'))
-                for t in path
-            ):
+            if skip_renderer(tier, path, nodes, names):
                 parts.counts['helpers'] += 1
                 continue
             inactive = any(not names[nodes[t][0]][1] for t in path)
@@ -715,7 +748,7 @@ def assets(root, keys, parts, kind, limit=1024):
 def summary(out, stages, mode, limit, complete):
     report = dict(
         format=1,
-        game='Spark 0.4 Mono',
+        game='Spark 0.4.0.2 Mono',
         assembly=ASSEMBLY,
         mode=mode,
         texture_limit=limit,
@@ -751,7 +784,7 @@ def run(root, out, icons_only, limit, boxes_only=False):
     dll = root / 'Managed/Assembly-CSharp.dll'
     if not dll.is_file() or digest(dll) != ASSEMBLY:
         raise ValueError(
-            'Expected the audited Spark 0.4 Mono installation. Use --data "/path/to/sid.app".'
+            'Expected the audited Spark 0.4.0.2 Mono installation. Use --data "/path/to/sid.app".'
         )
     if any(out.is_relative_to(p) for p in (root, *root.parents) if p == root or p.suffix == '.app'):
         raise ValueError('Choose an output directory outside the game.')

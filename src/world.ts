@@ -84,18 +84,19 @@ export async function readWorld(tier: number, signal: AbortSignal | null = null)
   const data: unknown = await r.json();
   if (!record(data) || data.version !== 1 || !Array.isArray(data.tiers)) throw Error('Invalid world manifest');
   const tiles: unknown = data.tiers[tier - 1];
-  const { surfaces, contacts, fallbacks } = data;
+  const { surfaces, contacts, fallbacks, colliderRoom } = data;
   if (
     !Array.isArray(tiles) ||
     !tiles.length ||
     !tiles.every(isTile) ||
     !entries(surfaces, isSurface) ||
+    (colliderRoom !== undefined && typeof colliderRoom !== 'boolean') ||
     (fallbacks !== undefined && !validFallbacks(fallbacks, surfaces)) ||
     (contacts !== undefined && !entries(contacts, isContactList))
   )
     throw Error('Invalid world manifest');
 
-  return { tiles, surfaces, contacts, fallbacks, web: !live() };
+  return { tiles, surfaces, contacts, fallbacks, colliderRoom: tier === 1 && colliderRoom === true, web: !live() };
 }
 
 export async function worldFile(id: string, signal: AbortSignal | null = null, art = false) {

@@ -25,7 +25,7 @@ shasum -a 256 "$managed/Assembly-CSharp.dll"
 grep -E '^(ASSEMBLY|HOTFIX_0402) =' tools/build_prefills.py
 ```
 
-Two builds carry the 0.4 label. The survey, local model and artwork tools require the original `ASSEMBLY` hash. The scene item, rest site and hidden platform tools also support `HOTFIX_0402` (0.4.0.2). Keep all inputs to each export from one build.
+Two builds carry the 0.4 label. The survey and local container tools require the original `ASSEMBLY` hash. The [selective artwork exporter](#selective-map-and-icon-export) requires 0.4.0.2. The scene item, rest site and hidden platform tools also support `HOTFIX_0402` (0.4.0.2). Keep all inputs to each export from one build.
 
 ## Package Live
 
@@ -319,10 +319,10 @@ By default the map shows only 672 unflagged active locations. Opening 3D for a c
 
 ## Selective map and icon export
 
-Run this independent script against the audited 0.4 Mono installation. It defaults to the Steam copy of `sid.app` on macOS. Use `--data "$game"` to select another installation. It reads local files and never sends the output anywhere. Keep it outside the repository. Check redistribution rights before sharing game artwork.
+Run this independent script against the audited 0.4.0.2 Mono installation. It defaults to the Steam copy of `sid.app` on macOS. Use `--data "$game"` to select another installation. It reads local files and never sends the output anywhere. Keep it outside the repository. Check redistribution rights before sharing game artwork.
 
 ```sh
-pack="$HOME/Desktop/Atlas-Map"
+pack="$HOME/Desktop/Atlas-Map-0402"
 uv run --python 3.12 tools/atlas_export.py --data "$game" --out "$pack"
 uv run --python 3.12 tools/atlas_export.py --verify "$pack"
 uv run --python 3.12 tests/atlas_export_checks.py
@@ -331,6 +331,8 @@ uv run --python 3.12 tests/atlas_export_checks.py
 The default writes to `~/Desktop/Atlas-Map`. Use `--containers-only` for container geometry and all linked icons in `~/Desktop/Atlas-Containers`, or `--icons-only` for icons in `~/Desktop/Atlas-Icons`. Set `--size 512`, `1024` (default) or `2048` for the maximum surface texture edge. Icons are cropped from sprites and capped at 512 pixels. Changing settings, build or script requires a new destination via `--out`.
 
 Repeat the same command to resume. Leave `.state` in place. Successful stages with matching inputs and SHA-256 hashes are reused. Only ZIP files listed in `Atlas-report.json` belong to the current run. A complete report means all requested stages ran. Check each stage's counts, issues and samples for missing content. Issues produce a nonzero exit code. Verification checks file sizes, hashes and ZIP CRCs. Each ZIP is at most 24 MiB. Concatenate any member fragments ending in `.part0001`, `.part0002` and so on in order before decoding.
+
+On tier I, the playable Astral Collider shares a parent with the menu scenery. The exporter follows the verified gameplay branches of `Room_StartMenu`. A new private world pack can supply the original models up close. The builder marks the room as present only if geometry from the altar, both wall groups and a floor survives filtering. The distant view still uses the survey. Earlier exports lack these models and must be regenerated from the game to obtain them.
 
 ### Archive contents
 
