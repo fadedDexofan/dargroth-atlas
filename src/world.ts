@@ -1,3 +1,4 @@
+import { record } from './entry.js';
 import { bundledWorld } from './art.js';
 
 // Published tiles use module-relative paths, including on GitHub Pages.
@@ -18,10 +19,6 @@ const file = (name: string, art = false) =>
   new URL('../data/v0.4/' + (art ? 'art/' : 'world/') + name, import.meta.url);
 const hash = /^[a-f0-9]{64}$/;
 const headers = { 'X-Atlas-World': '1' };
-
-function record(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
 
 const validHash = (value: unknown) => typeof value === 'string' && hash.test(value);
 

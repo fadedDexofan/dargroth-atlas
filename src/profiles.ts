@@ -1,3 +1,4 @@
+import { record } from './entry.js';
 import type { Profile } from './storage.js';
 import { namedRun, validName, activeRun, runName } from './runs.js';
 import { validGear } from './gear.js';
@@ -32,10 +33,6 @@ export function snapshot(): Plan | null {
     gear: read('gear', []),
     config: read('config', emptyConfig()),
   };
-}
-
-function record(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value);
 }
 
 export function validPlan(a: unknown): a is Plan {

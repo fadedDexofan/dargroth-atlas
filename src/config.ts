@@ -1,3 +1,4 @@
+import { record } from './entry.js';
 import type { Loadout } from './mechanics.js';
 import { equipment } from './catalog.js';
 
@@ -20,10 +21,6 @@ export function emptyConfig(): Config {
     transition: false,
     damaged: false,
   };
-}
-
-function record(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value);
 }
 
 function between(value: unknown, min: number, max: number) {

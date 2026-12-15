@@ -10,3 +10,7 @@ export function required<T>(value: T | undefined): T {
   if (value === undefined) throw RangeError('Missing buffer element');
   return value;
 }
+
+export function record(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
