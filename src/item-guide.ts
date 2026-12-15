@@ -5,7 +5,34 @@ type EquipmentItems = Pick<Equipment, 'items' | 'armor'>;
 type NamedItem = Equipment['items'][number] & { search: string };
 type GuideItem = Equipment['items'][number] | Equipment['armor'][number];
 
-// These browsing groups use game keys. Only authored records supply stats and locations.
+// 942 HandItem components in the four 0.4.0.2 scenes agree on these 13 IDs.
+// The serialized sizes are -1, 0 and 1 (ExtraSmall, Small and Medium).
+// Preserve a real zero weight. Other keys, even variants, remain unknown.
+export function itemMeasures(id: string) {
+  switch (id) {
+    case 'key_bronze':
+    case 'key_gold':
+    case 'key_mechanics':
+    case 'key_metal':
+    case 'key_usual':
+      return { size: 'XS', weight: 0 };
+    case 'book_ancient':
+    case 'note_bloody':
+    case 'note_diary_page':
+    case 'note_usual':
+      return { size: 'S', weight: 0 };
+    case 'lamp_vladiora':
+    case 'lamp_white':
+    case 'lamp_yellow':
+      return { size: 'S', weight: 0.6 };
+    case 'trap_bear':
+      return { size: 'M', weight: 0.5 };
+    default:
+      return undefined;
+  }
+}
+
+// Use prefixes only for browsing categories.
 function family(key: string) {
   if (key.startsWith('key_')) return 'key';
   if (key.startsWith('lamp_') || key === 'ghost_lantern') return 'light';

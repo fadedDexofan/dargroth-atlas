@@ -5,13 +5,24 @@ import { decorate } from './art.js';
 import { normalizeName } from './item-search.js';
 import { shoppingList } from './gear.js';
 import { translate } from './language.js';
-import { itemCategory, itemGuide } from './item-guide.js';
+import { itemCategory, itemGuide, itemMeasures } from './item-guide.js';
 import { $, atlasState, standalone, planClass } from './ui.js';
 import { equipment, extraItems, itemLocations, possibleContainers, poi, type Destination } from './catalog.js';
 import { armorValues } from './mechanics.js';
 import { read, save } from './storage.js';
 import { emptyConfig } from './config.js';
-import { element, click, saveFeedback, field, range, armorDetails, options, visit, visitPoint } from './controls.js';
+import {
+  element,
+  click,
+  saveFeedback,
+  field,
+  fmt,
+  range,
+  armorDetails,
+  options,
+  visit,
+  visitPoint,
+} from './controls.js';
 
 const guide = itemGuide(equipment, extraItems);
 
@@ -311,6 +322,14 @@ export function indexPage(root: HTMLElement, context: Actions) {
         );
       } else if (t.text) {
         emphasize(element(stats, 'div', t.text));
+      }
+      const measures = itemMeasures(t.id);
+      if (measures) {
+        element(
+          stats,
+          'div',
+          translate('Weight') + ' ' + fmt(measures.weight) + ' · ' + translate('Size') + ' ' + measures.size,
+        );
       }
       if (type === 'effect') continue;
       const actions = element(card, 'div', '', 'itemActions');

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import type { Equipment, Row } from '#atlas/catalog';
-import { additionalItems, itemCategory, itemGuide, scenePickup } from '#atlas/item-guide';
+import { additionalItems, itemCategory, itemGuide, itemMeasures, scenePickup } from '#atlas/item-guide';
 import { normalizeName } from '#atlas/item-search';
 import names from '../web/data/v0.4/item-names.json' with { type: 'json' };
 import source from '../web/data/v0.4/items.json' with { type: 'json' };
@@ -31,6 +31,31 @@ test('the catalog covers every translated key and preserves each separate armor 
   const traps = all.filter((item) => item.name === 'Trap');
   assert.deepEqual(new Set(traps.map((item) => item.id)), new Set(['trap_bear', 'trap_usual']));
   assert.ok(catalog.duplicates.has('Trap'));
+});
+
+test('only item IDs with consistent scene definitions have size and weight, including zero', () => {
+  const expected = {
+    key_bronze: ['XS', 0],
+    key_gold: ['XS', 0],
+    key_mechanics: ['XS', 0],
+    key_metal: ['XS', 0],
+    key_usual: ['XS', 0],
+    book_ancient: ['S', 0],
+    note_bloody: ['S', 0],
+    note_diary_page: ['S', 0],
+    note_usual: ['S', 0],
+    lamp_vladiora: ['S', 0.6],
+    lamp_white: ['S', 0.6],
+    lamp_yellow: ['S', 0.6],
+    trap_bear: ['M', 0.5],
+  };
+  const facts = extra.flatMap(({ id }) => {
+    const measures = itemMeasures(id);
+    return measures ? [[id, [measures.size, measures.weight]]] : [];
+  });
+  assert.deepEqual(Object.fromEntries(facts), expected);
+  assert.equal(itemMeasures('lamp_unknown'), undefined);
+  assert.equal(itemMeasures('trap_usual'), undefined);
 });
 
 test('a plan describes its enhancement without adding another item', () => {
