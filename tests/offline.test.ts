@@ -26,7 +26,7 @@ function origin() {
   const stores = new Map<string, Map<string, Response>>();
   const windows = new Set<string>();
   const workers = new Set<string>();
-  const server = { version: 'first', status: 200, fail: '', full: false };
+  const server = { version: 'first', status: 200, fail: '', full: false, stale: false };
   const fetch = async ({ url }: Request) => {
     if (!server.status || url === server.fail) throw Error('Offline');
     return new Response(server.version, { status: server.status });
@@ -41,6 +41,7 @@ function origin() {
       return {
         async addAll(requests: Request[]) {
           installs.push(requests);
+          if (server.stale) throw TypeError('Digest mismatch');
           const responses = await Promise.all(requests.map(fetch));
           if (responses.some((response) => !response.ok)) throw Error('HTTP error');
           requests.forEach(({ url }, i) => {
@@ -62,6 +63,7 @@ function origin() {
     const events: Partial<Events> = {};
     const navigator = { onLine: true };
     runInNewContext(script, {
+      TypeError,
       URL,
       Request,
       Response,
@@ -137,7 +139,10 @@ test('a first install can reuse HTTP responses only with the digest of every shi
   assert.ok([...stores.keys()].some((key) => key.endsWith(':' + revision)));
   await register(updated()).run('install');
   assert.ok(installs[1]?.length);
-  for (const req of installs[1]) assert.equal(req.cache, 'no-cache', req.url);
+  for (const req of installs[1]) {
+    assert.equal(req.cache, 'no-cache', req.url);
+    assert.match(req.integrity, /^sha256-/, req.url);
+  }
 });
 
 test('a failed first install revalidates the retry even if no worker is active', async () => {
@@ -147,7 +152,28 @@ test('a failed first install revalidates the retry even if no worker is active',
   server.fail = '';
   await register().run('install');
   assert.ok(installs[1]?.length);
-  for (const req of installs[1]) assert.equal(req.cache, 'no-cache', req.url);
+  for (const req of installs[1]) {
+    assert.equal(req.cache, 'no-cache', req.url);
+    assert.match(req.integrity, /^sha256-/, req.url);
+  }
+});
+
+test('an update retries stale responses only once and keeps the same integrity checks', async () => {
+  const { register, server, installs } = origin();
+  const active = register();
+  await active.run('install');
+  await active.run('activate');
+  server.stale = true;
+  await assert.rejects(register(updated()).run('install'), /Digest mismatch/);
+  assert.equal(installs.length, 3);
+  const [, update, retry] = installs;
+  assert.ok(update && retry && update.length > 0);
+  assert.deepEqual(
+    retry.map(({ url, integrity, cache }) => [url, integrity, cache]),
+    update.map(({ url, integrity }) => [url, integrity, 'reload']),
+  );
+  server.status = 0;
+  assert.equal(await (await active.get('index.html'))?.text(), 'first');
 });
 
 test('all resources in the offline install exist inside the project', async () => {

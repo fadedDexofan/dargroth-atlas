@@ -31,6 +31,16 @@ class ProjectHandler(SimpleHTTPRequestHandler):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, directory=str(ROOT), **kwargs)
 
+    def parse_request(self) -> bool:
+        # verify_request runs at accept time. A browser can open a connection
+        # before the simulated outage and send its first request afterwards.
+        if not super().parse_request():
+            return False
+        if isinstance(self.server, ProjectServer) and self.server.offline:
+            self.close_connection = True
+            return False
+        return True
+
     def do_GET(self) -> None:
         if not self.path.startswith(PREFIX):
             self.send_error(404)

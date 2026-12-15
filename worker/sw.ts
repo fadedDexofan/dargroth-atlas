@@ -28,7 +28,15 @@ async function install() {
     ([url, integrity]) => new Request(url, { integrity, cache: refresh ? 'no-cache' : 'default' }),
   );
   // A 200 response from a different release must fail the whole install.
-  await cache.addAll(requests);
+  try {
+    await cache.addAll(requests);
+  } catch (error) {
+    // Restoring a local map can move timestamps backwards. A server can
+    // answer 304 for old bytes. Cache.addAll reports the resulting integrity
+    // failure as a network error. Retry once without trusting validators.
+    if (!refresh || !(error instanceof TypeError)) throw error;
+    await cache.addAll(requests.map((request) => new Request(request, { cache: 'reload' })));
+  }
   await worker.skipWaiting();
 }
 worker.addEventListener('install', (e) => e.waitUntil(install()));
