@@ -355,7 +355,7 @@ impl Frame {
         }
 
         let sample_height = !level && (input.kind == 0 || input.near_cut(self.cut));
-        if !joints && span <= SHORT_SPAN && !self.preview && !sample_height {
+        if !joints && span <= SHORT_SPAN && !sample_height {
             return self.solid_face(input, &gradient, left_px, solid);
         }
         // Level stone has one base colour. Only build the nine shades

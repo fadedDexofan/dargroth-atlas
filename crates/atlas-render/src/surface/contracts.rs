@@ -1548,3 +1548,39 @@ fn edge_on_projections_have_no_pick_or_visible_area() -> Result<()> {
     }
     Ok(())
 }
+
+#[test]
+fn short_faces_in_motion_keep_the_cut_and_slope_shading() -> Result<()> {
+    let mut frame = Frame::default();
+    let preview = Camera {
+        detail: 10.,
+        cut: 3.,
+        ..WALL_CAMERA
+    };
+    let wall = sloping_wall(24)?;
+    for (cut, top) in [(3., COLOR), (0.5, 0)] {
+        frame.begin(&Camera { cut, ..preview })?;
+        frame.triangle(&wall)?;
+        assert_eq!(frame.color.get(2 * CAMERA.width + 24), Some(&top));
+        assert_eq!(
+            frame.depth().get(10 * CAMERA.width + 24),
+            Some(&(8_f32 / 15.))
+        );
+    }
+
+    // A one-metre drop in 24 pixels at 5 px/m still shades the preview,
+    // even when the entire ramp lies below the cut.
+    frame.begin(&preview)?.fill(COLOR);
+    frame.triangle(&Triangle {
+        right: 24,
+        bx: 24.,
+        hb: 0.,
+        kind: 0,
+        ..face_at(0., 1.)
+    })?;
+    assert_eq!(
+        frame.color.get(CAMERA.width + 24),
+        Some(&shade(COLOR, 0.95)?)
+    );
+    Ok(())
+}
