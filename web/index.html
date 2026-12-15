@@ -1185,12 +1185,26 @@
             <input type="checkbox" id="exOriginal" />
             Game models only
           </label>
-          <label>
-            <input type="checkbox" id="exSlice" />
-            Height cutoff
-            <output id="exLevel"></output>
-          </label>
-          <input type="range" id="exHeight" min="-35" max="30" step="0.25" value="3" aria-label="Height cutoff" />
+          <div class="cutMode">
+            <label for="exSlice">Height cutoff</label>
+            <select id="exSlice">
+              <option value="auto">Auto</option>
+              <option value="manual">Manual</option>
+              <option value="off">No cutoff</option>
+            </select>
+            <output id="exLevel" for="exSlice exHeight" aria-live="off"></output>
+          </div>
+          <input
+            type="range"
+            id="exHeight"
+            min="-35"
+            max="30"
+            step="0.05"
+            value="3"
+            aria-label="Height cutoff"
+            hidden
+            disabled
+          />
           <p>Tap the floor or the mini-map to move. For a distant room, select it in 2D or 2.5D and switch to 3D.</p>
           <p>
             Move with WASD or the joystick. Drag to look around. In flight, E and Q change height. Hold Shift to speed

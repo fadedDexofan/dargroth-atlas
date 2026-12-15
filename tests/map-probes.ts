@@ -16,6 +16,7 @@ declare const window: Window & {
   };
   staleCap?: boolean;
   orbitProbe: Orbit;
+  positionFly: (args: [number, number]) => Promise<number[]>;
   readPins: () => {
     pins: {
       x: number;
@@ -36,11 +37,9 @@ declare const u: { cut: { value: number } },
   clear: World['clear'],
   lastCut: number | undefined;
 declare let lastView: string | undefined;
-declare const mode: string,
-  zoom: number,
-  yaw: number,
-  targets: { u: number; v: number; a: Pin; items?: Pin[] }[],
-  bins: Bin<Row>[];
+declare let foot: [number, number, number], pitch: number, yaw: number;
+declare const schedule: () => void;
+declare const mode: string, zoom: number, targets: { u: number; v: number; a: Pin; items?: Pin[] }[], bins: Bin<Row>[];
 
 export function recordCut() {
   if (u.cut.value !== cut) window.staleCap = true;
@@ -436,9 +435,10 @@ export const lampTest = async () => {
   // Submit both cuts before the worker has a chance to answer either one.
   const height = document.querySelector('#exHeight');
   const slice = document.querySelector('#exSlice');
-  if (!(height instanceof HTMLInputElement && slice instanceof HTMLInputElement))
+  if (!(height instanceof HTMLInputElement && slice instanceof HTMLSelectElement))
     throw Error('Missing section controls');
-  if (!slice.checked) slice.click();
+  slice.value = 'manual';
+  slice.dispatchEvent(new Event('change'));
   for (const cut of [1.25, 2.5]) {
     height.value = String(cut);
     height.dispatchEvent(new Event('input'));
@@ -453,6 +453,11 @@ export const lampTest = async () => {
 export const lidReady = () => {
   const state = window.probe.section();
   return state.visible && state.cut === 2.5 && state.cap === state.cut;
+};
+
+export const uncutScene = () => {
+  const state = window.probe.section();
+  return state.cut >= 45 && !state.visible;
 };
 
 export const staleCap = () => window.staleCap;
@@ -919,3 +924,18 @@ export function flyExposure() {
   const repeat = sample(3.999, true);
   return { below, above, offBelow, offAbove, repeat };
 }
+
+// Set only the Fly pose. The normal frame, section, streaming and lighting
+// paths still run. The eye is 1.53 m above the stored camera foot.
+export function exposeFlight() {
+  window.positionFly = async ([angle, heading]) => {
+    if (mode !== 'Fly') throw Error('Expected Fly camera');
+    foot = [78.2, 30, 222.4];
+    pitch = angle;
+    yaw = heading;
+    schedule();
+    await new Promise<number>(requestAnimationFrame);
+    return [...foot, pitch, yaw];
+  };
+}
+export const setFlight = (pose: [number, number]) => window.positionFly(pose);

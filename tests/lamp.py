@@ -68,6 +68,18 @@ def main():
         assert not page.evaluate(script('tests/map-probes.ts', 'staleCap')), (
             'A superseded cap was committed'
         )
+        page.click('#exOptions')
+        page.select_option('#exSlice', 'off')
+        page.wait_for_function(script('tests/map-probes.ts', 'uncutScene'))
+        page.click('#exHide')
+        page.click('#exOrbit')
+        page.evaluate(script('tests/item-probes.ts', 'settleFrame'))
+        assert page.evaluate(script('tests/map-probes.ts', 'uncutScene'))
+        page.click('#exFly')
+        page.click('#exOptions')
+        page.select_option('#exSlice', 'manual')
+        page.wait_for_function(script('tests/map-probes.ts', 'lidReady'))
+        page.click('#exHide')
         # The room must remain distinguishable from the fog at maximum zoom.
         # Read the WebGL buffer directly to exclude text and marker overlays.
         for distance in (4, 15, 30):

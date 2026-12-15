@@ -514,7 +514,6 @@ export async function explore(
     }
 
     autoFace = mode === 'Walk';
-    if ($('exSlice').checked && +$('exHeight').value < p.y + 1.7) $('exHeight').value = String(p.y + 2.5);
     options(false);
     schedule();
   }
@@ -682,6 +681,19 @@ export async function explore(
     return true;
   }
 
+  // Above the highest point of all four tiers, shared by drawing and picking.
+  const uncut = 70;
+  let displayedCut = uncut;
+  let manualCut = 3;
+  function automaticCut() {
+    if (mode === 'Orbit') return foot[1] + 2.15;
+    if (mode !== 'Fly' || eye[1] <= 4) return uncut;
+    // Once the overhead lighting has fully faded in, keep the same roof
+    // section while turning towards the horizon.
+    if (eye[1] < 16 && pitch >= -0.25) return uncut;
+    return Math.max(2.8, Math.min(eye[1] - 0.4, (focusPoint?.y ?? 0) + 2.8));
+  }
+
   function frame(now: number) {
     pending = 0;
     if (failed || !world || !d.open) return;
@@ -724,14 +736,10 @@ export async function explore(
         ]
       : [x, y + 1.53, z];
     const aerial = mode === 'Fly' && eye[1] > 4;
-    const cut = $('exSlice').checked
-      ? +$('exHeight').value
-      : orbit
-        ? y + 2.15
-        : aerial && pitch < -0.25
-          ? Math.max(2.8, Math.min(eye[1] - 0.4, (focusPoint?.y ?? 0) + 2.8))
-          : 70;
-    const level = $('exSlice').checked ? metres(cut) : '';
+    const section = $('exSlice').value;
+    const cut = section === 'manual' ? manualCut : section === 'off' ? uncut : automaticCut();
+    displayedCut = cut;
+    const level = cut !== uncut ? cut.toFixed(2) + tr(' m') : section === 'auto' ? tr('No cutoff') : '';
     if ($('exLevel').value !== level) $('exLevel').value = level;
     const drawn = world.draw(
       eye,
@@ -1015,7 +1023,7 @@ export async function explore(
   on(window, 'blur', reset);
   on(document, 'visibilitychange', reset);
   on(d, 'keydown', (e) => {
-    if (failed || (e.target as HTMLElement).matches('input') || e.altKey || e.metaKey || e.ctrlKey) return;
+    if (failed || (e.target as HTMLElement).matches('input, select') || e.altKey || e.metaKey || e.ctrlKey) return;
     if (e.code === 'KeyL' && !e.repeat) {
       void lock();
 
@@ -1176,11 +1184,19 @@ export async function explore(
     const index = (itemIndex + 1) % pile.length;
     select(entry(pile, index), pile, index);
   });
-  click('exSlice', () => {
-    $('exHeight').disabled = !$('exSlice').checked;
+  on($('exSlice'), 'change', () => {
+    const manual = $('exSlice').value === 'manual';
+    // Keep the exact plane until the first slider movement. Range inputs round to a step.
+    if (manual && displayedCut !== uncut) manualCut = displayedCut;
+    $('exHeight').value = String(manualCut);
+    $('exHeight').disabled = !manual;
+    $('exHeight').hidden = !manual;
     schedule();
   });
-  on($('exHeight'), 'input', () => schedule());
+  on($('exHeight'), 'input', () => {
+    manualCut = $('exHeight').valueAsNumber;
+    schedule();
+  });
   click('exStick', () => {
     pad.hidden = !$('exStick').checked;
     $('exLift').hidden = mode === 'Walk' || (mode === 'Orbit' && pad.hidden);
@@ -1294,7 +1310,8 @@ export async function explore(
   $('exOriginal').checked = false;
   $('exStick').checked = navigator.maxTouchPoints > 0 || matchMedia('(pointer:coarse)').matches;
   pad.hidden = !$('exStick').checked;
-  $('exSlice').checked = false;
+  $('exSlice').value = 'auto';
+  $('exHeight').hidden = true;
   $('exHeight').disabled = true;
   $('exHeight').value = '3';
   const tierName = entry($('tier').selectedOptions, 0).textContent;

@@ -73,7 +73,7 @@ interface Tags {
   exPlan: 'button';
   exScene: 'canvas';
   exSecrets: 'input';
-  exSlice: 'input';
+  exSlice: 'select';
   exSpeed: 'button';
   exStatus: 'div';
   exStick: 'input';

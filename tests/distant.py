@@ -75,6 +75,48 @@ def early_zoom(browser, port):
     print('Early Orbit includes the terrain', flush=True)
 
 
+def high_flight(browser, port, output):
+    """Cross the former pitch boundary at the reported camp view, facing east."""
+
+    def expose(route):
+        response = route.fetch()
+        source = response.text()
+        hook = 'ready = true;'
+        assert source.count(hook) == 1
+        expose_pose = script('tests/map-probes.ts', 'exposeFlight')
+        route.fulfill(response=response, body=source.replace(hook, hook + expose_pose + '();'))
+
+    page = browser.new_page(viewport={'width': 2008, 'height': 1247}, service_workers='block')
+    page.set_default_timeout(90000)
+    page.route('**/src/explore.js', expose)
+    page.goto(f'http://127.0.0.1:{port}{PREFIX}?lang=en')
+    page.locator('#steps button').first.wait_for(state='attached')
+    page.click('#reliefBtn')
+    page.wait_for_selector('#explorer[data-state=ready]')
+    page.click('#exOptions')
+    page.uncheck('#exPins')
+    page.click('#exHide')
+    box = page.locator('#exScene').bounding_box()
+    # Sample below the horizon, clear of controls and labels in every frame.
+    lower = {**box, 'y': box['y'] + box['height'] * 0.5, 'height': box['height'] * 0.5}
+    levels = []
+    for i, pitch in enumerate((-0.2, -0.249, -0.251, -0.255)):
+        pose = [pitch, math.pi / 2 + i * 0.003]
+        actual = page.evaluate(script('tests/map-probes.ts', 'setFlight'), pose)
+        assert actual == [78.2, 30, 222.4, *pose], actual
+        page.wait_for_selector('#explorer[data-state=ready]')
+        page.evaluate(script('tests/item-probes.ts', 'settleFrame'))
+        assert 'X 78.2 Z 222.4 Y 31.5' in page.inner_text('#exCoords')
+        if output:
+            Path(output).mkdir(parents=True, exist_ok=True)
+            page.screenshot(path=Path(output) / f'fly-{i}.png')
+        levels.append(exposure(page, page.screenshot(clip=lower))[2])
+        print('High flight', pitch, levels[-1], flush=True)
+    page.close()
+    assert min(levels) > 38, levels
+    assert abs(levels[1] - levels[2]) < 12, levels
+
+
 def main():
     if root := os.getenv('DISTANT_ROOT'):
         smoke.ROOT = Path(root)
@@ -86,6 +128,7 @@ def main():
             executable_path=os.getenv('CHROMIUM'),
             args=['--enable-unsafe-swiftshader', '--use-angle=swiftshader'],
         )
+        high_flight(browser, server.server_port, output)
         early_zoom(browser, server.server_port)
         for tier in os.getenv('DISTANT_TIERS', '1'):
             page = browser.new_page(viewport={'width': 920, 'height': 620}, service_workers='block')

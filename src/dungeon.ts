@@ -1018,7 +1018,9 @@ export function dungeon(
       if (skins?.missing) status('missing');
     }
 
-    const range = orbit ? orbitDistance : aerial && eye[1] > cut ? eye[1] - cut : 0;
+    // A high or disabled section does not bring the main floor closer.
+    // Use the lower of the section and the usual room roof for Fly LOD.
+    const range = orbit ? orbitDistance : aerial ? eye[1] - Math.min(cut, 2.8) : 0;
     // start() installs terrain before publishing the tile list and requesting a repaint.
     if (tiles.length && Number.isFinite(range) && range >= 13 && !distant && !fetching && !missingOverview)
       void loadOverview();
