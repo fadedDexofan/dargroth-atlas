@@ -25,7 +25,7 @@ Choose a row for a quick check. The Node commands measure CPU work in isolation.
 | 2.5D | `python bench/relief.py --docs web --output bench-results/relief` | `node bench/raster.ts` |
 | 3D | `python bench/run.py 3d --headed --output bench-results/3d` | `node bench/scene.ts web` |
 
-Use one copy of the probes for both builds. Pass a checkout containing `web/` to `run.py --root` or the site directory itself to `relief.py --docs`. Choose a fresh output directory for each run. The browser probes block service workers to avoid stale code. The smoke suite checks offline reloads separately. Reserve `run.py --trace` for a separate diagnostic run.
+Use one copy of the probes for both builds. Pass a checkout containing `web/` to `run.py --root` or the site directory itself to `relief.py --docs`. Choose a fresh output directory for each run. The interaction probes block service workers to avoid stale code. The first-load probe starts with an empty browser context and allows registration. The smoke suite checks offline reloads separately. Reserve `run.py --trace` for a separate diagnostic run.
 
 ## Compare builds
 
@@ -44,6 +44,29 @@ mkdir -p bench-results
 
 Keep both sites unchanged until the comparison ends. Check the input data, camera paths and output digests before comparing timings. If the probe changes, repeat both runs. Remove the temporary checkout with `git worktree remove "$BASE"` afterwards.
 
+### First map load
+
+Serve both builds from the same host with the same protocol, compression, cache policy and response headers. Give each build its own path and include the trailing slash. For example, to compare two HTTPS paths on a local test server with a trusted certificate, run the following from the repository root.
+
+```sh
+BASE_URL=https://localhost:8443/base/ CANDIDATE_URL=https://localhost:8443/candidate/ \
+  mise exec -- uv run --locked python bench/first_open.py --rounds 8 \
+  --journal bench-results/first-open.jsonl > bench-results/first-open.json
+```
+
+Chromium opens a fresh 1440 × 900 context at device scale 1 for every navigation. The probe emulates 50 Mbit/s down, 10 Mbit/s up and 40 ms of latency. Each round opens both languages on both builds, reversing the order on alternate rounds. The probe checks the map canvas, the selected language and the data requests for all four tiers. A blank canvas fails the run.
+
+In `summary`, compare median milliseconds from navigation to enabled controls (`unlocked`) and to the second animation callback after that (`painted`). The latter gives the browser an opportunity to paint. It cannot tell you when the display refreshed. `bytes` counts encoded bodies for requests that transferred data by that callback. Check `samples[].repeats` for duplicate paths. Background downloads that finish later are outside this measurement.
+
+The optional journal saves each finished sample. Pick a new file for each run. On a timeout, inspect the last completed sample and the console and request details printed to stderr. Rerun the full comparison after investigating the failure.
+
+On a local HTTPS server with HTTP/2 and gzip, Chromium 156 painted the first map sooner in 15 of 16 pairs. The first canvas samples matched within each language. The page recorded one transfer per path up to the measured frame. The service worker also fetched resources to save the offline copy. These requests appear in server logs and fall outside the page’s transfer count. Times below are medians over eight fresh starts per cell.
+
+| Interface | 0.30.1 | 0.30.2 | Change |
+| --- | ---: | ---: | ---: |
+| English | 1,347 ms | 1,027 ms | −23.7% |
+| Russian | 1,396 ms | 1,162 ms | −16.8% |
+
 ### Geometry and software relief
 
 ```sh
@@ -57,14 +80,14 @@ For the software renderer, run `node bench/raster.ts "$BASE"` and `node bench/ra
 
 To isolate camera position, use `node bench/raster.ts "$BASE" .`, then `node bench/raster.ts . "$BASE"`. The probe alternates the builds at each pose. Each draws first twice in the four measured sweeps. A difference in the digests stops the run. The last line gives the median of the individual frame differences, second argument minus first. Reverse the sign when reversing the arguments.
 
-| Software relief on Linux, four tiers at 640 × 360 | 0.30.0 | 0.30.1 |
+| Software relief on Linux, four tiers at 640 × 360 | 0.30.1 | 0.30.2 |
 | --- | ---: | ---: |
-| Median user CPU per frame, alternating | 10.93 ms | 10.57 ms |
-| p95, alternating | 16.49 ms | 16.40 ms |
-| p95, separate processes | 15.88 ms | 17.04 ms |
-| Total user CPU per process, 256 frames | 2.69 s | 2.74 s |
+| Median CPU time per frame | 10.84 ms | 10.74 ms |
+| p95 | 18.92 ms | 18.89 ms |
+| p99 | 28.46 ms | 37.13 ms |
+| CPU time for 256 frames | 2.93 s | 2.97 s |
 
-The table gives the median across six pairs per method, alternating launch order. All four digests matched. The median paired frame took 0.18–0.46 ms less CPU in each alternating run. Separate processes showed a slower p95. The data do not establish an improvement for slow frames.
+Each row is the median of that statistic across 18 runs, with both builds in each process. All four image and picking digests matched in every run. The typical frame took about the same time. The p99 went up in 10 runs and down in eight. In the final six runs the median p99 rose from 79.77 to 85.90 ms. The cause of these spikes is still unknown.
 
 Each tier has 16 warm-up frames and 64 measured frames. Timings include hashing the image and exclude picking, browser composition and GPU drawing. Use the browser probe above to check frame rate.
 
@@ -150,6 +173,24 @@ python bench/item_search.py --items "$BASE/web/src/items.js"
 python bench/item_search.py
 ```
 
+### Return to item locations
+
+```sh
+mise exec -- uv run --locked python bench/item_search.py --return-from-map --docs "$BASE/web"
+mise exec -- uv run --locked python bench/item_search.py --return-from-map --docs web
+```
+
+Repeat the pair in reverse order. The probe opens **Guide → Items → All items**, searches for `i` (346 cards), opens the coin locations and visits chest #181731. Each run discards two warmups and measures 14 returns from the chest. It checks focus on that same location, then closes the list and verifies the query and the coin button’s focus.
+
+`layout` measures the time from activating the back arrow until the browser can report the list height. `next` includes the wait for the next animation callback. Compare the same query and chest on both builds and report any change in the number of destinations.
+
+In Chromium 156, we ran two pairs of tests and reversed the order for the second pair. The 28 measured returns per build kept all 346 cards. The number of coin locations rose from 16 to 20.
+
+| Return from chest #181731 | 0.30.1 median | 0.30.2 median | 0.30.1 p90 | 0.30.2 p90 |
+| --- | ---: | ---: | ---: | ---: |
+| List laid out | 125 ms | 69 ms | 181 ms | 118 ms |
+| Next animation callback | 149 ms | 90 ms | 202 ms | 158 ms |
+
 ### Compare marker placement
 
 ```sh
@@ -185,7 +226,9 @@ python bench/scenery.py --compare bench-results/rooms.jsonl
 
 ## Map search
 
-Run `python bench/search.py --all-tiers --docs web` and repeat with `--docs "$BASE/web"`. This opens **Search → All tiers** in Chromium at 1440 × 900 with the Russian interface. It types `205877`, deletes one digit at a time, then restores and clears the full query. The script checks counts for all 15 states, including 5,247 initial results (5,238 without the nine Astral Collider markers) and the single matching chest. Omit `--all-tiers` to run the tier I typing test at 390 × 844.
+Run `python bench/search.py --all-tiers --docs web` and repeat with `--docs "$BASE/web"`. This opens **Search → All tiers** in Chromium at 1440 × 900 with the Russian interface. It types `205877`, deletes one digit at a time, then restores and clears the full query. The script checks counts for all 15 states, including 5,265 initial results (5,247 without the 18 pouches) and the single matching chest. Omit `--all-tiers` to run the tier I typing test at 390 × 844.
+
+In Chromium 156 the median for the six input events was 42.8 ms on 0.30.1 and 43.4 ms on 0.30.2, with 10 samples per build. The new search handled 18 more results at a similar cost.
 
 ## Calculator
 

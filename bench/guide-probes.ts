@@ -105,3 +105,52 @@ export const librarySearch = async (queries: string[]) => {
   }
   return stats;
 };
+
+// The same chest and query exist on both builds. Count the results separately:
+// opening the same item may reveal more places after a data update.
+export async function itemRoundTrip() {
+  const find = <T extends HTMLElement = HTMLElement>(selector: string) => {
+    const element = document.querySelector<T>(selector);
+    if (!element) throw Error('Missing ' + selector);
+    return element;
+  };
+  const activate = (element: HTMLElement) => {
+    element.focus();
+    element.click();
+  };
+  const frame = () => new Promise<number>(requestAnimationFrame);
+  const query = '#labBody input[type=search]';
+  const coin = '#labBody [data-item=item_coin] .itemMap';
+  activate(find('#labButton'));
+  activate(find('#labTabs button:nth-child(3)'));
+  const category = find<HTMLSelectElement>('#labBody select');
+  category.value = 'all';
+  category.dispatchEvent(new Event('change', { bubbles: true }));
+  const search = find<HTMLInputElement>(query);
+  search.value = 'i';
+  search.dispatchEvent(new Event('input', { bubbles: true }));
+  const cards = document.querySelectorAll('.itemGrid [data-item]').length;
+  activate(find(coin));
+  const places = [...document.querySelectorAll<HTMLButtonElement>('#placeRows .placeRow')];
+  const target = places.find((row) => row.innerText.includes('#181731'));
+  if (!target || cards !== 346) throw Error('Expected the coin in a 346-item search and chest #181731');
+  activate(target);
+  if (!find('#info details').textContent.includes('#181731')) throw Error('Wrong chest');
+  const back = find('#info .itemReturn');
+  await frame();
+  await frame();
+  const start = performance.now();
+  activate(back);
+  if (!find('#placeRows').offsetHeight) throw Error('Locations hidden');
+  const layout = performance.now() - start;
+  await frame();
+  const next = performance.now() - start;
+  const current = find('#placeRows [aria-current="location"]');
+  if (current !== document.activeElement || !current.innerText.includes('#181731'))
+    throw Error('Wrong return location');
+  activate(find('#itemPlaces .dismiss'));
+  if (document.activeElement !== find(coin) || find<HTMLInputElement>(query).value !== 'i')
+    throw Error('Search not restored');
+  activate(find('#labClose'));
+  return { cards, places: places.length, layout, next };
+}

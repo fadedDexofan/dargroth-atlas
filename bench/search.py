@@ -39,6 +39,13 @@ def main():
     collider = {189884, 196001, 202930, 211408, 328895, 211170, 310302, 323404, 333375}
     extra = [str(row[9]) for row in points if row[9] in collider]
     assert not extra or (len(extra) == len(collider) and set(map(int, extra)) == collider)
+    # The previous release has no pouch records. With them, require the
+    # complete set of container transforms before counting matching IDs.
+    if any('pouches' in tier for tier in tiers):
+        pouches = [sorted(row[0] for row in tier['pouches']) for tier in tiers]
+        assert pouches == [list(range(256252, 256269)), [337501], [], []]
+        for ids in pouches if args.all_tiers else pouches[:1]:
+            extra.extend(map(str, ids))
     queries = ['', '2', '20', '205', '2058', '20587', '205877']
     expected = [5238, 3784, 454, 38, 14, 10, 1] if args.all_tiers else [981, 711, 279, 24, 13, 10, 1]
     for index, query in enumerate(queries):
