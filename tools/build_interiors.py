@@ -174,6 +174,13 @@ def run(folder, tier):
             if tid not in shapes or w * h * d > shapes[tid][0]:
                 shapes[tid] = (w * h * d, row)
 
+        # The GreatBell action sits on the assembly, not the suspended body.
+        # Use the measured floor ring and crown rather than a child trigger box.
+        for _, x, z, y, _, _, active, source, _, tid in poi:
+            if active and source == 'GreatBell' and world(tid)[1]:
+                anchor = [round(coord * 100) for coord in (x, z, y)]
+                shapes[tid] = (0, ['bell', *anchor, 710, 710, 438, 0, tid])
+
         for go, k, *args in json.loads(geo.read('colliders.json')):
             tid = tids[go]
             if k == 'BoxCollider' and (kind := classify(tid)):

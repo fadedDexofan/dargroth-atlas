@@ -3,6 +3,7 @@ import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import { entry } from '#atlas/entry';
 import {
+  containers,
   geometry,
   interiors as loadInteriors,
   pointTiers,
@@ -11,7 +12,7 @@ import {
 } from '#tests/geometry-fixture';
 import collections from '../web/data/v0.4/collections.json' with { type: 'json' };
 import type { Surface } from '#atlas/surface';
-import { terrain, raster } from '#atlas/surface';
+import { terrain, raster, schematic } from '#atlas/surface';
 
 import { layoutPoints } from '#atlas/interiors';
 
@@ -220,4 +221,205 @@ test('rendering floors, walls, furniture and shadows keeps reference pixels and 
   assert.deepEqual(pick(48, 40), atCenter);
   render(a, 12, 0.6, true, 'f8e44e9b6212a1798606e322611b2a371c33e6bf29a9837d52ed5e227b8f6c24');
   render(a, 12, 10, true, full);
+});
+
+test('tier I Great Bell spans the shaft on two supports without turning the opening into a floor', () => {
+  const geo = geometry(1);
+  const model = terrain(geo.data, geo.terrainMask, loadSurvey(1), entry(loadInteriors(), 0).props);
+  const { xyz, propVertex } = model;
+  function heights(x: number, z: number, radius: number) {
+    const result = [];
+    for (let i = propVertex; i < xyz.length; i += 3) {
+      if (Math.hypot(entry(xyz, i) - x, entry(xyz, i + 1) - z) < radius) result.push(entry(xyz, i + 2));
+    }
+    return result;
+  }
+  const bell = heights(129.5, 242.5, 1.3);
+  assert.ok(bell.length, 'missing suspended bell');
+  assert.ok(Math.abs(Math.min(...bell) - 1.648) < 0.02);
+  assert.ok(Math.abs(Math.max(...bell) - 4.429) < 0.02);
+  for (const x of [127.25, 131.75]) {
+    const column = heights(x, 242.5, 0.85);
+    assert.ok(Math.min(...column) <= 0.05 && Math.max(...column) >= 3.29);
+  }
+  const pick = raster(
+    rasterContext(100, 100),
+    model,
+    { X: 50, Y: 50, scale: 10, cos: 1, sin: 0, tilt: 1, rise: 0, stretch: 1, ox: 129.5, oy: 242.5 },
+    1,
+    true,
+  );
+  assert.equal(pick(50, 50), null);
+});
+
+test('cupboard bodies reach their local base on every tier, including tipped and recessed cabinets', () => {
+  const survey = { slopes: {}, clip: {}, tiles: [], deck: [], walls: [], caps: [], stairs: [] };
+  for (let tier = 1; tier <= 4; tier++) {
+    const rows = containers(tier).filter(([, style]) => style === 'cupboard');
+    assert.ok(rows.length > 0);
+    for (const row of rows) {
+      const [tid, , m, parts] = row;
+      const scene = terrain([], [], survey, [], [], [row]);
+      const { xyz } = scene;
+      // Recover local Y using the exported up vector. Compressed matrices
+      // can drift by a couple of millimetres over the height of a cupboard.
+      const heights = [];
+      for (let i = 0; i < xyz.length; i += 3) {
+        const x = entry(xyz, i) - m[3] / 1000;
+        const y = entry(xyz, i + 2) - m[7] / 1000;
+        const z = entry(xyz, i + 1) - m[11] / 1000;
+        heights.push(x * m[1] + y * m[5] + z * m[9]);
+      }
+      assert.ok(Math.abs(Math.min(...heights)) < 3, 'missing cupboard base ' + tid);
+      const top = Math.max(...parts.map(([, y, , , h]) => y + h / 2));
+      assert.ok(Math.abs(Math.max(...heights) - top) < 4, 'changed cupboard top ' + tid);
+      assert.deepEqual(scene.sections, [[tid, 0, scene.faces.length]]);
+      assert.equal(scene.floorCount, 0);
+    }
+  }
+});
+
+test('furniture solids retain the height of their tops and include the supports omitted by the largest collider', () => {
+  const survey = { slopes: {}, clip: {}, tiles: [], deck: [], walls: [], caps: [], stairs: [] };
+  // Local measurements from the companion furniture colliders, in cm.
+  for (const [kind, width, depth, height, base] of [
+    ['bed', 124, 251, 22, 25],
+    ['shelf', 74, 65, 80, 19],
+    ['shelf', 171, 70, 80, 19],
+    ['table', 200, 60, 20, 40],
+    ['table', 200, 183, 14, 86],
+  ] as const) {
+    for (const floor of [-400, 0, 145]) {
+      const model = terrain([], [], survey, [[kind, 10, 20, floor + base, width, depth, height, 35, 1]]);
+      const heights = model.xyz.filter((_, i) => i % 3 === 2);
+      assert.ok(Math.abs(Math.min(...heights) * 100 - floor) < 0.01, kind + ' support at ' + floor);
+      const top = floor + base + height + (kind === 'bed' ? 6 : 0);
+      assert.ok(Math.abs(Math.max(...heights) * 100 - top) < 0.01, kind + ' top at ' + floor);
+    }
+  }
+});
+
+test('statue plinths follow their rooms, while recessed statues stay on the wall', () => {
+  const survey = { slopes: {}, clip: {}, tiles: [], deck: [], walls: [], caps: [], stairs: [] };
+  for (const [tier, id, foot] of [
+    [1, 321266, 0],
+    [2, 306698, 0],
+    [2, 318829, -200],
+    [2, 291589, 45],
+  ] as const) {
+    const statue = entry(interiors, tier - 1).props.find((p) => p[8] === id);
+    assert.ok(statue);
+    const { xyz } = terrain([], [], survey, [statue]);
+    const heights = xyz.filter((_, i) => i % 3 === 2);
+    assert.ok(Math.abs(Math.min(...heights) * 100 - foot) < 0.01, 'plinth on ' + id);
+    assert.ok(Math.abs(Math.max(...heights) * 100 - statue[3] - statue[6]) < 0.01);
+  }
+});
+
+test('the lamp above each armor workbench attaches to its top instead of growing table legs', () => {
+  const survey = { slopes: {}, clip: {}, tiles: [], deck: [], walls: [], caps: [], stairs: [] };
+  for (const [tier, bench, lamp] of [
+    [1, 242068, 331454],
+    [2, 319042, 352007],
+    [3, 323857, 361716],
+    [4, 572037, 385342],
+    [4, 466142, 573433],
+  ] as const) {
+    const props = entry(interiors, tier - 1).props;
+    const table = props.find((p) => p[8] === bench);
+    const arm = props.find((p) => p[8] === lamp);
+    assert.ok(table && arm);
+    const body = terrain([], [], survey, [table]);
+    const light = terrain([], [], survey, [arm]);
+    const highest = Math.max(...body.xyz.filter((_, i) => i % 3 === 2));
+    const lowest = Math.min(...light.xyz.filter((_, i) => i % 3 === 2));
+    assert.ok(Math.abs(highest - 1.15) < 0.001);
+    assert.equal(lowest, highest);
+    assert.ok(light.xyz.some((value, i) => i % 3 === 2 && Math.abs(value - 2.6) < 0.001));
+  }
+});
+
+test('only supporting crates reappear under the tier IV stacks, without becoming loot or leaking through the veil', () => {
+  const survey = { slopes: {}, clip: {}, tiles: [], deck: [], walls: [], caps: [], stairs: [] };
+  const crates = entry(interiors, 3).props.filter(([kind]) => kind === 'crate');
+  const rows = containers(4);
+  const expected = [
+    301073, 301074, 301086, 304314, 304319, 304675, 305128, 305134, 305145, 305146, 305147, 305169, 305170, 388232,
+  ];
+  const supports = crates.filter((p) => expected.includes(p[8]));
+  assert.equal(supports.length, expected.length);
+  const full = schematic([], [], survey, crates, rows, []);
+  const reference = terrain([], [], survey, supports, [], rows);
+  assert.deepEqual(full.xyz, reference.xyz);
+  assert.deepEqual(full.sections, reference.sections);
+  assert.equal(full.floorCount, 0);
+  for (const key of expected) assert.equal(full.frames.has(key), false);
+  const hidden = schematic([], [], survey, crates, [], []);
+  assert.equal(hidden.faces.length, 0);
+  const upper = rows.filter(([tid]) => tid === 298837 || tid === 298552);
+  const pair = schematic([], [], survey, crates, upper, []);
+  const bases = crates.filter((p) => [301073, 301074, 301086].includes(p[8]));
+  assert.deepEqual(pair.xyz, terrain([], [], survey, bases, [], upper).xyz);
+});
+
+test('the short cabinet and workbench include the surfaces carrying the upper containers', () => {
+  const survey = { slopes: {}, clip: {}, tiles: [], deck: [], walls: [], caps: [], stairs: [] };
+  for (const [tier, id, upper, height] of [
+    [1, 237544, 182488, 0.99],
+    [2, 312940, 453813, 0.99],
+    [3, 261836, 462560, 1.145],
+  ] as const) {
+    const prop = entry(interiors, tier - 1).props.find((p) => p[8] === id);
+    const container = containers(tier).find(([tid]) => tid === upper);
+    assert.ok(prop && container);
+    const { xyz, sections, faces } = schematic([], [], survey, [prop], [container], []);
+    const first = entry(sections, 0)[1];
+    const end = entry(faces, first) * 3;
+    const top = Math.max(...xyz.subarray(0, end).filter((_, i) => i % 3 === 2));
+    const bottom = Math.min(...xyz.subarray(end).filter((_, i) => i % 3 === 2));
+    assert.ok(Math.abs(top - height) < 0.001, 'missing worktop or shelf ' + id);
+    assert.ok(Math.abs(bottom - top) <= 0.011);
+  }
+});
+
+test('deep timber rooms have floors in the relief without adding navigation vertices', () => {
+  const survey = { slopes: {}, clip: {}, tiles: [], deck: [], walls: [], caps: [], stairs: [] };
+  for (const [id, x, z, y, width] of [
+    [255881, 245.5, 188.5, -13, 12],
+    [291895, 241.5, 200.5, -4, 8],
+  ] as const) {
+    const prop = entry(interiors, 0).props.find((p) => p[8] === id);
+    assert.ok(prop);
+    const model = schematic([], [], survey, [prop], [], []);
+    assert.equal(model.floorCount, 0);
+    assert.equal(model.wallStart, 8);
+    assert.deepEqual([...model.xyz.subarray(0, 12)], [x, z, y, x + width, z, y, x + width, z + 8, y, x, z + 8, y]);
+  }
+});
+
+test('jewellery boxes keep their own pick ranges above the measured furniture on each tier', () => {
+  const survey = { slopes: {}, clip: {}, tiles: [], deck: [], walls: [], caps: [], stairs: [] };
+  for (const [tier, ids] of [
+    [1, [340961, 340960, 340966, 340962, 340955, 329068, 340959, 340956, 340964]],
+    [2, [453815, 453817, 453818, 453822, 453814, 453819, 453820, 453816]],
+    [3, [476148, 476149, 440625, 476150, 476147]],
+    [4, [360447, 562782, 562785, 562784, 438664, 572494]],
+  ] as const) {
+    const rows = containers(tier);
+    for (const id of ids) {
+      const row = rows.find(([tid]) => tid === id);
+      assert.ok(row);
+      const model = schematic([], [], survey, [], [row], []);
+      const [tid, first, last] = entry(model.sections, 0);
+      assert.equal(tid, id);
+      assert.equal(model.frames.size, 1);
+      assert.ok(first > 0, 'missing support under ' + id);
+      assert.equal(last - first, row[3].length * 160);
+      const start = entry(model.faces, first) * 3;
+      const top = Math.max(...model.xyz.subarray(0, start).filter((_, i) => i % 3 === 2));
+      const bottom = Math.min(...model.xyz.subarray(start).filter((_, i) => i % 3 === 2));
+      assert.ok(Math.abs(top - bottom) < 0.04, 'gap under ' + id + ' ' + (bottom - top));
+      assert.equal(model.floorCount, 0);
+    }
+  }
 });

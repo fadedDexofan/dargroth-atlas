@@ -2,7 +2,9 @@ import assert from 'node:assert/strict';
 import type { Source } from '#atlas/floor';
 import { entry } from '#atlas/entry';
 import { geometry, survey as readSurvey, rasterContext } from '#tests/geometry-fixture';
-import { test } from 'vitest';
+import { test, vi } from 'vitest';
+import type { TestContext } from 'vitest';
+import { navigationPath } from '#atlas/floor';
 import { terrain, schematic, raster } from '#atlas/surface';
 import { navigation } from '#atlas/walk';
 
@@ -27,10 +29,14 @@ const pads: [number, number, number][][] = [
 
 // Canvas fills the plan paths with the nonzero winding rule, in centimetres.
 function below(rows: Source['outlines'], x: number, z: number) {
-  let winding = 0;
   const floor = rows.find(([kind]) => kind === 2);
   assert.ok(floor);
-  for (const ring of floor[1]) {
+  return contains(floor[1], x, z);
+}
+
+function contains(rings: number[][], x: number, z: number) {
+  let winding = 0;
+  for (const ring of rings) {
     for (let j = 0, i = ring.length - 2; j < ring.length; i = j, j += 2) {
       const start = entry(ring, i),
         a = entry(ring, i + 1),
@@ -90,3 +96,62 @@ for (const [layer, samples] of pads.entries()) {
       }
   });
 }
+
+function recordTriangles(t: TestContext) {
+  const triangles: number[][] = [];
+  vi.stubGlobal(
+    'Path2D',
+    class {
+      moveTo(x: number, y: number) {
+        triangles.push([x, y]);
+      }
+      lineTo(x: number, y: number) {
+        entry(triangles, triangles.length - 1).push(x, y);
+      }
+      closePath() {}
+    },
+  );
+  t.onTestFinished(() => {
+    vi.unstubAllGlobals();
+  });
+  return triangles;
+}
+
+test('stacked navigation fragments add instead of canceling, while empty clips and masked faces stay out', (t) => {
+  const triangles = recordTriangles(t);
+  const shape = [0, 0, 300, 0, 300, 300, 0, 300];
+  const data = [0, -161, 161, 160, -160].map((h) => [h, 0, ...shape]);
+  const clip = { 1: [0, 0, -161, 300, 300, -161, 300, 0, -161], 3: [] };
+  const source = { data, clip, mask: [0, 1, 3, 4] };
+  const first = [0, 0, 3, 0, 3, 3],
+    second = [0, 0, 3, 3, 0, 3];
+  for (const [filter, expected] of [
+    [first, second, first, first, second],
+    [first, second, first, second],
+    [first],
+    [],
+  ].entries()) {
+    triangles.length = 0;
+    navigationPath(source, filter);
+    assert.deepEqual(triangles, expected);
+  }
+});
+
+test('the Bell shaft and its supports stay closed to walking while the outer ring remains open', (t) => {
+  const triangles = recordTriangles(t);
+  const { data, terrainMask: mask } = geometry(1);
+  const { clip } = readSurvey(1);
+  for (const filter of [0, 1, 2, 3]) {
+    triangles.length = 0;
+    navigationPath({ data, mask, clip }, filter);
+    const rings = triangles.map((tri) => tri.map((n) => Math.round(n * 100)));
+    const inside = (x: number, z: number) => contains(rings, x, z);
+    for (const x of [127.25, 129.5, 131.75]) assert.equal(inside(x, 242.5), false);
+    for (const z of [239.4, 245.6]) assert.equal(inside(129.5, z), filter < 2);
+    if (filter === 2) {
+      for (const [x, z] of entry(pads, 0)) assert.equal(inside(x, z), false);
+      assert.ok(inside(88, 218));
+      assert.ok(inside(247, 198));
+    }
+  }
+});

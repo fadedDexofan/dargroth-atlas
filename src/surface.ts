@@ -1,6 +1,7 @@
 import type { Container } from './containers.js';
 import { entry, required } from './entry.js';
 import { chamber, floorPositions, transform } from './containers.js';
+import { carriers } from './supports.js';
 import { createCore } from './core.js';
 
 export type Prop = [
@@ -14,6 +15,16 @@ export type Prop = [
   angle: number,
   id: number,
 ];
+// The root is on the floor ring. Both cameras aim at the suspension axis
+// (Bell_Body), keeping the shaft out of the walking and elevation queries.
+export function suspendedAnchors(props: Prop[]) {
+  const anchors = new Map<number | string, number>();
+  for (const [kind, , , base, , , , , id] of props) {
+    if (kind === 'bell') anchors.set(id, (base + 324) / 100);
+  }
+  return anchors;
+}
+
 export type Survey = {
   clip: Record<number, number[]>;
   slopes: Record<number, number[]>;
@@ -118,6 +129,12 @@ export function terrain(
     faces.push(base, base + 1, base + 2, 4);
   }
 
+  // The 56 FloorWood meshes in the two lower rooms on tier I cover
+  // these rectangles exactly. Identify each room by a permanent fixture.
+  if (props.some(([kind, , , , , , , , id]) => kind === 'table' && id === 255881))
+    polygon([24550, 18850, 25750, 18850, 25750, 19650, 24550, 19650], -1300, null, 4);
+  if (props.some(([kind, , , , , , , , id]) => kind === 'bed' && id === 291895))
+    polygon([24150, 20050, 24950, 20050, 24950, 20850, 24150, 20850], -400, null, 4);
   const wallStart = faces.length,
     start = xyz.length / 3;
   for (const ring of survey.walls) {
@@ -164,17 +181,113 @@ export function terrain(
       faces.push(k + 4, k + 5, k + 6, material, k + 4, k + 6, k + 7, material);
     }
 
-    if (kind === 'table' || kind === 'seat') {
+    if (kind === 'bell') {
+      // Vertical sections through the exported rings, bowl and clapper. Revolve
+      // each open profile without capping the shaft or extending floorCount.
+      const turn = (profile: [radius: number, height: number, material: number][]) => {
+        const count = 24;
+        let previous = -1;
+        for (const [radius, height, material] of profile) {
+          const base = xyz.length / 3;
+          for (let i = 0; i < count; i++) {
+            const angle = (2 * Math.PI * i) / count;
+            point(x + radius * Math.cos(angle), z + radius * Math.sin(angle), y + height);
+          }
+          if (previous >= 0)
+            for (let i = 0; i < count; i++) {
+              const j = (i + 1) % count;
+              faces.push(previous + i, previous + j, base + j, material, previous + i, base + j, base + i, material);
+            }
+          previous = base;
+        }
+      };
+      turn([
+        [176, -1113, 10],
+        [176, 53, 10],
+        [182, 62, 15],
+        [211, 62, 11],
+        [216, 25, 15],
+        [221, 0, 12],
+        [w / 2, 0, 4],
+      ]);
+      turn([
+        [108, 169, 14],
+        [125, 198, 14],
+        [125, 209, 13],
+        [116, 213, 7],
+        [92, 291, 7],
+        [87, 314, 13],
+        [81, 366, 7],
+        [63, 395, 7],
+        [33, 426, 13],
+        [0, h, 13],
+      ]);
+      turn([
+        [0, 160, 14],
+        [16, 174, 14],
+        [7, 194, 13],
+        [7, 395, 14],
+      ]);
+      for (const side of [-225, 225]) {
+        box(side, 0, -1, 110, 110, 59, 11);
+        box(side, 0, 58, 75, 68, 121, 11);
+        box(side, 0, 179, 48, 48, 159, 15);
+      }
+      box(0, 0, 311, 560, 26, 26, 13);
+      box(226, -44, 88, 60, 38, 81, 15);
+      box(226, -75, 141, 20, 53, 24, 13);
+    } else if (kind === 'statue' && w === 100 && d === 100 && h === 288) {
+      // The same statue appears on a plinth, a deeper Hall of Heroes
+      // pedestal or a wall recess. Only the first two have a separate base.
+      if (y === 100 || y === 39) {
+        box(0, 0, -y, 134, 134, 19, 11);
+        box(0, 0, 19 - y, 110, 110, y - 19, 11);
+      } else if (y === -25) {
+        box(0, 0, -175, 198, 198, 175, 11);
+      }
+      box(0, 0, 0, w, d, h, 15);
+    } else if (kind === 'table' && w === 144 && d === 22 && h === 95) {
+      // WorkbenchRepairArmor and its lamp share the exported table label.
+      // The bench collider covers only the narrow frame under the worktop.
+      box(0, 0, 0, w, d, h, 5);
+      box(0, -45, h, 214, 127, 20, 5);
+    } else if (kind === 'table' && w === 35 && d === 33 && h === 38) {
+      // Lamp coordinates are relative to the shade, rotated from the bench.
+      box(0, 58, -101, 15, 15, 145, 15);
+      box(0, 29, 27, 10, 58, 9, 15);
+      box(0, 0, 0, w, d, h, 13);
+    } else if (kind === 'table' && w === 178 && d === 74 && h === 97) {
+      // Workbench_Small has a second, wider collider for the worktop.
+      box(0, 0, 0, w, d, 95.5, 5);
+      box(0, -1, 95.5, w, 109, 19, 5);
+    } else if (kind === 'table' && w === 200 && d === 60 && h === 20) {
+      // The plan keeps only the largest collider. These local offsets (cm)
+      // come from the matching solids in furniture-N, including raised rooms.
+      box(0, 0, 0, w, d, h, 5);
+      for (const u of [-80, 80]) box(u, 0, -40, 28, 56, 40, 5);
+    } else if (kind === 'table' || kind === 'seat') {
       const top = Math.min(h, 12);
+      const base =
+        kind === 'table' && (w === 200 || w === 400) && d === 183 && h === 14 ? -86 : Math.max(-95, Math.min(-y, 0));
       box(0, 0, h - top, w, d, top, 5);
       for (const u of [-0.38, 0.38])
         for (const v of [-0.38, 0.38]) {
-          const base = Math.max(-95, Math.min(-y, 0));
           box(w * u, d * v, base, 8, 8, h - top - base, 5);
         }
     } else if (kind === 'bed') {
+      if (w === 124 && d === 251 && h === 22) {
+        for (const u of [-60, 60]) for (const v of [-131, 129]) box(u, v, -25, 14, 14, 25, 9);
+      }
       box(0, 0, 0, w, d, h, 9);
       box(0, -0.32 * d, h, 0.76 * w, d * 0.24, 6, 11);
+    } else if (kind === 'shelf' && w === 187 && d === 69 && h === 61) {
+      // Short technical cabinets have a clear opening between the lower
+      // body and the shelf carrying the chest.
+      box(0, 0, 0, w, d, h, 5);
+      for (const u of [-90, 90]) box(u, 0, h, 6, d, 93 - h, 5);
+      box(0, 0, 93, w, d, 6, 5);
+    } else if (kind === 'shelf' && (w === 74 || w === 171) && (d === 65 || d === 70) && h === 80) {
+      box(0, 0, -19, w, d, h + 19, 5);
     } else if (kind === 'chest' || kind === 'safe' || kind === 'jewel') {
       box(0, 0, 0, w, d, h, 7);
       for (const t of [-0.3, 0.3]) box(0, d * t, h, w + 1, d * 0.085, 3, 13);
@@ -191,7 +304,6 @@ export function terrain(
     const frame = chamber(row);
     if (!frame) continue;
     frames.set(id, frame);
-    const first = faces.length;
 
     // Use the section transform, including mirrored and tilted objects. An
     // arched lid needs just two bevels. Cabinet fronts keep their own offsets.
@@ -204,6 +316,7 @@ export function terrain(
       depth: number,
       material: number,
       cap = width,
+      matrix = m,
     ) {
       const base = xyz.length / 3;
       for (const top of [false, true]) {
@@ -212,7 +325,7 @@ export function terrain(
             v = (y + (top ? height : 0)) / 1000,
             w = (z + (sz * depth) / 2) / 1000;
 
-          const [px, py, pz] = transform(m, u, v, w);
+          const [px, py, pz] = transform(matrix, u, v, w);
           xyz.push(px, pz, py);
         }
       }
@@ -226,14 +339,24 @@ export function terrain(
       faces.push(base + 4, base + 5, base + 6, material, base + 4, base + 6, base + 7, material);
     }
 
+    const carrier = style === 'jewel' ? carriers.get(id) : undefined;
+    if (carrier) {
+      const [matrix, solids] = carrier;
+      for (const [x, y, z, w, h, d] of solids) panel(x, y, z, w, h, d, 5, w, matrix);
+    }
+    const first = faces.length;
     for (const [x, y, z, w, h, d] of parts) {
       const base = y - h / 2;
       if (['cupboard', 'wall', 'shelf', 'safe'].includes(style)) {
         // Draw cupboard sections back to their local frame, so a front
         // collider does not appear as a free-standing sheet in oblique views.
         const front = style === 'cupboard' || style === 'shelf';
-        const depth = front ? Math.max(d, z + d / 2) : d;
-        panel(x, base, z - (depth - d) / 2, w, h, depth, style === 'safe' || style === 'wall' ? 15 : 5);
+        // The cabinet frame starts at local Y=0. Only the lowest drawer
+        // in each column includes the plinth, even when parts are unsorted.
+        const cupboard = style === 'cupboard';
+        const bottom = cupboard && !parts.some(([u, v]) => u === x && v < y) ? Math.min(0, base) : base;
+        const depth = cupboard ? Math.max(d, 2 * z + d) : front ? Math.max(d, z + d / 2) : d;
+        panel(x, bottom, z - (depth - d) / 2, w, y + h / 2 - bottom, depth, front ? 5 : 15);
         panel(x, y - 24, z + d / 2, Math.min(w * 0.45, 160), 48, 52, 13);
       } else if (style === 'broken') {
         panel(x, base, z, w, h, d, 5);
@@ -261,6 +384,38 @@ export function terrain(
   };
 }
 
+// Keep only floor crates that carry a visible container. Sample the lower
+// face in its own frame so a tilted chest can rest across two rotated crates.
+function supportCrates(props: Prop[], containers: Container[]) {
+  const supports = new Set<number>();
+  const crates = props.filter(([kind, , , y]) => kind === 'crate' && Math.abs(y) <= 10);
+  if (!crates.length) return supports;
+  for (const [, style, m, parts] of containers) {
+    if (style !== 'chest' && style !== 'broken' && style !== 'jewel') continue;
+    for (const [a, b, c, w, h, d] of parts) {
+      const bottom = transform(m, a / 1000, (b - h / 2) / 1000, c / 1000);
+      const reach = Math.hypot(w, d) / 20;
+      for (const [, x, z, y, width, depth, height, angle, id] of crates) {
+        const radius = reach + (width + depth) / 2;
+        if (Math.abs(bottom[0] * 100 - x) > radius || Math.abs(bottom[2] * 100 - z) > radius) continue;
+        const cos = Math.cos((angle * Math.PI) / 180);
+        const sin = Math.sin((angle * Math.PI) / 180);
+        for (const u of [-0.5, 0, 0.5])
+          for (const v of [-0.5, 0, 0.5]) {
+            const [px, py, pz] = transform(m, (a + u * w) / 1000, (b - h / 2) / 1000, (c + v * d) / 1000);
+            if (Math.abs(py * 100 - y - height) > 10) continue;
+            const dx = px * 100 - x,
+              dz = pz * 100 - z;
+            if (Math.abs(dx * cos + dz * sin) <= width / 2 && Math.abs(dz * cos - dx * sin) <= depth / 2)
+              supports.add(id);
+          }
+      }
+    }
+  }
+  for (const [id] of containers) supports.delete(id);
+  return supports;
+}
+
 // Preserve the original navigation surface for walking, altitude and route
 // queries. Both overview cameras share a separate, level drawing surface.
 export function schematic(
@@ -271,7 +426,13 @@ export function schematic(
   containers: Container[],
   backing: number[],
 ) {
-  const furniture = props.filter(([kind]) => !['crate', 'chest', 'box', 'jewel', 'safe'].includes(kind));
+  const supports = supportCrates(props, containers);
+  // The tier II short desk collider is one foot of the complete desk.
+  if (containers.some(([id, style]) => id === 453817 && style === 'jewel'))
+    props = props.filter((p) => p[8] !== 241909);
+  const furniture = props.filter(([kind, , , , , , , , id]) =>
+    kind === 'crate' ? supports.has(id) : !['chest', 'box', 'jewel', 'safe'].includes(kind),
+  );
   const model = terrain(data, mask, survey, furniture, backing, containers);
   const floor = floorPositions(model, containers);
   const diagram = model.xyz.slice();
