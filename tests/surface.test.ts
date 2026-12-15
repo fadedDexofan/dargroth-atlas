@@ -279,6 +279,72 @@ test('cupboard bodies reach their local base on every tier, including tipped and
   }
 });
 
+test('schematic cabinets fit the wall cut without moving real drawers, tipped frames or their footprint', () => {
+  const survey = { slopes: {}, clip: {}, tiles: [], deck: [], walls: [], caps: [], stairs: [] };
+  for (let tier = 1; tier <= 4; tier++) {
+    const rows = containers(tier).filter(([, style]) => ['cupboard', 'safe', 'wall', 'shelf'].includes(style));
+    for (const row of rows) {
+      const [id, style, m] = row;
+      const model = schematic([], [], survey, [], [row], []);
+      const real = terrain([], [], survey, [], [], [row]);
+      assert.deepEqual(model.xyz, real.xyz);
+      assert.deepEqual(model.sections, real.sections);
+      assert.deepEqual(model.faces, real.faces);
+      assert.ok(model.diagram.every((v, i) => i % 3 === 2 || v === model.xyz[i]));
+      const frame = model.frames.get(id);
+      assert.ok(frame && frame.y === real.frames.get(id)?.y);
+      const floor = style === 'shelf' ? 0 : m[7] / 1000;
+      if (m[5] !== 1000 || frame.top - floor <= 1.1) {
+        assert.deepEqual(model.diagram, model.xyz);
+        continue;
+      }
+      const heights = model.diagram.filter((_, i) => i % 3 === 2);
+      const top = Math.max(...heights);
+      assert.ok(top < floor + 1.1, 'cabinet above schematic wall #' + id);
+      if (style === 'cupboard' || style === 'safe') {
+        // The rounded matrix can tilt the actual contact slightly below its origin.
+        const bottom = Math.min(...real.xyz.filter((_, i) => i % 3 === 2));
+        assert.equal(Math.min(...heights), bottom);
+      }
+      const cut = model.cabinets.get(id);
+      assert.ok(cut);
+      assert.ok(cut.height(frame.y) < top && cut.height(frame.y) > Math.min(...heights));
+      if (id === 280630) {
+        assert.equal(frame.y, 1.3);
+        assert.ok(Math.abs(frame.top - 2.585) < 1e-5);
+        assert.ok(Math.abs(top / 1.1 - 2.585 / 2.8) < 0.02);
+        const view = {
+          X: 100,
+          Y: 100,
+          scale: 40,
+          cos: 1,
+          sin: 0,
+          tilt: 0.6,
+          rise: 0.8,
+          stretch: 1.5,
+          ox: 78.25,
+          oy: 207.5,
+        };
+        const ctx = rasterContext(200, 200);
+        const pick = raster(ctx, model, view, 10, true);
+        assert.equal(pick.container(90, 80), id);
+        assert.equal(pick.container(90, 30), null);
+        assert.equal(raster(ctx, model, { ...view, tilt: 1, rise: 0 }, 10, true).container(90, 100), id);
+        assert.equal(raster(ctx, model, view, 10, true, false).container(90, 80), null);
+      }
+    }
+    for (const shelf of entry(interiors, tier - 1).props.filter(([kind]) => kind === 'shelf')) {
+      const { xyz, diagram } = schematic([], [], survey, [shelf], [], []);
+      if (shelf[6] <= 110) assert.deepEqual(diagram, xyz);
+      else {
+        const heights = diagram.filter((_, i) => i % 3 === 2);
+        assert.ok(Math.abs(Math.min(...heights) - shelf[3] / 100) < 1e-5);
+        assert.ok(Math.max(...heights) < 1.1);
+      }
+    }
+  }
+});
+
 test('furniture solids retain the height of their tops and include the supports omitted by the largest collider', () => {
   const survey = { slopes: {}, clip: {}, tiles: [], deck: [], walls: [], caps: [], stairs: [] };
   // Local measurements from the companion furniture colliders, in cm.

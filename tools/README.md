@@ -143,9 +143,9 @@ python3 "$precise/start.py" --port 8130
 
 Choose a new directory outside this repository and keep the result private. The map normally loads the bundled ATW1 world first. The command above switches only the private copy to the rebuilt rooms. ATX2 tiles cover 32 m and store float32 coordinates in metres. After resolving transforms and static batches, the builder keeps every face of selected surfaces. The website uses compact ATX1 tiles as a fallback.
 
-The activity and object filters in `build_explorer.py` still apply. Runtime spawns, animations, textures and game materials are excluded. Select **View and controls → Game meshes only** to hide backing surfaces, reconstructed furniture, container panels and section caps. Raise the manual cutoff above the room to inspect it without clipping. **Full tier** fits the plan or relief to the screen.
+The activity and object filters in `build_explorer.py` still apply. Runtime spawns, animations, textures and game materials are excluded. Select **View and controls → Game models only** to hide backing surfaces, reconstructed furniture, container panels and section caps. Choose **Height cutoff → No cutoff** to see the whole room. **Full tier** fits the plan or relief to the screen.
 
-After changing contours or stairs, run `uv run --python 3.12 tools/build_foundations.py`. The `backing-N.json` layer fills wall gaps and bounded cavities. It has no effect on navigation.
+After changing the survey or ATW1 tiles, run `uv run --python 3.12 tools/build_foundations.py`. Keep the matching world index and tiles in `web/data/v0.4/world`. The builder uses near-level floor triangles to restore broken edges missing from the survey. It writes these edges and the existing wall supports to `backing-N.json`, then derives the two open storage shafts in `survey-1.json` from the remaining gaps. Neither layer changes navigation.
 
 ## Floor plan and item names
 
@@ -157,6 +157,8 @@ python3 tools/build_item_names.py "$data/sharedassets0.assets"
 ```
 
 The floor plan and flight mini-map share two rock sections at 1.1 and 2.25 metres. Their outlines are simplified for drawing. Wall cavities use the same bounds as the 3D backing. None of these overlays affects picking or pathfinding.
+
+After rebuilding a survey, run `uv run --python 3.12 tools/build_contours.py` to restore the 2.5D rock walls from the checked-in contours. Pass the export directory as above if the game geometry changed. The builder simplifies the 1.1 m section, then checks that the new walls leave all navigation faces and stairs clear, including passages on other levels. The 3D view uses its own rock meshes.
 
 The second command reads `sharedassets0.assets`, `sharedassets1.assets` and `globalgamemanagers.assets` from the same directory. Keep the files together and use a single game build. It checks the English names against the equipment catalog and adds short names for pickup prefabs and supplies used in Live search.
 

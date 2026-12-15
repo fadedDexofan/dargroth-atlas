@@ -65,7 +65,7 @@ def walkable(tier):
     return np.asarray(polygons) / 100
 
 
-def ground(index, tier):
+def ground(index, tier, *, floors_only=False):
     for key, _, _, size, *_ in index['tiers'][tier - 1]:
         blob = (DATA / 'world' / (key + '.bin')).read_bytes()
         if len(blob) != size or hashlib.sha256(blob).hexdigest() != key:
@@ -76,12 +76,12 @@ def ground(index, tier):
         offset = 8
         spans = index['contacts'].get(key, [])
         while offset < len(data):
-            mat, _, small, n, count, lod, x, y, z, _, _, scale, _ = HEADER.unpack_from(data, offset)
+            mat, kind, small, n, count, lod, x, y, z, _, _, scale, _ = HEADER.unpack_from(data, offset)
             start = offset + HEADER.size
             end = start + 10 * n
             previous = offset
             offset = end + 2 * (count + lod)
-            if small:
+            if small or (floors_only and kind != 2):
                 continue
             verts = np.ndarray((n, 5), '<i2', data, start)[:, :3] * np.float32(scale)
             verts += np.array([x, y, z], dtype='f4')

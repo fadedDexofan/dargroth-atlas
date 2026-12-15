@@ -492,12 +492,23 @@ function initRelief() {
       }
     }
 
+    const cabinet = (row: Row) => {
+      const id = containerId(row);
+      return decor && typeof id === 'number' ? model.cabinets.get(id) : undefined;
+    };
     if (!atlasState.veil && selection?.row && selection.h <= cut) {
       for (const pt of [selection, paired]) {
         if (!pt?.row) continue;
         const group = pt.row[0];
         const boxes = entry(interactionIndex, layer).boxes[pt.row[9]];
-        if (boxes) outline(ctx, { boxes, color: entry(groups, group)[1], group }, (x, y, z) => project(x, z, y), true);
+        const cutaway = cabinet(pt.row);
+        if (boxes)
+          outline(
+            ctx,
+            { boxes, color: entry(groups, group)[1], group },
+            (x, y, z) => project(x, z, cutaway?.height(y) ?? y),
+            true,
+          );
       }
     }
 
@@ -542,7 +553,9 @@ function initRelief() {
         const id = containerId(row);
         const frame = typeof id === 'number' && model.frames.get(id);
 
-        return frame && frame.y <= cut ? project(frame.x, frame.z, frame.y) : project(u, v, y);
+        return frame && frame.y <= cut
+          ? project(frame.x, frame.z, model.cabinets.get(frame.id)?.height(frame.y) ?? frame.y)
+          : project(u, v, y);
       };
 
       bins = layoutScene(rows, anchor, w, h, reserved, scale, controls);
@@ -601,7 +614,10 @@ function initRelief() {
     }
     paintMarkers();
     if (selection && selection.h <= cut) {
-      const [x, y] = highlight ? [highlight.x, highlight.y] : project(selection.u, selection.v, selection.h);
+      const cutaway = selection.row && cabinet(selection.row);
+      const [x, y] = highlight
+        ? [highlight.x, highlight.y]
+        : project(selection.u, selection.v, cutaway?.height(selection.h) ?? selection.h);
       ctx.beginPath();
       ctx.arc(x, y, 17, 0, Math.PI * 2);
       ctx.strokeStyle = '#142631';
@@ -757,7 +773,9 @@ function initRelief() {
     fullTier = false;
     scale = zoom;
     focusCentre = [point.u, point.v];
-    const offset = (point.h * +$('stretch').value) / Math.tan(pitch);
+    const id = point.row && containerId(point.row);
+    const cutaway = $('decor3').checked && zoom >= 3 && typeof id === 'number' ? model?.cabinets.get(id) : undefined;
+    const offset = ((cutaway?.height(point.h) ?? point.h) * +$('stretch').value) / Math.tan(pitch);
     ox = point.u - offset * Math.sin(yaw);
     oy = point.v - offset * Math.cos(yaw);
     if (point.h > +$('cut').value) $('cut').value = '10';
@@ -860,7 +878,7 @@ function initRelief() {
       else focus(point, Math.max(14, scale));
     }
 
-    void explore(layer, model, start, routeY, back);
+    void explore(layer, model.scene, start, routeY, back);
   }
 
   $('home3').onclick = home;

@@ -9,6 +9,7 @@ from pathlib import Path
 
 import numpy as np
 import shapely as sh
+from build_terrain import ground
 
 ROOT = Path(__file__).resolve().parents[1] / 'web/data/v0.4'
 
@@ -18,7 +19,7 @@ def area(rings):
     return sh.build_area(sh.node(sh.MultiLineString(lines)))
 
 
-def wall_pockets(plan, walls):
+def wall_pockets(plan, walls, tier):
     # Rooms can leave a closed, unmodelled cavity behind a diagonal wall.
     # Require both wall contact and a bounded single-module footprint.
     pockets = []
@@ -26,9 +27,77 @@ def wall_pockets(plan, walls):
     for component in sh.get_parts(plan):
         for hole in component.interiors:
             p = sh.Polygon(hole)
+            # The FloorWoodHole_2x1I modules in BlackLibrary can abut
+            # a wall. Never close either opening as a masonry pocket.
+            if tier == 4 and (
+                sh.contains_xy(p, 204.6333, 349.2833) or sh.contains_xy(p, 216.6333, 317.2833)
+            ):
+                continue
             if p.area <= 16 and p.length <= 18 and walls.intersects(p):
                 pockets.append(p)
     return pockets
+
+
+def coverage(geo, survey, backing):
+    """Project the main storey drawn by terrain() before adding furniture."""
+    tris = []
+
+    def fan(xy):
+        pts = np.array(xy).reshape(-1, 2)
+        tris.extend(pts[[0, j - 1, j]] for j in range(2, len(pts)))
+
+    for i in geo['terrainMask']:
+        # A lower room can lie directly under a broken lip. Face 257 on
+        # tier I is eight metres down and cannot support the upper ledge.
+        h, _, *xy = geo['data'][i]
+        if max(survey['slopes'].get(str(i), [h])) < -160:
+            continue
+        clipped = survey['clip'].get(str(i))
+        if clipped is None:
+            fan(xy)
+        else:
+            tris.extend(np.array(clipped).reshape(-1, 3, 3)[:, :, :2])
+    for step in survey['stairs']:
+        if step[0] >= -160:
+            fan(step[1:])
+    tiles = np.concatenate(survey['tiles']).reshape(-1, 2)
+    tris.extend(tiles[survey['deck']].reshape(-1, 3, 2))
+    tris.extend(np.array(backing).reshape(-1, 3, 2))
+    return sh.union_all(sh.polygons(np.array(tris) / 100), grid_size=0.01)
+
+
+def shaft_rings(geo, survey, backing):
+    """Tier I Storage_01 broken floors, as depth followed by X/Z pairs in cm."""
+    visible = coverage(geo, survey, backing).union(area(survey['walls']))
+    result = []
+    # ROOM_WITH_ROPE #179913 has rock faces down to -12 m. At the east
+    # opening the broken floor in ROOMDOWN #179755 starts at -8 m.
+    for x, z, depth in [(51.5, 210.5, -1200), (91.5, 214.5, -800)]:
+        room = sh.box(x - 4, z - 4, x + 4, z + 4)
+        (gap,) = [p for p in sh.get_parts(room.difference(visible)) if sh.contains_xy(p, x, z)]
+        if room.boundary.intersects(gap) or gap.interiors:
+            raise ValueError('Review the Storage_01 shaft boundary')
+        rim = sh.get_coordinates(gap.simplify(0.01).exterior)[:-1]
+        result.append([depth, *np.rint(rim * 100).astype(int).ravel().tolist()])
+    return result
+
+
+def measured_edges(tier, plan, descents, visible):
+    # Broken floor lips and other tiles can be missing from both the deck
+    # survey and the navigation bake. Use only substantial ATW1 floor faces
+    # within 8 cm of zero, inside the same play area as the deck survey.
+    index = json.loads((ROOT / 'world/index.json').read_bytes())
+    faces = np.concatenate(list(ground(index, tier, floors_only=True)))
+    floor = sh.union_all(sh.polygons(faces), grid_size=0.01)
+    bounded = floor.intersection(plan.buffer(1.35, quad_segs=2))
+    # The 12 cm setback for inferred supports would leave a black slit
+    # beside face 2911. A measured tile can meet the descent itself.
+    missing = bounded.difference(descents).difference(visible)
+    parts = sh.get_parts(sh.set_precision(missing, 0.01))
+    # Keep the measured outline of each remaining piece, including holes.
+    tris = sh.get_parts(sh.constrained_delaunay_triangles(parts[sh.area(parts) >= 0.015]))
+    xy = sh.get_coordinates(tris).reshape(-1, 4, 2)[:, :3]
+    return np.rint(xy * 100).astype(int).ravel().tolist()
 
 
 def build(tier):
@@ -51,9 +120,10 @@ def build(tier):
     ramps.extend(
         sh.Polygon(np.array(r[1:]).reshape(-1, 2) / 100) for r in survey['stairs'] if -220 < r[0] < 40
     )
-    protected = sh.union_all(sh.make_valid(ramps), grid_size=0.02).buffer(0.12, quad_segs=1)
+    descents = sh.union_all(sh.make_valid(ramps), grid_size=0.02)
+    protected = descents.buffer(0.12, quad_segs=1)
     nav = sh.union_all(sh.make_valid(flat), grid_size=0.02)
-    pockets = wall_pockets(plan, walls)
+    pockets = wall_pockets(plan, walls, tier)
     # Limit support to the reviewed room outline. Keep stairwells and
     # descending passages clear, including their margins.
     footprint = sh.union_all([plan, *pockets])
@@ -82,6 +152,8 @@ def build(tier):
                     result.extend(
                         np.rint(sh.get_coordinates(hole)[:3] * 100).astype(int).ravel().tolist()
                     )
+    visible = coverage(geo, survey, result).union(walls)
+    result.extend(measured_edges(tier, plan, descents, visible))
     return result
 
 
@@ -90,3 +162,9 @@ if __name__ == '__main__':
         tri = build(tier)
         print(tier, len(tri) // 6, flush=True)
         (ROOT / f'backing-{tier}.json').write_text(json.dumps(tri, separators=(',', ':')) + '\n')
+        if tier == 1:
+            geo = json.loads((ROOT / 'geometry-1.json').read_bytes())
+            path = ROOT / 'survey-1.json'
+            survey = json.loads(path.read_bytes())
+            survey['shafts'] = shaft_rings(geo, survey, tri)
+            path.write_text(json.dumps(survey, separators=(',', ':')) + '\n')

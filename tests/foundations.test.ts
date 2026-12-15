@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { entry } from '#atlas/entry';
 import { data, geometry, numbers, survey } from '#tests/geometry-fixture';
 import { campRecesses, foundations, nestSurface, terrainBatches } from '#atlas/foundations';
-import { terrain } from '#atlas/surface';
+import { schematic, terrain } from '#atlas/surface';
 import { navigation } from '#atlas/walk';
 
 function covers(v: ArrayLike<number>, x: number, z: number) {
@@ -343,4 +343,81 @@ test('all four altar footprints match the clipped navigation edges and remain ou
     rims++;
   }
   assert.equal(rims, 43);
+});
+
+test.each([
+  [
+    1,
+    [
+      [54.49, 207.57],
+      [52.88, 212.01],
+      [53.65, 214.23],
+      [90.56, 214.2],
+      [92.45, 214.21],
+      [89.66, 212.81],
+      // True upper lip above the lower room on navigation face 257.
+      [89.72, 212.6],
+      [198.62, 243.74],
+    ],
+    [
+      [51.5, 210.5],
+      [52.81, 210.74],
+      [91.48, 214.76],
+      [101.5, 234.5],
+    ],
+  ],
+  [
+    2,
+    [
+      [152.53, 93.16],
+      [119.61, 112.19],
+    ],
+    [[38.0643, 180.4564]],
+  ],
+  [
+    3,
+    [
+      [94.31, 179.12],
+      [136.37, 144.12],
+      // The existing metal hatch at ladder #332966 has visible support, but no path.
+      [94.64, 121.74],
+    ],
+    [],
+  ],
+  [
+    4,
+    [
+      [130.32, 114.47],
+      [201.93, 156.16],
+    ],
+    [
+      [192.63, 335.28],
+      [204.6333, 349.2833],
+      [216.6333, 317.2833],
+    ],
+  ],
+] as const)('tier %i relief restores measured stone edges without bridging drops', (tier, ledges, holes) => {
+  const backing = data('backing-' + tier);
+  assert.ok(numbers(backing));
+  const g = geometry(tier);
+  const model = terrain(g.data, g.terrainMask, survey(tier), [], backing);
+  const { ground } = navigation(model);
+  const support: number[] = [];
+  for (let i = 0; i < backing.length; i += 2)
+    support.push(entry(backing, i) / 100, -0.065, entry(backing, i + 1) / 100);
+  for (const [x, z] of ledges) {
+    assert.ok(covers(support, x, z), 'missing measured ledge at ' + x + ',' + z);
+    assert.equal(ground(x, z, 0, 0.35), null);
+  }
+  for (const [x, z] of holes) assert.ok(!covers(support, x, z), 'blocked opening at ' + x + ',' + z);
+});
+
+test('relief meets the lip of a level shaft without moving its recessed 3D backing', () => {
+  const empty = { slopes: {}, clip: {}, tiles: [], deck: [], walls: [], caps: [], stairs: [] };
+  const model = schematic([[5, 0, 0, 0, 100, 0, 0, 100]], [0], empty, [], [], [100, 0, 100, 100, 0, 100]);
+  assert.equal(model.floorCount, 9);
+  assert.equal(model.xyz[11], Math.fround(-0.065));
+  assert.equal(model.diagram[5], 0);
+  assert.equal(model.diagram[11], model.diagram[5]);
+  assert.equal(model.diagram[17], model.diagram[8]);
 });

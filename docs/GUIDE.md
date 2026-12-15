@@ -90,7 +90,7 @@ Use the same switch in each view to move between **2D** (plan), **2.5D**
 switching. Use the comparison button on a linked object to see both points.
 **Full tier** fits the plan or relief to the screen. With **Show items on zoom**, item markers
 appear as the scale reaches six screen pixels per metre at the focus distance.
-Explicit layer choices still apply at any distance.
+Tall cabinets are drawn just below wall height in 2.5D. For their actual proportions, open 3D and choose **No cutoff** in **View and controls**.
 
 ## Trace an interaction
 

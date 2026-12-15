@@ -74,7 +74,23 @@ export function survey(tier: number): Survey & { notes: Record<string, string> }
   assert.ok(numbers(deck) && numbers(caps) && notes(s.notes));
   const altar = s.altar ?? [];
   assert.ok(rows(altar));
-  return { clip, slopes, stairs, tiles, deck, walls, caps, altar, notes: s.notes };
+  const shafts = s.shafts ?? [];
+  assert.ok(rows(shafts));
+  const outcrops = s.outcrops ?? { rings: [], caps: [] };
+  assert.ok(record(outcrops) && rows(outcrops.rings) && numbers(outcrops.caps));
+  return {
+    clip,
+    slopes,
+    stairs,
+    tiles,
+    deck,
+    walls,
+    caps,
+    altar,
+    shafts,
+    outcrops: { rings: outcrops.rings, caps: outcrops.caps },
+    notes: s.notes,
+  };
 }
 
 function boxes(value: unknown): value is Container[3] {

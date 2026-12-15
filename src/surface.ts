@@ -34,6 +34,8 @@ export type Survey = {
   walls: number[][];
   caps: number[];
   altar?: number[][];
+  shafts?: number[][];
+  outcrops?: { rings: number[][]; caps: number[] };
 };
 export type Surface = {
   xyz: Float32Array;
@@ -68,6 +70,28 @@ const corners = [
   [-1, 1],
 ] as const;
 
+const wallCentimetres = 110;
+type CabinetCuts = Map<number, { start: number; end: number; height: (y: number) => number }>;
+
+// Keep mounted doors in proportion to the 2.8 m Orbit cut. Tall standing
+// storage ends 10 cm below the schematic wall. Scale each cabinet as one
+// piece around its lowest corner, including slightly tilted floor contacts.
+function cutCabinet(cuts: CabinetCuts, id: number, xyz: number[], start: number, wallBase?: number) {
+  let base = wallBase ?? Infinity;
+  let scale = wallCentimetres / 280;
+  if (wallBase === undefined) {
+    let top = -Infinity;
+    for (let i = start + 2; i < xyz.length; i += 3) {
+      const y = Math.fround(required(xyz[i]));
+      base = Math.min(y, base);
+      top = Math.max(y, top);
+    }
+    if ((top - base) * 100 <= wallCentimetres) return;
+    scale = (wallCentimetres - 10) / (100 * (top - base));
+  }
+  cuts.set(id, { start, end: xyz.length, height: (y) => base + (y - base) * scale });
+}
+
 // Orthographic depth buffer. The same depth serves rendering and picking,
 // including on WebViews without WebGL. Coordinates in metres: right, down, Y.
 export function terrain(
@@ -77,9 +101,11 @@ export function terrain(
   props: Prop[] = [],
   backing: number[] = [],
   containers: Container[] = [],
+  cabinets?: CabinetCuts,
+  diagramFaces?: number[],
 ): Surface {
   const xyz: number[] = [],
-    faces = [];
+    faces: number[] = [];
 
   function point(u: number, v: number, h: number) {
     xyz.push(u / 100, v / 100, h / 100);
@@ -137,23 +163,38 @@ export function terrain(
     polygon([24550, 18850, 25750, 18850, 25750, 19650, 24550, 19650], -1300, null, 4);
   if (props.some(([kind, , , , , , , , id]) => kind === 'bed' && id === 291895))
     polygon([24150, 20050, 24950, 20050, 24950, 20850, 24150, 20850], -400, null, 4);
-  const wallStart = faces.length,
-    start = xyz.length / 3;
-  for (const ring of survey.walls) {
+  function sides(ring: number[], high: number, low: number, target: number[]) {
     const base = xyz.length / 3;
     for (let i = 0; i < ring.length; i += 2) {
       const x = entry(ring, i);
       const z = entry(ring, i + 1);
-      const a = point(x, z, 110);
-      point(x, z, 0);
+      const a = point(x, z, high);
+      point(x, z, low);
       const b = i + 2 === ring.length ? base : a + 2;
-      faces.push(a, b, b + 1, 2, a, b + 1, a + 1, 2);
+      target.push(a, b, b + 1, 2, a, b + 1, a + 1, 2);
     }
   }
 
-  for (let i = 0; i < survey.caps.length; i += 3) {
-    for (let k = 0; k < 3; k++) faces.push(start + entry(survey.caps, i + k) * 2);
-    faces.push(3);
+  function walls(rings: number[][], caps: number[], target: number[]) {
+    const start = xyz.length / 3;
+    for (const ring of rings) sides(ring, wallCentimetres, 0, target);
+    for (let i = 0; i < caps.length; i += 3) {
+      for (let k = 0; k < 3; k++) target.push(start + entry(caps, i + k) * 2);
+      target.push(3);
+    }
+  }
+
+  const wallStart = faces.length;
+  walls(survey.walls, survey.caps, faces);
+  // Only the diagram needs rock profiles and uncapped shaft walls. The
+  // exported room mesh already represents these surfaces in 3D.
+  if (diagramFaces) {
+    for (const [bottom, ...ring] of survey.shafts ?? []) {
+      if (bottom === undefined || bottom >= 0 || ring.length < 6 || ring.length % 2) continue;
+      // A full-depth extrusion protrudes below the plan at shallow angles.
+      sides(ring, 0, Math.max(bottom, -wallCentimetres), diagramFaces);
+    }
+    if (survey.outcrops) walls(survey.outcrops.rings, survey.outcrops.caps, diagramFaces);
   }
 
   const propStart = faces.length,
@@ -174,7 +215,8 @@ export function terrain(
     }
   }
   const altarEnd = faces.length;
-  for (const [kind, x, z, y, w, d, h, angle] of props) {
+  for (const [kind, x, z, y, w, d, h, angle, id] of props) {
+    const firstVertex = xyz.length;
     const a = (angle * Math.PI) / 180,
       cos = Math.cos(a),
       sin = Math.sin(a);
@@ -312,6 +354,7 @@ export function terrain(
     } else {
       box(0, 0, 0, w, d, h, kind === 'statue' ? 15 : 5);
     }
+    if (cabinets && kind === 'shelf' && h > wallCentimetres) cutCabinet(cabinets, id, xyz, firstVertex);
   }
 
   const frames: Surface['frames'] = new Map();
@@ -363,6 +406,7 @@ export function terrain(
       for (const [x, y, z, w, h, d] of solids) panel(x, y, z, w, h, d, 5, w, matrix);
     }
     const first = faces.length;
+    const firstVertex = xyz.length;
     for (const [x, y, z, w, h, d] of parts) {
       const base = y - h / 2;
       if (['cupboard', 'wall', 'shelf', 'safe'].includes(style)) {
@@ -388,6 +432,11 @@ export function terrain(
     }
 
     sections.push([id, first, faces.length]);
+    if (cabinets && m[5] === 1000) {
+      if (style === 'shelf' || style === 'wall')
+        cutCabinet(cabinets, id, xyz, firstVertex, style === 'shelf' ? 0 : m[7] / 1000);
+      else if (style === 'cupboard' || style === 'safe') cutCabinet(cabinets, id, xyz, firstVertex);
+    }
   }
 
   return {
@@ -452,11 +501,30 @@ export function schematic(
   const furniture = props.filter(([kind, , , , , , , , id]) =>
     kind === 'crate' ? supports.has(id) : !['chest', 'box', 'jewel', 'safe'].includes(kind),
   );
-  const model = terrain(data, mask, survey, furniture, backing, containers);
+  const cabinets: CabinetCuts = new Map();
+  const diagramFaces: number[] = [];
+  const model = terrain(data, mask, survey, furniture, backing, containers, cabinets, diagramFaces);
   const floor = floorPositions(model, containers);
   const diagram = model.xyz.slice();
   for (let i = 0; i < model.floorCount; i += 3) if (Math.abs(required(floor[i + 1])) < 0.01) diagram[i + 2] = 0;
-  return { ...model, diagram };
+  // The 3D backing is recessed to avoid overlapping surfaces. In relief
+  // its exposed edge must meet the level floor even at a shallow angle.
+  for (let i = model.floorCount + 2; i < model.propVertex; i += 3)
+    if (diagram[i] === Math.fround(-0.065)) diagram[i] = 0;
+  for (const { start, end, height } of cabinets.values())
+    for (let i = start + 2; i < end; i += 3) diagram[i] = height(required(model.xyz[i]));
+  const extra = diagramFaces.length;
+  if (!extra) return { ...model, diagram, cabinets, scene: model };
+
+  // Keep the walls toggle and container hit ranges aligned with both renderers.
+  const propStart = model.propStart + extra;
+  const faces = new Uint32Array(model.faces.length + extra);
+  faces.set(model.faces.subarray(0, model.propStart));
+  faces.set(diagramFaces, model.propStart);
+  faces.set(model.faces.subarray(model.propStart), propStart);
+  const sections: Surface['sections'] = model.sections.map(([id, start, end]) => [id, start + extra, end + extra]);
+  const altarEnd = (model.altarEnd ?? model.propStart) + extra;
+  return { ...model, diagram, cabinets, scene: model, faces, propStart, altarEnd, sections };
 }
 
 // Query the nearest floor vertex, not the highest surface. Route steps and
