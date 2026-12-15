@@ -342,6 +342,98 @@ def return_from_map(browser, url, language, width):
     page.close()
 
 
+def scene_items(browser, url, language):
+    page = browser.new_page(
+        viewport={'width': 320, 'height': 568}, service_workers='block', has_touch=True
+    )
+    page.set_default_timeout(5000)
+    page.goto(url + '?lang=' + language)
+    page.tap('#labButton')
+    tabs = page.locator('#labTabs button')
+    tabs.nth(2).tap()
+    body = page.locator('#labBody')
+    category = body.locator('select')
+    category.select_option('reading')
+    search = body.locator('input[type=search]')
+    search.fill('note_')
+    source = body.locator('[data-item=note_bloody] .itemMap')
+    expect(source).to_have_count(1)
+    source.tap()
+    rows = page.locator('#placeRows')
+    offset = script('tests/item-probes.ts', 'scrollOffset')
+    top = body.evaluate(offset)
+    expect(rows.locator('.placeRow')).to_have_count(9)
+    # The camp note shares a transform with a quest action. The bell ringer's
+    # note is on a body. The tier III note belongs to a creature that can move.
+    labels = RU if language == 'ru' else {}
+    for marker, hint in [
+        ('#235331', 'Diary of the Crimson Swords Paladin'),
+        ('#320914', 'Search the nearby body.'),
+        ('#332410', 'Possible loot'),
+    ]:
+        row = rows.locator('.placeRow').filter(has_text=marker)
+        label = labels.get(hint, hint)
+        expect(row).to_contain_text(label)
+        if marker == '#235331':
+            expect(row.locator('b')).to_have_text(label)
+        row.scroll_into_view_if_needed()
+        title = row.locator('b').bounding_box()
+        coordinates = row.locator('span').bounding_box()
+        identifier = row.locator('small').bounding_box()
+        assert title['y'] + title['height'] <= identifier['y']
+        assert coordinates['x'] + coordinates['width'] <= identifier['x']
+        location = rows.evaluate(offset)
+        row.press('Enter')
+        expect(page.locator('#info details')).to_contain_text(marker)
+        expect(page.locator('#info h3')).to_be_focused()
+        expect(page.locator('#info')).to_contain_text(label)
+        if marker == '#332410':
+            expect(page.locator('#info h3')).to_contain_text(labels.get('Cruel', 'Cruel'))
+        back = page.locator('#info .itemReturn')
+        expect(back).to_be_in_viewport(ratio=1)
+        if marker == '#235331':
+            # A cluster pager and a wrapping journal title used to push the
+            # return button below the card edge on short portrait displays.
+            page.set_viewport_size({'width': 320, 'height': 480})
+            expect(back).to_be_in_viewport(ratio=1)
+            page.set_viewport_size({'width': 320, 'height': 568})
+        back.tap()
+        expect(row).to_be_focused()
+        expect(row).to_have_attribute('aria-current', 'location')
+        assert rows.evaluate(offset) == location
+    page.keyboard.press('Escape')
+    expect(source).to_be_focused()
+    expect(category).to_have_value('reading')
+    expect(search).to_have_value('note_')
+    assert body.evaluate(offset) == top
+
+    category.select_option('key')
+    search.fill('key_bronze')
+    body.locator('[data-item=key_bronze] [data-want]').tap()
+    tabs.nth(4).tap()
+    body.locator('[data-item=key_bronze] .itemMap').tap()
+    assert set(rows.locator('.placeRow small').all_text_contents()) == {
+        '#183639',
+        '#213224',
+        '#279996',
+        '#476148',
+    }
+    page.keyboard.press('Escape')
+    page.keyboard.press('Escape')
+    page.tap('#show')
+    page.check('#veil')
+    page.click('#closeLayers')
+    page.tap('#labButton')
+    tabs.nth(4).tap()
+    expect(body.locator('[data-item=key_bronze]')).to_be_visible()
+    expect(body.locator('.itemMap')).to_have_count(0)
+    tabs.nth(2).tap()
+    category.select_option('all')
+    expect(body.locator('[data-item=note_bloody]')).to_be_visible()
+    expect(body.locator('.itemMap')).to_have_count(0)
+    page.close()
+
+
 def compact_return(browser, url, language):
     # A two-item chest in portrait and a long status line in landscape used
     # to hide the entire return action below the initial scroll position.
@@ -390,6 +482,7 @@ if __name__ == '__main__':
             catalog(browser, url, lang)
             shopping(browser, url, lang)
             compact_return(browser, url, lang)
+            scene_items(browser, url, lang)
             for width in (320, 1280):
                 return_from_map(browser, url, lang, width)
         browser.close()

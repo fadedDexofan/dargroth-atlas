@@ -1,4 +1,4 @@
-import type { Equipment } from './catalog.js';
+import type { Equipment, Row } from './catalog.js';
 import { itemSearch } from './item-search.js';
 
 type EquipmentItems = Pick<Equipment, 'items' | 'armor'>;
@@ -70,4 +70,64 @@ export function itemGuide(equipment: Equipment, extra: Equipment['items']) {
     items.filter((item) => plans.has(item.id)),
   );
   return { items, plans, groups, duplicates };
+}
+
+// Spark 0.4.0.2, by tier and transform. HandItem keys come from the scene
+// components. Omit all pickups already represented by a chest in prefills.
+// For bodies and the backpack there is only an item marker near the holder.
+// The moving carrier has its own marker, so use that instead of note #354765.
+type Pickup = [key: string, holder?: 'body' | 'pack' | 'creature'];
+const pickups: readonly Record<number, Pickup>[] = [
+  {
+    191346: ['note_diary_page'],
+    191347: ['note_diary_page'],
+    191348: ['note_diary_page'],
+    213224: ['key_bronze', 'body'],
+    235331: ['note_bloody'],
+    249609: ['note_usual', 'body'],
+    273725: ['note_bloody'],
+    275958: ['note_bloody'],
+    288000: ['note_usual', 'body'],
+    302037: ['note_usual'],
+    320914: ['note_bloody', 'body'],
+    328895: ['note_usual'],
+  },
+  {
+    245066: ['key_usual', 'body'],
+    252404: ['note_bloody'],
+    256520: ['key_mechanics', 'body'],
+    260332: ['key_metal', 'body'],
+    312173: ['note_usual', 'pack'],
+    466309: ['note_bloody'],
+  },
+  {
+    254883: ['key_usual', 'body'],
+    263752: ['key_mechanics', 'body'],
+    266862: ['key_metal', 'body'],
+    266863: ['key_metal', 'body'],
+    275383: ['key_gold', 'body'],
+    279996: ['key_bronze', 'body'],
+    332410: ['note_bloody', 'creature'],
+    354764: ['note_bloody'],
+    394978: ['note_usual'],
+    429136: ['note_usual'],
+    475272: ['note_bloody'],
+  },
+  {
+    313900: ['note_usual'],
+    435622: ['note_usual'],
+    471544: ['note_usual'],
+    474317: ['note_usual'],
+  },
+];
+
+export function scenePickup(tier: number, row: Row) {
+  const [group, , , , , , active, tag, , id] = row;
+  if (!active || typeof id !== 'number' || (group !== 11 && group !== 22)) return;
+  const pickup = pickups[tier]?.[id];
+  if (!pickup) return;
+  if (pickup[1] === 'creature') return group === 22 && tag === 'CruelController' ? pickup : undefined;
+  // A quest action can share the note's transform, e.g. #235331 on tier I.
+  const expected = pickup[0].startsWith('key_') ? 'Key' : 'Note';
+  if (group === 11 && tag === expected) return pickup;
 }

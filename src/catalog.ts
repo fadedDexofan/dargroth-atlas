@@ -1,6 +1,6 @@
 import { suspendedAnchors } from './surface.js';
 import { areas, validZones } from './zones.js';
-import { additionalItems } from './item-guide.js';
+import { additionalItems, scenePickup } from './item-guide.js';
 import { entry } from './entry.js';
 import type { Snapshot } from './live-loot.js';
 import type { Interactions } from './interactions.js';
@@ -396,18 +396,33 @@ for (const [tier, scene] of staticRows.entries()) {
 }
 
 // Only link item IDs from a verified list. Localized names can be ambiguous.
-export const itemContainers: Map<string, Destination[]> = new Map();
+export const itemLocations: Map<string, Destination[]> = new Map();
 export const possibleContainers = new Set<number | string>();
+function indexLocation(key: string, point: Destination) {
+  const list = itemLocations.get(key);
+  if (list) list.push(point);
+  else itemLocations.set(key, [point]);
+}
+
 for (const [tier, rows] of staticRows.entries()) {
-  for (const [group, u, v, , , , , , , id, meta] of rows) {
-    if (group !== 7 || !meta?.keys) continue;
-    if (meta.choices) possibleContainers.add(id);
-    for (const key of new Set(meta.keys)) {
-      if (!key) continue;
-      const list = itemContainers.get(key);
-      if (list) list.push([tier, u, v, group, id]);
-      else itemContainers.set(key, [[tier, u, v, group, id]]);
+  for (const row of rows) {
+    const [group, u, v, , , , , , , id, meta] = row;
+    if (group !== 7) {
+      if (group !== 11 && group !== 22) continue;
+      const pickup = scenePickup(tier, row);
+      if (!pickup) continue;
+      const [key, holder] = pickup;
+      indexLocation(key, [tier, u, v, group, id]);
+      if (holder === 'body') row[10] = { hint: translate('Search the nearby body.') };
+      if (holder === 'pack') row[10] = { hint: translate('Check the nearby backpack.') };
+      if (holder === 'creature')
+        row[10] = { hint: translate('Possible loot') + ' · ' + (localizedNames[key] || englishNames[key]) + '.' };
+      continue;
     }
+    if (!meta?.keys) continue;
+    if (meta.choices) possibleContainers.add(id);
+    const point: Destination = [tier, u, v, group, id];
+    for (const key of new Set(meta.keys)) if (key) indexLocation(key, point);
   }
 }
 
@@ -530,6 +545,7 @@ export function pointInfo(
   }
 
   if (!hideStory) {
+    if ((group === 11 || group === 22) && details?.hint) hint = [details.hint, hint].filter(Boolean).join(' ');
     const extra = interactionHint(
       row,
       linkedPoints(tier, row, false),

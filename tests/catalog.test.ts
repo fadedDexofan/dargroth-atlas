@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { afterAll, test, vi } from 'vitest';
+import type { Destination } from '#atlas/catalog';
 import { entry } from '#atlas/entry';
 import { itemGuide } from '#atlas/item-guide';
 import { normalizeName } from '#atlas/item-search';
@@ -79,7 +80,7 @@ test('every authored item links once to each original container, with translated
             count: keys.filter((v) => v === item).length,
           },
         );
-        const destinations = catalog.itemContainers.get(item);
+        const destinations = catalog.itemLocations.get(item);
         assert.ok(destinations, item);
         assert.deepEqual(
           destinations.filter((p) => p[0] === tier && p[4] === id),
@@ -90,7 +91,9 @@ test('every authored item links once to each original container, with translated
     }
   }
   assert.equal(links, 92);
-  assert.equal([...catalog.itemContainers.values()].flat().length, links);
+  const all = [...catalog.itemLocations.values()].flat();
+  assert.equal(all.filter((point) => point[3] === 7).length, links);
+  assert.equal(all.length, links + 33);
 });
 
 test('the nine relocatable handles lead to taps without claiming a fixed loot location', () => {
@@ -136,4 +139,57 @@ test('a handle actually reported by Live is still shown at its observed position
   } finally {
     catalog.replaceLoot(null, 0);
   }
+});
+
+test('keys and notes lead once to their actual holder or independent marker on the correct tier', () => {
+  // Container.Prefabs takes precedence over a second editor position for the
+  // same item. The eight chest links are already covered by the stock test.
+  const expected = {
+    key_bronze: [[183639, 213224], [], [279996, 476148]],
+    key_gold: [[337590], [], [275383, 476146]],
+    key_mechanics: [[340961], [256520], [263752]],
+    key_metal: [[340956], [260332], [266862, 266863, 462560]],
+    key_usual: [[], [245066], [254883]],
+    note_diary_page: [[191346, 191347, 191348]],
+    note_bloody: [
+      [235331, 273725, 275958, 320914],
+      [252404, 466309],
+      [332410, 354764, 475272],
+    ],
+    note_usual: [
+      [249609, 288000, 299652, 302037, 328895],
+      [312173],
+      [394978, 429136],
+      [313900, 435622, 471544, 474317],
+    ],
+  };
+  let bodies = 0;
+  for (const [key, ids] of Object.entries(expected)) {
+    const destinations = catalog.itemLocations.get(key);
+    assert.ok(destinations, key);
+    assert.deepEqual(
+      destinations.map(([tier]) => tier),
+      ids.flatMap((markers, tier) => markers.map(() => tier)),
+    );
+    for (const [tier, markers] of ids.entries()) {
+      const points: Destination[] = destinations.filter(([index]) => index === tier);
+      assert.deepEqual(new Set(points.map((point) => point[4])), new Set(markers));
+      for (const [, x, z, group, id] of points) {
+        const row = entry(catalog.poi, tier).find((p) => p[0] === group && p[9] === id);
+        assert.ok(row && row[6] && row[1] === x && row[2] === z);
+        if (group === 7) {
+          assert.ok(row[10]?.keys?.includes(key));
+          continue;
+        }
+        assert.equal(group, id === 332410 ? 22 : 11);
+        assert.equal(row[7], id === 332410 ? 'CruelController' : key.startsWith('key_') ? 'Key' : 'Note');
+        const hint = catalog.pointInfo(tier, row, false).hint;
+        if (hint.includes(ru['Search the nearby body.'])) bodies++;
+        if (id === 312173) assert.ok(hint.includes(ru['Check the nearby backpack.']));
+        if (id === 332410) assert.ok(hint.includes(ru['Possible loot']) && hint.includes(names.ru.note_bloody));
+        assert.equal(catalog.pointInfo(tier, row, true).hint, '');
+      }
+    }
+  }
+  assert.equal(bodies, 13);
 });

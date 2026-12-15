@@ -528,7 +528,7 @@ test('scene inventory is grouped by item key, with separate visibility and avail
       ['bolt_usual', 5],
     ],
   );
-  assert.equal(catalog.itemContainers.get('bolt_usual')?.filter(([, , , , id]) => id === 205877).length, 1);
+  assert.equal(catalog.itemLocations.get('bolt_usual')?.filter(([, , , , id]) => id === 205877).length, 1);
   assert.equal(catalog.pointInfo(0, chest, true).stock, undefined);
   assert.equal(catalog.pointInfo(1, random, false).stock?.source, 'Possible loot (9)');
   const door = entry(catalog.poi, 0).find((row) => row[9] === 194176);

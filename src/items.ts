@@ -7,7 +7,7 @@ import { shoppingList } from './gear.js';
 import { translate } from './language.js';
 import { itemCategory, itemGuide } from './item-guide.js';
 import { $, atlasState, standalone, planClass } from './ui.js';
-import { equipment, extraItems, itemContainers, possibleContainers, poi, type Destination } from './catalog.js';
+import { equipment, extraItems, itemLocations, possibleContainers, poi, type Destination } from './catalog.js';
 import { armorValues } from './mechanics.js';
 import { read, save } from './storage.js';
 import { emptyConfig } from './config.js';
@@ -364,6 +364,10 @@ export function indexPage(root: HTMLElement, context: Actions) {
   return watchInventory(() => render(true));
 }
 
+function possibleLoot([, , , group, id]: Destination) {
+  return group === 22 || (group === 7 && possibleContainers.has(id));
+}
+
 function locations(parent: HTMLElement, id: string, name: string, context: Actions, page: 2 | 4) {
   if (atlasState.veil) return;
   const step = bookSteps[id];
@@ -372,14 +376,14 @@ function locations(parent: HTMLElement, id: string, name: string, context: Actio
       click(parent, translate('Show on map'), () => visit(3, step)),
       name,
     );
-  const points = itemContainers.get(id);
+  const points = itemLocations.get(id);
   if (!points?.length) return;
   const [first] = points;
   if (!first) return;
   const multiple = points.length > 1;
   const label = multiple
     ? translate('Locations') + ' · ' + points.length
-    : possibleContainers.has(first[4])
+    : possibleLoot(first)
       ? translate('Possible loot')
       : translate('On map') + ' · ' + (first[0] + 1);
   const button = identify(
@@ -449,7 +453,10 @@ function openLocations(source: ItemSource, points: Destination[], selected?: Des
       element(body, 'h3', tierName);
       previous = tier;
     }
-    const title = poi[tier]?.find((row) => row[0] === group && row[9] === id)?.[4] ?? translate('Container');
+    const row = poi[tier]?.find((candidate) => candidate[0] === group && candidate[9] === id);
+    const prefix = translate('Note') + ' · ';
+    const title =
+      row?.[7] === 'Note' && row[4].startsWith(prefix) ? row[4].slice(prefix.length) : (row?.[4] ?? source.name);
     const destination = click(
       body,
       '',
@@ -464,7 +471,8 @@ function openLocations(source: ItemSource, points: Destination[], selected?: Des
       destination.setAttribute('aria-current', 'location');
       target = destination;
     }
-    const heading = possibleContainers.has(id) ? title + ' · ' + translate('Possible loot') : title;
+    const hint = possibleLoot(point) ? translate('Possible loot') : group === 11 ? row?.[10]?.hint : '';
+    const heading = hint ? title + ' · ' + hint : title;
     element(destination, 'b', heading);
     element(destination, 'span', 'X ' + x + ' · Z ' + z);
     element(destination, 'small', '#' + id);

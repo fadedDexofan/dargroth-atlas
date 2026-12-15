@@ -860,6 +860,8 @@
   "Look in the center of the maze. Mark the turns for the journey back. Collect the five books in any order.": "Ищи книгу в центре лабиринта. По пути отмечай развилки, чтобы найти дорогу обратно. Пять книг можно собрать в любом порядке.",
   "Look in the center of the northern maze. If the route is blocked, use the Passages layer to find a portal.": "Ищи книгу в центре северного лабиринта. Если прямого пути нет, включи слой «Лазы и пути» и найди портал.",
   "Possible loot": "Возможная добыча",
+  "Search the nearby body.": "Обыщи тело рядом.",
+  "Check the nearby backpack.": "Загляни в рюкзак рядом.",
   "Depending on your character, the game may remove some items from this list.": "В зависимости от персонажа игра может убрать часть предметов из этого списка.",
   "Scene items": "Исходное содержимое",
   "Containers · reconstructed": "Контейнеры · реконструкция",

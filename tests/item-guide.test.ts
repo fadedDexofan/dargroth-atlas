@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
-import type { Equipment } from '#atlas/catalog';
-import { additionalItems, itemCategory, itemGuide } from '#atlas/item-guide';
+import type { Equipment, Row } from '#atlas/catalog';
+import { additionalItems, itemCategory, itemGuide, scenePickup } from '#atlas/item-guide';
 import { normalizeName } from '#atlas/item-search';
 import names from '../web/data/v0.4/item-names.json' with { type: 'json' };
 import source from '../web/data/v0.4/items.json' with { type: 'json' };
@@ -81,4 +81,20 @@ test('known container items are accessible under their own IDs and browsing cate
       catalog.groups.get(group)?.some((item) => item.id === key),
       key,
     );
+});
+
+test('scene pickups require the right tier, layer, active transform and matching component', () => {
+  const note: Row = [11, 0, 0, 0, 'Note', 1, 1, 'Note', '', 235331];
+  assert.deepEqual(scenePickup(0, note), ['note_bloody']);
+  assert.equal(scenePickup(1, note), undefined);
+  assert.equal(scenePickup(4, note), undefined);
+  assert.equal(scenePickup(0, [10, 0, 0, 0, '', 1, 1, 'PaladinArmoryPageAction', '', 235331]), undefined);
+  assert.equal(scenePickup(0, [22, 0, 0, 0, '', 1, 1, 'Note', '', 235331]), undefined);
+  assert.equal(scenePickup(0, [11, 0, 0, 0, '', 1, 1, 'Key', '', 235331]), undefined);
+  assert.equal(scenePickup(0, [11, 0, 0, 0, '', 1, 0, 'Note', '', 235331]), undefined);
+  assert.equal(scenePickup(0, [11, 0, 0, 0, '', 1, 1, 'Note', '', '235331']), undefined);
+  assert.deepEqual(scenePickup(0, [11, 0, 0, 0, '', 1, 1, 'Key', '', 213224]), ['key_bronze', 'body']);
+  assert.equal(scenePickup(2, [22, 0, 0, 0, '', 1, 1, 'Note', '', 332410]), undefined);
+  assert.equal(scenePickup(2, [11, 0, 0, 0, '', 1, 1, 'CruelController', '', 332410]), undefined);
+  assert.deepEqual(scenePickup(2, [22, 0, 0, 0, '', 1, 1, 'CruelController', '', 332410]), ['note_bloody', 'creature']);
 });

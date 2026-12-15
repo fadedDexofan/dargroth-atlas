@@ -273,7 +273,7 @@
   display: block;
   line-height: 1.45;
 }
-/* Keep the route back beside the container name, above long loot lists. */
+/* Keep the route back beside the marker title, above long loot lists. */
 .itemPointTitle,
 .itemPointActions {
   display: flex;
@@ -285,6 +285,19 @@
 }
 #info .itemPointTitle h3 {
   font-size: 16px;
+}
+/* A shared point has a pager above the title. Leave room for three
+   lines and the return action while keeping the selected marker visible. */
+@media (max-width: 849px) {
+  #info .pointPager + .itemPointTitle h3 {
+    margin: 0;
+    line-height: 1.25;
+  }
+}
+@media (max-width: 459px) and (min-height: 431px) {
+  #info:has(.pointPager + .itemPointTitle) {
+    max-height: min(80%, clamp(186px, 57%, 260px));
+  }
 }
 .itemPointActions {
   margin-inline-start: auto;
