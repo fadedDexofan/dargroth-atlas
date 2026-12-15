@@ -51,7 +51,7 @@ python bench/compare.py "$BASE" . --output bench-results/geometry.jsonl
 node bench/relief-parity.ts "$BASE"
 ```
 
-The geometry probe alternates build order over five rounds. Scene and raster digests must match throughout. The p95 and p99 of five build samples both equal the maximum. The parity probe compares rendered colours and picking results.
+The geometry probe alternates build order over five rounds. Both rasterizers draw the same current schematic, including the bell and furniture supports. Scene and raster digests must match throughout. The p95 and p99 of five build samples both equal the maximum. The parity probe compares rendered colours and picking results.
 
 ### Wall sections in 3D
 

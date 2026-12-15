@@ -4,23 +4,16 @@ import { containers, data, geometry, interiors, numbers, places, rasterContext, 
 import { createHash } from 'node:crypto';
 import { pathToFileURL } from 'node:url';
 import process from 'node:process';
-import type * as surface from '#atlas/surface';
+import { schematic, type raster as drawRaster } from '#atlas/surface';
 
-// Keep the input catalog fixed while switching between checkouts of the renderer.
-type Renderer = Pick<typeof surface, 'schematic' | 'raster'>;
-function renderer(value: unknown): value is Renderer {
-  return (
-    !!value &&
-    typeof value === 'object' &&
-    'raster' in value &&
-    typeof value.raster === 'function' &&
-    'schematic' in value &&
-    typeof value.schematic === 'function'
-  );
+// Build the same scene for both rasterizers. Support meshes and bell geometry
+// are inputs to the timed draw, just like the camera and container catalog.
+function renderer(value: unknown): value is { raster: typeof drawRaster } {
+  return !!value && typeof value === 'object' && 'raster' in value && typeof value.raster === 'function';
 }
 const source: unknown = await import(pathToFileURL((process.argv[2] ?? '.') + '/web/src/surface.js').href);
 assert.ok(renderer(source));
-const { schematic, raster } = source;
+const { raster } = source;
 const { routes } = places();
 const rooms = interiors();
 const times: number[] = [];
