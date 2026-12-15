@@ -8,7 +8,7 @@ The header and **Guide** show the Atlas version and the game build used to check
 
 Select **?** in the header or press **?** on the 2D map to open help. In **Guide**, **Terrain settings** and **View and controls**, the same button opens the relevant section. Close help with **Esc**, **×** or a click outside the window to return to what you were doing. In **Guide**, **Character** and **Collections**, focus a tab and use the arrow keys to switch sections.
 
-Open **? → Offline access and updates** to check the offline cache. **Available offline** means the browser has saved the base map. It may still need a connection to load 3D rooms. When the connection drops, look for a gold dot on **?**.
+In the planner, open **? → Offline access and updates**. **Available offline** means the browser has saved a copy of the base map. If an update fails, the saved copy may be older than the map you see online. You may still need a connection to load 3D rooms. When the connection drops, look for a gold dot on **?**.
 
 Select the version in the header or **Guide** to open **Map updates**. The web map remembers the last version you saw in this browser. Updates appear once on your next regular visit. Opening a shared plan or connecting through Live takes you straight to the map. If your browser blocks storage, you can still open the notes yourself.
 
@@ -28,13 +28,21 @@ In instructions, italic text highlights books and notes. Other highlighted words
 
 ## Find an item or a passage
 
-1. Select the magnifying glass or press `/`. Search by name, ID or Unity object name. Enter `#205877` to match the full ID. Without `#`, a partial number works too. If there is one match, press **Enter** to open it on the map. Search starts on the current tier. Choose **All tiers** to widen it. If the only matches are on other tiers, **Search all tiers** keeps your text and type filter. Turn off **Layers → Fewer spoilers** to reveal hidden items.
-2. Choose **Show on map** and zoom in. Dotted outlines indicate possible locations. A number next to a dot groups nearby markers. Use the arrows on the card to move between them.
+To find a room, open **Search** and type its name as it appears on the map. Try `Great hall` on tier I. Choose **All types** to include places and route steps. Select a place to centre the map on it. Select a step to make it your current objective. Neither action marks a step complete. With **Fewer spoilers** on, these results stay hidden.
+
+Select the compass to turn the plan north. If you zoomed in, you’ll keep that zoom level. Select **Full tier** (the four corners) to fit the whole tier on screen.
+
+To look up a specific marker, try the chest near the camp.
+
+1. Select the magnifying glass or press `/`. Search by name, ID or Unity object name. Enter `#205877` to match the full ID. Without `#`, a partial number works too. Search starts on the current tier. Choose **All tiers** to widen it. If the only matches are on other tiers, **Search all tiers** keeps your text and type filter. Turn off **Layers → Fewer spoilers** to reveal hidden items.
+2. Choose **Show on map**. If there is one match, you can also press **Enter** in the search field. Zoom in to inspect the room. Dashed outlines indicate possible locations. A number next to a dot groups nearby markers. Use the arrows on the card to move between them.
 3. Select **3D**. If you selected a container, the camera aims at the chest or compartment. Click its body or the pin above it to open the card. A drawer and the door next to it can have separate cards. The models show where to look. Contents and availability depend on the run.
 4. Select **2.5D** at the top of the map or 3D viewer to see the room in relief. Drag to rotate and scroll to zoom. Hold Shift or toggle the four-arrow button to pan. On a phone, use two fingers to pan and zoom.
 5. Lower the Y cutoff in the view controls until the lower passage appears. Heights are in metres before vertical exaggeration. Route heights are approximate. Select a point and return to the map to see its location in 2D.
 
-Use **Layers** to hide furnishings, disable automatic item markers, filter by height or export a PNG. To leave a note, select the pin tool and a location. Select your pin again to edit it.
+Use **Layers** to filter by height, hide furniture, disable automatic item markers or export a PNG. Choose **All heights** to see route numbers and place names again. **Fewer spoilers** hides place names and furniture. The furniture switch is available on **Floor plan** and **Plan + walkable areas**. The map remembers your choices when you switch back.
+
+To leave a note, select **Marker** and a location. Select your pin again to edit it.
 
 On tier IV, search for `548531` to find the rope near the lift in the Great Librarium. The other end is `303052`. In game version 0.4.0.2 the rope is already attached when you start a new run. An existing save can keep its previous state.
 
@@ -124,7 +132,11 @@ Enable **Live · Living creatures** with the companion to see current observatio
 
 Open **Collections → Bestiary**. Search by name, health or immunity. Select **Mark** when you study a creature. Live shows the game’s kill count and study status when available.
 
-The number beside the arrow counts possible locations across all tiers. For example, the Bile Matriarch card links to all spider positions. The level files don’t distinguish the variants at those points. Choose a tier and **Show on map**, or use **← Bestiary** to return to the same card. **Fewer spoilers** hides location links. Rats and prisoners have positions but no journal stats. Skeletons have stats but no confirmed starting positions.
+Choose **Locations** on the **Bile Matriarch** card. The map lists 11 possible locations. Select **Tier 1** to narrow the list to one, then choose **Show on map**. Use **← Locations** to return to the same row and **← Bestiary** to return to the card.
+
+Editing the name switches to map search. It keeps your tier filter and includes related creatures. Markers opened from search no longer have a **← Locations** button. Choose **All tiers** and search for `Spider` to see all 452 spider locations.
+
+Locations come from the level before a run. The creature may move or never appear. **Initially inactive** means the creature is switched off in the level file. We don’t know if it can appear there during a run. **Fewer spoilers** hides these links. Rats and prisoners have positions but no journal stats. Skeletons have stats but no confirmed starting positions.
 
 ## Explore in 3D
 
@@ -133,6 +145,8 @@ Open **3D** from the map or an object card. From the full plan, the camera start
 - **Fly** passes through walls. Press **L** for mouse look and **Esc** to release the cursor. Move with **WASD**, rise or descend with **E/Q** and hold **Shift** to accelerate. Change **Flight speed** in **View and controls**. On a phone, move with the joystick and drag with another finger to look around.
 - Click the floor or the mini-map to move the camera. For a distant room, select it in **2D** or **2.5D** and switch to **3D**. Your character stays put.
 - Opening **?** in **View and controls** stops the camera. Close help and press a movement key again to continue.
+- High above the rooms in **Fly**, you may see the floor plan while the 3D overview loads. If the download fails, you can still see the floors and walls. Reopen **3D** to retry.
+- Switching from **Fly** to **Orbit** keeps your selected point in focus. With no selection, aim at the room you want to inspect. If the centre of the screen points past the tier from high up, Atlas looks for a surface lower in the view.
 - In **Orbit**, drag to rotate and scroll or pinch to zoom. Pan with the right mouse button, two fingers or WASD. Zoom all the way out to frame the tier. Click a room and zoom in to inspect it. The first time you zoom out, the browser downloads about 1.9 MB for that tier. At a distance, the map simplifies walls and furniture and lights the whole floor. Move closer to see the original surfaces and lamp light.
 - Open **View and controls → Height cutoff** to see the current cut in metres. **Auto** opens up rooms in Orbit. In Fly, it cuts away the tops of rooms when you look down from above 4 m. At 16 m and higher the cut stays in place as you turn towards the horizon.
 - Choose **Manual** to keep the current cut and adjust it with the slider. Choose **No cutoff** to see the full height of the scene. Changing cameras keeps that setting until you leave 3D.
@@ -159,7 +173,7 @@ The engine label shows which code handles calculations. All three views can use 
 
 ## Plan a build
 
-In **Character**, choose up to three regular traits. Nerves of Steel and Marked by Darkness conflict. Enter counters manually without Live. In **Grimoires**, pick one outcome per book to plan your build. Pick it again to clear it. These traits have separate slots. If the book has a known location, select **Show on map** below the two outcomes.
+In **Character**, choose up to three regular traits. Nerves of Steel and Marked by Darkness conflict. Enter counters manually without Live. In **Grimoires**, pick one outcome per book to plan your build. Pick it again to clear it. These traits have separate slots. If the book has a known location, **Go to route step** takes you there and makes that step your current objective.
 
 Open **Skills** to set a target level next to a skill. A check mark in the menu means you’ve reached that level. Select **No target** to clear the goal. Perks have no level selector. With Live, the bar shows progress toward the next level.
 
@@ -177,16 +191,25 @@ To use a saved build, open **Guide → My builds** and select **Apply**. Check t
 
 In **Guide → Items**, change **Armor** to **All items**. Search with the in-game name in any of 14 languages. Use English for the eight missing Hungarian names. If names repeat, compare armor weight and defense or use the item key. The outline of a breastplate stands in for a missing armor icon.
 
+The guide and your item list show known sizes and weights. For example, a grindstone can weigh 0.15 or 0.2. A weight of 0 means the item adds no weight. If the card omits the weight, check your inventory in the game.
+
+When the guide lists two sizes, the item’s markers show which size you might find. For example, search for `ancient_shield_old`. On tier I, the **Worn Ancient Shield** at #219010 is size L and the one at #237414 is size M. Either spot can be empty in your run.
+
+Try `item_coin` and choose **Locations**. You’ll see 16 containers and four loose coins. **Loose item** means the item is outside a container. You might find a different item or nothing at that spot. The **Scene items** filter in map search lists only the contents of containers.
+
+Search for `Pouch` and choose **Locations** to see 18 places where a pouch can appear. An empty pouch may disappear during play. On the `Water` card, **Locations** lists nine reservoir taps. Bring an empty flask. If the tap handle is missing, check nearby containers.
+
 To find a key, try `key_mechanics`. Open **Locations** and choose a row by tier, coordinates or ID. A note or key can be on a body, in a container or out in the open. **Possible loot** means you might not find it there. With **Fewer spoilers** on, the guide hides locations.
 
 - For several locations, use **← Locations** on the marker card to return to the same row. Press **Esc** in the list to return to the item.
-- For a single location, the map button opens the marker directly. Use **← Items** or **← Item list** to return to the search or checklist.
+- For a single location, **On map** shows the tier and opens the marker directly. **Possible loot** opens the same way. Use **← Items** or **← Item list** to return to the search or checklist.
+- For a grimoire, **Go to route step** selects the step where you can find the book. It leaves the step unchecked unless you have already completed it.
 
 Select **Add to list** on an item card, then open the **Item list** tab in **Guide**. It includes marked items, armor used in the calculator and selected grimoires. Select **Missing only** to hide the ones you have. Live recognizes rings, talismans, artifacts, some potions and grimoires. Mark other items yourself.
 
 ## Collections and story
 
-Click a collection entry’s status to cycle through **Missing**, **Found** and **Read**. The walkthrough uses those marks too. Some texts appear randomly. Notes with a known location link to the map unless **Fewer spoilers** is enabled. For text `#303` on tier III, look for a Cruel. The marker shows where it starts. It can move away with the diary.
+Click a collection entry’s status to cycle through **Missing**, **Found** and **Read**. The walkthrough uses those marks too. Some texts appear randomly. Notes with a known location link to the map unless **Fewer spoilers** is enabled. For text `#303` on tier III, check marker `#332410`. A Krael may be carrying the diary and can move away from that spot.
 
 Under **Collections → Texts**, type the exact ID shown on a card, such as `#1017`, to find that entry. With the keyboard, press **Space** on a status to change it. Focus stays on that entry. Press **Enter** on **Show on map** to move to the note’s card. Press **Esc** to return focus to the **Collections** button.
 
@@ -207,7 +230,9 @@ Record conversation outcomes separately from step completion. For additional req
 
 A plan includes your class, goals, step order, pinned stats, calculator settings and shopping list. On the website, use **Share → Copy link**. For local copies, use **Export plan** and send the file. The recipient can use **Share → Import plan**. Confirming replaces the plan and keeps progress and notes. Use the latest release on both devices.
 
-To switch devices, use **Guide → My builds → Download backup**. Restore the backup in the new browser. Matching entries will be overwritten. This private file includes notes and trails across local profiles. Back up each address separately before clearing browser data. Game saves are separate.
+To switch devices, use **Guide → My builds → Download backup**. Restore the backup in the new browser. Restore replaces matching entries. If the backup includes saved builds, it replaces the entire build list. This private file includes notes and trails across local profiles. Back up each address separately before clearing browser data. Game saves are separate.
+
+If the browser cannot read a saved build, you can still use the others. Saving and deleting are locked to protect the original list. Download a copy of the readable entries first, then restore a complete backup if you have one. Restoring a partial list replaces your builds with the ones in that list. If none of the builds can be read, the backup omits the list. Restoring it keeps the builds already on the device.
 
 ## Find light
 
@@ -217,7 +242,7 @@ Open **Layers**. The three light filters distinguish sources that start lit, lig
 
 Run the game and browser on the same computer. With [Live 0.30.0](https://github.com/fadedDexofan/dargroth-atlas/releases/download/v0.30.0/Dargroth-Live-0.30.0-alpha.zip) installed, choose **Layers → Connect to Live** on the website or a local copy of Atlas. Check **Map address** and select **Connect and open the map**. Keep the mod page open while you play in the new tab. Choose **Disconnect** on the mod page to stop sharing. If the connection drops, choose **Layers → Reconnect** and confirm the address again. To try a different address while waiting for a map, choose **Cancel** on the mod page.
 
-Before reconnecting or closing the connected tab, choose **Guide → My builds → Download backup** to keep your notes and trail. When the same hero appears again, choose **Restore backup** in **My builds**. A shared plan opens the planner and cannot establish a Live connection. If you installed the offline package, the [offline map](http://127.0.0.1:19747/) connects directly and keeps progress in your browser between sessions.
+Each connected tab keeps its own copy of your progress. Before reconnecting or closing the tab, choose **Guide → My builds → Download backup**. The download includes the notes, trails and checked steps of every hero in that tab. When the same hero appears again, choose **Restore backup** in **My builds**. A plan link from the website opens the planner and cannot establish a Live connection. If you installed the offline package, the [offline map](http://127.0.0.1:19747/) connects directly and keeps progress in your browser between sessions.
 
 **Layers → Live · Living creatures** shows the last positions observed in the active scene. **Creature locations** and **Creature call zones** remain independent. A creature can move, disappear or be absent from the registry. The sampler does not determine hostility. Turn off all Live layers or use **Fewer spoilers** to stop scene requests.
 

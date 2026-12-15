@@ -10,7 +10,7 @@
 
 ## Next
 
-- **Check the remaining 170 items and the bestiary.** Use the [guide export](../tools/README.md#check-items-and-creature-variants) from Spark 0.4.0.2 to check sizes and weights. Compare the journal key on each of the 939 possible creature placements with its group. Add variant links only where the game identifies a variant. Update the [coverage checks](DATA.md#bestiary-and-item-guide).
+- **Verify item and creature encounters in a run.** Compare the four [unconfirmed names](DATA.md#names-without-an-item-definition) with actual inventory entries. Check the pouches near bodies on tier I (256252, 256254 and 256257), the tap handles and the three initially inactive creature locations on IV. Compare manual and automatic pickup at the four stuck items. Compare the two item sizes listed for the same name on a single tier with the items you find there. Check the tier I barracks across the broken corridor and compare a Bile Matriarch sighting with its marker. Record the tier and ID for any mismatches.
 
 - **Check variable loot in the game.** Compare chest [324458](LOOT.md#scene-lists) before and after opening it with different characters. Record which of its nine candidates appear in each run.
 - **Verify [rest, water and hazards](DATA.md#rest-water-and-hazards) in a new run.** Test both doors at bed 273263 on tier II. Check the cave boundaries around beds 404681 (III) and 464221 (IV) before drawing room outlines. Compare the nine taps with the handles found nearby after starting and reloading.
