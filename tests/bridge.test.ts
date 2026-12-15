@@ -65,7 +65,11 @@ test('local reads use same-origin relative endpoints, reject redirects and never
 });
 
 let sequence = 0;
-async function remote(opener: WindowProxy | null, child = false) {
+type Opener = {
+  closed: boolean;
+  postMessage(value: string, origin: string, ports: MessagePort[]): void;
+};
+async function remote(opener: Opener | null, child = false) {
   const location = new URL('http://localhost:8080/my-map/?live=1&lang=en');
   const map = Object.assign(new EventTarget(), { opener, top: new EventTarget() });
   if (!child) map.top = map;
@@ -93,7 +97,7 @@ async function remote(opener: WindowProxy | null, child = false) {
 test('a copied Live URL or iframe cannot initiate a handshake', async () => {
   const opener = { closed: false, postMessage: vi.fn() };
   for (const child of [false, true]) {
-    const bridge = await remote(child ? (opener as unknown as WindowProxy) : null, child);
+    const bridge = await remote(child ? opener : null, child);
     assert.equal(bridge.webLive, true);
     assert.equal(
       bridge.connectUrl('ru'),
@@ -115,7 +119,7 @@ test('losing the consent tab releases both pending reads and cannot leave a poll
       peer = port;
     },
   };
-  const bridge = await remote(opener as unknown as WindowProxy);
+  const bridge = await remote(opener);
   t.onTestFinished(() => {
     peer?.close();
     bridge.endSession();
@@ -139,4 +143,39 @@ test('losing the consent tab releases both pending reads and cannot leave a poll
   assert.equal(bridge.ended, true);
   bridge.endSession();
   assert.equal(inactive.mock.calls.length, 1);
+});
+
+test('a late reply to a cancelled request cannot settle a retry', async (t) => {
+  let peer: MessagePort | undefined;
+  const bridge = await remote({
+    closed: false,
+    postMessage(_value, _origin, [port]) {
+      peer = port;
+    },
+  });
+  t.onTestFinished(() => peer?.close());
+  const first = new AbortController();
+  const pending = bridge.readLive('state', 0, first.signal);
+  const cancelled = assert.rejects(pending, /Live unavailable/);
+  assert.ok(peer);
+  const port = peer;
+  const outgoing = new Promise<unknown[]>((resolve) => {
+    const batch: unknown[] = [];
+    port.onmessage = ({ data }: MessageEvent<unknown>) => {
+      batch.push(data);
+      if (batch.length === 3) resolve(batch);
+    };
+  });
+  first.abort();
+  const reply = bridge.readLive('state', 0, new AbortController().signal);
+  await cancelled;
+  const [request, stop, next] = await outgoing;
+  assert.ok(request && typeof request === 'object' && 'id' in request && typeof request.id === 'number');
+  assert.deepEqual(stop, { kind: 'cancel', id: request.id });
+  assert.ok(next && typeof next === 'object' && 'id' in next && typeof next.id === 'number');
+  assert.notEqual(next.id, request.id);
+  port.postMessage({ id: request.id, payload: { hero: 41 } });
+  port.postMessage({ id: next.id, payload: { hero: 42 } });
+  assert.deepEqual(await reply, { hero: 42 });
+  bridge.endSession();
 });
