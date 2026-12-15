@@ -167,12 +167,16 @@ impl Frame {
 
 impl StoneGrid {
     fn tone(&self, u: f64, v: f64, block: f64, detail: f64) -> Result<usize> {
-        let tx = (self.origin[0] + u * self.cos + v * self.sin) / block;
-        let ty = (self.origin[1] - u * self.sin + v * self.cos) / block;
+        // Stones span either one or two metres. Their reciprocals are
+        // exact in binary, so neither axis needs a division per pixel.
+        let tiles_per_metre = if block > 1. { 0.5 } else { 1. };
+        let tx = (self.origin[0] + u * self.cos + v * self.sin) * tiles_per_metre;
+        let ty = (self.origin[1] - u * self.sin + v * self.cos) * tiles_per_metre;
         // Only distance to the nearest joint matters. At a half block either
         // rounding direction gives the same distance. WASM has a native nearest.
         let joint = |coord: f64| (coord - coord.round_ties_even()).abs() * block * detail < 0.65;
-        if joint(tx) || joint(ty) {
+        // Evaluate both axes without branching on the first joint.
+        if joint(tx) | joint(ty) {
             return Ok(8);
         }
         let noise = (tx.floor().to_i32().ok_or(Coordinate)?.wrapping_mul(3457)
