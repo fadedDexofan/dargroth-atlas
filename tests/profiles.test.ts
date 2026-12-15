@@ -69,7 +69,7 @@ const planner = await import('#atlas/planner');
 const storage = await import('#atlas/storage');
 const runs = await import('#atlas/runs');
 const { initSharing } = await import('#atlas/sharing');
-const { saveNamed } = await import('#atlas/builds');
+const { saveNamed, backupForDownload } = await import('#atlas/builds');
 const { atlasState, defaults, prefix, key } = await import('#atlas/ui');
 const catalog = await import('#atlas/catalog');
 const { validGear, shoppingList } = await import('#atlas/gear');
@@ -366,6 +366,151 @@ test('the shelf filters invalid builds and reports failed saves without refreshi
   assert.equal(refresh.mock.calls.length, 0);
   assert.equal(notify.mock.calls.length, 1);
   assert.equal(store.getItem(profiles.shelfKey), '{');
+});
+
+test('a full store leaves the previous build visible without reporting a successful save', () => {
+  const keep = [{ name: 'Keep', plan: plan() }];
+  assert.ok(profiles.updateShelf(keep));
+  const refresh = vi.fn();
+  vi.stubGlobal('prompt', () => 'New');
+  vi.spyOn(store, 'setItem').mockImplementationOnce(() => {
+    throw Error('quota');
+  });
+  saveNamed(plan(), refresh);
+  assert.deepEqual(profiles.shelf(), keep);
+  assert.equal(refresh.mock.calls.length, 0);
+  assert.deepEqual(notify.mock.calls, [['Browser storage full.']]);
+});
+
+test('save reads the shelf again after the naming dialog and preserves changes in a second tab', () => {
+  const previous = { name: 'A', plan: plan() };
+  const added = { name: 'B', plan: { ...plan(), class: 'Hunter' } };
+  const refresh = vi.fn();
+  assert.ok(profiles.updateShelf([previous]));
+  const prompt = vi.fn(() => {
+    assert.ok(profiles.updateShelf([previous, added]));
+    return ' C ';
+  });
+  vi.stubGlobal('prompt', prompt);
+  saveNamed(null, refresh);
+  assert.equal(prompt.mock.calls.length, 0);
+  saveNamed(plan(), refresh);
+  assert.equal(refresh.mock.calls.length, 1);
+  const expected = [previous, added, { name: 'C', plan: plan() }];
+  assert.deepEqual(profiles.shelf(), expected);
+  for (const reply of [null, '   ']) {
+    vi.stubGlobal('prompt', () => reply);
+    saveNamed(plan(), refresh);
+    assert.equal(refresh.mock.calls.length, 1);
+    assert.deepEqual(profiles.shelf(), expected);
+  }
+  assert.equal(notify.mock.calls.length, 0);
+});
+
+test('a failed read after naming a build cannot replace the shelf with a single row', () => {
+  const existing = [{ name: 'Keep', plan: plan() }];
+  assert.ok(profiles.updateShelf(existing));
+  const refresh = vi.fn();
+  vi.stubGlobal('prompt', () => {
+    vi.spyOn(store, 'getItem').mockImplementationOnce(() => {
+      throw Error('unavailable');
+    });
+    return 'Other';
+  });
+  saveNamed(plan(), refresh);
+  assert.deepEqual(profiles.shelf(), existing);
+  assert.equal(refresh.mock.calls.length, 0);
+  assert.equal(notify.mock.calls.length, 1);
+});
+
+test('unreadable builds must not be overwritten, even when the storage still accepts writes', () => {
+  const keep = { name: 'Keep', plan: plan() };
+  const refresh = vi.fn();
+  const prompt = vi.fn(() => 'New');
+  vi.stubGlobal('prompt', prompt);
+  for (const value of ['{', 'null', '{}', JSON.stringify([keep, null])]) {
+    store.setItem(profiles.shelfKey, value);
+    saveNamed(plan(), refresh);
+    assert.equal(store.getItem(profiles.shelfKey), value);
+    assert.equal(refresh.mock.calls.length, 0);
+  }
+  assert.equal(notify.mock.calls.length, 4);
+  assert.equal(prompt.mock.calls.length, 0);
+});
+
+test('a damaged row cannot hide healthy builds from a private backup', () => {
+  const keep = { name: 'Keep', plan: plan() };
+  const broken = JSON.stringify([null, keep, { name: ' ', plan: plan() }]);
+  store.setItem(profiles.shelfKey, broken);
+  assert.deepEqual(profiles.backup().entries, [['atlas.shelf', [keep]]]);
+  store.setItem(slot + 'notes', '{');
+  assert.ok(storage.save('trail', [[1, 2, 3]]));
+  accept.mockReturnValueOnce(false);
+  assert.equal(backupForDownload(), undefined);
+  assert.match(entry(accept.mock.calls, 0)[0], /Download a backup of the rest/);
+  const data = backupForDownload();
+  assert.ok(data);
+  assert.equal(accept.mock.calls.length, 2);
+  assert.deepEqual(new Map(data.entries).get('atlas.shelf'), [keep]);
+  assert.deepEqual(profiles.shelf(), [keep]);
+  assert.deepEqual(new Map(data.entries).get('sid-live04.plan-BlackSmith.trail'), [[1, 2, 3]]);
+  assert.equal(store.getItem(profiles.shelfKey), broken);
+  assert.equal(store.getItem(slot + 'notes'), '{');
+  accept.mockReturnValueOnce(false);
+  profiles.restore(data);
+  assert.match(entry(accept.mock.calls, 2)[0], /Saved builds · 1/);
+  assert.match(entry(accept.mock.calls, 2)[0], /replace your entire list of saved builds/);
+  assert.equal(store.getItem(profiles.shelfKey), broken);
+  assert.equal(reload.mock.calls.length, 0);
+  profiles.restore(data);
+  assert.equal(reload.mock.calls.length, 1);
+  assert.equal(store.getItem(profiles.shelfKey), JSON.stringify([keep]));
+  assert.equal(store.getItem(slot + 'notes'), '{');
+});
+
+test.each([
+  ['targets', { WeaponSwords: 0 }],
+  ['pins', Array<string>(513).fill('c/Will')],
+] as const)('reject backup values for %s that cannot be saved as a build', (field, value) => {
+  const data = { format: 'dargroth-local-1', entries: [['sid-live04.plan-BlackSmith.' + field, value]] };
+  assert.throws(() => profiles.restore(data), /invalid backup/);
+  assert.equal(store.length, 0);
+  assert.equal(accept.mock.calls.length, 0);
+  assert.equal(reload.mock.calls.length, 0);
+});
+
+test('a damaged shelf cannot erase healthy builds on another device', () => {
+  store.setItem(profiles.shelfKey, '[null]');
+  assert.equal(backupForDownload(), undefined);
+  assert.equal(accept.mock.calls.length, 0);
+  assert.equal(notify.mock.calls.length, 1);
+  assert.ok(storage.save('notes', [[1, 2, 3, 'Private']]));
+  const data = backupForDownload();
+  assert.ok(data);
+  assert.deepEqual(data.entries, [['sid-live04.plan-BlackSmith.notes', [[1, 2, 3, 'Private']]]]);
+  const keep = [{ name: 'Keep', plan: plan() }];
+  assert.ok(profiles.updateShelf(keep));
+  profiles.restore(data);
+  assert.deepEqual(profiles.shelf(), keep);
+});
+
+test('a complete backup downloads without confirmation, including a deliberately empty shelf', () => {
+  assert.ok(profiles.updateShelf([]));
+  assert.deepEqual(backupForDownload(), { format: 'dargroth-local-1', entries: [['atlas.shelf', []]] });
+  assert.equal(accept.mock.calls.length, 0);
+  assert.equal(notify.mock.calls.length, 0);
+});
+
+test('a failed storage read stops the download without replacing the saved build', () => {
+  const existing = [{ name: 'Keep', plan: plan() }];
+  assert.ok(profiles.updateShelf(existing));
+  vi.spyOn(store, 'getItem').mockImplementationOnce(() => {
+    throw Error('denied');
+  });
+  assert.equal(backupForDownload(), undefined);
+  assert.equal(accept.mock.calls.length, 0);
+  assert.deepEqual(notify.mock.calls, [['Could not create a backup. Check browser storage.']]);
+  assert.deepEqual(profiles.shelf(), existing);
 });
 
 test('the shopping list deduplicates planned armor and grimoires, retaining each source of progress', () => {
@@ -689,6 +834,95 @@ test('a Live backup captures unsaved movement even when browser storage is full'
   } finally {
     atlasState.live = null;
   }
+});
+
+test('a failed final trail write survives disconnect and switching heroes, including a cleared trail', () => {
+  const first = 'sid-live04.706.trail';
+  const second = 'sid-live04.707.trail';
+  planner.switchHero('706');
+  assert.ok(storage.save('trail', [[1, 2, 3]]));
+  planner.switchHero('707');
+  assert.ok(storage.save('trail', [[3, 9, 8]]));
+  const quota = vi.spyOn(store, 'setItem').mockImplementation(() => {
+    throw Error('quota');
+  });
+  planner.switchHero('706');
+  atlasState.track.push([2, 4, 5]);
+  assert.equal(storage.save('trail', atlasState.track), false);
+  assert.equal(atlasState.live, null);
+  const disconnected = profiles.backup();
+  assert.deepEqual(disconnected.entries.find(([key]) => key === first)?.[1], [
+    [1, 2, 3],
+    [2, 4, 5],
+  ]);
+  planner.switchHero('707');
+  assert.deepEqual(atlasState.track, [[3, 9, 8]]);
+  atlasState.track = [];
+  assert.equal(storage.save('trail', atlasState.track), false);
+  planner.switchHero('706');
+  assert.deepEqual(atlasState.track, [
+    [1, 2, 3],
+    [2, 4, 5],
+  ]);
+  atlasState.track.push([2, 7, 8]);
+  const data = backupForDownload();
+  assert.ok(data);
+  assert.deepEqual(data.entries, [
+    [
+      first,
+      [
+        [1, 2, 3],
+        [2, 4, 5],
+        [2, 7, 8],
+      ],
+    ],
+    [second, []],
+  ]);
+  assert.deepEqual(disconnected.entries, [
+    [
+      first,
+      [
+        [1, 2, 3],
+        [2, 4, 5],
+      ],
+    ],
+    [second, [[3, 9, 8]]],
+  ]);
+  assert.equal(store.getItem(prefix + first), '[[1,2,3]]');
+  assert.equal(store.getItem(prefix + second), '[[3,9,8]]');
+  quota.mockRestore();
+  assert.ok(storage.save('trail', atlasState.track));
+  planner.switchHero('707');
+  assert.deepEqual(atlasState.track, []);
+  assert.ok(storage.save('trail', atlasState.track));
+  store.removeItem(prefix + first);
+  store.removeItem(prefix + second);
+  assert.deepEqual(profiles.backup().entries, []);
+});
+
+test('blocked storage offers an optional trail-only export, without creating a phantom hero', () => {
+  planner.switchHero('offline');
+  const denied = () => {
+    throw Error('denied');
+  };
+  const write = vi.spyOn(store, 'setItem').mockImplementation(denied);
+  const read = vi.spyOn(store, 'length', 'get').mockImplementation(denied);
+  assert.equal(backupForDownload(), undefined);
+  assert.equal(accept.mock.calls.length, 0);
+  assert.equal(notify.mock.calls.length, 1);
+  planner.switchHero('-14');
+  atlasState.track.push([2, 3, 4]);
+  assert.equal(storage.save('trail', atlasState.track), false);
+  accept.mockReturnValueOnce(false);
+  assert.equal(backupForDownload(), undefined);
+  const data = backupForDownload();
+  assert.deepEqual(data, { format: 'dargroth-local-1', entries: [['sid-live04.-14.trail', [[2, 3, 4]]]] });
+  assert.equal(accept.mock.calls.length, 2);
+  assert.equal(notify.mock.calls.length, 1);
+  read.mockRestore();
+  write.mockRestore();
+  assert.equal(store.length, 0);
+  assert.ok(storage.save('trail', atlasState.track));
 });
 
 test('run picker isolates classes, distinguishes imported names and protects the active run', (t) => {

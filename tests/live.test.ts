@@ -1,7 +1,19 @@
 import assert from 'node:assert/strict';
 import { registerHooks } from 'node:module';
 import { afterEach, test, vi } from 'vitest';
-import { $, atlasState, enabled, focus, g, replaceLoot, resize, save } from '#tests/fixtures/live';
+import {
+  $,
+  atlasState,
+  backup,
+  hint,
+  hostedTab,
+  enabled,
+  focus,
+  g,
+  replaceLoot,
+  resize,
+  save,
+} from '#tests/fixtures/live';
 
 const current = {
   live: true,
@@ -31,6 +43,8 @@ afterEach(() => {
   vi.unstubAllGlobals();
   vi.clearAllMocks();
   enabled.clear();
+  hostedTab(false);
+  hint.textContent = '';
 });
 
 async function start(state: unknown) {
@@ -46,6 +60,7 @@ async function start(state: unknown) {
   });
   const browser = new EventTarget();
   vi.stubGlobal('window', browser);
+  vi.stubGlobal('document', { documentElement: { lang: 'en' } });
   vi.stubGlobal('location', new URL('http://127.0.0.1:19747/'));
   vi.stubGlobal(
     'ResizeObserver',
@@ -69,7 +84,18 @@ async function start(state: unknown) {
     resolve(name, context, next) {
       if (context.parentURL === live) {
         if (name === './language.js') return { shortCircuit: true, url: language };
-        if (['./map.js', './ui.js', './storage.js', './planner.js', './catalog.js', './route.js'].includes(name))
+        if (
+          [
+            './bridge.js',
+            './profiles.js',
+            './map.js',
+            './ui.js',
+            './storage.js',
+            './planner.js',
+            './catalog.js',
+            './route.js',
+          ].includes(name)
+        )
           return { shortCircuit: true, url: mock };
       }
       return next(name, context);
@@ -197,4 +223,48 @@ test('a state read completing after its abort deadline cannot restore stale coor
   assert.equal($('status').textContent, 'Game disconnected');
   assert.equal($('status').title, '');
   assert.equal(atlasState.live, null);
+});
+
+test('an ended Live tab with no progress asks for pairing again, including when storage is blocked', async () => {
+  hostedTab(true, true);
+  const { browser, http } = await start(null);
+  const reconnect = 'Confirm the connection again on the mod page.';
+  for (const blocked of [false, true]) {
+    if (blocked)
+      backup.mockImplementationOnce(() => {
+        throw Error('Storage denied');
+      });
+    hint.textContent = '';
+    browser.dispatchEvent(new Event('atlas-disconnected'));
+    assert.equal(hint.textContent, reconnect);
+    assert.equal($('liveHelp').hidden, false);
+  }
+  assert.equal(http.mock.calls.length, 0);
+});
+
+test('a reloaded Live tab with saved progress offers a backup even before a hero is known', async () => {
+  hostedTab(true, true);
+  const { browser } = await start(null);
+  backup.mockReturnValueOnce({ entries: [['sid-live04.7.done', { '0_1': true }]] });
+  browser.dispatchEvent(new Event('atlas-disconnected'));
+  assert.match(hint.textContent, /Guide → My builds → Download backup/);
+});
+
+test('clearing the trail never suppresses the backup hint on connection failure or disconnect', async () => {
+  hostedTab(true);
+  const { browser, http } = await start(current);
+  assert.equal(atlasState.profile, '7');
+  atlasState.track = [];
+  http.mockResolvedValueOnce(new Response(null, { status: 503 }));
+  await vi.advanceTimersByTimeAsync(110);
+  assert.equal($('liveHelp').hidden, false);
+  assert.match(hint.textContent, /Download backup/);
+  await vi.advanceTimersByTimeAsync(950);
+  assert.equal($('liveHelp').hidden, true);
+  atlasState.track = [];
+  hostedTab(true, true);
+  hint.textContent = '';
+  browser.dispatchEvent(new Event('atlas-disconnected'));
+  assert.match(hint.textContent, /Download backup/);
+  assert.equal(backup.mock.calls.length, 0);
 });

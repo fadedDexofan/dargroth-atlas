@@ -1,6 +1,17 @@
 import { vi } from 'vitest';
 import type { Hero, Point } from '../../types/atlas.js';
 
+export { connectUrl, endSession, mapRoot, readLive } from '#atlas/bridge';
+export let webLive = false;
+export let hosted = false;
+export let ended = false;
+export function hostedTab(active: boolean, done = false) {
+  hosted = webLive = active;
+  ended = done;
+}
+
+export const backup = vi.fn(() => ({ entries: [] as unknown[] }));
+export const hint = { textContent: '' };
 export const standalone = false;
 export const enabled = new Set<number>();
 export const origins = [
@@ -57,6 +68,7 @@ export function switchHero(profile: string) {
 
 function element() {
   return Object.assign(new EventTarget(), {
+    querySelector: (selector: string) => (selector === 'span' ? hint : null),
     textContent: '',
     title: '',
     hidden: true,

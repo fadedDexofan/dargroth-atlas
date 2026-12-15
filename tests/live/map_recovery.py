@@ -137,6 +137,13 @@ def recovery(context: BrowserContext, root: Path) -> None:
     live.click('#show')
     live.locator('#groups [data-group="20"] input').check()
     expect(live.locator('#lootStatus')).to_be_visible()
+    # The player can also follow Reconnect while the mod returns 503.
+    online = False
+    expect(status).to_have_text('Game disconnected')
+    expect(live.locator('#liveHelp span')).to_contain_text('Guide → My builds → Download backup')
+    online = True
+    expect(status).to_contain_text('706')
+    expect(live.locator('#liveHelp')).to_be_hidden()
     launcher.click('#stopWeb')
     expect(status).to_have_text('Game disconnected')
     expect(status).to_have_attribute('title', '')
@@ -151,6 +158,7 @@ def recovery(context: BrowserContext, root: Path) -> None:
     live.click('#closeLayers')
     live.click('#labButton')
     live.get_by_role('tab', name='My builds').click()
+    expect(live.locator('.backups p')).to_contain_text('only this Live tab')
     with live.expect_download() as downloaded:
         live.get_by_text('Download backup', exact=True).click()
     entries = dict(json.loads(downloaded.value.path().read_bytes())['entries'])
@@ -220,6 +228,46 @@ def recovery(context: BrowserContext, root: Path) -> None:
     assert result['sid-live04.706.trail'][0] == entries['sid-live04.706.trail'][0]
     assert result['sid-live04.706.trail'][-1] == fresh['sid-live04.706.trail'][-1]
     assert len(calls) > count and not errors, errors
+
+    # A player can tick off a step, erase the trail and then disconnect. Other
+    # profiles and manual progress still belong to this tab.
+    restored.click('#labClose')
+    restored.set_viewport_size({'width': 1280, 'height': 800})
+    state.update(id=707)
+    expect(restored.locator('#status')).to_contain_text('707')
+    restored.click('#complete')
+    restored.click('#show')
+    held.clear()
+    launcher.wait_for_event('request', predicate=lambda req: req.url.startswith(MOD + 'state'))
+    restored.click('#resetTrack')
+    expect(restored.locator('#resetTrack')).to_be_enabled()
+    launcher.click('#stopWeb')
+    expect(restored.locator('#status')).to_have_text('Game disconnected')
+    expect(restored.locator('#liveHelp span')).to_contain_text('Guide → My builds → Download backup')
+    assert len(held) == 1
+    held[0].abort()
+    restored.click('#closeLayers')
+    restored.click('#labButton')
+    restored.get_by_role('tab', name='My builds').click()
+    with restored.expect_download() as progress:
+        restored.get_by_text('Download backup', exact=True).click()
+    saved = dict(json.loads(progress.value.path().read_bytes())['entries'])
+    assert saved['sid-live04.707.trail'] == []
+    assert any(saved['sid-live04.707.done'].values())
+    assert saved['sid-live04.706.notes'] == entries['sid-live04.706.notes']
+
+    # Reloading without a launcher loses the hero, but not the saved tab.
+    launcher.close()
+    restored.goto(SITE + '?lang=ru&live=1')
+    restored.click('#show')
+    expect(restored.locator('#liveHelp span')).to_contain_text(ru['Download backup'])
+    restored.click('#closeLayers')
+    restored.click('#labButton')
+    restored.get_by_role('tab', name=ru['My builds']).click()
+    with restored.expect_download() as again:
+        restored.get_by_text(ru['Download backup'], exact=True).click()
+    assert dict(json.loads(again.value.path().read_bytes())['entries']) == saved
+    assert not errors, errors
 
 
 if __name__ == '__main__':

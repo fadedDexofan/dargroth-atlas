@@ -29,8 +29,8 @@ const safeInt = (x: unknown): x is number => typeof x === 'number' && Number.isI
 const listing = (o: unknown, fn: (key: string, value: unknown) => boolean) =>
   o !== null && typeof o === 'object' && !Array.isArray(o) && Object.entries(o).every(([k, v]) => fn(k, v));
 
-export function validTargets(value: unknown, minimum: 0 | 1) {
-  return listing(value, (id, x) => /^[a-zA-Z]\w{0,90}$/.test(id) && safeInt(x) && x >= minimum && x <= 10);
+function validTargets(value: unknown) {
+  return listing(value, (id, x) => /^[a-zA-Z]\w{0,90}$/.test(id) && safeInt(x) && x >= 1 && x <= 10);
 }
 
 function validOrder(o: unknown): o is number[][] {
@@ -101,9 +101,11 @@ export function validProfileValue(name: string, v: unknown) {
     case 'goals':
       return validGoals(v);
     case 'pins':
-      return Array.isArray(v) && v.every((x) => typeof x === 'string' && /^[tbsclra]\/\w{1,100}$/.test(x));
+      return (
+        Array.isArray(v) && v.length <= 512 && v.every((x) => typeof x === 'string' && /^[tbsclra]\/\w{1,100}$/.test(x))
+      );
     case 'targets':
-      return validTargets(v, 0);
+      return validTargets(v);
     default:
       return (
         name.startsWith('count-') &&
@@ -114,8 +116,17 @@ export function validProfileValue(name: string, v: unknown) {
 
 const slot = (k: string) => prefix + 'sid-live04.' + atlasState.profile + '.' + k;
 
+// A failed final write must not make a disconnected hero disappear from
+// this tab’s backup. Keep the current array until a write succeeds.
+const pending = new Map<string, Profile['trail']>();
+export const unsavedTrails: ReadonlyMap<string, Profile['trail']> = pending;
+
 function read<K extends keyof Profile>(k: K, def: Profile[K]): Profile[K] {
   try {
+    if (k === 'trail' && !atlasState.restoring) {
+      const recent = pending.get(atlasState.profile);
+      if (recent && validProfileValue(k, recent)) return recent;
+    }
     const json = profileStorage().getItem(slot(k));
 
     if (json === null) return def;
@@ -134,8 +145,11 @@ function save<K extends keyof Profile>(k: K, v: Profile[K]) {
   if (atlasState.restoring) return false;
   try {
     profileStorage().setItem(slot(k), JSON.stringify(v));
+    if (k === 'trail') pending.delete(atlasState.profile);
     return true;
   } catch {
+    if (k === 'trail' && /^-?\d+$/.test(atlasState.profile) && validProfileValue('trail', v))
+      pending.set(atlasState.profile, v);
     atlasState.storageAvailable = false;
     return false;
   }

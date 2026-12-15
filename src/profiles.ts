@@ -3,7 +3,7 @@ import type { Profile } from './storage.js';
 import { namedRun, validName, activeRun, runName } from './runs.js';
 import { validGear } from './gear.js';
 import { translate } from './language.js';
-import { read, validProfileValue, validTargets, validGoals, validOrder, validWishes } from './storage.js';
+import { read, unsavedTrails, validProfileValue, validGoals, validOrder, validWishes } from './storage.js';
 import { $, profileStorage, prefix, atlasState, standalone, planClass, className } from './ui.js';
 import { applyPlan, loadClass } from './planner.js';
 import { presets } from './catalog.js';
@@ -41,14 +41,12 @@ export function validPlan(a: unknown): a is Plan {
     a.format === 'atlas-04-plan-1' &&
     typeof a.class === 'string' &&
     Object.keys(presets).includes(a.class) &&
-    validTargets(a.targets, 1) &&
+    validProfileValue('targets', a.targets) &&
     validGear(a.gear) &&
     validOrder(a.order) &&
     validGoals(a.goals) &&
     validWishes(a.wishes) &&
-    Array.isArray(a.pins) &&
-    a.pins.length <= 512 &&
-    a.pins.every((k) => typeof k === 'string' && /^[tbsclra]\/\w{1,100}$/.test(k)) &&
+    validProfileValue('pins', a.pins) &&
     validConfig(a.config)
   );
 }
@@ -134,17 +132,38 @@ export function createRun(cls: string, id: string, name: string, copy: boolean) 
 export const shelfKey = prefix + 'atlas.shelf';
 
 function savedPlan(entry: unknown): entry is SavedPlan {
-  return record(entry) && typeof entry.name === 'string' && entry.name.length <= 64 && validPlan(entry.plan);
+  return (
+    record(entry) &&
+    typeof entry.name === 'string' &&
+    !!entry.name.trim() &&
+    entry.name.length <= 64 &&
+    validPlan(entry.plan)
+  );
+}
+
+function readShelf(): unknown[] | null {
+  try {
+    const entries: unknown = JSON.parse(profileStorage().getItem(shelfKey) ?? '[]');
+    return Array.isArray(entries) ? entries : null;
+  } catch {
+    return null;
+  }
+}
+
+export function shelfState() {
+  const rows = readShelf();
+  const list = rows?.filter(savedPlan) ?? [];
+  return { list, complete: rows?.length === list.length };
 }
 
 export function shelf(): SavedPlan[] {
-  try {
-    const entries: unknown = JSON.parse(profileStorage().getItem(shelfKey) || '[]');
+  return shelfState().list;
+}
 
-    return Array.isArray(entries) ? entries.filter(savedPlan) : [];
-  } catch {
-    return [];
-  }
+// Rendering can omit a damaged entry. Editing that filtered list would erase it.
+export function editableShelf(): SavedPlan[] | null {
+  const { list, complete } = shelfState();
+  return complete ? list : null;
 }
 
 export function updateShelf(list: SavedPlan[]) {
@@ -176,7 +195,7 @@ function allowed(k: string, v: unknown) {
   return validProfileValue(name, v);
 }
 
-function stored() {
+function stored(skipped?: () => void) {
   const entries: BackupEntry[] = [];
   for (let j = 0; j < profileStorage().length; j++) {
     const key = profileStorage().key(j);
@@ -187,20 +206,42 @@ function stored() {
     const val = profileStorage().getItem(key);
     if (val === null) continue;
 
-    const value: unknown = k === 'atlas04class' ? val : JSON.parse(val);
+    let value: unknown;
+    try {
+      value = k === 'atlas04class' ? val : JSON.parse(val);
+    } catch {
+      skipped?.();
+      continue;
+    }
     if (allowed(k, value)) entries.push([k, value]);
+    else {
+      skipped?.();
+      if (k === 'atlas.shelf' && Array.isArray(value)) {
+        const healthy = value.filter(savedPlan);
+        // Never turn an unreadable shelf into an instruction to erase every build.
+        if (healthy.length) entries.push([k, healthy]);
+      }
+    }
   }
 
   return entries;
 }
 
-export function backup() {
-  const entries = stored();
-  // Movement can be newer than the last autosave. A download should also
-  // work when there is room to read the profile but no space to write.
-  if (atlasState.live) {
-    const key = 'sid-live04.' + atlasState.profile + '.trail';
-    const snapshot = atlasState.track.map((point) => point.slice());
+export function backup(skipped?: () => void) {
+  const trails = new Map(atlasState.restoring ? [] : unsavedTrails);
+  // The current point can be newer than the last autosave.
+  if (atlasState.live && !atlasState.restoring) trails.set(atlasState.profile, atlasState.track);
+  let entries: BackupEntry[];
+  try {
+    entries = stored(skipped);
+  } catch (error) {
+    if (!trails.size) throw error;
+    skipped?.();
+    entries = [];
+  }
+  for (const [hero, points] of trails) {
+    const key = 'sid-live04.' + hero + '.trail';
+    const snapshot = points.map((point) => point.slice());
     const previous = entries.find(([name]) => name === key);
     if (previous) previous[1] = snapshot;
     else entries.push([key, snapshot]);
@@ -232,12 +273,16 @@ export function restore(data: unknown) {
       .filter((parts) => parts[0] === 'sid-live04')
       .map((parts) => parts[1]),
   );
-  const replaced = data.entries.filter(([key]) => profileStorage().getItem(prefix + key) !== null).length;
+  const replaced = data.entries.filter(([key]) => profileStorage().getItem(prefix + key) !== null);
+  const builds = data.entries.find(([key]) => key === 'atlas.shelf')?.[1];
   const summary = [
     translate('Profiles in backup') + ' · ' + profiles.size,
+    ...(Array.isArray(builds) ? [translate('Saved builds') + ' · ' + builds.length] : []),
     translate('Entries to restore') + ' · ' + data.entries.length,
-    translate('Existing entries to replace') + ' · ' + replaced,
-    translate('Restore backup? Matching entries will be replaced.'),
+    translate('Existing entries to replace') + ' · ' + replaced.length,
+    replaced.some(([key]) => key === 'atlas.shelf')
+      ? translate('Restore backup? This will replace your entire list of saved builds and any other matching entries.')
+      : translate('Restore backup? Matching entries will be replaced.'),
   ];
   if (!confirm(summary.join('\n'))) return;
 

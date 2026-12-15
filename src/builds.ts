@@ -1,29 +1,63 @@
 import type { LabActions } from './lab.js';
 import type { Plan } from './profiles.js';
 import { namedRows } from './runs.js';
+import { webLive } from './bridge.js';
 import { translate } from './language.js';
 import { planClass, className } from './ui.js';
 import { guideData } from './catalog.js';
-import { snapshot, usePlan, shelf, updateShelf, backup, restore } from './profiles.js';
+import { snapshot, usePlan, shelfState, editableShelf, updateShelf, backup, restore } from './profiles.js';
 import { element, click } from './controls.js';
+
+function buildsToEdit() {
+  const list = editableShelf();
+  if (!list)
+    alert(
+      translate(
+        'Could not read all builds. Nothing changed. In My builds, download a copy of the remaining data or restore an earlier backup.',
+      ),
+    );
+  return list;
+}
 
 export function saveNamed(plan: Plan | null, refresh: () => void) {
   if (!plan) return;
-  const name = prompt(translate('Build name'), className(plan.class) + ' ' + (shelf().length + 1))
+  const current = buildsToEdit();
+  if (!current) return;
+  const name = prompt(translate('Build name'), className(plan.class) + ' ' + (current.length + 1))
     ?.trim()
     .slice(0, 64);
   if (!name) return;
-  const list = shelf();
+  const list = buildsToEdit();
+  if (!list) return;
   list.push({ name, plan });
   if (!updateShelf(list)) return alert(translate('Browser storage full.'));
   refresh();
 }
 
+export function backupForDownload() {
+  let partial = false;
+  try {
+    const data = backup(() => {
+      partial = true;
+    });
+    if (!data.entries.length)
+      return alert(
+        partial
+          ? translate('No readable entries. Restore an earlier backup if you have one.')
+          : translate('No entries yet'),
+      );
+    if (partial && !confirm(translate('Some entries could not be read. Download a backup of the rest?'))) return;
+    return data;
+  } catch {
+    return alert(translate('Could not create a backup. Check browser storage.'));
+  }
+}
+
 export function profilePage(root: HTMLElement, { openPage, refresh }: LabActions) {
   const top = element(root, 'div', '', 'labRow');
-  const list = shelf();
+  const { list, complete } = shelfState();
   element(top, 'h3', translate('Saved builds'));
-  if (planClass())
+  if (complete && planClass())
     click(
       top,
       translate('Save current build'),
@@ -34,7 +68,19 @@ export function profilePage(root: HTMLElement, { openPage, refresh }: LabActions
         }),
       'primary',
     );
-  if (!list.length)
+  if (!complete)
+    element(
+      root,
+      'p',
+      list.length
+        ? translate(
+            'Some builds could not be read. To save or delete builds again, restore an earlier backup or download and restore a copy of the remaining data.',
+          )
+        : translate(
+            'Could not read your saved builds. Check browser storage or restore an earlier backup that includes them.',
+          ),
+    ).setAttribute('role', 'status');
+  else if (!list.length)
     element(
       root,
       'p',
@@ -53,13 +99,15 @@ export function profilePage(root: HTMLElement, { openPage, refresh }: LabActions
       if (usePlan(e.plan, label)) openPage(0);
     });
     apply.ariaLabel = translate('Apply') + ' · ' + label;
+    if (!complete) continue;
     const remove = click(
       row,
       translate('Delete'),
       () => {
         if (confirm(translate('Delete this build?') + '\n' + label)) {
           // A second map tab may have edited the list while this dialog was open.
-          const current = shelf();
+          const current = buildsToEdit();
+          if (!current) return;
           if (JSON.stringify(current[i]) !== JSON.stringify(e)) {
             alert(translate('The list changed in another tab. Check the updated list before deleting a build.'));
           } else {
@@ -81,9 +129,13 @@ export function profilePage(root: HTMLElement, { openPage, refresh }: LabActions
   element(
     backups,
     'p',
-    translate(
-      'A backup includes plans, notes, counters, trails and checklists for all profiles at this address. Game saves stay separate. To send just a build to a friend, use Share.',
-    ),
+    webLive
+      ? translate(
+          'This backup covers only this Live tab. Download it before closing the tab or reconnecting. It includes notes and trails for every hero here. Use Share to send just a build.',
+        )
+      : translate(
+          'This backup covers all profiles saved at this address in this browser. Each connected Live tab has its own backup. Game saves stay separate. Use Share to send just a build.',
+        ),
     'faint',
   );
   const actions = element(backups, 'div', '', 'labRow');
@@ -92,13 +144,8 @@ export function profilePage(root: HTMLElement, { openPage, refresh }: LabActions
   file.hidden = true;
   file.accept = '.json';
   click(actions, translate('Download backup'), () => {
-    let fileData;
-    try {
-      fileData = backup();
-      if (!fileData.entries.length) return alert(translate('No entries yet'));
-    } catch {
-      return alert(translate('Could not create a backup. Check browser storage.'));
-    }
+    const fileData = backupForDownload();
+    if (!fileData) return;
 
     const link = document.createElement('a');
     link.download = 'Dargroth-private.json';

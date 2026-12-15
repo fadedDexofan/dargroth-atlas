@@ -1,3 +1,4 @@
+import { backup } from './profiles.js';
 import { entry } from './entry.js';
 import type { Hero } from './ui.js';
 import { ended, endSession, hosted, connectUrl, readLive, mapRoot, webLive } from './bridge.js';
@@ -267,18 +268,31 @@ function offline(msg: string) {
   draw();
 }
 
+// A cleared trail says nothing about checked steps or other heroes. A reload
+// can also leave this tab's data available before a hero reconnects.
+function hasTabProgress() {
+  if (atlasState.profile !== 'offline') return true;
+  try {
+    return backup().entries.length > 0;
+  } catch {
+    return false;
+  }
+}
+
 function disconnected() {
   if (webLive) {
     const help = $('liveHelp');
-    if (ended) {
+    // Reconnect also leaves this tab during a temporary outage. Check once
+    // when the hint opens, instead of reading storage on every failed poll.
+    if (ended || help.hidden) {
       const hint = help.querySelector('span');
-      if (hint)
-        hint.textContent =
-          atlasState.notes.length || atlasState.track.length
-            ? translate(
-                'Another tab may not have your notes or trail. Before reconnecting, use Guide → My builds → Download backup.',
-              )
-            : translate('Confirm the connection again on the mod page.');
+      if (hint && hasTabProgress()) {
+        hint.textContent = translate(
+          'To keep your progress, choose Guide → My builds → Download backup before reconnecting.',
+        );
+      } else if (hint && ended) {
+        hint.textContent = translate('Confirm the connection again on the mod page.');
+      }
     }
     help.hidden = false;
   }
