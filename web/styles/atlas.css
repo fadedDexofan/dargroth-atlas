@@ -1735,6 +1735,15 @@ strong.gameTerm[data-term='book'],
     min-width: 160px;
   }
 }
+@media (max-width: 340px) {
+  header {
+    padding-inline: 2px;
+  }
+  header,
+  .hero {
+    gap: 2px;
+  }
+}
 @media (max-width: 330px), (min-width: 460px) and (max-width: 470px) and (max-height: 560px) {
   #classPick {
     font-size: 11px;
