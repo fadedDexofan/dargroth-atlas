@@ -267,7 +267,14 @@ export function badgeProximity(points: readonly Pixel[], width: number) {
     for (const point of list) {
       const dx = x - point[0],
         dy = y - point[1];
-      if (Math.abs(dx) < radius && Math.abs(dy) < radius && Math.hypot(dx, dy) < radius) return true;
+      // Most probes land well inside another badge. At the outer CSS pixel,
+      // keep hypot's rounding so a near-tie cannot shift the next label.
+      if (
+        Math.abs(dx) < radius &&
+        Math.abs(dy) < radius &&
+        (dx * dx + dy * dy < (radius - 1) ** 2 || Math.hypot(dx, dy) < radius)
+      )
+        return true;
     }
     return false;
   }

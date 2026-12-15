@@ -147,3 +147,23 @@ test('badge proximity matches the full scan as steps, clusters and notes join a 
     }
   }
 });
+
+test('badge clearance preserves hypot rounding on the last pixel for both radii', () => {
+  for (const count of [1, 32]) {
+    const points = Array.from({ length: count }, (): Pixel => [0, 0]);
+    const near = badgeProximity(points, 1280);
+    for (const radius of [15, 31] as const) {
+      for (const distance of [radius - 1, radius]) {
+        for (let i = 0; i < 256; i++) {
+          const angle = (i * Math.PI) / 128;
+          for (const offset of [-Number.EPSILON, 0, Number.EPSILON]) {
+            const r = distance * (1 + offset);
+            const x = Math.cos(angle) * r;
+            const y = Math.sin(angle) * r;
+            assert.equal(near(x, y, radius), Math.hypot(x, y) < radius);
+          }
+        }
+      }
+    }
+  }
+});
