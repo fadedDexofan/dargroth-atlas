@@ -65,7 +65,7 @@ const key = (j: number) => atlasState.tier + '_' + (atlasState.plan?.[atlasState
 
 const cycle: Record<string, number> = {};
 const enabled = new Set([0, 2, 3, 10]),
-  panel = document.querySelector('aside') as HTMLElement,
+  panel = $('mapLayers'),
   info = $('info');
 
 export {

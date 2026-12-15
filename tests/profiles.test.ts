@@ -379,7 +379,7 @@ function sharing() {
   const url = { value: '', select: vi.fn() };
   const info = { textContent: '' };
   const live = { href: '', hidden: true };
-  const dialog = { showModal: vi.fn(), close: vi.fn() };
+  const dialog = { showModal: vi.fn(), querySelector: () => null, close: vi.fn() };
   const picker = { value: '', files: [] as File[], onchange: async () => {} };
   const history = vi.fn((_state: unknown, _title: string, relative: string) => {
     page.href = new URL(relative, page).href;
@@ -679,6 +679,9 @@ test('run picker isolates classes, distinguishes imported names and protects the
     textContent = '';
     ariaLabel = '';
     onclick = () => {};
+    prepend(child: Node) {
+      this.children.unshift(child);
+    }
     append(child: Node) {
       this.children.push(child);
     }

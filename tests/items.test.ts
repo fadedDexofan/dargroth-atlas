@@ -76,7 +76,12 @@ test('armor cards and shopping lists use game sprites but retain the exact plann
   for (const render of [indexPage, gearPage]) {
     cells.length = 0;
     readGear.mockClear();
-    render(document.createElement('section'), { openPage() {}, refresh() {}, selected: null });
+    render(document.createElement('section'), {
+      openPage() {},
+      refresh() {},
+      selected: null,
+      items: { category: 'armor', query: '' },
+    });
     assert.equal(readGear.mock.calls.length, 1, 'Read the saved list once per render');
     const ids = cells.map((c) => c.dataset.want ?? c.dataset.gear).filter(Boolean);
     assert.deepEqual(

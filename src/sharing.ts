@@ -75,7 +75,12 @@ export function initSharing() {
     $('toLive').href = connectUrl(document.documentElement.lang) + url.hash;
     status.textContent = shareHint();
     if (!dialog.open) dialog.showModal();
-    if (fileFirst) download.focus();
+    // On short screens, focusing the file actions skips the privacy summary.
+    const body = dialog.querySelector('.dialogBody');
+    if (body && body.scrollHeight > body.clientHeight) {
+      body.scrollTop = 0;
+      $('closeShare').focus();
+    } else if (fileFirst) download.focus();
     else link.select();
   }
 

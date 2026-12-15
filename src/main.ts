@@ -48,11 +48,9 @@ const mapControls = document.querySelectorAll<HTMLElement>(
 );
 function updatePanelFocus() {
   const route = $('route');
-  const cover = !panel.classList.contains('hide')
-    ? panel
-    : innerWidth < 850 && route.classList.contains('mobile')
-      ? route
-      : null;
+  const layersOpen = !panel.classList.contains('hide');
+  $('show').setAttribute('aria-expanded', String(layersOpen));
+  const cover = layersOpen ? panel : innerWidth < 850 && route.classList.contains('mobile') ? route : null;
   const area = cover?.getBoundingClientRect();
   for (const control of mapControls) {
     if (area) {
@@ -143,7 +141,15 @@ initChangelog($('showChanges'), $('changelog'), standalone);
 initSharing();
 // The catalog loads asynchronously. Do not accept clicks before handlers exist.
 const header = document.querySelector('body > header');
-if (header instanceof HTMLElement) header.inert = false;
+if (header instanceof HTMLElement) {
+  // Tab can leave a partially visible control clipped in either mobile toolbar.
+  header.addEventListener('focusin', ({ target }) => {
+    if (target instanceof HTMLElement && target.matches(':focus-visible')) {
+      target.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    }
+  });
+  header.inert = false;
+}
 $('wrap').inert = false;
 
 if (standalone && 'serviceWorker' in navigator) {

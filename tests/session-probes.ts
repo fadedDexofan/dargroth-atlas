@@ -34,6 +34,10 @@ export function openTab(url: string) {
   window.open(url, '_blank');
 }
 
+export function damageRunName(key: string) {
+  localStorage.setItem(key, '{');
+}
+
 export function seedNote([hero, note]: [number, string]) {
   localStorage.setItem('sid-live04.' + hero + '.notes', JSON.stringify([[1, 3, 4, note]]));
 }

@@ -59,7 +59,7 @@ test(
     vi.stubGlobal('location', local);
     vi.stubGlobal('document', {
       getElementById(key: string) {
-        if (!controls.has(key)) controls.set(key, new EventTarget());
+        if (!controls.has(key)) controls.set(key, Object.assign(new EventTarget(), { after: vi.fn() }));
         return controls.get(key);
       },
     });

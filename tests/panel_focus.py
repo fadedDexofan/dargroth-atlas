@@ -4,6 +4,7 @@ import os
 import threading
 
 from playwright.sync_api import expect, sync_playwright
+from probes import script
 from smoke import PREFIX, ProjectHandler, ProjectServer
 
 
@@ -23,6 +24,81 @@ def check_panel(page, opener, close, following):
         expect(button).to_be_focused()
 
 
+def check_layer_scroll(page):
+    button = page.locator('#show')
+    button.press('Enter')
+    # Shift+Tab into a scrolled list must not land behind its sticky header.
+    visible = script('tests/guide-probes.ts', 'helpTopic')
+    page.locator('#groups [data-layer="7"]').focus()
+    for _ in range(16):
+        page.keyboard.press('Shift+Tab')
+        assert page.locator('aside :focus').evaluate(visible), 'Layer hidden by heading'
+    page.locator('#groups input').last.focus()
+    page.keyboard.press('Escape')
+    button.press('Enter')
+    # A sticky heading can hide the first control after a previous scroll.
+    stats = page.locator('aside [data-frame-stats]')
+    assert stats.evaluate(visible), 'Hidden first layer setting'
+    expect(button).to_have_attribute('aria-controls', 'mapLayers')
+    expect(button).to_have_attribute('aria-expanded', 'true')
+    page.keyboard.press('Escape')
+    expect(button).to_have_attribute('aria-expanded', 'false')
+
+
+def check_toolbar_focus(page):
+    controls = page.locator('body > header :is(button, select):enabled:visible').all()
+    controls[0].focus()
+    for key, sequence in (('Tab', controls[1:]), ('Shift+Tab', controls[-2::-1])):
+        for control in sequence:
+            page.keyboard.press(key)
+            expect(control).to_be_focused()
+            expect(control).to_be_in_viewport(ratio=1)
+
+
+def check_navigation(page, width):
+    for selector in ('#runName', '#term'):
+        ratio = page.locator(selector).evaluate(
+            script('tests/guide-probes.ts', 'contrast'), '::placeholder'
+        )
+        assert ratio >= 4.5, (selector, ratio)
+    layout = script('tests/map-probes.ts', 'mapNavigation')
+    header = page.locator('body > header')
+    for large in (False, True):
+        if large:
+            style = page.add_style_tag(
+                content='header button, header select {font-size:20px!important}'
+            )
+        for w, h in ((320, 568), (390, 844), (480, 320), (1024, 768)):
+            page.set_viewport_size({'width': w, 'height': h})
+            issues = header.evaluate(layout)
+            assert not issues, (w, large, issues)
+            if large and w in (320, 480):
+                check_toolbar_focus(page)
+            for control in ('#language', '#sendPlan'):
+                button = page.locator(control)
+                if large:
+                    button.focus()
+                expect(button).to_be_in_viewport(ratio=1)
+        if large:
+            style.evaluate(script('tests/guide-probes.ts', 'removeElement'))
+    page.set_viewport_size({'width': width, 'height': 760})
+
+
+def check_marker_mode(page):
+    marker = page.locator('#marker')
+    marker.press('Enter')
+    contrast = marker.evaluate(script('tests/guide-probes.ts', 'contrast'))
+    assert contrast >= 4.5, ('Active marker button', contrast)
+    expect(marker).to_have_attribute('aria-pressed', 'true')
+    page.keyboard.press('Escape')
+    expect(marker).to_have_attribute('aria-pressed', 'false')
+    marker.click()
+    page.once('dialog', lambda prompt: prompt.dismiss())
+    page.locator('#map').click(position={'x': 20, 'y': 60})
+    expect(marker).to_have_attribute('aria-pressed', 'false')
+    expect(page.locator('#hint')).to_be_hidden()
+
+
 def main():
     with ProjectServer(('127.0.0.1', 0), ProjectHandler) as server, sync_playwright() as pw:
         threading.Thread(target=server.serve_forever, daemon=True).start()
@@ -33,6 +109,9 @@ def main():
             page = browser.new_page(viewport={'width': width, 'height': 760}, service_workers='block')
             page.goto(f'http://127.0.0.1:{server.server_port}{PREFIX}?lang={lang}')
             page.wait_for_selector('header:not([inert])')
+            check_navigation(page, width)
+            check_marker_mode(page)
+            check_layer_scroll(page)
             check_panel(page, '#show', '#closeLayers', 'aside [data-frame-stats]')
             page.locator('#show').press('Enter')
             page.keyboard.press('Shift+Tab')

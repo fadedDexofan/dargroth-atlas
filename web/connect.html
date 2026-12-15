@@ -54,14 +54,35 @@
         color: #10191d;
         font-weight: 600;
       }
+      #launchWeb:disabled {
+        background: #203035;
+        color: #aec0bd;
+        cursor: not-allowed;
+      }
+      :focus-visible {
+        outline: 2px solid #87dfc4;
+        outline-offset: 3px;
+      }
       #connection {
+        overflow-wrap: anywhere;
         color: #87dfc4;
-        min-height: 3em;
+        margin: 0;
+      }
+      #connection:not(:empty) + #mapHelp {
+        display: none;
+      }
+      input[aria-invalid='true'] {
+        border-color: #ffa487;
+        outline-color: #ffa487;
+      }
+      input[aria-invalid='true'] + #connection {
+        color: #ffa487;
+        font-size: 0.9rem;
       }
       input {
         display: block;
         width: 100%;
-        margin: 4px 0;
+        margin: 8px 0;
         box-sizing: border-box;
         background: #16252a;
         color: inherit;
@@ -83,26 +104,29 @@
         <h1>Dargroth Live</h1>
         <button id="language">RU</button>
       </header>
-      <label for="mapAddress">Map address</label>
-      <input
-        id="mapAddress"
-        type="url"
-        aria-describedby="mapHelp"
-        autocomplete="off"
-        spellcheck="false"
-      />
-      <small id="mapHelp">
-        Use the official map or your own local copy. Only connect to a map you trust.
-      </small>
-      <p>
-        Open the map in a new tab and let it read your hero’s position, stats and progress. Creature and
-        loot data depend on the layers you enable.
-      </p>
-      <p>
-        The tabs exchange data on this computer. Keep this tab open. Closing it stops the connection.
-      </p>
-      <button id="launchWeb" disabled>Connect and open the map</button>
-      <button id="stopWeb" hidden>Disconnect</button>
+      <div id="connectionControls" hidden>
+        <label for="mapAddress">Map address</label>
+        <input
+          id="mapAddress"
+          type="url"
+          aria-describedby="mapHelp"
+          aria-errormessage="connection"
+          autocomplete="off"
+          spellcheck="false"
+        />
+        <small id="mapHelp">
+          Use Atlas on GitHub Pages or a local copy you trust.
+        </small>
+        <p>
+          Open the map in a new tab and let it read your hero’s position, stats and progress. Creature and
+          loot data depend on the layers you enable.
+        </p>
+        <p>
+          The tabs exchange data on this computer. Keep this tab open. Closing it stops the connection.
+        </p>
+        <button id="launchWeb" disabled>Connect and open the map</button>
+        <button id="stopWeb" hidden>Disconnect</button>
+      </div>
       <p id="connection" role="status"></p>
     </main>
   </body>

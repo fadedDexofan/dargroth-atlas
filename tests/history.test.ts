@@ -59,7 +59,7 @@ test('fdcedf9 a map tap cancels the follow-up touch action', async (t) => {
 });
 
 async function picker(t: TestContext) {
-  install(t, { window: new EventTarget() });
+  install(t, { window: new EventTarget(), document: { querySelectorAll: () => [] } });
   isolate(t, 'markers');
   const { atlasState, poi, selected } = await import('#tests/fixtures/markers');
   const { pick } = await import('#atlas/markers');

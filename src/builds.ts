@@ -1,5 +1,6 @@
 import type { LabActions } from './lab.js';
 import type { Plan } from './profiles.js';
+import { namedRows } from './runs.js';
 import { translate } from './language.js';
 import { planClass, className } from './ui.js';
 import { guideData } from './catalog.js';
@@ -18,7 +19,7 @@ export function saveNamed(plan: Plan | null, refresh: () => void) {
   refresh();
 }
 
-export function profilePage(root: HTMLElement, { refresh }: LabActions) {
+export function profilePage(root: HTMLElement, { openPage, refresh }: LabActions) {
   const top = element(root, 'div', '', 'labRow');
   const list = shelf();
   element(top, 'h3', translate('Saved builds'));
@@ -42,29 +43,37 @@ export function profilePage(root: HTMLElement, { refresh }: LabActions) {
         : translate('Load a hero first.'),
       'faint',
     );
-  for (const [i, e] of list.entries()) {
+  for (const [i, { row: e, label }] of namedRows(list).entries()) {
     const row = element(root, 'div', '', 'subCard labRow savedBuild');
     const title = element(row, 'div', '', 'grow');
-    element(title, 'b', e.name);
+    element(title, 'b', label);
     const goals = e.plan.goals.map((id) => guideData.traits.find((t) => t.id === id)?.name);
     element(title, 'div', [className(e.plan.class), goals.join(' / ')].filter(Boolean).join(' · '));
-    click(row, translate('Apply'), () => {
-      if (usePlan(e.plan)) refresh();
+    const apply = click(row, translate('Apply'), () => {
+      if (usePlan(e.plan, label)) openPage(0);
     });
-    click(
+    apply.ariaLabel = translate('Apply') + ' · ' + label;
+    const remove = click(
       row,
       translate('Delete'),
       () => {
-        if (confirm(translate('Delete this build?'))) {
-          const remainingBuilds = list.filter((_, index) => index !== i);
-          if (!updateShelf(remainingBuilds)) return alert(translate('Browser storage unavailable.'));
+        if (confirm(translate('Delete this build?') + '\n' + label)) {
+          // A second map tab may have edited the list while this dialog was open.
+          const current = shelf();
+          if (JSON.stringify(current[i]) !== JSON.stringify(e)) {
+            alert(translate('The list changed in another tab. Check the updated list before deleting a build.'));
+          } else {
+            current.splice(i, 1);
+            if (!updateShelf(current)) return alert(translate('Browser storage unavailable.'));
+          }
           refresh();
           const remaining = root.querySelectorAll<HTMLButtonElement>('.savedBuild .danger');
-          (remaining[i] ?? remaining[i - 1] ?? root.querySelector<HTMLButtonElement>('button'))?.focus();
+          (remaining[i] ?? remaining[remaining.length - 1] ?? root.querySelector<HTMLButtonElement>('button'))?.focus();
         }
       },
       'danger',
     );
+    remove.ariaLabel = translate('Delete') + ' · ' + label;
   }
 
   const backups = element(root, 'section', '', 'backups');

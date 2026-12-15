@@ -106,6 +106,10 @@ select {
     font-size: 16px;
   }
 }
+input::placeholder {
+  color: var(--sub);
+  opacity: 1;
+}
 button:disabled {
   opacity: 0.4;
   cursor: default;
@@ -132,7 +136,6 @@ summary:focus-visible {
 button:active {
   filter: brightness(1.22);
 }
-button.on,
 #complete,
 button.primary {
   color: var(--ink);
@@ -141,7 +144,7 @@ button.primary {
   font-weight: 600;
 }
 /* Reserve gold fills for actions. Selection remains visible while focus moves. */
-:is(button.primary, #complete, button.on):focus-visible {
+:is(button.primary, #complete):focus-visible {
   outline-color: var(--ink);
   outline-offset: -4px;
 }
@@ -156,7 +159,7 @@ button[data-remove]:hover {
   background: #482c2d;
   border-color: #df907b;
 }
-:is(#cards .pick, #lab [data-want])[aria-pressed='true'],
+:is(#cards .pick, #lab [data-want], #marker)[aria-pressed='true'],
 #runList [aria-current='true'] {
   color: var(--mint);
   background: var(--selected-fill);
@@ -732,6 +735,8 @@ aside {
   overscroll-behavior: contain;
 }
 aside {
+  /* Keep keyboard focus below the sticky layers heading. */
+  scroll-padding-top: calc(var(--control-height) + 16px);
   width: min(334px, 100%);
   top: 10px;
   right: 12px;
@@ -763,6 +768,56 @@ aside h2 {
 #liveHelp {
   display: block;
   margin-bottom: 12px;
+  color: var(--sub);
+}
+.areaOptions {
+  border-block: 1px solid var(--hair);
+  margin: 6px 0;
+  padding-block: 2px;
+}
+.areaOptions summary {
+  color: var(--gold);
+  cursor: pointer;
+  padding-block: 11px;
+  font-weight: 600;
+}
+.areaOptions label {
+  display: flex;
+  align-items: center;
+  min-height: 40px;
+  gap: 8px;
+}
+.areaOptions span {
+  flex: 0 0 14px;
+  height: 14px;
+  display: grid;
+  place-content: center;
+  font-size: 18px;
+  line-height: 1;
+}
+.restSwatch {
+  background: #18b18480;
+  border: 2px solid var(--mint);
+  border-radius: 50%;
+}
+.waterSwatch {
+  border: 2px solid #95e8ff;
+  background: #156db4;
+  border-radius: 0 65% 65% 65%;
+  transform: rotate(45deg) scale(0.86);
+}
+.riskSwatch,
+.curseSwatch {
+  color: #ff9774;
+}
+.secretSwatch {
+  border: 1.5px dashed #d5acff;
+  background: #a051cb88;
+}
+.areaOptions small {
+  display: block;
+  margin: 6px 0 11px;
+  line-height: 1.45;
   color: var(--sub);
 }
 aside select {
@@ -812,6 +867,26 @@ aside .line,
 }
 #info h3 {
   margin: 4px 0;
+}
+#info .pointPager {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-bottom: 8px;
+  font-variant-numeric: tabular-nums;
+}
+.pointPager button {
+  width: var(--control-height);
+  padding: 0;
+  font-size: 20px;
+}
+.pointPager span {
+  min-width: 4.5em;
+  text-align: center;
+  white-space: nowrap;
+}
+.pointPager #close {
+  margin-left: auto;
 }
 #info section + section {
   margin-top: 8px;
@@ -1066,8 +1141,14 @@ dialog p {
   }
 }
 @media (max-width: 849px) {
+  /* Keep the class name and navigation labels readable with large text.
+     Each toolbar scrolls independently if its controls no longer fit. */
   header {
-    height: 50px;
+    min-height: 50px;
+    height: auto;
+    overflow-x: auto;
+    overflow-y: hidden;
+    scroll-padding-inline: 3px;
     padding: 0 10px;
     gap: var(--control-gap);
   }
@@ -1089,6 +1170,10 @@ dialog p {
     z-index: 5;
     height: 60px;
     background: #142327;
+    padding-inline: 3px;
+    scroll-padding-inline: 3px;
+    overflow-x: auto;
+    overflow-y: hidden;
     border-top: 1px solid var(--hair);
     gap: 0;
   }
@@ -1096,8 +1181,8 @@ dialog p {
     flex: 1;
     flex-direction: column;
     font-size: clamp(10px, 2.65vw, 12px);
-    padding: 0 1px;
-    min-width: 0;
+    padding: 0 4px;
+    min-width: max-content;
   }
   #destinations span {
     display: block;
@@ -1235,7 +1320,7 @@ dialog p {
 }
 @media (max-height: 560px) and (min-width: 460px) and (max-width: 849px) {
   header {
-    height: 44px;
+    min-height: 44px;
   }
   #runButton span,
   #scale {
@@ -1277,7 +1362,7 @@ dialog p {
   }
   #info {
     max-height: 60%;
-    width: 38%;
+    width: clamp(214px, 38%, 320px);
   }
 }
 @media (max-height: 560px) and (min-width: 460px) and (max-width: 849px) {
@@ -1326,6 +1411,13 @@ dialog p {
     bottom: 50px;
     max-height: calc(100% - 54px);
   }
+  /* The zoom controls sit alongside the card on landscape phones. */
+  @media (min-width: 460px) and (max-width: 849px) {
+    #info {
+      bottom: 4px;
+      max-height: calc(100% - 8px);
+    }
+  }
   #scale {
     display: none;
   }
@@ -1346,12 +1438,6 @@ dialog p {
     display: none;
   }
 }
-@media (min-width: 460px) and (max-width: 559px) and (max-height: 560px) {
-  #classPick {
-    width: clamp(76px, 100vw - 360px, 120px);
-  }
-}
-
 @media (max-width: 559px), (min-width: 850px) and (max-width: 1220px), (max-height: 560px) and (max-width: 849px) {
   .brand div {
     display: none;
@@ -1618,10 +1704,10 @@ strong.gameTerm[data-term='book'],
   }
   .hero {
     gap: 4px;
+    min-width: max-content;
   }
   #classPick {
-    min-width: 0;
-    flex-shrink: 1;
+    field-sizing: content;
     padding-inline: 5px 19px;
     background-position: right 3px center;
     font-size: 12px;
@@ -1634,10 +1720,6 @@ strong.gameTerm[data-term='book'],
   header,
   .hero {
     gap: 3px;
-  }
-  #classPick {
-    min-width: 0;
-    flex-shrink: 1;
   }
 }
 @media (min-width: 460px) and (max-width: 499px) and (max-height: 560px) {

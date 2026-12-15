@@ -56,7 +56,7 @@ export function validPlan(a: unknown): a is Plan {
   );
 }
 
-export function usePlan(a: unknown) {
+export function usePlan(a: unknown, buildName?: string) {
   if (!validPlan(a)) throw Error('plan');
   if (!standalone && planClass() !== a.class)
     return alert(translate('Load a character of the class used in this plan (') + className(a.class) + ').');
@@ -66,7 +66,8 @@ export function usePlan(a: unknown) {
       translate('Replace the plan for ') +
         className(a.class) +
         (namedRun.test(run) ? ' · ' + runName(run) : '') +
-        translate('? Your progress and notes will be kept.'),
+        translate('? Your progress and notes will be kept.') +
+        (buildName ? '\n' + buildName : ''),
     )
   )
     return;

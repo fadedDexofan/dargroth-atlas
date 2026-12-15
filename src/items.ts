@@ -11,18 +11,9 @@ import { equipment, extraItems, itemContainers, possibleContainers, poi, type De
 import { armorValues } from './mechanics.js';
 import { read, save } from './storage.js';
 import { emptyConfig } from './config.js';
-import {
-  element,
-  click,
-  saveFeedback,
-  field,
-  range,
-  armorDetails,
-  armorLabel,
-  options,
-  visit,
-  visitPoint,
-} from './controls.js';
+import { element, click, saveFeedback, field, range, armorDetails, options, visit, visitPoint } from './controls.js';
+
+const guide = itemGuide(equipment, extraItems);
 
 // Live updates replace the cards too. Prefer the same action, then the next
 // enabled one in the list when a removal or "Missing only" hides the row.
@@ -73,9 +64,10 @@ export function gearPage(root: HTMLElement, { openPage }: Actions) {
   const head = element(root, 'div', '', 'labRow itemFilters');
   const count = element(head, 'h3', '', 'itemCount');
   count.setAttribute('aria-live', 'polite');
-  const missing = field(head, translate('Missing only'));
+  const filter = element(head, 'label', translate('Missing only'));
+  const missing = element(filter, 'input');
   missing.type = 'checkbox';
-  click(head, translate('Browse items'), () => openPage(2), 'primary');
+  const browse = click(head, translate('Browse items'), () => openPage(2), 'primary');
   element(
     root,
     'p',
@@ -94,9 +86,6 @@ export function gearPage(root: HTMLElement, { openPage }: Actions) {
   const list = element(root, 'div', '', 'gearList');
 
   function render() {
-    const restore = keepPosition(root, list, missing);
-    list.replaceChildren();
-
     const wanted: string[] = read('gear', []);
 
     const collected: string[] = read('collected', []);
@@ -107,15 +96,25 @@ export function gearPage(root: HTMLElement, { openPage }: Actions) {
       collected,
       atlasState.live,
     );
+    const restore = keepPosition(root, list, rows.length ? missing : browse);
+    list.replaceChildren();
     const left = rows.filter((r) => !r.found).length;
-    count.textContent = translate('Still needed') + ' · ' + left + ' / ' + rows.length;
-    if (!rows.length) element(list, 'p', translate('No items on this list yet.'));
-    else if (!left) element(list, 'p', translate('Everything collected!'), 'positive');
+    filter.hidden = rows.length === 0;
+    count.textContent = rows.length
+      ? translate('Still needed') + ' · ' + left + ' / ' + rows.length
+      : translate('No items on this list yet.');
+    if (rows.length && !left) element(list, 'p', translate('Everything collected!'), 'positive');
     for (const { item, found, held, read: studied, source } of rows) {
       if (missing.checked && found) continue;
       const row = element(list, 'div', '', 'subCard labRow');
       row.dataset.item = item.id;
-      const name = 'kind' in item ? armorLabel(item) : item.name;
+      const detail =
+        'kind' in item
+          ? armorDetails(item, armorValues(item, 1).weight)
+          : guide.duplicates.has(item.name)
+            ? item.id
+            : '';
+      const name = detail ? item.name + ' · ' + detail : item.name;
       const title = element(row, 'label', '', 'grow');
       const box = element(title, 'input');
       box.type = 'checkbox';
@@ -132,6 +131,7 @@ export function gearPage(root: HTMLElement, { openPage }: Actions) {
       const heading = element(text, 'b', item.name, 'kind' in item ? 'armorTitle' : 'itemTitle');
       if (found) heading.className += ' positive';
       decorate(heading, [item.key ?? item.id]);
+      if (detail) element(text, 'div', detail, 'gearDetail');
       const note = studied
         ? translate('Already read')
         : held
@@ -181,7 +181,7 @@ function inventorySignature() {
   ]);
 }
 
-export function indexPage(root: HTMLElement, { openPage }: Actions) {
+export function indexPage(root: HTMLElement, { openPage, items }: Actions) {
   const report = saveFeedback(root);
   const head = element(root, 'div', '', 'labRow itemFilters');
   const search = field(head, translate('Search '));
@@ -208,8 +208,8 @@ export function indexPage(root: HTMLElement, { openPage }: Actions) {
     ['recipes', translate('Blacksmith plans')],
     ['other', translate('Other')],
   ]);
-  const guide = itemGuide(equipment, extraItems);
-  options(category, [...categories], 'armor');
+  options(category, [...categories], items.category);
+  search.value = items.query;
   const count = element(head, 'span', '', 'itemCount');
   count.setAttribute('role', 'status');
   const all = click(
@@ -238,6 +238,8 @@ export function indexPage(root: HTMLElement, { openPage }: Actions) {
     empty?.remove();
     empty = undefined;
     const k = category.value;
+    items.category = k;
+    items.query = search.value;
     list.dataset.category = k;
     const data = guide.groups.get(k) ?? [];
     const query = normalizeName(search.value.trim());

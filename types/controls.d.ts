@@ -4,6 +4,7 @@ interface Tags {
   autoLoot: 'input';
   autoTier: 'input';
   bar: 'div';
+  boundary: 'input';
   brief: 'button';
   cameraHelp: 'button';
   cards: 'div';
@@ -132,6 +133,7 @@ interface Tags {
   loot3: 'input';
   lootStatus: 'small';
   map: 'canvas';
+  mapLayers: 'aside';
   mapPins: 'input';
   marker: 'button';
   meta: 'small';

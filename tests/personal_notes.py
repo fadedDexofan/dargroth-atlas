@@ -120,6 +120,42 @@ def check_builds(page, url):
     assert [row['name'] for row in dict(backup['entries'])['atlas.shelf']] == ['Second']
 
 
+def check_two_tabs(page, url):
+    other = page.context.new_page()
+    alerts = []
+
+    def answer(dialog, name):
+        if dialog.type == 'alert':
+            alerts.append(dialog.message)
+        if dialog.type == 'prompt':
+            dialog.accept(name)
+        else:
+            dialog.accept()
+
+    for tab, name in [(page, 'First'), (other, 'Second')]:
+        tab.on('dialog', lambda dialog, label=name: answer(dialog, label))
+        tab.goto(url + '?lang=en')
+        tab.click('#labButton')
+        tab.locator('#labTabs button').nth(1).click()
+        tab.get_by_text('Save current build', exact=True).click()
+
+    def saved():
+        entries = page.evaluate(script('tests/session-probes.ts', 'backup'))['entries']
+        return [row['name'] for row in dict(entries)['atlas.shelf']]
+
+    assert saved() == ['First', 'Second']
+    page.locator('.savedBuild .danger').first.click()
+    assert saved() == ['Second'], 'Deleting First lost a build saved in another tab'
+    expect(page.locator('.savedBuild b')).to_have_text(['Second'])
+    # The old first row in the other tab now points at a different build.
+    other.locator('.savedBuild .danger').first.click()
+    assert saved() == ['Second']
+    assert len(alerts) == 1 and 'another tab' in alerts[0]
+    expect(other.locator('.savedBuild b')).to_have_text(['Second'])
+    expect(other.locator('.savedBuild .danger')).to_be_focused()
+    other.close()
+
+
 def check_waiting(page, url):
     # A Live tab with no hero has no profile to attach a note to.
     dialogs = []
@@ -147,10 +183,10 @@ def main():
         threading.Thread(target=server.serve_forever, daemon=True).start()
         url = f'http://127.0.0.1:{server.server_port}{PREFIX}'
         browser = pw.chromium.launch(executable_path=os.getenv('CHROMIUM'))
-        for check in (check_waiting, check_notes, check_builds):
-            page = browser.new_page(service_workers='block')
-            check(page, url)
-            page.close()
+        for check in (check_waiting, check_notes, check_builds, check_two_tabs):
+            context = browser.new_context(service_workers='block')
+            check(context.new_page(), url)
+            context.close()
             print(check.__name__, 'passed')
         browser.close()
 

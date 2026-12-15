@@ -100,6 +100,12 @@ def exercise(context: BrowserContext) -> None:
     context.on('weberror', lambda error: errors.append(str(error.error)))
     context.on('request', lambda req: check_public(req.url))
     launcher = context.new_page()
+    # A public copy of the launcher cannot pair. Only show the direction
+    # to the mod, without a misleading editable field or dead button.
+    launcher.goto(SITE + 'connect.html?lang=en')
+    expect(launcher.locator('#connection')).to_contain_text('Start Live from the mod')
+    expect(launcher.locator('#mapAddress')).to_be_hidden()
+    expect(launcher.locator('#launchWeb')).to_be_hidden()
     launcher.goto(SITE + '?lang=en')
     expect(launcher.locator('#status')).to_have_text('Planner')
     launcher.click('#sendPlan')
@@ -118,14 +124,23 @@ def exercise(context: BrowserContext) -> None:
     assert len(context.pages) == 1 and not calls and not errors, errors
 
     expect(address).to_have_attribute('type', 'url')
+    expect(launcher.locator('#mapHelp')).to_contain_text('GitHub Pages')
     launch = launcher.locator('#launchWeb')
     for invalid in REJECTED:
         address.fill(invalid)
         assert launch.is_disabled(), invalid
+        expect(address).to_have_attribute('aria-invalid', 'true')
+        feedback = launcher.locator('#connection')
+        expect(feedback).to_contain_text('GitHub Pages')
+        field = address.bounding_box()
+        status_box = feedback.bounding_box()
+        assert 0 <= status_box['y'] - field['y'] - field['height'] <= 16
+        address.press('Enter')
     assert len(context.pages) == 1 and not calls and not errors, errors
     for port in (1024, 65535):
         address.fill(f'http://localhost:{port}/')
         expect(launch).to_be_enabled()
+        expect(address).to_have_attribute('aria-invalid', 'false')
 
     for site in MAPS:
         if site == NESTED:

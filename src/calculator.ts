@@ -7,6 +7,7 @@ import { atlasState, standalone, className } from './ui.js';
 import { equipment, classPreset, guideData } from './catalog.js';
 import { compute, skillCost } from './mechanics.js';
 import { save } from './storage.js';
+import { namedRows } from './runs.js';
 import { snapshot, shelf } from './profiles.js';
 import { emptyConfig } from './config.js';
 import { element, click, saveFeedback, field, fmt, range, armorLabel, options } from './controls.js';
@@ -134,7 +135,10 @@ export function buildPage(root: HTMLElement, { refresh }: LabActions) {
   const second = field(top, translate('Compare with '), 'select');
   options(
     second,
-    [['', translate('Starting build')], ...list.map((e, i) => [i, e.name + ' · ' + className(e.plan.class)] as const)],
+    [
+      ['', translate('Starting build')],
+      ...namedRows(list).map(({ row, label }, i) => [i, label + ' · ' + className(row.plan.class)] as const),
+    ],
     '',
   );
   click(

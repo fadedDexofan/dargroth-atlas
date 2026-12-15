@@ -319,25 +319,23 @@ function initTracker() {
         'Select a step to see it on the map. Use ↑ and ↓ to change the order. A highlighted step depends on an unfinished step farther down the list.',
       );
       atlasState.plan?.forEach((row, n) => {
-        el(grid, 'b', translate('Tier ') + (n + 1), 'accent');
+        const tier = translate('Tier ') + (n + 1);
+        el(grid, 'b', tier, 'accent');
         row.forEach((j, ix) => {
           const box = el(grid, 'article', null, 'row');
-          const hidden = atlasState.veil && !finished(n + '_' + j) && (n !== atlasState.tier || ix !== atlasState.step);
-          const title =
-            ix +
-            1 +
-            ' · ' +
-            (hidden ? '•••' : entry(entry(originalRoutes, n), j)[2]) +
-            (finished(n + '_' + j) ? ' ✓' : '');
+          const id = n + '_' + j;
+          const done = finished(id);
+          const hidden = atlasState.veil && !done && (n !== atlasState.tier || ix !== atlasState.step);
+          const title = ix + 1 + ' · ' + (hidden ? '•••' : entry(entry(originalRoutes, n), j)[2]) + (done ? ' ✓' : '');
           const location = el(box, 'button', title, 'routeMap');
-          location.dataset.location = n + '_' + j;
+          location.dataset.location = id;
           location.onclick = () => visit(n, j, d);
           el(location, 'small', translate('Show on map'));
           for (const delta of [-1, 1]) {
-            let button = el(box, 'button', delta < 0 ? '↑' : '↓');
+            const button = el(box, 'button', delta < 0 ? '↑' : '↓');
             button.disabled = ix + delta < 0 || ix + delta >= row.length;
             button.dataset.move = n + '-' + j;
-            button.ariaLabel = (delta < 0 ? translate('Move up') : translate('Move down')) + ' · ' + (ix + 1);
+            button.ariaLabel = [delta < 0 ? translate('Move up') : translate('Move down'), tier, title].join(' · ');
             button.onclick = () => {
               if (!reportSave(swapPlan(n, ix, delta))) return;
               const buttons = [...grid.querySelectorAll('[data-move="' + n + '-' + j + '"]')].filter(
@@ -348,7 +346,8 @@ function initTracker() {
             };
           }
 
-          const late = (beforeStep[n + '_' + j] || []).filter((v) => row.indexOf(v) > ix && !finished(n + '_' + v));
+          if (done) return;
+          const late = (beforeStep[id] || []).filter((v) => row.indexOf(v) > ix && !finished(n + '_' + v));
           if (late.length) {
             box.style.borderColor = '#b28d4f';
             el(box, 'small', translate('First # ') + late.map((v) => row.indexOf(v) + 1).join(', '), 'red');

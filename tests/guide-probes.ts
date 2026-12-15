@@ -394,7 +394,7 @@ export async function captions(canvas: HTMLCanvasElement) {
   return { count: boxes.length, covered };
 }
 
-export function contrast(el: Element) {
+export function contrast(el: Element, pseudo?: '::placeholder') {
   const css = getComputedStyle(el);
   const rgb = (s: string) => {
     const channels = s.match(/[0-9.]+/g);
@@ -407,7 +407,9 @@ export function contrast(el: Element) {
       const linear = f <= 0.04045 ? f / 12.92 : ((f + 0.055) / 1.055) ** 2.4;
       return sum + linear * (i === 0 ? 0.2126 : i === 1 ? 0.7152 : 0.0722);
     }, 0.05);
-  const fg = rgb(css.color),
+  const foreground = pseudo ? getComputedStyle(el, pseudo) : css;
+  if (pseudo && foreground.opacity !== '1') throw Error('Expected opaque placeholder text');
+  const fg = rgb(foreground.color),
     bg = rgb(css.backgroundColor),
     a = bg[3] ?? 1;
   const backdrop = (floor: number) => lum(bg.map((v) => v * a + floor * (1 - a)));

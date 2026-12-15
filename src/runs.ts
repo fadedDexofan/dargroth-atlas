@@ -20,6 +20,26 @@ function nameKey(name: string) {
   return name.trim().replace(/\s+/g, ' ').normalize('NFC').toLowerCase();
 }
 
+// Runs restored from backup and builds saved at different times may share
+// a name. Number them for display only, preserving original names and IDs.
+export function namedRows<T extends { name: string }>(runs: T[]) {
+  const counts = new Map<string, number>();
+  const positions = new Map<string, number>();
+  for (const { name } of runs) {
+    const key = nameKey(name);
+    counts.set(key, (counts.get(key) ?? 0) + 1);
+  }
+  return runs.map((row) => {
+    const { name } = row;
+    const key = nameKey(name);
+    let position = (positions.get(key) ?? 0) + 1;
+    while (counts.has(key + ' · ' + position)) position++;
+    positions.set(key, position);
+    const label = (counts.get(key) ?? 0) > 1 ? name + ' · ' + position : name;
+    return { row, label };
+  });
+}
+
 function classRuns(cls: string) {
   const base = defaultId(cls);
   const start = keyFor(base).slice(0, -1) + '-';
@@ -28,6 +48,7 @@ function classRuns(cls: string) {
     .map((k) => k.slice((prefix + 'sid-live04.').length, -5))
     .filter((id) => namedRun.test(id))
     .map((id) => ({ id, name: runName(id) }))
+    .filter(({ name }) => validName(name))
     .sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
   return [{ id: base, name: translate('Default') }, ...runs];
 }
@@ -47,9 +68,15 @@ export function activeRun(cls: string) {
 }
 
 export function runName(id: string) {
-  const name: unknown = JSON.parse(localStorage.getItem(keyFor(id) + 'name') ?? 'null');
-
-  return typeof name === 'string' ? name : '';
+  const raw = localStorage.getItem(keyFor(id) + 'name');
+  if (raw === null) return '';
+  try {
+    const name: unknown = JSON.parse(raw);
+    return typeof name === 'string' ? name : '';
+  } catch {
+    // Ignore one damaged name without hiding other runs or rewriting storage.
+    return '';
+  }
 }
 
 export function showRun() {
@@ -77,25 +104,21 @@ function render(choose: (id: string) => boolean) {
   const base = defaultId(cls);
   const list = $('runList');
   list.replaceChildren();
-  // Imported runs can share a name. Keep every ID and distinguish these rows
-  // in the list and in the confirmation dialog, without changing stored names.
-  const runs = classRuns(cls);
-  const counts = new Map<string, number>();
-  const positions = new Map<string, number>();
-  for (const { name } of runs) {
-    const key = nameKey(name);
-    counts.set(key, (counts.get(key) ?? 0) + 1);
-  }
-  for (const { id, name } of runs) {
-    const key = nameKey(name);
-    const position = (positions.get(key) ?? 0) + 1;
-    positions.set(key, position);
-    const label = (counts.get(key) ?? 0) > 1 ? name + ' · ' + position : name;
+  for (const {
+    row: { id, name },
+    label,
+  } of namedRows(classRuns(cls))) {
     const row = document.createElement('div');
     row.className = 'line';
     const selected = atlasState.profile === id;
-    const btn = button(row, (selected ? '✓ ' : '') + label, () => choose(id));
-    if (selected) btn.ariaCurrent = 'true';
+    const btn = button(row, label, () => choose(id));
+    if (selected) {
+      btn.ariaCurrent = 'true';
+      const check = document.createElement('span');
+      check.ariaHidden = 'true';
+      check.textContent = '✓\u00a0';
+      btn.prepend(check);
+    }
     btn.dataset.run = id;
     if (id !== base) {
       const rename = button(row, translate('Rename'), () => {

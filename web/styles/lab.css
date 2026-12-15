@@ -376,6 +376,11 @@
 .gearList label {
   min-height: 42px;
 }
+.gearDetail {
+  color: var(--sub);
+  font-variant-numeric: tabular-nums;
+  margin-top: 3px;
+}
 .gearList label div {
   overflow-wrap: anywhere;
 }
@@ -653,8 +658,23 @@
   #lab .gearList .grow {
     flex-basis: 100%;
   }
-  .gearList .labRow button {
+  #lab .gearList .grow:has(+ button:last-child) {
+    flex-basis: min(190px, 100%);
+  }
+  .gearList .labRow button:not(:last-child),
+  .gearList .labRow button + button {
     flex: 1 1 auto;
+  }
+  #lab .itemFilters:has(label[hidden]) {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+  #lab .itemFilters:has(label[hidden]) .itemCount {
+    white-space: normal;
+    font-size: 18px;
+  }
+  #lab .itemFilters:has(label[hidden]) .primary {
+    margin-left: 0;
   }
 }
 @media (max-height: 400px) {

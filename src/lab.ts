@@ -12,22 +12,30 @@ export type LabActions = {
   openPage: (n: number, selected?: string | null) => void;
   refresh: () => void;
   selected: string | null;
+  items: { category: string; query: string };
 };
 
 let refreshLab: (() => void) | null | void = null;
 const pages = [buildPage, profilePage, indexPage, storyPage, gearPage];
 
 export function initLab() {
+  // Keep catalog filters while comparing a selection with the list or calculator.
+  // A new visit starts a new search and writes nothing to the profile.
+  const newSearch = () => ({ category: 'armor', query: '' });
+  let items = newSearch();
   function openPage(n: number, selected: string | null = null) {
     const page = entry(pages, n);
     refreshLab = null;
-    if (!$('lab').open) $('lab').showModal();
+    if (!$('lab').open) {
+      items = newSearch();
+      $('lab').showModal();
+    }
     selectTab(n);
     $('labHelp').dataset.help = page === storyPage ? 'guide' : page === profilePage ? 'runs' : 'items';
     const root = $('labBody');
     root.replaceChildren();
     root.scrollTop = 0;
-    refreshLab = page(root, { openPage, refresh: () => openPage(n), selected });
+    refreshLab = page(root, { openPage, refresh: () => openPage(n), selected, items });
   }
 
   [

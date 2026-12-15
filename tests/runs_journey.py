@@ -107,6 +107,7 @@ def check(page, url, lang):
     active_edit.press('Enter')
     expect(launcher).to_have_accessible_name(tr('Runs') + ' · ' + rename)
     expect(page.locator('#runList [aria-current="true"]')).to_contain_text(rename)
+    expect(page.locator('#runList [aria-current="true"]')).to_have_accessible_name(rename)
     assert page.locator('#runList').evaluate(script('tests/guide-probes.ts', 'fits'))
     rename = 'Second'
     page.keyboard.press('Enter')
@@ -176,6 +177,30 @@ def check(page, url, lang):
     expect(rows.filter(has_text=rename).locator('button').nth(1)).to_be_focused()
     expect(rows).to_have_count(3)
     page.keyboard.press('Escape')
+
+    # A malformed record must not lock the player out of healthy runs or
+    # rewrite private progress. Damage only one name in this test profile.
+    key = next(
+        k for k, value in stored().items() if k.endswith('.name') and json.loads(value) == rename
+    )
+    page.evaluate(script('tests/session-probes.ts', 'damageRunName'), key)
+    before = stored()
+    open_runs()
+    expect(rows).to_have_count(2)
+    expect(twins.locator('[data-run]')).to_have_text('Twin')
+    assert stored() == before
+    twins.locator('[data-run]').press('Enter')
+    expect(launcher).to_contain_text('Twin')
+    assert stored()[key] == '{'
+    # A short screen should open Share on the privacy explanation, even
+    # after scrolling to the local file actions on a previous visit.
+    page.set_viewport_size({'width': 640, 'height': 320})
+    for _ in range(2):
+        page.locator('#sendPlan').press('Enter')
+        expect(page.locator('#share .shareSummary')).to_be_in_viewport(ratio=1)
+        page.locator('#exportPlan').scroll_into_view_if_needed()
+        page.keyboard.press('Escape')
+        expect(page.locator('#sendPlan')).to_be_focused()
     assert not errors, errors
     print(lang, 'validated input, focus, storage failure, cancellation and duplicate names', flush=True)
 

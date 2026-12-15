@@ -74,11 +74,29 @@ def check(browser, url, lang):
     expect(dialog.locator('details')).to_have_count(9)
     expect(dialog.locator('[data-topic=bestiary] summary')).to_be_attached()
     expect(dialog.locator('details[open]')).to_contain_text('205877')
+    # The content must name the labels players see and distinguish manual
+    # progress in the planner from the read-only status supplied by Live.
+    expect(dialog.locator('[data-topic=find]')).to_contain_text(label('Scene items'))
+    for key in ('Locate entry', 'Missing', 'Found', 'Read', 'Planner'):
+        expect(dialog.locator('[data-topic=guide]')).to_contain_text(label(key))
+    expect(dialog.locator('[data-topic=guide]')).to_contain_text('Live')
     expect(dialog.locator('[data-topic=offline] #offlineStatus')).to_have_text(
         label('Available offline'), timeout=20000
     )
     page.click('#closeHelp')
     expect(page.get_by_text(label('Available offline'), exact=True)).not_to_be_visible()
+    page.click('#show')
+    for option in page.locator('#heightFilter option').all()[1:]:
+        assert option.text_content().endswith(' ' + label('m'))
+    # The floor legend stands alone and changes with the selected map style.
+    legends = set()
+    for i in range(page.locator('#dim option').count()):
+        page.select_option('#dim', index=i)
+        text = page.locator('#meta').inner_text().strip()
+        assert text and not text.startswith('·') and text not in legends, text
+        legends.add(text)
+    page.select_option('#dim', index=0)
+    page.click('#closeLayers')
     page.context.set_offline(True)
     expect(page.locator('#connectionWarning')).to_have_text(label('Offline'))
     page.context.set_offline(False)

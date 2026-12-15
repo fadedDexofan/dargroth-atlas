@@ -1,6 +1,7 @@
 """Keyboard, touch, focus and section state across Guide, Character and Collections."""
 
 import os
+import re
 import threading
 
 from playwright.sync_api import expect, sync_playwright
@@ -225,6 +226,40 @@ def check_skills(page):
     page.keyboard.press('Escape')
 
 
+def check_route(page):
+    page.click('#showTracker')
+    route = page.locator('#tabsLive button').nth(6)
+    route.click()
+    before = page.locator('[data-move="0-4"]').first
+    before.press('Enter')
+    expect(before).to_be_focused()
+    row = page.locator('#cards article').filter(has=before)
+    warning = row.locator('.red')
+    expect(warning).to_contain_text('5')
+    page.keyboard.press('Escape')
+
+    # The map only warns about ordering an unfinished objective too early.
+    page.click('#labButton')
+    page.locator('#labTabs button').nth(3).click()
+    stage = page.locator('[data-stage="0_4"]')
+    stage.locator('summary').click()
+    stage.locator('.stageMark').press('Enter')
+    page.keyboard.press('Escape')
+    page.click('#showTracker')
+    route.click()
+    expect(row.locator('.routeMap')).to_contain_text('✓')
+    expect(warning).to_have_count(0, timeout=1200)
+
+    # Step numbers restart on each tier. Direction and number alone are ambiguous.
+    first = page.locator('[data-move="0-0"]').last
+    second = page.locator('[data-move="1-0"]').last
+    assert first.get_attribute('aria-label') != second.get_attribute('aria-label')
+    expect(before).to_have_accessible_name(
+        re.compile(re.escape(row.locator('.routeMap').inner_text().split('✓')[0].strip()))
+    )
+    page.keyboard.press('Escape')
+
+
 def check(browser, url, lang):
     page = browser.new_page(has_touch=True, service_workers='block')
     page.set_default_timeout(6000)
@@ -260,6 +295,8 @@ def check(browser, url, lang):
     search.fill('sample')
     page.locator('#labTabs button').nth(2).click()
     expect(search).to_have_value('sample')
+    page.keyboard.press('Escape')
+    check_route(page)
     page.close()
 
 

@@ -96,10 +96,51 @@ def check(page, url, lang):
     page.once('dialog', lambda dialog: dialog.accept('Second'))
     page.click('#labBody .primary')
     expect(page.locator('.savedBuild').last.locator('button').first).to_be_focused()
-    page.once('dialog', lambda dialog: dialog.accept())
-    page.locator('.savedBuild .danger').last.click()
+    confirmations = []
+
+    def confirm(dialog):
+        confirmations.append(dialog.message)
+        dialog.accept()
+
+    remove = page.locator('.savedBuild .danger')
+    expect(remove.last).to_have_accessible_name(
+        ('Delete' if lang == 'en' else RU['Delete']) + ' · Second'
+    )
+    page.once('dialog', confirm)
+    remove.last.click()
+    assert confirmations[-1].endswith('\nSecond')
     expect(page.locator('.savedBuild .danger')).to_be_focused()
     expect(page.locator('.savedBuild')).to_contain_text(name)
+
+    # Keep both snapshots with the same name. Their actions, prompts and
+    # comparison entries should identify which one the player is using.
+    page.once('dialog', lambda dialog: dialog.accept(name))
+    page.click('#labBody .primary')
+    expect(page.locator('.savedBuild b')).to_have_text([name + ' · 1', name + ' · 2'])
+    apply = page.locator('.savedBuild').first.locator('button').first
+    expect(apply).to_have_accessible_name(
+        ('Apply' if lang == 'en' else RU['Apply']) + ' · ' + name + ' · 1'
+    )
+    page.once('dialog', lambda dialog: dialog.dismiss())
+    apply.press('Enter')
+    expect(apply).to_be_focused()
+    page.once('dialog', confirm)
+    apply.press('Enter')
+    assert confirmations[-1].endswith('\n' + name + ' · 1')
+    expect(page.locator('#labTabs button').first).to_be_focused()
+    expect(time.locator('b')).to_have_text(RU['Never'] if lang == 'ru' else 'Never')
+    options = page.locator('.buildTools select option')
+    for index in [1, 2]:
+        expect(options.nth(index)).to_contain_text(name + ' · ' + str(index))
+
+    # Hand-written suffixes stay unambiguous in the delete prompt too.
+    page.locator('#labTabs button').nth(1).click()
+    for label in ['Anna', 'Anna', 'Anna · 1']:
+        page.once('dialog', lambda dialog, label=label: dialog.accept(label))
+        page.click('#labBody .primary')
+    expect(page.locator('.savedBuild b').filter(has_text='Anna')).to_have_text(
+        ['Anna · 2', 'Anna · 3', 'Anna · 1']
+    )
 
 
 if __name__ == '__main__':

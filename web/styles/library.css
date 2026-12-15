@@ -289,11 +289,6 @@
   color: var(--mint);
   flex: 1;
 }
-#info .objectsBar span {
-  font-size: 12px;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
 #info details {
   color: var(--sub);
   font-size: 12px;

@@ -3,11 +3,31 @@
 import os
 import threading
 
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import expect, sync_playwright
 from probes import script
-from smoke import PREFIX, ProjectHandler, ProjectServer
+from smoke import PREFIX, RU, ProjectHandler, ProjectServer
 
 PLAN = script('tests/map-probes.ts', 'planMarkers')
+
+
+def check_group(page, press, lang):
+    page.select_option('#tier', index=0)
+    page.click('#show')
+    page.uncheck('#number')
+    page.check('#groups [data-layer="7"]')
+    page.click('#closeLayers')
+    page.click('#all')
+    page.evaluate(script('tests/session-probes.ts', 'settle'))
+    press(*page.evaluate(script('tests/map-probes.ts', 'planCluster')))
+    info = page.locator('#info')
+    expect(info).to_be_visible()
+    for action in ('Next object', 'Previous object'):
+        label = RU[action] if lang == 'ru' else action
+        button = info.get_by_role('button', name=label, exact=True)
+        button.press('Enter')
+        expect(button).to_be_focused()
+        assert button.evaluate(script('tests/guide-probes.ts', 'helpTopic'))
+        assert info.evaluate(script('tests/session-probes.ts', 'fitsWidth')), 'Clipped group actions'
 
 
 def main():
@@ -39,6 +59,10 @@ def main():
                 page.keyboard.press('Escape')
                 if plan['errors']:
                     failures.append((lang, w, tier + 1, plan['errors']))
+            check_group(page, press, lang)
+            if lang == 'ru' and touch:
+                page.set_viewport_size({'width': 480, 'height': 320})
+                check_group(page, press, lang)
             page.close()
         browser.close()
         assert not failures, failures

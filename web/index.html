@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Dargroth Atlas 0.28.1</title>
+    <title>Dargroth Atlas 0.29.0</title>
     <link rel="stylesheet" href="./styles/atlas.css" />
     <link rel="stylesheet" href="./styles/tracker.css" />
     <link rel="stylesheet" href="./styles/library.css" />
@@ -35,7 +35,7 @@
           aria-controls="changelog"
         >
           <span>Map</span>
-          <strong class="atlasVersion">0.28.1</strong>
+          <strong class="atlasVersion">0.29.0</strong>
           <span>Game</span>
           <strong class="gameVersion">0.4.0.2</strong>
         </button>
@@ -53,7 +53,7 @@
           </svg>
           <span>Character</span>
         </button>
-        <button id="labButton" title="Calculator &amp; guides" aria-label="Calculator &amp; guides">
+        <button id="labButton" title="Calculator &amp; guides" aria-label="Guide">
           <svg aria-hidden="true" viewBox="0 0 24 24">
             <path d="M12 6Q8 3 2 4v15q6-1 10 2 4-3 10-2V4q-6-1-10 2v15M6 9l2 .5M16 10l2-.5" />
           </svg>
@@ -65,7 +65,7 @@
           </svg>
           <span>Collections</span>
         </button>
-        <button id="sendPlan" title="Share a plan" aria-label="Share a plan">
+        <button id="sendPlan" title="Share a plan" aria-label="Share">
           <svg aria-hidden="true" viewBox="0 0 24 24">
             <path d="M18 8a3 3 0 1 1 .01 0 M18 22a3 3 0 1 1 .01 0 M5 15a3 3 0 1 1 .01 0 M8 11l7-5M8 13l7 5" />
           </svg>
@@ -152,13 +152,19 @@
               </svg>
               <span>Search</span>
             </button>
-            <button id="show" title="Map layers" aria-label="Map layers">
+            <button
+              id="show"
+              title="Map layers"
+              aria-label="Map layers"
+              aria-controls="mapLayers"
+              aria-expanded="false"
+            >
               <svg aria-hidden="true" viewBox="0 0 24 24">
                 <path d="M2 8l10-5 10 5-10 5zM2 12l10 5 10-5M2 16l10 5 10-5" />
               </svg>
               <span>Layers</span>
             </button>
-            <button id="marker" title="Add marker" aria-label="Add marker">
+            <button id="marker" title="Add marker" aria-label="Marker" aria-pressed="false">
               <svg aria-hidden="true" viewBox="0 0 24 24">
                 <path d="M12 22S4 14 4 9a8 8 0 0 1 16 0q0 5-8 13M9 9h6M12 6v6" />
               </svg>
@@ -199,7 +205,7 @@
           <div id="info" hidden></div>
         </div>
         <button id="brief"></button>
-        <aside class="hide">
+        <aside id="mapLayers" class="hide">
           <div class="line">
             <h2>Map layers</h2>
             <button id="closeLayers" class="dismiss" type="button" title="Close" aria-label="Close"></button>
@@ -217,7 +223,7 @@
             </label>
             <label>
               <input type="checkbox" checked id="autoTier" />
-              Auto tier
+              Switch tiers automatically
             </label>
             <label>
               <input type="checkbox" checked id="trail" />
@@ -226,30 +232,65 @@
             <button id="resetTrack">Clear trail</button>
             <label>
               <input type="checkbox" checked id="links" />
-              Cartography links ·
+              Cartography passages ·
               <span id="linkCount">—</span>
             </label>
           </div>
-          <select id="dim" aria-label="Map">
+          <select id="dim" aria-label="Map style">
             <option>Floor plan</option>
-            <option>NavMesh outlines</option>
-            <option>Raw mesh</option>
-            <option>Plan + NavMesh</option>
+            <option>Walkable areas</option>
+            <option>Navigation mesh</option>
+            <option>Plan + walkable areas</option>
           </select>
           <select id="heightFilter" aria-label="Height">
             <option>All heights</option>
-            <option>Main · −1.6…1.6</option>
-            <option>Below −1.6</option>
-            <option>Above 1.6</option>
+            <option>Main floor · −1.6 to 1.6 m</option>
+            <option>Below −1.6 m</option>
+            <option>Above 1.6 m</option>
           </select>
+          <details class="areaOptions">
+            <summary>Rest, water and hazards</summary>
+            <label>
+              <input type="checkbox" data-area="rest" />
+              <span class="restSwatch" aria-hidden="true"></span>
+              Safe rest with doors closed
+            </label>
+            <label>
+              <input type="checkbox" data-area="water" />
+              <span class="waterSwatch" aria-hidden="true"></span>
+              Water taps
+            </label>
+            <label>
+              <input type="checkbox" data-area="risk" />
+              <span class="riskSwatch" aria-hidden="true">△</span>
+              Risky rest
+            </label>
+            <label>
+              <input type="checkbox" data-area="curses" />
+              <span class="curseSwatch" aria-hidden="true">×</span>
+              Curses at the start of a run
+            </label>
+            <label>
+              <input type="checkbox" data-area="secrets" />
+              <span class="secretSwatch" aria-hidden="true"></span>
+              Secret rooms
+            </label>
+            <small>
+              Select a bed to see which doors to close. Crosses mark curse locations. Their range is unknown.
+            </small>
+          </details>
+          <label>
+            <input type="checkbox" id="boundary" />
+            Hatch outside walkable areas
+          </label>
           <div class="options">
             <label>
               <input id="number" type="checkbox" checked />
-              Goals
+              Route numbers
             </label>
             <label>
               <input id="names" type="checkbox" checked />
-              Labels
+              Place names
             </label>
           </div>
           <label>
@@ -273,13 +314,13 @@
               <input id="autoLoot" type="checkbox" checked />
               Show items on zoom
             </label>
-            <small>Zoom in to see items, chests and cupboards.</small>
+            <small>Chests and cupboards appear too.</small>
           </div>
-          <small id="lootStatus" hidden>Waiting for observations from the current tier.</small>
+          <small id="lootStatus" hidden>Waiting for Live data on this tier.</small>
           <div id="groups"></div>
           <div class="help">
-            Copper lines mark openings. Walls are cut off at 1.1 m. Dashed outlines show possible locations. A numbered
-            marker groups that many objects.
+            A plain number marks a route step. A number with a dot counts nearby markers. Dashed outlines mark possible
+            locations.
           </div>
           <small id="meta"></small>
         </aside>
@@ -318,7 +359,7 @@
           <small id="reliefTitle"></small>
           <b id="sceneName"></b>
         </div>
-        <button id="goal3" aria-label="Current objective" title="Current objective">
+        <button id="goal3" aria-label="Objective" title="Current objective">
           <svg aria-hidden="true" viewBox="0 0 24 24">
             <path d="M12 2v5M12 17v5M2 12h5M17 12h5M20 12a8 8 0 1 1-16 0 8 8 0 1 1 16 0" />
           </svg>
@@ -326,7 +367,7 @@
         </button>
         <button
           id="settings3"
-          aria-label="Terrain settings"
+          aria-label="View"
           title="Terrain settings"
           aria-controls="scenePanel"
           aria-expanded="false"
@@ -391,12 +432,12 @@
             Show FPS and renderer
           </label>
           <label>
-            Height ×
+            Height scale ×
             <output id="stretchOut">1.5</output>
             <input type="range" min="1" max="5" step=".5" value="1.5" id="stretch" />
           </label>
           <label>
-            Cutoff Y ≤
+            Hide above
             <output id="cutOut">10</output>
             m
             <input type="range" min="-16" max="10" step=".5" value="10" id="cut" />
@@ -422,6 +463,37 @@
             <div id="isoGroups"></div>
           </details>
 
+          <details class="areaOptions">
+            <summary>Rest, water and hazards</summary>
+            <label>
+              <input type="checkbox" data-area="rest" />
+              <span class="restSwatch" aria-hidden="true"></span>
+              Safe rest with doors closed
+            </label>
+            <label>
+              <input type="checkbox" data-area="water" />
+              <span class="waterSwatch" aria-hidden="true"></span>
+              Water taps
+            </label>
+            <label>
+              <input type="checkbox" data-area="risk" />
+              <span class="riskSwatch" aria-hidden="true">△</span>
+              Risky rest
+            </label>
+            <label>
+              <input type="checkbox" data-area="curses" />
+              <span class="curseSwatch" aria-hidden="true">×</span>
+              Curses at the start of a run
+            </label>
+            <label>
+              <input type="checkbox" data-area="secrets" />
+              <span class="secretSwatch" aria-hidden="true"></span>
+              Secret rooms
+            </label>
+            <small>
+              Select a bed to see which doors to close. Crosses mark curse locations. Their range is unknown.
+            </small>
+          </details>
           <label>
             <input type="checkbox" id="isoInteract" checked />
             Highlight interactions
@@ -534,19 +606,23 @@
             loot, turn off Fewer spoilers in Layers.
           </p>
           <p>
-            Scene items come from the level files. The contents can change during a run. A chest without a list may
-            still have loot.
+            The Scene items list comes from the level files. The contents can change during a run. A chest without a
+            list may still have loot.
           </p>
         </details>
         <details data-topic="relief">
           <summary>Switch views and read the relief</summary>
           <p>
-            Select a marker in 2D, then switch to 2.5D or 3D to see the same spot. In 2.5D, blue areas lie below the
-            main floor. Lower the Y cutoff in settings to see passages underneath.
+            Select a marker in 2D, then switch to 2.5D or 3D to see the same spot. In 2.5D, teal areas lie below the
+            main floor. In settings, lower the Hide above slider to see passages underneath.
           </p>
           <p>
-            In 2.5D, drag to rotate and scroll to zoom. Hold Shift while dragging to pan. On a touchscreen, use two
-            fingers to pan and zoom.
+            In 2.5D, drag to rotate and scroll to zoom. To pan, select the four arrows or hold Shift while dragging. On
+            a touchscreen, use two fingers to pan and zoom.
+          </p>
+          <p>
+            In Layers, turn on rest sites, water taps or secret rooms. Select a bed to check which doors you need to
+            close. Hatching on the 2D plan shows where the navigation mesh ends.
           </p>
         </details>
         <details data-topic="camera">
@@ -556,9 +632,10 @@
             release it. On a phone, use the joystick and drag with another finger to look around.
           </p>
           <p>
-            In Orbit, drag to rotate and scroll or pinch to zoom. Walk follows the floor. Moving the camera leaves your
-            character in place.
+            In Orbit, drag to rotate. Scroll down or pinch until the whole tier fits on screen. Select a room and zoom
+            back in to see its furnishings.
           </p>
+          <p>Walk follows the floor. Moving the camera leaves your character in place.</p>
         </details>
         <details data-topic="guide">
           <summary>Follow a walkthrough</summary>
@@ -567,8 +644,9 @@
             Complete step when you finish it.
           </p>
           <p>
-            Locate entry shows where to find a required note. To track it yourself, press its status to cycle through
-            Missing, Found and Read. This leaves the step itself unchanged.
+            Use Locate entry to find a note on the map. In Planner, select its status to cycle through Missing, Found
+            and Read. Mark the step separately. Live reads note statuses from the game and marks some steps
+            automatically (✓ Game).
           </p>
         </details>
         <details data-topic="bestiary">
@@ -599,8 +677,8 @@
         <details data-topic="live">
           <summary>Use the Live mod</summary>
           <p>
-            Run the game with the Live mod on this computer. On the map, open Layers → Connect to Live. Check the map
-            address on the mod page and connect. Leave that page open while you play.
+            Start the game with the Live mod on this computer. Open Layers → Connect to Live. Check the address on the
+            mod page, then select Connect and open the map. Keep the mod page open while you play.
           </p>
         </details>
         <details data-topic="offline">
@@ -620,6 +698,27 @@
         <button id="closeChanges" class="dismiss" autofocus title="Close" aria-label="Close"></button>
       </form>
       <div class="dialogBody" tabindex="0" role="region" aria-labelledby="changesTitle">
+        <article>
+          <h3>Atlas 0.29.0</h3>
+          <time datetime="2026-12-15">15 December 2026</time>
+          <ul>
+            <li>
+              In Layers, highlight rest sites, water taps, curses and secret rooms. Select a bed to see which doors to
+              close before you sleep.
+            </li>
+            <li>On the 2D plan, turn on hatching to see where the game’s navigation mesh ends.</li>
+            <li>The 2.5D view shows the Great Bell above its shaft and more of the supports under furniture.</li>
+            <li>
+              In 3D, zoom out in Orbit to see the whole tier. Distant rooms are clearer and the light changes smoothly
+              as you fly.
+            </li>
+            <li>The 3D view cuts through walls faster in large rooms.</li>
+            <li>
+              Applying a saved build opens the calculator. Builds with the same name now have numbers so you can tell
+              them apart.
+            </li>
+          </ul>
+        </article>
         <article>
           <h3>Atlas 0.28.1</h3>
           <time datetime="2026-12-15">15 December 2026</time>
@@ -1060,7 +1159,7 @@
           <small id="exModelStatus" hidden></small>
           <label id="exOriginalRow" hidden>
             <input type="checkbox" id="exOriginal" />
-            Game meshes only
+            Game models only
           </label>
           <label>
             <input type="checkbox" id="exSlice" />

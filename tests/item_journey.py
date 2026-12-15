@@ -124,6 +124,56 @@ def journey(browser, url, language):
     page.close()
 
 
+def shopping(browser, url, language):
+    page = browser.new_page(viewport={'width': 320, 'height': 630}, service_workers='block')
+    page.goto(url + '?lang=' + language)
+    page.click('#labButton')
+    tabs = page.locator('#labTabs button')
+    tabs.nth(2).click()
+    search = page.locator('#labBody input[type=search]')
+    category = page.locator('#labBody select')
+    variants = ('armor58156', 'armor58298')
+    for key in variants:
+        page.locator('[data-want=' + key + ']').click()
+    category.select_option('ring')
+    search.fill('avallor')
+    item = page.locator('[data-want=ring_avallor]')
+    item.click()
+    tabs.nth(4).click()
+
+    # Different armor IDs can share the same localized name and artwork.
+    rows = page.locator('.gearList [data-item]')
+    expect(rows).to_have_count(3)
+    assert rows.nth(0).locator('b').inner_text() == rows.nth(1).locator('b').inner_text()
+    for i, key in enumerate(variants):
+        row = rows.nth(i)
+        assert '#' + key[5:] in row.inner_text(), (language, row.inner_text())
+        assert (
+            row.locator('[data-remove]').bounding_box()['width']
+            < row.locator('label').bounding_box()['width']
+        )
+    browse = page.locator('#labBody .primary')
+    browse.press('Enter')
+    expect(category).to_have_value('ring')
+    expect(search).to_have_value('avallor')
+    expect(item).to_have_attribute('aria-pressed', 'true')
+    tabs.nth(4).click()
+    for key in (*variants, 'ring_avallor'):
+        page.locator('[data-remove=' + key + ']').press('Enter')
+    expect(rows).to_have_count(0)
+    expect(page.locator('#labBody input[type=checkbox]')).to_be_hidden()
+    expect(browse).to_be_focused()
+    assert '0 / 0' not in page.locator('#labBody').inner_text()
+    browse.press('Enter')
+    expect(item).to_have_attribute('aria-pressed', 'false')
+    page.keyboard.press('Escape')
+    page.click('#labButton')
+    tabs.nth(2).click()
+    expect(search).to_have_value('')
+    expect(category).to_have_value('armor')
+    page.close()
+
+
 def catalog(browser, url, language):
     page = browser.new_page(viewport={'width': 1280, 'height': 820}, service_workers='block')
     errors = []
@@ -221,4 +271,5 @@ if __name__ == '__main__':
             url = f'http://127.0.0.1:{server.server_port}{PREFIX}'
             journey(browser, url, lang)
             catalog(browser, url, lang)
+            shopping(browser, url, lang)
         browser.close()

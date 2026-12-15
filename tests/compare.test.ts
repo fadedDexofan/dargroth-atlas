@@ -73,6 +73,7 @@ test('Both endpoints fit the relief viewport, including tall shafts and coincide
   assert.ok(Array.isArray(lights) && Array.isArray(scenes));
   const ctx = rasterContext(1280, 640);
   let checked = 0;
+  let shelterLinks = 0;
   for (const [tier, scene] of (scenes as unknown[]).entries()) {
     assert.ok(record(scene) && Array.isArray(scene.points) && scene.points.every(row));
     assert.ok(Array.isArray(scene.links) && scene.links.every(link));
@@ -85,7 +86,7 @@ test('Both endpoints fit the relief viewport, including tall shafts and coincide
       ...sources.map(([x, z, h, id]): Row => [16, x, z, h, '', 0, 1, '', '', 'light-' + id]),
     ];
     const byId = new Map(rows.map((row) => [row[9], row]));
-    for (const [a, , b] of scene.links) {
+    for (const [a, kind, b] of scene.links) {
       const first = byId.get(a),
         second = byId.get(b);
       assert.ok(first && second, 'missing linked marker ' + a + ' or ' + b);
@@ -146,11 +147,13 @@ test('Both endpoints fit the relief viewport, including tall shafts and coincide
         }
       }
 
-      checked++;
+      if (kind === 'shelter') shelterLinks++;
+      else checked++;
     }
   }
 
   assert.equal(checked, 922);
+  assert.equal(shelterLinks, 38);
   const p: Location = [4, 1, 1, 2];
   assert.equal(pairView(p, p, 320, 335, 0, 0.8, 2).scale, 75);
 });

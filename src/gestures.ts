@@ -34,7 +34,7 @@ function initGestures() {
   $('marker').onclick = () => {
     if (atlasState.profile === 'offline') return alert(translate('Load a hero first.'));
     atlasState.pin = !atlasState.pin;
-    $('marker').classList.toggle('on', atlasState.pin);
+    $('marker').setAttribute('aria-pressed', String(atlasState.pin));
     draw();
   };
 
@@ -115,8 +115,7 @@ function initGestures() {
       note ? translate('Edit marker or clear to delete') : translate('Marker name'),
       note?.[3] ?? '',
     )?.trim();
-    if (label === undefined) return;
-    if (label !== (note?.[3] ?? '')) {
+    if (label !== undefined && label !== (note?.[3] ?? '')) {
       const next = atlasState.notes.slice();
       if (!label) next.splice(idx, 1);
       else if (note) next[idx] = [note[0], note[1], note[2], label];

@@ -18,9 +18,10 @@ let targetOrigin: string | null;
 function validate() {
   const target = mapAddress(address.value.trim());
   launch.disabled = !target;
+  address.ariaInvalid = String(!target);
   status.textContent = target
     ? ''
-    : translate('Use the official map or a local Atlas address such as http://127.0.0.1:8080/.');
+    : translate('Enter the Atlas URL on GitHub Pages or a local address such as http://127.0.0.1:8080/.');
 
   return target;
 }
@@ -127,6 +128,8 @@ window.addEventListener('pagehide', end);
 
 language.onclick = switchLanguage;
 if (location.origin === local && window === window.top) {
+  (document.getElementById('connectionControls') as HTMLElement).hidden = false;
+  address.after(status);
   const requested = new URL(location.href).searchParams.get('map');
   address.value = requested ?? site;
   address.addEventListener('input', validate);

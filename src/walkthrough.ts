@@ -115,7 +115,7 @@ export function storyPage(root: HTMLElement, { selected }: LabActions) {
     help,
     'p',
     translate(
-      'Next objective follows your route and the prerequisites you’ve checked off on this tier. Atlas can’t tell what’s in your journal or which doors are open.',
+      'Next objective picks the first unfinished step on your route that has no prerequisites left. Look under First to see which steps are required.',
     ),
     'faint',
   );
