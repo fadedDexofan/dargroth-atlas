@@ -196,13 +196,23 @@ def orbit_targets(page, output):
 
     state, target = handoff(-0.249, free=False)
     assert state['focus'] and target == state['focus']
-    for name, pitch, index in [('off', -0.249, 1), ('auto', -0.249, 1), ('lower', -0.1, 2)]:
+    # The first lower ray now reaches the exposed rock at X 161.34.
+    # Pitch up to hit the same ledge with the second lower ray alone.
+    for name, pitch, index in [
+        ('off', -0.249, 1),
+        ('auto', -0.249, 1),
+        ('rock', -0.1, 1),
+        ('lower', 0.078, 2),
+    ]:
         if name == 'auto':
             page.click('#exOptions')
             page.select_option('#exSlice', 'auto')
             page.click('#exHide')
         state, target = handoff(pitch, capture=name)
         assert not any(state['hits'][:index]) and target == state['hits'][index], (name, state, target)
+        if name in ('rock', 'lower'):
+            x = 161.340275 if name == 'rock' else 161.441272
+            assert math.dist(target, [x, -0.099615, 222.4]) < 0.003, (name, target)
 
     state, target = handoff(-0.5)
     assert target == state['hits'][0]
