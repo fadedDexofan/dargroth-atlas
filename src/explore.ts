@@ -52,6 +52,15 @@ type Target = { u: number; v: number; a: Pin; items?: Pin[] };
 type Mode = 'Fly' | 'Walk' | 'Orbit';
 type View = 'relief' | 'plan';
 
+// Opening views face the camp and letters from inside their rooms.
+// Use route keys because players can reorder the steps and change languages.
+const openingAngles = new Map([
+  ['camp', (-13 * Math.PI) / 16],
+  ['sedrick', (7 * Math.PI) / 8],
+  ['architect-letter', (13 * Math.PI) / 16],
+  ['rubble', Math.PI / 8],
+]);
+
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 
 const metres = (n: number) => n.toFixed(1) + tr(' m');
@@ -546,6 +555,14 @@ export async function explore(
     foot = floor ?? [at.x, at.y, at.z];
     yaw = mode === 'Walk' ? nav.heading(foot) : (p.frame?.yaw ?? 0.32);
     if (mode === 'Fly') {
+      if (!start && p === goal && showGoal) {
+        const angle = openingAngles.get(entry(entry(routes, tier), goal.step)[6]);
+        if (angle !== undefined) {
+          yaw = angle;
+          pitch = -1.05;
+          zoom = 8;
+        }
+      }
       const offset = flyDelta(yaw, pitch, 0, -1, 0, zoom);
       translateFoot(foot, offset);
       foot[1] -= 0.83;

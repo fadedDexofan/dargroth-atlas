@@ -13,6 +13,7 @@ declare const window: Window & {
   diagnostics: number;
   nextPaint: number;
   probe: Pick<World, 'clear'> & {
+    eye: () => Vec;
     draw: (...args: Parameters<World['draw']>) => void;
     canvas: HTMLCanvasElement;
     section: () => { cut: number; visible: boolean | undefined; cap: number | undefined };
@@ -41,6 +42,7 @@ declare const window: Window & {
 declare const u: { cut: { value: number } },
   cut: number,
   canvas: HTMLCanvasElement,
+  camera: { position: { toArray: () => Vec } },
   lid: { visible: boolean } | null | undefined,
   draw: World['draw'],
   clear: World['clear'],
@@ -56,6 +58,7 @@ export function recordCut() {
 }
 export function exposeLamp() {
   window.probe = {
+    eye: () => camera.position.toArray(),
     draw: (...args) => {
       if (lastView !== undefined) lastView = undefined;
       draw(...args);
@@ -734,6 +737,15 @@ export const headerBounds = () => {
 export const sectionVisible = () => {
   const { visible, cap, cut } = window.probe.section();
   return visible && cap === cut;
+};
+
+export const campVisible = async () => {
+  const { routes, poi } = await import('./src/catalog.js');
+  const camp = routes[0]?.[0];
+  const page = poi[0]?.find((row) => row[9] === camp?.[5]);
+  if (!page || camp?.[6] !== 'camp') throw Error('Missing camp objective');
+  const [, x, z, y] = page;
+  return window.probe.clear(window.probe.eye(), { x, z, y });
 };
 
 export const lampMotion = () => {

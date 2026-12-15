@@ -47,6 +47,8 @@ def main():
         p.click('#reliefBtn')
         p.wait_for_selector('#explorer[data-state=ready]')
         p.wait_for_function(script('tests/map-probes.ts', 'sectionVisible'))
+        # The default Fly pose once put the diary page behind the camp wall.
+        assert p.evaluate(script('tests/map-probes.ts', 'campVisible')), 'Camp hidden by a wall'
         light = p.evaluate(LAMP)
         print('Lamp', light, flush=True)
         p.click('#exExit')

@@ -668,6 +668,20 @@ footer.exBar {
     max-width: 100%;
   }
 }
+@media (min-width: 390px) and (max-width: 520px) and (min-height: 481px) {
+  #explorer #exGoal {
+    height: 44px;
+    padding-block: 0;
+    line-height: 1.15;
+  }
+  #exGoal span {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    white-space: normal;
+    text-wrap: balance;
+  }
+}
 @media (max-width: 369px) {
   #explorer #exGoal span {
     display: none;
