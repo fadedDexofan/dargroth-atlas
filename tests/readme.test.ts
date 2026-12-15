@@ -130,13 +130,13 @@ test('players can reach the matching Live release from the map and both installa
     assert.ok(links(path).includes(zip + '.sha256'), path);
     assert.ok(!links(path).some((link) => link.includes('-offline.zip')), path);
   }
+  const href = 'href="' + release + 'tag/v' + version + '"';
   const html = read('web/index.html');
   for (const block of [
     html.match(/<small[^>]+id="liveHelp"[^>]*>([\s\S]*?)<\/small>/)?.[1],
     html.match(/<details data-topic="live">([\s\S]*?)<\/details>/)?.[1],
   ]) {
     assert.ok(block);
-    const href = 'href="' + release + 'tag/v' + version + '"';
     const parts = block.split(href);
     assert.equal(parts.length, 2);
     assert.ok(parts[1]?.match(/^[^>]*>([^<]+)<\/a>/)?.[1]?.includes('Live ' + version));
