@@ -70,6 +70,8 @@ The 2.5D view adds height to the floor plan. It uses WebGL 2 when the browser
 offers hardware acceleration. If acceleration is unavailable or the graphics
 context is lost, the map switches to software rendering. The controls stay the same.
 
+Select a step in **Route**, then switch to **2.5D** to read its instructions alongside the map. If you pan away, use **Current objective** to return.
+
 **Furniture** shows simplified chests, cabinet
 sections and other furnishings. Decorative stacks of crates are omitted. With
 markers enabled, tap a container icon, its visible line or the exposed part of
@@ -205,7 +207,7 @@ Open **Layers**. The three light filters distinguish sources that start lit, lig
 
 ## Follow a character in Live
 
-Run the game and browser on the same computer. With Live 0.29.1 installed, choose **Layers → Connect to Live** on the website or a local copy of Atlas. Check **Map address** and select **Connect and open the map**. Keep the mod page open while you play in the new tab. Choose **Disconnect** on the mod page to stop sharing.
+Run the game and browser on the same computer. With Live 0.29.2 installed, choose **Layers → Connect to Live** on the website or a local copy of Atlas. Check **Map address** and select **Connect and open the map**. Keep the mod page open while you play in the new tab. Choose **Disconnect** on the mod page to stop sharing.
 
 Before closing the connected tab, save a private backup to keep your notes and trail. A shared plan opens the planner and cannot establish a Live connection. If you installed the offline package, the [offline map](http://127.0.0.1:19747/) connects directly and keeps progress in your browser between sessions.
 

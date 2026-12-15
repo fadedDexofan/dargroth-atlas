@@ -1,4 +1,6 @@
 {
+  "Switch to 2.5D from the current route step to see its instructions without having to select it again.": "При переходе в 2.5D с текущего шага маршрута сразу видно его описание.",
+  "On phones, the walkthrough leaves more room for links to earlier steps.": "На телефоне в прохождении стало больше места для кнопок перехода к предыдущим шагам.",
   "On tier I, step 10 now opens the Astral Collider room in 3D. The map shows the floor, walls and outlines of the capsule and its three consoles.": "На I ярусе шаг 10 теперь открывает зал Астрального Коллайдера в 3D. Видны пол, стены и контуры капсулы и трёх консолей.",
   "In Orbit, the height shown for a selected container now matches the centre of its model.": "В «Орбите» высота выбранного контейнера теперь совпадает с высотой центра его модели.",
   "Atlas now checks map coordinates, route steps and item lists for missing entries.": "Атлас теперь проверяет, все ли координаты, шаги маршрута и записи в списках предметов на месте.",
