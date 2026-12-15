@@ -119,6 +119,26 @@ def check_box_height(page):
     print('Orbit preserves the jewelry box centre height', flush=True)
 
 
+def check_camera_fallback(page, url):
+    # The tier must remain identifiable even when the local room is missing.
+    page.route('**/world/*.bin', lambda route: route.fulfill(status=404))
+    page.goto(url + '?lang=ru')
+    page.locator('#steps button').first.wait_for(state='attached')
+    page.evaluate(script('tests/map-probes.ts', 'disablePointerLock'))
+    page.click('#reliefBtn')
+    expect(page.locator('#explorer')).to_have_attribute('data-state', 'missing', timeout=35000)
+    page.click('#exOptions')
+    expect(page.locator('#exLock')).to_be_hidden()
+    page.click('#exHide')
+    expect(page.locator('#exTip')).to_contain_text('WASD')
+    expect(page.locator('#exTip')).not_to_contain_text('L')
+    page.click('#exOrbit')
+    page.set_viewport_size({'width': 320, 'height': 568})
+    label = page.locator('#exName')
+    expect(label).to_have_text('1 · ' + RU['Simplified geometry'])
+    assert label.evaluate(script('tests/guide-probes.ts', 'fits'))
+
+
 def main():
     errors = []
     with (
@@ -141,6 +161,7 @@ def main():
         check_collider_floor(collider)
         collider.click('#exPlan')
         check_box_height(collider)
+        check_camera_fallback(collider, url)
         collider.close()
         page = browser.new_page(viewport={'width': 900, 'height': 560})
         page.on('pageerror', lambda e: errors.append(str(e)))
@@ -164,10 +185,12 @@ def main():
                 page.click('#exSpeed')
                 expect(page.locator('#exSpeed strong')).to_have_text('3×')
                 page.click('#exHide')
+                expect(page.locator('#exTip')).to_contain_text('L to capture mouse')
                 page.keyboard.press('l')
                 # Chromium can set pointerLockElement before the app receives
                 # pointerlockchange. Wait for the crosshair before turning.
                 page.wait_for_function(script('tests/map-probes.ts', 'locked'))
+                expect(page.locator('#exTip')).to_have_text('Esc to release the mouse')
                 # A real headless mouse move can report zero movement. Dispatch
                 # the delta on the locked canvas and verify the event as delivered.
                 heading, delta = page.eval_on_selector(
@@ -178,6 +201,7 @@ def main():
                 expect(page.locator('#exCoords')).not_to_have_text(heading)
                 page.keyboard.press('l')
                 page.wait_for_function(script('tests/map-probes.ts', 'unlocked'))
+                expect(page.locator('#exTip')).to_contain_text('L to capture mouse')
                 page.click('#exGoal')
             check_motion(page, 'w')
             if tier == 3:

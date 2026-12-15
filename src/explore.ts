@@ -468,11 +468,11 @@ export async function explore(
   });
 
   function tip() {
-    return mode === 'Orbit'
-      ? tr('Click the floor to move · Scroll to zoom')
-      : mode === 'Fly'
-        ? tr('WASD · E/Q height · Shift boost · L mouse')
-        : tr('Drag to look around · WASD to move');
+    if (mode === 'Orbit') return tr('Click the floor to move · Scroll to zoom');
+    const motion = mode === 'Fly' ? tr('WASD · E/Q height · Shift boost') : tr('Drag to look around · WASD to move');
+    return $('exLock').hidden || matchMedia('(pointer: coarse)').matches
+      ? motion
+      : motion + ' · ' + tr('L to capture mouse');
   }
 
   let fitWhenLoaded = false;
@@ -858,7 +858,11 @@ export async function explore(
       p = position(foot);
     if ($('exHero').hidden !== !live) $('exHero').hidden = !live;
     const landmark = start?.landmark && focusPoint === origin && card.hidden && !atlasState.veil;
-    const name = world.simplified(x, z) ? tr('Simplified geometry') : landmark ? landmarkName : tierName;
+    const name = world.simplified(x, z)
+      ? tier + 1 + ' · ' + tr('Simplified geometry')
+      : landmark
+        ? landmarkName
+        : tierName;
     if ($('exName').textContent !== name) $('exName').textContent = name;
     const height = mode === 'Fly' ? eye[1] : orbit ? (framedY ?? y) : y;
     const coords = [

@@ -257,6 +257,10 @@ export const readCoords = async (output: HTMLOutputElement) => {
 
 export const workerReady = () => navigator.serviceWorker.ready;
 
+export function disablePointerLock() {
+  Reflect.deleteProperty(Element.prototype, 'requestPointerLock');
+}
+
 export const locked = () =>
   document.pointerLockElement === document.querySelector('#exScene') &&
   document.querySelector('#explorer')?.classList.contains('locked');
