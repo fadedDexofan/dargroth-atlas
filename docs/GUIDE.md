@@ -138,6 +138,8 @@ Open **3D** from the map or an object card. From the full plan, the camera start
 
 The viewer needs WebGL 2 and browser support for gzip. The browser loads 3D scenery as you explore. **Simplified geometry** means the map is using a reconstruction in that area. Cached rooms can disappear when the browser frees up space. For all four tiers without a network connection, use the optional offline package.
 
+On tier I, open **Walkthrough → 10 · Astral Collider**. The entrance grate can change between runs. In 2.5D and 3D, the large inset marks the capsule and the three smaller ones mark its consoles. They show the space each object occupies. In Orbit, selecting a container shows the height of its centre. Select the floor to read the height of that spot instead.
+
 ## Check rendering speed
 
 Turn on **Show FPS and renderer** in **Map layers**, **Terrain settings** or **View and controls**. The setting applies to all three views in this browser. The public site and Live save it separately.
@@ -203,7 +205,7 @@ Open **Layers**. The three light filters distinguish sources that start lit, lig
 
 ## Follow a character in Live
 
-Run the game and browser on the same computer. With Live 0.29.0 installed, choose **Layers → Connect to Live** on the website or a local copy of Atlas. Check **Map address** and select **Connect and open the map**. Keep the mod page open while you play in the new tab. Choose **Disconnect** on the mod page to stop sharing.
+Run the game and browser on the same computer. With Live 0.29.1 installed, choose **Layers → Connect to Live** on the website or a local copy of Atlas. Check **Map address** and select **Connect and open the map**. Keep the mod page open while you play in the new tab. Choose **Disconnect** on the mod page to stop sharing.
 
 Before closing the connected tab, save a private backup to keep your notes and trail. A shared plan opens the planner and cannot establish a Live connection. If you installed the offline package, the [offline map](http://127.0.0.1:19747/) connects directly and keeps progress in your browser between sessions.
 

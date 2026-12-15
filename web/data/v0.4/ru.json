@@ -1,4 +1,6 @@
 {
+  "On tier I, step 10 now opens the Astral Collider room in 3D. The map shows the floor, walls and outlines of the capsule and its three consoles.": "На I ярусе шаг 10 теперь открывает зал Астрального Коллайдера в 3D. Видны пол, стены и контуры капсулы и трёх консолей.",
+  "In Orbit, the height shown for a selected container now matches the centre of its model.": "В «Орбите» высота выбранного контейнера теперь совпадает с высотой центра его модели.",
   "Atlas now checks map coordinates, route steps and item lists for missing entries.": "Атлас теперь проверяет, все ли координаты, шаги маршрута и записи в списках предметов на месте.",
   "The update window now opens only if you’ve used an earlier version in this browser.": "Окно обновлений теперь открывается само, только если ты уже пользовался прошлой версией в этом браузере.",
   "Short drags are smoother in 2.5D with WebGL. The map can move the floor and walls together without redrawing them at every step.": "В 2.5D с WebGL короткие сдвиги карты стали плавнее. Пол и стены двигаются вместе с указателем без повторной отрисовки на каждом кадре.",
@@ -1077,7 +1079,7 @@
   "Read the Great Engineer series": "Прочесть серию «Великий Инженер»",
   "Read the bell ringer’s note": "Прочесть записку Звонаря",
   "Read the diary page from camp before descending. Heal and stock up on light sources.": "Перед спуском прочти страницу дневника из лагеря. Восстанови здоровье и запасись источниками света.",
-  "Read the keeper’s note and place all three spheres in the consoles around the capsule. The journal says the lights explode less often once the Collider runs.": "Прочти записку смотрителя и вставь все три сферы в консоли вокруг капсулы. В журнале сказано, что после запуска Коллайдера плафоны взрываются реже.",
+  "The entrance grate can change between runs. Read the keeper’s note and place all three spheres in the consoles around the capsule. The journal says the lights explode less often once the Collider runs.": "В каждом забеге сюда может вести другая решётка. Прочти записку смотрителя и вставь все три сферы в консоли вокруг капсулы. В журнале сказано, что после запуска Коллайдера плафоны взрываются реже.",
   "Read the letter in the southwest. Keep the plates for the Hall of Heroes and both seals for Avallor’s tomb.": "Прочти письмо на юго-западе. Сохрани пластины для Зала Героев и обе печати для гробницы Аваллора.",
   "Read the note. To open the gate, find the Architect’s key and start the Heart of the Forge. Speaking to Teralixor is optional.": "Прочти записку. Чтобы открыть Врата, найди ключ Архитектора и запусти Сердце Кузни. Разговор с Тераликсором необязателен.",
   "Read the terms of the ritual at the chalice before swearing the oath.": "Прежде чем давать клятву, прочти условия ритуала у чаши.",
