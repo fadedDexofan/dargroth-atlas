@@ -90,3 +90,36 @@ test('streamed container packs distinguish a missing body from an empty selectio
   assert.deepEqual([...result.found], [13]);
   assert.equal(result.images.size, 0);
 });
+
+test('container mesh bytes and validation agree with and without native Base64', (t) => {
+  const original = Object.getOwnPropertyDescriptor(Uint8Array, 'fromBase64');
+  t.onTestFinished(() => {
+    if (original) Object.defineProperty(Uint8Array, 'fromBase64', original);
+    else Reflect.deleteProperty(Uint8Array, 'fromBase64');
+  });
+  const decode = vi.fn((text: string) => Uint8Array.from(atob(text), (s) => s.charCodeAt(0)));
+  const ids = new Set([13]);
+  const read = (data: Mesh) => localBatches({ ...pack, meshes: [data] }, 1, ids);
+  const expected = read(mesh);
+  for (const value of [undefined, decode]) {
+    Object.defineProperty(Uint8Array, 'fromBase64', { configurable: true, value });
+    assert.deepEqual(read(mesh), expected);
+    assert.throws(() => read(['!', mesh[1], mesh[2]]));
+    assert.throws(() => read([mesh[0], 'AA==', mesh[2]]));
+    assert.throws(() => read([bytes(new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, NaN])), mesh[1], mesh[2]]));
+    assert.throws(() => read([mesh[0], bytes(new Float32Array([0, 0, 1, 0, 0, Infinity])), mesh[2]]));
+    assert.throws(() => read([mesh[0], mesh[1], bytes(new Uint32Array([0, 1, 3]))]));
+  }
+  assert.deepEqual(
+    decode.mock.calls.slice(0, 3),
+    mesh.map((text) => [text]),
+  );
+});
+
+test('container packs reject non-string mesh bytes before decoding', async () => {
+  const { prepareModels } = await import('#atlas/local-models');
+  const { gzipSync } = await import('node:zlib');
+  const invalid = { ...pack, meshes: [[[mesh[0]], mesh[1], mesh[2]]] };
+  const payload = Uint8Array.from(gzipSync(JSON.stringify(invalid)));
+  await assert.rejects(prepareModels(payload.buffer, new Set([13]), 1), /Invalid model pack/);
+});

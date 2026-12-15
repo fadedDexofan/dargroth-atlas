@@ -1,4 +1,4 @@
-import { entry } from './entry.js';
+import { entry, required } from './entry.js';
 import { isMatrix, type Matrix } from './containers.js';
 import { buildIndex, meshSphere } from './scene-index.js';
 import { bundledModels } from './art.js';
@@ -68,11 +68,25 @@ function validPack(value: unknown): value is Pack {
 }
 
 function decode<T>(text: string, Type: new (buffer: ArrayBuffer) => T): T {
+  // Modern browsers decode directly into a fresh array. Older WebViews and
+  // Node 22 still need the string path for the same bundled meshes.
+  const bytesType: Uint8ArrayConstructor & { fromBase64?(text: string): Uint8Array<ArrayBuffer> } = Uint8Array;
+  if (bytesType.fromBase64) return new Type(bytesType.fromBase64(text).buffer);
   const raw = atob(text);
   const bytes = new Uint8Array(raw.length);
   for (let i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i);
 
   return new Type(bytes.buffer);
+}
+
+function finite(values: Float32Array) {
+  for (let i = 0; i < values.length; i++) if (!Number.isFinite(values[i])) return false;
+  return true;
+}
+
+function validIndices(indices: Uint32Array, n: number) {
+  for (let i = 0; i < indices.length; i++) if (required(indices[i]) >= n) return false;
+  return true;
 }
 
 export function localBatches(pack: Pack, tier: number, containers: ReadonlySet<number>) {
@@ -107,9 +121,9 @@ export function localBatches(pack: Pack, tier: number, containers: ReadonlySet<n
         st.length !== n * 2 ||
         !indices.length ||
         indices.length % 3 ||
-        !xyz.every(Number.isFinite) ||
-        !st.every(Number.isFinite) ||
-        indices.some((i) => i >= n)
+        !finite(xyz) ||
+        !finite(st) ||
+        !validIndices(indices, n)
       )
         throw Error('Invalid container mesh');
       geometry = { xyz, st, indices, n };
@@ -152,7 +166,7 @@ export function localBatches(pack: Pack, tier: number, containers: ReadonlySet<n
       }
 
       owners.fill(owner, f / 3, (f + geometry.indices.length) / 3);
-      for (const idx of geometry.indices) indices[f++] = v + idx;
+      for (let i = 0; i < geometry.indices.length; i++) indices[f++] = v + required(geometry.indices[i]);
       v += geometry.n;
     }
 
