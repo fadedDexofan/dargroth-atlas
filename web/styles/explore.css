@@ -122,7 +122,7 @@
 }
 #exTools,
 #exCard {
-  padding: 10px 14px 14px;
+  padding: 5px 11px 9px;
   width: min(calc(100% - 2 * var(--exGap)), 330px);
   max-height: calc(100% - 2 * var(--exGap));
   overflow: auto;
@@ -133,9 +133,17 @@
   right: var(--exGap);
   top: var(--exGap);
 }
+/* Classic scrollbars can paint straight across rounded corners. Keep the
+   native track inside the frame by moving 5px / 3px of padding to the border. */
+:is(#mapLayers, #info, #scenePanel, #exTools, #exCard) {
+  border: 6px solid transparent;
+  border-inline-width: 4px;
+  outline: 1px solid var(--control-edge);
+  outline-offset: -1px;
+}
 #scenePanel,
 #exTools {
-  padding: 0 14px 12px;
+  padding: 0 11px 7px;
   background: var(--pane);
   scroll-padding-top: calc(var(--exSize, var(--rail)) + 20px);
 }
@@ -144,7 +152,7 @@
   position: sticky;
   top: 0;
   z-index: 1;
-  padding-block: 8px;
+  padding-block: 3px 8px;
   background: var(--pane);
   border-bottom: 1px solid var(--hair);
 }
@@ -165,7 +173,25 @@
   gap: 7px;
   min-height: 34px;
 }
+#exTools .cutMode {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  margin-block: 10px 4px;
+  column-gap: 6px;
+}
+#exTools .cutMode label {
+  min-height: 0;
+}
+#exSlice {
+  grid-area: 1 / 2 / 3 / 3;
+}
+#exLevel {
+  color: var(--sub);
+  font-variant-numeric: tabular-nums;
+}
 #exTools input[type='range'] {
+  margin-inline: 0;
   width: 100%;
 }
 #exTools p,
@@ -336,14 +362,13 @@ footer.exBar {
     transform: none;
     width: min(310px, 50% - 134px);
     max-height: calc(100% - 2 * var(--exGap) - 82px);
-    padding: 8px;
   }
 }
 
 @media (max-width: 699px), (max-height: 620px) {
   #exCard {
     --item-icon-size: 22px;
-    padding: 6px 9px;
+    padding: 1px 6px;
   }
   #exCard .inventoryRows {
     display: flex;

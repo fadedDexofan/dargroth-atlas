@@ -1,5 +1,6 @@
 """Check focus when opening and closing the map panels from their launchers."""
 
+import base64
 import os
 import threading
 
@@ -22,6 +23,20 @@ def check_panel(page, opener, close, following):
         page.keyboard.press(key)
         expect(dismiss).to_be_hidden()
         expect(button).to_be_focused()
+
+
+def check_panel_corners(page, selector):
+    panel = page.locator(selector)
+    # Use an opaque track to simulate a classic system scrollbar in headless Chromium.
+    style = page.add_style_tag(content=f'{selector} {{ scrollbar-color: #f0f #f0f }}')
+    try:
+        image = base64.b64encode(panel.screenshot()).decode()
+        track = panel.evaluate(script('tests/session-probes.ts', 'panelTrack'), image)
+        assert track['top'] < track['height'], ('No visible scrollbar', selector, track)
+        assert track['radius'] >= 8, (selector, track)
+        assert min(track['top'], track['bottom']) >= 5 and track['right'] >= 3, (selector, track)
+    finally:
+        style.evaluate(script('tests/guide-probes.ts', 'removeElement'))
 
 
 def check_layer_scroll(page):
@@ -103,7 +118,12 @@ def main():
     with ProjectServer(('127.0.0.1', 0), ProjectHandler) as server, sync_playwright() as pw:
         threading.Thread(target=server.serve_forever, daemon=True).start()
         browser = pw.chromium.launch(
-            executable_path=os.getenv('CHROMIUM'), args=['--disable-accelerated-2d-canvas']
+            executable_path=os.getenv('CHROMIUM'),
+            ignore_default_args=['--hide-scrollbars'],
+            args=[
+                '--disable-accelerated-2d-canvas',
+                '--disable-features=OverlayScrollbar,FluentOverlayScrollbar',
+            ],
         )
         for lang, width in [('ru', 390), ('en', 1220)]:
             page = browser.new_page(viewport={'width': width, 'height': 760}, service_workers='block')
@@ -133,6 +153,7 @@ def main():
                 expect(page.locator('#brief')).to_have_text('2 · ' + second)
             else:
                 page.click('#show')
+                check_panel_corners(page, '#mapLayers')
                 page.click('#closeLayers')
                 expect(page.locator('#closeRoute')).to_be_visible()
             page.close()

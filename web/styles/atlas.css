@@ -730,7 +730,7 @@ aside {
   position: absolute;
   overflow: auto;
   max-height: calc(100% - 24px);
-  padding: 14px;
+  padding: 9px 11px;
   z-index: 2;
   overscroll-behavior: contain;
 }
@@ -743,7 +743,7 @@ aside {
 }
 aside .line:first-child {
   position: sticky;
-  top: -14px;
+  top: -9px;
   background: #16262b;
   z-index: 1;
   padding: 6px 0;
@@ -936,6 +936,11 @@ dialog > .dialogHead > :is(h2, b) {
     serif;
   color: var(--gold);
   overflow-wrap: anywhere;
+}
+/* Use part of the dialog inset to keep both classic and overlay scrollbars off controls. */
+:is(#labBody, #cards, #explain, #libRows) {
+  margin-inline-end: -8px;
+  padding-inline-end: 12px;
 }
 @media (max-height: 400px) {
   dialog > .dialogHead {
@@ -1273,7 +1278,10 @@ dialog p {
     width: 100%;
     max-height: 100%;
     border-radius: 0;
-    padding-top: 6px;
+    padding-top: 1px;
+  }
+  aside .line:first-child {
+    top: -1px;
   }
   aside label {
     min-height: 42px;
@@ -1283,7 +1291,7 @@ dialog p {
     left: 4px;
     max-height: min(57%, 260px);
     width: calc(100% - 58px);
-    padding: 9px;
+    padding: 4px 6px;
   }
   #readout,
   #pins:not(:empty) {

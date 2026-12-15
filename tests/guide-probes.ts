@@ -45,6 +45,18 @@ export function rectangles(tabs: Element[]) {
   return tabs.map((el) => el.getBoundingClientRect());
 }
 
+export function dialogSpacing(panel: HTMLElement, selector: string) {
+  // clientWidth excludes a classic scrollbar. Overlay scrollbars sit inside this edge.
+  const edge = panel.getBoundingClientRect().left + panel.clientLeft + panel.clientWidth;
+  const items = [...panel.querySelectorAll(selector)].filter((el) => el.clientWidth);
+  return {
+    gap: items.length ? Math.min(...items.map((el) => edge - el.getBoundingClientRect().right)) : null,
+    scrollbar: panel.offsetWidth - panel.clientWidth,
+    scrolls: panel.scrollHeight > panel.clientHeight,
+    overflow: panel.scrollWidth - panel.clientWidth,
+  };
+}
+
 export function ariaLabels(rows: Element[]) {
   return rows.map((b) => b.getAttribute('aria-label'));
 }

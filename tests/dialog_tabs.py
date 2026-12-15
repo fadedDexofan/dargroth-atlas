@@ -9,6 +9,15 @@ from probes import script
 from smoke import PREFIX, RU, ProjectHandler, ProjectServer
 
 
+def check_scroll_spacing(page, panel_id):
+    selector = '.buildTools .primary' if panel_id == 'labBody' else 'article'
+    panel = page.locator('#' + panel_id)
+    panel.locator(selector).first.wait_for(state='visible')
+    spacing = panel.evaluate(script('tests/guide-probes.ts', 'dialogSpacing'), selector)
+    assert spacing['scrolls'] and spacing['overflow'] <= 1, (panel_id, spacing)
+    assert spacing['gap'] >= 10, (panel_id, page.viewport_size, spacing)
+
+
 def check_tabs(page, opener, selector, panel_id, count):
     button = page.locator('#' + opener)
     label = button.get_attribute('aria-label')
@@ -54,6 +63,7 @@ def check_tabs(page, opener, selector, panel_id, count):
         assert current.evaluate(script('tests/guide-probes.ts', 'tabTarget'))
     tabs.first.tap()
     expect(tabs.first).to_have_attribute('aria-selected', 'true')
+    check_scroll_spacing(page, panel_id)
     page.keyboard.press('Escape')
     expect(page.locator('#' + opener)).to_be_focused()
 
@@ -296,6 +306,7 @@ def check(browser, url, lang):
         expect(page.locator('#libSections')).to_be_hidden()
         assert page.locator('#libRows').get_attribute('role') is None
         expect(page.locator('#term')).to_be_focused()
+        check_scroll_spacing(page, 'libRows')
         page.keyboard.press('Escape')
     page.click('#labButton')
     page.locator('#labTabs button').nth(2).click()

@@ -15,6 +15,36 @@ export function controlBoxes(nodes: Element[]) {
   });
 }
 
+// A native scrollbar can paint over a rounded border even when the computed
+// radius is correct. Measure the diagnostic magenta track in the actual pixels.
+export async function panelTrack(panel: HTMLElement, png: string) {
+  const image = new Image();
+  image.src = 'data:image/png;base64,' + png;
+  await image.decode();
+  const canvas = document.createElement('canvas');
+  canvas.width = image.width;
+  canvas.height = image.height;
+  const context = canvas.getContext('2d');
+  if (!context) throw Error('Missing canvas context');
+  context.drawImage(image, 0, 0);
+  const { width, height, data } = context.getImageData(0, 0, canvas.width, canvas.height);
+  let top = height;
+  let bottom = height;
+  let right = width;
+  for (let y = 0; y < height; y++) {
+    for (let x = width - 24; x < width; x++) {
+      const i = (y * width + x) * 4;
+      if (data[i] !== 255 || data[i + 1] !== 0 || data[i + 2] !== 255) continue;
+      top = Math.min(top, y);
+      bottom = Math.min(bottom, height - y - 1);
+      right = Math.min(right, width - x - 1);
+    }
+  }
+  const style = getComputedStyle(panel);
+  const radius = Math.min(parseFloat(style.borderTopRightRadius), parseFloat(style.borderBottomRightRadius));
+  return { top, bottom, right, radius, height };
+}
+
 export const fitsWidth = (el: Element) => el.scrollWidth <= el.clientWidth;
 export const selectedTier = (el: HTMLSelectElement) => el.selectedIndex;
 export const isOpen = (el: HTMLDetailsElement) => el.open;
