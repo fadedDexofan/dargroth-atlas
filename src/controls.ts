@@ -2,7 +2,7 @@ import type { Equipment, Destination } from './catalog.js';
 import { locale, translate } from './language.js';
 import { $, atlasState, info } from './ui.js';
 import { armorValues } from './mechanics.js';
-import { jumpTo } from './markers.js';
+import { jumpTo, type PointAction } from './markers.js';
 import { go } from './route.js';
 
 export const element = <Tag extends keyof HTMLElementTagNameMap>(
@@ -84,9 +84,10 @@ export function visitPoint(
   event: MouseEvent,
   dialog: HTMLDialogElement = $('lab'),
   opener: HTMLElement = $('labButton'),
+  action?: PointAction,
 ) {
   dialog.close();
-  jumpTo(...point);
+  jumpTo(...point, false, action);
   const heading = info.querySelector('h3');
   if (event.detail || info.hidden || !heading) return;
   heading.tabIndex = -1;

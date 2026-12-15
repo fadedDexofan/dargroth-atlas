@@ -53,7 +53,8 @@ function identify(button: HTMLButtonElement, name: string) {
   return button;
 }
 
-export function gearPage(root: HTMLElement, { openPage }: Actions) {
+export function gearPage(root: HTMLElement, context: Actions) {
+  const { openPage, items } = context;
   if (!planClass()) {
     element(root, 'p', translate('Load a hero first.'));
 
@@ -67,6 +68,7 @@ export function gearPage(root: HTMLElement, { openPage }: Actions) {
   const filter = element(head, 'label', translate('Missing only'));
   const missing = element(filter, 'input');
   missing.type = 'checkbox';
+  missing.checked = items.missingOnly;
   const browse = click(head, translate('Browse items'), () => openPage(2), 'primary');
   element(
     root,
@@ -80,7 +82,7 @@ export function gearPage(root: HTMLElement, { openPage }: Actions) {
     element(
       root,
       'p',
-      translate('Live ticks off items in your inventory and grimoires you’ve read. Check off the rest yourself.'),
+      translate('Live checks off items it recognizes and grimoires you’ve read. Mark the rest yourself.'),
       'faint',
     );
   const list = element(root, 'div', '', 'gearList');
@@ -143,7 +145,7 @@ export function gearPage(root: HTMLElement, { openPage }: Actions) {
               : '';
       if (note) element(text, 'div', note, 'faint');
       box.setAttribute('aria-label', note ? name + ' · ' + note : name);
-      locations(row, item.id, name);
+      locations(row, item.id, name, context, 4);
       if (source === 'armor')
         identify(
           click(row, translate('Calculator'), () => openPage(0)),
@@ -167,7 +169,10 @@ export function gearPage(root: HTMLElement, { openPage }: Actions) {
     restore();
   }
 
-  missing.onchange = render;
+  missing.onchange = () => {
+    items.missingOnly = missing.checked;
+    render();
+  };
   render();
 
   return watchInventory(render);
@@ -181,7 +186,8 @@ function inventorySignature() {
   ]);
 }
 
-export function indexPage(root: HTMLElement, { openPage, items }: Actions) {
+export function indexPage(root: HTMLElement, context: Actions) {
+  const { openPage, items } = context;
   const report = saveFeedback(root);
   const head = element(root, 'div', '', 'labRow itemFilters');
   const search = field(head, translate('Search '));
@@ -334,7 +340,7 @@ export function indexPage(root: HTMLElement, { openPage, items }: Actions) {
           }),
           name,
         );
-      if (!('kind' in t)) locations(actions, t.id, name);
+      if (!('kind' in t)) locations(actions, t.id, name, context, 2);
     }
 
     count.textContent = list.children.length + ' / ' + data.length;
@@ -358,7 +364,7 @@ export function indexPage(root: HTMLElement, { openPage, items }: Actions) {
   return watchInventory(() => render(true));
 }
 
-function locations(parent: HTMLElement, id: string, name: string) {
+function locations(parent: HTMLElement, id: string, name: string, context: Actions, page: 2 | 4) {
   if (atlasState.veil) return;
   const step = bookSteps[id];
   if (step !== undefined)
@@ -381,8 +387,16 @@ function locations(parent: HTMLElement, id: string, name: string) {
       parent,
       label,
       (event) => {
-        if (!multiple) return visitPoint(first, event);
-        openLocations(name, points);
+        const source = {
+          id,
+          name,
+          page,
+          openPage: context.openPage,
+          items: { ...context.items },
+          top: $('labBody').scrollTop,
+        };
+        if (!multiple) return visitItem(first, event, source);
+        openLocations(source, points);
       },
       'itemMap',
     ),
@@ -391,10 +405,41 @@ function locations(parent: HTMLElement, id: string, name: string) {
   if (multiple) button.setAttribute('aria-haspopup', 'dialog');
 }
 
-function openLocations(name: string, points: Destination[]) {
+type ItemSource = Pick<Actions, 'openPage' | 'items'> & { id: string; name: string; page: 2 | 4; top: number };
+
+function visitItem(
+  point: Destination,
+  event: MouseEvent,
+  source: ItemSource,
+  places?: { points: Destination[]; top: number },
+) {
+  // Rebuild from the current inventory. A Live pickup may have removed this
+  // item from "Missing only" while the player was looking at the map.
+  function resume() {
+    source.openPage(source.page, null, source.items);
+    const body = $('labBody');
+    body.scrollTop = source.top;
+    const button = body.querySelector<HTMLButtonElement>('[data-item="' + CSS.escape(source.id) + '"] .itemMap');
+    if (!button) {
+      body.querySelector<HTMLElement>('.itemFilters label:not([hidden]) input,.itemFilters button')?.focus();
+      return;
+    }
+    button.focus({ preventScroll: true });
+    button.scrollIntoView({ block: 'nearest' });
+    if (places) openLocations(source, places.points, point, places.top);
+  }
+
+  const label = places ? translate('Locations') : source.page === 4 ? translate('Item list') : translate('Items');
+  visitPoint(point, event, $('lab'), $('labButton'), (bar) => {
+    identify(click(bar, '← ' + label, resume, 'itemReturn'), source.name);
+  });
+}
+
+function openLocations(source: ItemSource, points: Destination[], selected?: Destination, top = 0) {
   const dialog = $('itemPlaces');
   const body = $('placeRows');
-  $('itemPlacesTitle').textContent = name;
+  $('itemPlacesTitle').textContent = source.name;
+  let target: HTMLButtonElement | undefined;
   body.replaceChildren();
   let previous = -1;
   for (const point of points) {
@@ -409,11 +454,16 @@ function openLocations(name: string, points: Destination[]) {
       body,
       '',
       (event) => {
+        const scroll = body.scrollTop;
         dialog.close();
-        visitPoint(point, event);
+        visitItem(point, event, source, { points, top: scroll });
       },
       'placeRow',
     );
+    if (point === selected) {
+      destination.setAttribute('aria-current', 'location');
+      target = destination;
+    }
     const heading = possibleContainers.has(id) ? title + ' · ' + translate('Possible loot') : title;
     element(destination, 'b', heading);
     element(destination, 'span', 'X ' + x + ' · Z ' + z);
@@ -421,7 +471,9 @@ function openLocations(name: string, points: Destination[]) {
     destination.ariaLabel = translate('Show on map') + ' · ' + tierName + ' · ' + heading + ' · #' + id;
   }
   dialog.showModal();
-  body.scrollTop = 0;
+  body.scrollTop = top;
+  target?.focus({ preventScroll: true });
+  target?.scrollIntoView({ block: 'nearest' });
 }
 
 function watchInventory(render: () => void) {

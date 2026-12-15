@@ -780,6 +780,11 @@
   padding: 9px 12px;
   font-variant-numeric: tabular-nums;
 }
+.placeRow[aria-current='location'] {
+  background: var(--selected-fill);
+  border-color: var(--selected-edge);
+  box-shadow: inset 3px 0 var(--mint);
+}
 .placeRow b {
   font-size: 14px;
   color: var(--warm);

@@ -273,6 +273,31 @@
   display: block;
   line-height: 1.45;
 }
+/* Keep the route back beside the container name, above long loot lists. */
+.itemPointTitle,
+.itemPointActions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.itemPointTitle {
+  flex-wrap: wrap;
+}
+#info .itemPointTitle h3 {
+  font-size: 16px;
+}
+.itemPointActions {
+  margin-inline-start: auto;
+}
+.itemReturn {
+  padding-inline: 6px;
+  color: var(--mint);
+}
+@media (max-height: 560px) and (min-width: 460px) and (max-width: 849px) {
+  #info:has(.itemReturn) {
+    width: clamp(244px, 38%, 320px);
+  }
+}
 #info .objectsBar {
   display: flex;
   align-items: center;

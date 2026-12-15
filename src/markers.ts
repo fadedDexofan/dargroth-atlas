@@ -388,7 +388,9 @@ function coordinateText([, u, v, h, , , , kind, name, id]: Row) {
   return 'X ' + u + ' · Z ' + v + ' · Y ' + h + translate(' m') + ' · #' + id + ' · ' + kind + ' · ' + name;
 }
 
-function pick(preferred?: Row[9], group?: number) {
+export type PointAction = (actions: HTMLElement) => void;
+
+function pick(preferred?: Row[9], group?: number, action?: PointAction) {
   const { pressPoint } = atlasState;
   if (!pressPoint) return;
   const pins = $('mapPins').checked || preferred != null;
@@ -452,7 +454,14 @@ function pick(preferred?: Row[9], group?: number) {
       draw();
     };
 
-    const heading = make(info, 'h3', title);
+    const item = requested(row) ? action : undefined;
+    const titleRow = item ? make(info, 'div', '', 'itemPointTitle') : info;
+    const heading = make(titleRow, 'h3', title);
+    if (item) {
+      const actions = make(titleRow, 'div', '', 'itemPointActions');
+      item(actions);
+      if (header === info) actions.append(close);
+    }
     heading.style.color = entry(groups, j)[1];
     const { hint, flag, stock } = pointInfo(atlasState.tier, row, atlasState.veil);
     lastStock = JSON.stringify(stock);
@@ -528,11 +537,13 @@ function pick(preferred?: Row[9], group?: number) {
       }
 
       const expanded = info.querySelector('details')?.open;
+      const returning = info.querySelector('.itemReturn:focus');
       const scroll = info.scrollTop;
       card();
       const details = info.querySelector('details');
       if (details) details.open = !!expanded;
       info.scrollTop = scroll;
+      if (returning) info.querySelector<HTMLButtonElement>('.itemReturn')?.focus({ preventScroll: true });
     };
 
   card();
@@ -564,7 +575,15 @@ function spotlight() {
   g.restore();
 }
 
-function jumpTo(n: number, u: number, v: number, group?: number, id?: Row[9], preserveView = false) {
+function jumpTo(
+  n: number,
+  u: number,
+  v: number,
+  group?: number,
+  id?: Row[9],
+  preserveView = false,
+  action?: PointAction,
+) {
   if (group != null && !preserveView) showPins(true);
   info.hidden = true;
   $('follow').checked = false;
@@ -592,7 +611,7 @@ function jumpTo(n: number, u: number, v: number, group?: number, id?: Row[9], pr
   focus(u, v);
   if (group != null) {
     atlasState.pressPoint = project(u, v);
-    pick(id, group);
+    pick(id, group, action);
   }
 }
 

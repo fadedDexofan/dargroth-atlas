@@ -8,11 +8,13 @@ import { buildPage } from './calculator.js';
 import { gearPage, indexPage } from './items.js';
 import { storyPage } from './walkthrough.js';
 
+type ItemView = { category: string; query: string; missingOnly: boolean };
+
 export type LabActions = {
-  openPage: (n: number, selected?: string | null) => void;
+  openPage: (n: number, selected?: string | null, resume?: ItemView) => void;
   refresh: () => void;
   selected: string | null;
-  items: { category: string; query: string };
+  items: ItemView;
 };
 
 let refreshLab: (() => void) | null | void = null;
@@ -21,13 +23,13 @@ const pages = [buildPage, profilePage, indexPage, storyPage, gearPage];
 export function initLab() {
   // Keep catalog filters while comparing a selection with the list or calculator.
   // A new visit starts a new search and writes nothing to the profile.
-  const newSearch = () => ({ category: 'armor', query: '' });
+  const newSearch = () => ({ category: 'armor', query: '', missingOnly: false });
   let items = newSearch();
-  function openPage(n: number, selected: string | null = null) {
+  function openPage(n: number, selected: string | null = null, resume?: ItemView) {
     const page = entry(pages, n);
     refreshLab = null;
     if (!$('lab').open) {
-      items = newSearch();
+      items = resume ? { ...resume } : newSearch();
       $('lab').showModal();
     }
     selectTab(n);

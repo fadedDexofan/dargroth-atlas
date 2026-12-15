@@ -2,7 +2,7 @@ import { entry } from '#atlas/entry';
 import assert from 'node:assert/strict';
 import { registerHooks } from 'node:module';
 import { test, vi } from 'vitest';
-import { readGear } from '#tests/fixtures/items';
+import { atlasState, readGear } from '#tests/fixtures/items';
 import { installArt } from '#atlas/art';
 import art from '../web/data/v0.4/art.json' with { type: 'json' };
 import guide from '../web/data/v0.4/items.json' with { type: 'json' };
@@ -12,6 +12,8 @@ class Cell {
   src = '';
   textContent = '';
   value = '';
+  checked = false;
+  onchange?: () => void;
   dataset: Record<string, string> = {};
   children: Cell[] = [];
   constructor(tag: string) {
@@ -80,7 +82,7 @@ test('armor cards and shopping lists use game sprites but retain the exact plann
       openPage() {},
       refresh() {},
       selected: null,
-      items: { category: 'armor', query: '' },
+      items: { category: 'armor', query: '', missingOnly: false },
     });
     assert.equal(readGear.mock.calls.length, 1, 'Read the saved list once per render');
     const ids = cells.map((c) => c.dataset.want ?? c.dataset.gear).filter(Boolean);
@@ -103,4 +105,23 @@ test('armor cards and shopping lists use game sprites but retain the exact plann
       assert.deepEqual(urls, expected[i] ? ['data:image/webp;base64,' + expected[i]] : [], entry(guide.armor, i).id);
     }
   }
+
+  // A user went to a map point with "Missing only" active, then received
+  // a Live pickup. Restoring the list must respect both pieces of state.
+  cells.length = 0;
+  const held = entry(guide.armor, 0).id;
+  const items = { category: 'all', query: 'coin', missingOnly: true };
+  Object.assign(atlasState, { live: { quest: { items: [held] } } });
+  t.onTestFinished(() => {
+    Reflect.deleteProperty(atlasState, 'live');
+  });
+  gearPage(document.createElement('section'), { openPage() {}, refresh() {}, selected: null, items });
+  const filter = cells.find((cell) => cell.tag === 'input');
+  assert.ok(filter?.checked);
+  assert.equal(cells.filter((c) => c.dataset.gear).length, guide.armor.length - 1);
+  assert.ok(!cells.some((c) => c.dataset.gear === held));
+  filter.checked = false;
+  filter.onchange?.();
+  assert.deepEqual(items, { category: 'all', query: 'coin', missingOnly: false });
+  assert.ok(cells.some((c) => c.dataset.gear === held));
 });

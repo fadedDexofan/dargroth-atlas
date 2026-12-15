@@ -260,6 +260,123 @@ def catalog(browser, url, language):
     page.close()
 
 
+def return_from_map(browser, url, language, width):
+    page = browser.new_page(
+        viewport={'width': width, 'height': 620}, service_workers='block', has_touch=width == 320
+    )
+    page.set_default_timeout(7000)
+    page.goto(url + '?lang=' + language)
+    page.click('#labButton')
+    tabs = page.locator('#labTabs button')
+    tabs.nth(2).click()
+    body = page.locator('#labBody')
+    category = body.locator('select')
+    category.select_option('all')
+    search = body.locator('input[type=search]')
+    search.fill('i')
+    coin = body.locator('[data-item=item_coin]')
+    coin.locator('[data-want]').click()
+    coin.locator('.itemMap').click()
+    rows = page.locator('#placeRows')
+    last = rows.locator('.placeRow').last
+    last.scroll_into_view_if_needed()
+    offset = script('tests/item-probes.ts', 'scrollOffset')
+    top, location = body.evaluate(offset), rows.evaluate(offset)
+    assert top > 0 and location > 0
+    marker_id = last.locator('small').inner_text()
+    last.press('Enter')
+    expect(page.locator('#info details')).to_contain_text(marker_id)
+    back = page.locator('#info .itemReturn')
+    expect(back).to_be_visible()
+    expect(back).to_be_in_viewport()
+    assert page.evaluate(script('tests/item-probes.ts', 'pointActionsFit'))
+    back.press('Enter')
+    expect(last).to_be_focused()
+    expect(last).to_have_attribute('aria-current', 'location')
+    expect(rows.locator('[aria-current]')).to_have_count(1)
+    assert rows.evaluate(offset) == location
+    page.keyboard.press('Escape')
+    expect(coin.locator('.itemMap')).to_be_focused()
+    expect(search).to_have_value('i')
+    expect(category).to_have_value('all')
+    expect(coin.locator('[data-want]')).to_have_attribute('aria-pressed', 'true')
+    assert body.evaluate(offset) == top
+
+    # A single destination goes straight back to its source. A newly collected
+    # item must also disappear from a filtered list when returning from the map.
+    search.fill('ring_teralixor')
+    ring = body.locator('[data-item=ring_teralixor]')
+    ring.locator('[data-want]').click()
+    ring.locator('.itemMap').click()
+    back.click()
+    expect(ring.locator('.itemMap')).to_be_focused()
+    expect(search).to_have_value('ring_teralixor')
+    tabs.nth(4).click()
+    missing = body.locator('.itemFilters input[type=checkbox]')
+    missing.check()
+    ring.locator('.itemMap').click()
+    assert page.evaluate(script('tests/item-probes.ts', 'pointActionsFit'))
+    page.evaluate(script('tests/item-probes.ts', 'simulateInventory'), 'ring_teralixor')
+    back.click()
+    expect(missing).to_be_checked()
+    expect(ring).to_have_count(0)
+    expect(coin).to_have_count(1)
+    expect(missing).to_be_focused()
+    coin.locator('.itemMap').click()
+    expect(rows.locator('[aria-current]')).to_have_count(0)
+    rows.locator('.placeRow').first.click()
+    back.click()
+    expect(rows.locator('.placeRow').first).to_be_focused()
+    page.keyboard.press('Escape')
+    expect(missing).to_be_checked()
+    expect(coin.locator('.itemMap')).to_be_focused()
+
+    # A separate map search must not inherit the last catalog destination.
+    page.keyboard.press('Escape')
+    page.click('#directory')
+    page.select_option('#which', '')
+    page.fill('#term', '181008')
+    page.locator('#libRows button').first.click()
+    expect(page.locator('#info details')).to_contain_text('#181008')
+    expect(back).to_have_count(0)
+    page.close()
+
+
+def compact_return(browser, url, language):
+    # A two-item chest in portrait and a long status line in landscape used
+    # to hide the entire return action below the initial scroll position.
+    page = browser.new_page(
+        viewport={'width': 320, 'height': 568}, service_workers='block', has_touch=True
+    )
+    page.goto(url + '?lang=' + language)
+    page.tap('#labButton')
+    page.locator('#labTabs button').nth(2).tap()
+    page.select_option('#labBody select', 'all')
+    page.fill('#labBody input[type=search]', 'grindstone')
+    source = page.locator('[data-item=grindstone_usual] .itemMap')
+    source.tap()
+    for width, height, marker in [(320, 568, '#205877'), (568, 320, '#241076')]:
+        page.set_viewport_size({'width': width, 'height': height})
+        row = page.locator('#placeRows .placeRow').filter(has_text=marker)
+        row.tap()
+        expect(page.locator('#info details')).to_contain_text(marker)
+        back = page.locator('#info .itemReturn')
+        # Check before Playwright can scroll the button into view.
+        expect(back).to_be_in_viewport(ratio=1, timeout=2000)
+        assert page.evaluate(script('tests/item-probes.ts', 'pointActionsFit'))
+        if marker == '#205877':
+            back.focus()
+            page.evaluate(script('tests/item-probes.ts', 'observeEmptyChest'))
+            expect(page.locator('#info .pointHint')).to_contain_text('Live')
+            expect(back).to_be_focused(timeout=1500)
+        back.tap()
+        expect(row).to_have_attribute('aria-current', 'location')
+        expect(row).to_be_focused()
+    page.keyboard.press('Escape')
+    expect(source).to_be_focused()
+    page.close()
+
+
 if __name__ == '__main__':
     with ProjectServer(('127.0.0.1', 0), ProjectHandler) as server, sync_playwright() as pw:
         threading.Thread(target=server.serve_forever, daemon=True).start()
@@ -272,4 +389,7 @@ if __name__ == '__main__':
             journey(browser, url, lang)
             catalog(browser, url, lang)
             shopping(browser, url, lang)
+            compact_return(browser, url, lang)
+            for width in (320, 1280):
+                return_from_map(browser, url, lang, width)
         browser.close()

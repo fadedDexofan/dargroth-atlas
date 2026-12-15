@@ -244,3 +244,30 @@ export function alignedActions(cards: HTMLElement[]) {
   }
   return actions.size > 0;
 }
+
+export function pointActionsFit() {
+  const info = document.querySelector<HTMLElement>('#info');
+  const bar = info?.querySelector<HTMLElement>('.objectsBar');
+  if (!bar || !info || info.scrollWidth > info.clientWidth || bar.scrollWidth > bar.clientWidth) return false;
+  const back = info.querySelector('.itemReturn');
+  if (!back) return false;
+  const bounds = back.getBoundingClientRect();
+  const hit = document.elementFromPoint(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
+  if (!back.contains(hit)) return false;
+  const controls = [...bar.querySelectorAll('button'), back];
+  return controls.every(
+    (button) => button.scrollWidth <= button.clientWidth && button.scrollHeight <= button.clientHeight,
+  );
+}
+
+// A live observation can arrive while the player is about to return to the list.
+export async function observeEmptyChest() {
+  const { poi, origins, replaceLoot } = await import('./src/catalog.js');
+  const chest = poi[0]?.find((row) => row[9] === 205877);
+  const origin = origins[0];
+  if (!chest || !origin) throw Error('Missing tier I chest');
+  const x = origin[0] + chest[1];
+  const z = origin[1] - chest[2];
+  replaceLoot({ id: 1, tier: 1, rev: 1, items: [], containers: [[99, x, chest[3], z, true, []]] }, 2);
+  window.dispatchEvent(new Event('atlas-loot'));
+}
