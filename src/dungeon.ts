@@ -1007,7 +1007,9 @@ export function dungeon(
     }
 
     const range = orbit ? orbitDistance : aerial && eye[1] > cut ? eye[1] - cut : 0;
-    if (Number.isFinite(range) && range >= 13 && !distant && !fetching && !missingOverview) void loadOverview();
+    // start() installs terrain before publishing the tile list and requesting a repaint.
+    if (tiles.length && Number.isFinite(range) && range >= 13 && !distant && !fetching && !missingOverview)
+      void loadOverview();
     const mix = distant && Number.isFinite(range) ? Math.min(1, Math.max(0, (range - 17) / 5)) : 0;
     blend.value = mix * mix * (3 - 2 * mix);
     camera.near = 0.045;

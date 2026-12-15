@@ -43,6 +43,38 @@ def cold_zoom(page, x, y, pending):
     print('Delayed overview preserved the pan', origin, moved, flush=True)
 
 
+def early_zoom(browser, port):
+    """Opening Orbit before the terrain arrives must not lock in a floorless tier."""
+    page = browser.new_page(viewport={'width': 640, 'height': 460}, service_workers='block')
+    pending, requests = [], []
+    page.route('**/src/explore.js', probe)
+    page.route('**/terrain-1.bin', lambda route: pending.append(route))
+    page.on('request', lambda req: requests.append(req.url) if 'overview-1.bin' in req.url else None)
+    page.goto(f'http://127.0.0.1:{port}{PREFIX}?lang=en')
+    page.locator('#steps button').first.wait_for(state='attached')
+    with page.expect_request('**/terrain-1.bin'):
+        page.click('#reliefBtn')
+    page.click('#exOrbit')
+    page.wait_for_function(script('tests/map-probes.ts', 'orbitReady'))
+    page.mouse.move(320, 220)
+    for _ in range(4):
+        page.locator('#exScene').dispatch_event(
+            'wheel', {'deltaY': 250, 'clientX': 320, 'clientY': 220}
+        )
+        page.evaluate(script('tests/map-probes.ts', 'settledZoom'))
+    page.evaluate(script('tests/item-probes.ts', 'settleFrame'))
+    assert page.evaluate(script('tests/map-probes.ts', 'orbitZoom')) >= 13, page.evaluate(
+        script('tests/map-probes.ts', 'orbitPose')
+    )
+    assert not requests, 'Overview started before its terrain was available'
+    with page.expect_request('**/overview-1.bin', timeout=90000):
+        pending[0].continue_()
+    page.wait_for_selector('#explorer[data-state=ready]', timeout=90000)
+    assert len(requests) == 1
+    page.close()
+    print('Early Orbit includes the terrain', flush=True)
+
+
 def main():
     if root := os.getenv('DISTANT_ROOT'):
         smoke.ROOT = Path(root)
@@ -54,6 +86,7 @@ def main():
             executable_path=os.getenv('CHROMIUM'),
             args=['--enable-unsafe-swiftshader', '--use-angle=swiftshader'],
         )
+        early_zoom(browser, server.server_port)
         for tier in os.getenv('DISTANT_TIERS', '1'):
             page = browser.new_page(viewport={'width': 920, 'height': 620}, service_workers='block')
             page.on('pageerror', lambda e: errors.append(str(e)))
