@@ -57,7 +57,9 @@ def recovery(context: BrowserContext, root: Path) -> None:
         topic = launcher.locator('[data-topic=live]')
         topic.locator('summary').click()
         text = topic.inner_text()
-        assert label in text and (ru['Download backup'] if lang == 'ru' else 'Download backup') in text, text
+        assert (
+            label in text and (ru['Download backup'] if lang == 'ru' else 'Download backup') in text
+        ), text
         assert (ru['Connect to Live'] if lang == 'ru' else 'Connect to Live') not in text, text
         launcher.click('#closeHelp')
         launcher.click('#show')
@@ -180,11 +182,13 @@ def recovery(context: BrowserContext, root: Path) -> None:
     with restored.expect_file_chooser() as upload:
         restored.get_by_text('Restore backup', exact=True).click()
     with restored.expect_event('domcontentloaded'):
-        upload.value.set_files({
-            'name': 'Dargroth-private.json',
-            'mimeType': 'application/json',
-            'buffer': downloaded.value.path().read_bytes(),
-        })
+        upload.value.set_files(
+            {
+                'name': 'Dargroth-private.json',
+                'mimeType': 'application/json',
+                'buffer': downloaded.value.path().read_bytes(),
+            }
+        )
     assert len(prompts) == 1 and 'Restore backup?' in prompts[0], prompts
     expect(restored.locator('#status')).to_contain_text('706')
     expect(restored.locator('#loc')).to_be_enabled()
