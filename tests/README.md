@@ -85,9 +85,9 @@ python tests/visual_matrix.py /tmp/atlas-after --compare /tmp/atlas-before
 BROWSER=chromium python tests/ui_review.py > /tmp/atlas-ui.jsonl
 ```
 
-Expect 48 PNGs and a `matrix.json` per checkout. The matrix opens four tiers in English and Russian in 2D, 2.5D and 3D at 390 × 844 with touch and 1280 × 800 with a mouse. It waits for the detailed floor in 2D and for the visible wall section to match the current cut height in 3D. It then checks for two identical frames. If an image changes, the comparison retries with the reference map version in the header. Investigate any remaining differences.
+Expect 48 PNGs and a `matrix.json` per checkout. The matrix opens four tiers in English and Russian in 2D, 2.5D and 3D at 390 × 844 with touch and 1280 × 800 with a mouse. It waits for the detailed floor in 2D and for the visible wall section to match the current cut height in 3D. It then checks for two identical frames. Recapture both builds if the Chromium version or raster settings in `matrix.json` change.
 
-With ImageMagick 7, compare the original PNGs including version text. This command writes `changes.json` and red difference masks without recapturing the pages.
+When a screenshot differs between versions, the test also captures the page with the previous version number in the header. It saves that exact frame in `previous-version/` for inspection. The command below uses ImageMagick 7 to write red difference masks and `changes.json` for the original frames. Check `previous-version/changes.json` for differences that remain after replacing the version number.
 
 ```sh
 python tests/visual_matrix.py /tmp/atlas-after --compare /tmp/atlas-before --diff /tmp/atlas-delta

@@ -21,9 +21,20 @@ VIEWS = [
     ('2.5D', '#relief', '#terrain'),
     ('3D', '#explorer', '#exScene'),
 ]
+# Repaint whole tiles on one raster thread. Partial repaint of the version
+# label can otherwise change antialiasing on unrelated toolbar controls.
+CHROMIUM_FLAGS = [
+    '--enable-unsafe-swiftshader',
+    '--use-angle=swiftshader',
+    '--disable-accelerated-2d-canvas',
+    '--disable-partial-raster',
+    '--disable-gpu-rasterization',
+    '--num-raster-threads=1',
+]
 
 WATCH = script('tests/item-probes.ts', 'watchFloorWorker')
 LAYOUT = script('tests/item-probes.ts', 'visualLayout')
+STAMP = script('tests/item-probes.ts', 'versionStamp')
 
 
 def capture(page, name, view, output, reference, errors):
@@ -51,6 +62,7 @@ def capture(page, name, view, output, reference, errors):
     brand = page.locator('.brand .atlasVersion')
     stamp = brand.text_content()
     changed = False
+    comparison = None
     if reference:
         expected = (reference / path.name).read_bytes()
         if expected != png:
@@ -58,56 +70,104 @@ def capture(page, name, view, output, reference, errors):
             # Keep both raw captures. For a release bump, recheck the entire
             # image with only the previous version label restored.
             old = json.loads((reference / 'matrix.json').read_text())['brand']
-            brand.evaluate(script('tests/item-probes.ts', 'versionStamp'), old)
-            if old == stamp or page.screenshot(animations='disabled') != expected:
+            if old != stamp:
+                # The DOM update can itself cause a repaint. Save the exact
+                # bytes being compared, even if this second capture passes.
+                brand.evaluate(STAMP, old)
+                try:
+                    checked = page.screenshot(animations='disabled')
+                finally:
+                    brand.evaluate(STAMP, stamp)
+                secondary = output / 'previous-version' / path.name
+                secondary.parent.mkdir(exist_ok=True)
+                secondary.write_bytes(checked)
+                comparison = {
+                    'brand': old,
+                    'file': secondary.relative_to(output).as_posix(),
+                    'sha256': hashlib.sha256(checked).hexdigest(),
+                    'referenceSha256': hashlib.sha256(expected).hexdigest(),
+                    'matched': checked == expected,
+                }
+            if not comparison or not comparison['matched']:
                 errors.append((name, 'PNG changed beyond the version label'))
-            brand.evaluate(script('tests/item-probes.ts', 'versionStamp'), stamp)
     print(name, hashlib.sha256(png).hexdigest()[:12], problems, flush=True)
     return {
         'name': name,
         'changed': changed,
+        'comparison': comparison,
         **layout,
         **audit,
         'sha256': hashlib.sha256(png).hexdigest(),
     }
 
 
+def changed_pixels(before, after, destination):
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    result = subprocess.run(
+        [
+            'magick',
+            'compare',
+            '-metric',
+            'AE',
+            '-highlight-color',
+            'red',
+            '-lowlight-color',
+            '#0b171b',
+            before.resolve(),
+            after.resolve(),
+            destination.resolve(),
+        ],
+        capture_output=True,
+        text=True,
+    )
+    if result.returncode not in (0, 1):
+        result.check_returncode()
+    return int(result.stderr.strip().split()[0])
+
+
 def diff(output, reference, directory):
     """Recompute exact changed pixel counts for existing captures without launching Chromium."""
     directory.mkdir(parents=True, exist_ok=True)
     changes = {}
+    secondary = {}
+    # Read only comparisons recorded in this run, even if the output directory
+    # also contains screenshots left by an earlier run.
+    report = output / 'matrix.json'
+    frames = json.loads(report.read_text())['frames'] if report.exists() else []
+    comparisons = {f['name']: f['comparison'] for f in frames if f.get('comparison')}
     for width, _ in SIZES:
         for lang in ('ru', 'en'):
             for tier in range(1, 5):
                 for label, *_ in VIEWS:
-                    name = f'{lang}-{width}-{tier}-{label}.png'
+                    frame = f'{lang}-{width}-{tier}-{label}'
+                    name = frame + '.png'
                     before = reference / name
                     after = output / name
-                    if before.read_bytes() == after.read_bytes():
+                    expected = before.read_bytes()
+                    if expected == after.read_bytes():
                         continue
-                    result = subprocess.run(
-                        [
-                            'magick',
-                            'compare',
-                            '-metric',
-                            'AE',
-                            '-highlight-color',
-                            'red',
-                            '-lowlight-color',
-                            '#0b171b',
-                            before.resolve(),
-                            after.resolve(),
-                            (directory / name).resolve(),
-                        ],
-                        capture_output=True,
-                        text=True,
-                    )
-                    if result.returncode not in (0, 1):
-                        result.check_returncode()
-                    changes[name] = int(result.stderr.strip().split()[0])
+                    changes[name] = changed_pixels(before, after, directory / name)
                     print(name, changes[name])
+                    comparison = comparisons.get(frame)
+                    if not comparison or comparison['matched']:
+                        continue
+                    path = Path('previous-version') / name
+                    if hashlib.sha256(expected).hexdigest() != comparison['referenceSha256']:
+                        raise ValueError(f'Different reference for {path}')
+                    if hashlib.sha256((output / path).read_bytes()).hexdigest() != comparison['sha256']:
+                        raise ValueError(f'Changed comparison capture {path}')
+                    secondary[name] = changed_pixels(before, output / path, directory / path)
+                    print(path, secondary[name])
     (directory / 'changes.json').write_text(json.dumps(changes, indent=2))
+    if comparisons:
+        previous = directory / 'previous-version'
+        previous.mkdir(exist_ok=True)
+        (previous / 'changes.json').write_text(json.dumps(secondary, indent=2))
     print(f'{len(changes)} PNG files differ')
+
+
+def capture_dirs(root):
+    return {root.resolve(), (root / 'previous-version').resolve()}
 
 
 def main():
@@ -118,10 +178,12 @@ def main():
     parser.add_argument('--diff', type=Path, help='Use ImageMagick 7 on existing PNGs. Skip capture.')
     args = parser.parse_args()
     args.output.mkdir(parents=True, exist_ok=True)
-    if args.compare and args.output.resolve() == args.compare.resolve():
+    if args.compare and capture_dirs(args.output) & capture_dirs(args.compare):
         parser.error('Use different directories for the output and the reference')
     if args.diff:
-        if not args.compare or args.diff.resolve() in {args.output.resolve(), args.compare.resolve()}:
+        if not args.compare or capture_dirs(args.diff) & (
+            capture_dirs(args.output) | capture_dirs(args.compare)
+        ):
             parser.error('Specify --compare and a separate --diff directory')
         diff(args.output, args.compare, args.diff)
         return
@@ -131,14 +193,11 @@ def main():
         sync_playwright() as pw,
     ):
         threading.Thread(target=server.serve_forever, daemon=True).start()
-        browser = pw.chromium.launch(
-            executable_path=os.getenv('CHROMIUM'),
-            args=[
-                '--enable-unsafe-swiftshader',
-                '--use-angle=swiftshader',
-                '--disable-accelerated-2d-canvas',
-            ],
-        )
+        browser = pw.chromium.launch(executable_path=os.getenv('CHROMIUM'), args=CHROMIUM_FLAGS)
+        if args.compare:
+            baseline = json.loads((args.compare / 'matrix.json').read_text())
+            if baseline['browser'] != browser.version or baseline.get('flags') != CHROMIUM_FLAGS:
+                parser.error('Recapture the reference with this Chromium version and raster settings')
         for width, height in SIZES:
             for lang in ('ru', 'en'):
                 page = browser.new_page(
@@ -186,7 +245,13 @@ def main():
         version = browser.version
         browser.close()
         server.shutdown()
-    report = {'browser': version, 'brand': brand, 'frames': frames, 'errors': errors}
+    report = {
+        'browser': version,
+        'flags': CHROMIUM_FLAGS,
+        'brand': brand,
+        'frames': frames,
+        'errors': errors,
+    }
     (args.output / 'matrix.json').write_text(json.dumps(report, indent=2))
     assert len(frames) == 48 and not errors, errors
     print(f'{len(frames)} views passed in Chromium {version}')
