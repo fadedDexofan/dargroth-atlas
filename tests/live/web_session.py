@@ -7,7 +7,7 @@ import sys
 from pathlib import Path
 from urllib.parse import parse_qs, quote, urlsplit
 
-from playwright.sync_api import BrowserContext, Route, expect, sync_playwright
+from playwright.sync_api import BrowserContext, Page, Route, expect, sync_playwright
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from probes import script
@@ -38,6 +38,14 @@ PRIVATE = [str(HERO), LOOT, '850124', '-12.375']
 
 def check_public(value: str) -> None:
     assert not any(secret in value for secret in PRIVATE), value
+
+
+def hold_enter(page: Page) -> None:
+    # The initial keydown moves focus. The next keydown targets the new
+    # button before the player has lifted the key.
+    page.keyboard.down('Enter')
+    page.keyboard.down('Enter')
+    page.keyboard.up('Enter')
 
 
 def exercise(context: BrowserContext) -> None:
@@ -211,7 +219,13 @@ def exercise(context: BrowserContext) -> None:
         other.close()
         live.click('#sendPlan')
         expect(live.locator('#shareUrl')).to_have_value(link)
-        launcher.click('#stopWeb')
+        if site == SITE:
+            launcher.focus('#stopWeb')
+            hold_enter(launcher)
+            expect(launch).to_be_focused()
+            assert len(context.pages) == 2, 'Disconnect opened another map'
+        else:
+            launcher.click('#stopWeb')
         expect(status).to_have_text('Game disconnected')
         expect(live.locator('#shareUrl')).to_have_value('')
         expect(live.locator('#shareActions')).to_be_hidden()
@@ -254,10 +268,129 @@ def exercise(context: BrowserContext) -> None:
     assert not errors, errors
 
 
+def recovery(context: BrowserContext) -> None:
+    # A reachable address that serves no map, then an unusually slow map.
+    reads = []
+    errors = []
+
+    def serve(route: Route) -> None:
+        url = urlsplit(route.request.url)
+        if url.hostname == '127.0.0.1' and url.port == 19747:
+            if url.path == '/state':
+                reads.append(url.path)
+                route.fulfill(json={'live': False})
+                return
+            file = (ROOT / url.path.lstrip('/')).resolve()
+            if ROOT in file.parents and file.is_file():
+                route.fulfill(path=file)
+                return
+        if route.request.url.startswith(SITE):
+            route.fulfill(content_type='text/html', body='<title>Loading</title>')
+            return
+        errors.append(route.request.url)
+        route.abort()
+
+    context.route('**/*', serve)
+    context.on('weberror', lambda error: errors.append(str(error.error)))
+    launcher = context.new_page()
+    launcher.clock.install()
+
+    launcher.set_viewport_size({'width': 320, 'height': 568})
+    address = launcher.locator('#mapAddress')
+    launch = launcher.locator('#launchWeb')
+    stop = launcher.locator('#stopWeb')
+    feedback = launcher.locator('#connection')
+    messages = (
+        'Allow pop-ups for 127.0.0.1 in your browser, then try again.',
+        'The map hasn’t responded. Check the new tab. If the address is wrong, cancel and try again.',
+        'Cancel',
+        'Connected. Keep this tab open while you play.',
+        'Disconnected. Connect again to open a new map tab.',
+    )
+    ru = json.loads((ROOT / 'data/v0.4/connect-ru.json').read_text(encoding='utf8'))
+    launcher.goto(CONNECT + '#plan=YnVpbGQ')
+    address.fill(NESTED)
+    launcher.locator('#language').press('Enter')
+    expect(launcher.locator('html')).to_have_attribute('lang', 'ru')
+    expect(address).to_have_value(NESTED)
+    assert urlsplit(launcher.url).fragment == 'plan=YnVpbGQ'
+    address.fill('https://example.org/?private=do-not-send')
+    launcher.locator('#language').press('Enter')
+    expect(launcher.locator('html')).to_have_attribute('lang', 'en')
+    assert 'do-not-send' not in launcher.url
+    expect(address).to_have_value('')
+    expect(launch).to_be_disabled()
+    for lang in ('en', 'ru'):
+        blocked, waiting, cancel, connected, retry = (
+            messages if lang == 'en' else [ru[key] for key in messages]
+        )
+        launcher.goto(MOD + 'connect.html?lang=' + lang)
+        address.fill('https://example.org/')
+        expect(address).to_have_attribute('aria-invalid', 'true')
+        launcher.locator('#useSite').press('Enter')
+        expect(address).to_have_value(SITE)
+        expect(address).to_be_focused()
+        # An IME may still be confirming the address, including a final
+        # keydown marked 229 just outside the composition event pair.
+        for ime in ({'isComposing': True}, {'keyCode': 229}):
+            address.dispatch_event('keydown', {'key': 'Enter', **ime})
+            expect(address).to_be_focused()
+        hold_enter(launcher)
+        expect(launch).to_be_focused()
+        expect(stop).to_be_hidden()
+        assert len(context.pages) == 1 and not reads and not errors, errors
+        launcher.evaluate(script('tests/connect-probes.ts', 'blockPopup'))
+        launch.press('Enter')
+        expect(feedback).to_contain_text(blocked)
+        expect(launch).to_be_enabled()
+        expect(address).to_be_editable()
+        assert launcher.locator('html').evaluate(script('tests/session-probes.ts', 'fitsWidth'))
+        assert len(context.pages) == 1 and not reads and not errors, errors
+
+        with launcher.expect_popup() as tab:
+            launch.focus()
+            hold_enter(launcher)
+        old = tab.value
+        expect(stop).to_have_text(cancel)
+        expect(stop).to_be_focused()
+        launcher.clock.fast_forward(16_000)
+        expect(feedback).to_contain_text(waiting)
+        assert launcher.locator('html').evaluate(script('tests/session-probes.ts', 'fitsWidth'))
+        hold_enter(launcher)
+        expect(launch).to_be_focused()
+        expect(address).to_be_editable()
+        assert len(context.pages) == 2 and not reads and not errors, errors
+        address.press('Enter')
+        expect(launch).to_be_focused()
+        with launcher.expect_popup() as tab:
+            launch.press('Enter')
+        live = tab.value
+        old.evaluate(script('tests/connect-probes.ts', 'lateHandshake'))
+        launcher.clock.fast_forward(16_000)
+        expect(feedback).to_contain_text(waiting)
+        assert not reads and not errors, errors
+        old.close()
+        with launcher.expect_request(MOD + 'state'):
+            live.evaluate(script('tests/connect-probes.ts', 'lateHandshake'))
+        expect(feedback).to_contain_text(connected)
+        expect(stop).to_have_text('Disconnect' if lang == 'en' else ru['Disconnect'])
+        expect(address).not_to_be_editable()
+        launcher.clock.fast_forward(16_000)
+        expect(feedback).to_contain_text(connected)
+        live.close()
+        launcher.clock.fast_forward(2_000)
+        expect(feedback).to_contain_text(retry)
+        expect(launch).to_be_focused()
+        assert reads == ['/state'] and not errors, (reads, errors)
+        reads.clear()
+    launcher.close()
+
+
 def main() -> None:
     expect.set_options(timeout=15000)
     with sync_playwright() as pw:
         browser = pw.chromium.launch(executable_path=os.getenv('CHROMIUM'))
+        recovery(browser.new_context(service_workers='block'))
         exercise(browser.new_context(service_workers='block'))
         browser.close()
     print(

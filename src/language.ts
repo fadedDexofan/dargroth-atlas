@@ -9,7 +9,9 @@ type LanguagePack = Record<string, unknown> & {
 
 async function loadPack(code: string): Promise<LanguagePack> {
   if (code === 'en') return {};
-  const url = new URL('../data/v0.4/' + code + '.json', import.meta.url);
+  // The mod also serves its connection prompt at / when no local map is installed.
+  const prefix = document.getElementById('connectionControls') ? 'connect-' : '';
+  const url = new URL('../data/v0.4/' + prefix + code + '.json', import.meta.url);
   const response = await fetch(url);
   if (!response.ok) throw new Error('HTTP ' + response.status);
 

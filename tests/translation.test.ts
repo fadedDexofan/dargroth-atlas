@@ -49,7 +49,12 @@ test('the source document and content catalogs are in English', () => {
 });
 
 test('Cyrillic text is confined to translations, the Russian README and its language link', () => {
-  const exceptions = new Set(['README.ru.md', 'web/data/v0.4/ru.json', 'web/data/v0.4/item-names.json']);
+  const exceptions = new Set([
+    'README.ru.md',
+    'web/data/v0.4/ru.json',
+    'web/data/v0.4/connect-ru.json',
+    'web/data/v0.4/item-names.json',
+  ]);
 
   function sources(dir = '.'): string[] {
     return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
@@ -93,6 +98,7 @@ test('Cyrillic text is confined to translations, the Russian README and its lang
 test('literal UI messages have Russian translations', () => {
   const messages = new Set<string>();
   for (const file of readdirSync('web/src').filter((name) => name.endsWith('.js') && name !== 'three.js')) {
+    if (file === 'connect.js') continue; // Checked against its own embedded dictionary below.
     const source = read('src/' + file);
     for (const [, literal] of source.matchAll(/\b(?:translate|tr)\(\s*'((?:\\.|[^'\\])*)'(?=\s*,?\s*\))/g)) {
       assert.ok(literal !== undefined);
@@ -130,4 +136,23 @@ test('all five Hall of Heroes plates use the same localized names as their legen
     assert.ok(typeof plate[4] === 'string');
     assert.equal(translated(plate[4]).split(' · ')[1], translated(title).split(':')[0], plate[4]);
   }
+});
+
+test('the embedded Live dictionary contains only connection messages', () => {
+  const text = read('connect.html').replace(/<style>[\s\S]*?<\/style>/g, '');
+  const messages = new Set<string>();
+  for (const [, value, attribute] of text.matchAll(/>([^<>]+)<|(?:aria-label|title|placeholder)="([^"]+)"/g)) {
+    const key = (value ?? attribute)?.trim().replace(/\s+/g, ' ');
+    if (key && key !== 'Dargroth Live' && key !== 'RU') messages.add(key);
+  }
+  for (const [, value] of read('src/connect.js').matchAll(/\b(?:translate|feedback)\(\s*'([^']+)'/g)) {
+    assert.ok(value);
+    messages.add(value);
+  }
+  const launcher: unknown = JSON.parse(read('data/v0.4/connect-ru.json'));
+  assert.ok(launcher && typeof launcher === 'object');
+  assert.deepEqual(new Set(Object.keys(launcher)), messages);
+  for (const value of Object.values(launcher)) assert.ok(typeof value === 'string' && value.trim());
+  assert.ok(messages.has('Map address'));
+  assert.ok(messages.has('Connect and open the map'));
 });

@@ -1,0 +1,17 @@
+{
+  "Use GitHub Pages": "Вставить адрес GitHub Pages",
+  "Use Atlas on GitHub Pages or a local copy you trust.": "Выбери Atlas на GitHub Pages или локальную копию, которой доверяешь.",
+  "The map opens in a new tab. It can read your hero’s position, stats and progress. Creature and loot data depend on the layers you enable.": "Карта откроется в новой вкладке и получит доступ к позиции, характеристикам и прогрессу героя. Данные о существах и добыче появятся, когда ты включишь нужные слои.",
+  "Keep both tabs open on this computer. Closing either tab disconnects the map.": "Оставь обе вкладки открытыми на этом компьютере. Если закрыть одну из них, связь с картой прервётся.",
+  "Allow pop-ups for 127.0.0.1 in your browser, then try again.": "Разреши всплывающие окна для 127.0.0.1 в браузере и попробуй снова.",
+  "The map hasn’t responded. Check the new tab. If the address is wrong, cancel and try again.": "Карта не отвечает. Проверь, загрузилась ли она в новой вкладке. Если адрес неверный, отмени подключение и попробуй снова.",
+  "Disconnected. Connect again to open a new map tab.": "Связь с картой прервана. Подключись снова, чтобы открыть карту в новой вкладке.",
+  "Cancel": "Отмена",
+  "Map address": "Адрес карты",
+  "Enter the Atlas URL on GitHub Pages or a local address such as http://127.0.0.1:8080/.": "Укажи адрес Atlas на GitHub Pages или адрес локальной копии, например http://127.0.0.1:8080/.",
+  "Connect and open the map": "Подключить и открыть карту",
+  "Opening the map…": "Открываем карту…",
+  "Connected. Keep this tab open while you play.": "Есть связь с картой. Не закрывай эту вкладку во время игры.",
+  "Disconnect": "Отключить",
+  "Start Live from the mod on the computer running the game.": "Открой Live через мод на компьютере, где запущена игра."
+}

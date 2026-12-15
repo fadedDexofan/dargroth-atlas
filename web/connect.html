@@ -18,27 +18,28 @@
       }
       body {
         margin: 0;
-        padding: 24px;
+        padding: 16px;
         min-height: 100dvh;
         display: grid;
         place-items: center;
         box-sizing: border-box;
       }
       main {
-        width: min(100%, 29rem);
+        width: min(100%, 30rem);
         min-width: 0;
       }
       header {
         display: flex;
-        gap: 12px;
+        gap: 10px;
         align-items: center;
+        margin-bottom: 1rem;
       }
       h1 {
         font:
-          26px Georgia,
+          1.5rem Georgia,
           serif;
         color: #f3cd8f;
-        margin-right: auto;
+        margin: 0 auto 0 0;
       }
       button {
         font: inherit;
@@ -48,6 +49,26 @@
         background: #203035;
         color: inherit;
         cursor: pointer;
+      }
+      #launchWeb,
+      #stopWeb {
+        width: 100%;
+        margin-top: 1rem;
+      }
+      #useSite {
+        padding: 8px 0;
+        border: 0;
+        background: none;
+        color: #87dfc4;
+        text-decoration: underline;
+        text-underline-offset: 0.2em;
+        min-height: 44px;
+      }
+      #useSite:not([hidden]) {
+        display: block;
+      }
+      #language {
+        padding: 8px 12px;
       }
       #launchWeb {
         background: #f3cd8f;
@@ -70,6 +91,26 @@
       }
       #connection:not(:empty) + #mapHelp {
         display: none;
+      }
+      #connection.warning {
+        color: #ffa487;
+      }
+      #consent {
+        line-height: 1.45;
+      }
+      #consent p {
+        margin: 0.75rem 0 0;
+      }
+      #consent p + p {
+        color: #aec0bd;
+      }
+      @media (max-width: 380px) {
+        #consent {
+          font-size: 0.9375rem;
+        }
+        #launchWeb {
+          padding-inline: 6px;
+        }
       }
       input[aria-invalid='true'] {
         border-color: #ffa487;
@@ -109,6 +150,7 @@
         <input
           id="mapAddress"
           type="url"
+          enterkeyhint="next"
           aria-describedby="mapHelp"
           aria-errormessage="connection"
           autocomplete="off"
@@ -117,13 +159,14 @@
         <small id="mapHelp">
           Use Atlas on GitHub Pages or a local copy you trust.
         </small>
-        <p>
-          Open the map in a new tab and let it read your hero’s position, stats and progress. Creature and
-          loot data depend on the layers you enable.
-        </p>
-        <p>
-          The tabs exchange data on this computer. Keep this tab open. Closing it stops the connection.
-        </p>
+        <button id="useSite" hidden>Use GitHub Pages</button>
+        <div id="consent">
+          <p>
+            The map opens in a new tab. It can read your hero’s position, stats and progress.
+            Creature and loot data depend on the layers you enable.
+          </p>
+          <p>Keep both tabs open on this computer. Closing either tab disconnects the map.</p>
+        </div>
         <button id="launchWeb" disabled>Connect and open the map</button>
         <button id="stopWeb" hidden>Disconnect</button>
       </div>
