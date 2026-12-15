@@ -141,8 +141,10 @@ test('nearest floor height always picks the first equal-distance vertex, includi
   for (let i = 0; i < 48; i++) assert.equal(empty(1, 1), 0);
 });
 
-test('indexed marker heights match a full floor scan on every tier', () => {
-  for (const [i, rows] of places().poi.entries()) {
+// A full scan is quadratic in the fixture size. Isolate each tier so a
+// failed or slow comparison identifies the relevant geometry.
+for (const [i, rows] of places().poi.entries()) {
+  test(`indexed marker heights match a full floor scan on tier ${i + 1}`, () => {
     const { data, terrainMask } = geometry(i + 1);
     const mesh = surface.terrain(data, terrainMask, readSurvey(i + 1));
     const height = surface.floorHeightLookup(mesh);
@@ -163,8 +165,8 @@ test('indexed marker heights match a full floor scan on every tier', () => {
       }
       assert.equal(height(x, z), expected);
     }
-  }
-});
+  });
+}
 
 test('the software renderer rejects partial vertices, partial faces and bad indices', () => {
   const base = surface.terrain([[0, 1, 0, 0, 100, 0, 0, 100]], [0], survey);

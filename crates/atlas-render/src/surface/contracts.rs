@@ -698,3 +698,33 @@ fn interior_shadow_requires_a_strict_height_difference_after_projection() -> Res
     }
     Ok(())
 }
+
+#[test]
+fn short_spans_preserve_signed_depth_at_the_first_sample() -> Result<()> {
+    // The public depth buffer exposes the sign of zero. Along the bottom
+    // edge from (24, 0) to (0, 0), the first barycentric weight is -0.
+    // Adding a zero horizontal offset can turn that weight into +0.
+    let mut frame = Frame::default();
+    for right in [23, 24] {
+        frame.begin(&CAMERA)?;
+        frame.triangle(&Triangle {
+            left: 0,
+            right,
+            top: 0,
+            bottom: 0,
+            ax: 24.,
+            ay: 0.,
+            ux: 0.,
+            uy: -1.,
+            vx: -1. / 24.,
+            vy: 0.,
+            za: -0.,
+            zb: 1.,
+            zc: -0.,
+            ..FACE
+        })?;
+        let first = frame.depth().first().ok_or(Buffer)?;
+        assert_eq!(first.to_bits(), (-0_f32).to_bits(), "span {right}");
+    }
+    Ok(())
+}

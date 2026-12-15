@@ -60,29 +60,11 @@ cargo mutants --workspace --all-features --jobs 2
 
 Review survivors separately from compile failures and timeouts. Add a test for each change that alters observable behavior. Record why each remaining case is equivalent within the tested bounds or why it remains unresolved. The four focused checks still run before publication.
 
-### Check the 0.26.8 shadow paths
+### Reading the latest audit
 
-The [first audit of 0.26.8](https://github.com/fadedDexofan/dargroth-atlas/actions/runs/49309476761) tested 1,048 changes. The suite caught 906, 126 failed to compile and 16 survived. Eleven of the survivors appear in the historical table below. The other five affect the separate border and interior paths.
+The [0.27.0 audit](https://github.com/fadedDexofan/dargroth-atlas/actions/runs/49442987223) tested 1,048 changes. The tests caught 911, 126 failed to compile and 11 survived. A new [depth test](atlas-render/src/surface/contracts.rs) distinguishes positive and negative zero at a triangle span of 24 pixels. It caught the change to the span comparison on replay.
 
-The border test now checks a step just below, exactly at and just above the height threshold in both directions. The interior test checks all 256 alpha values on a flat surface. These checks caught all five changes on replay. Use this filter for the line numbers in 0.26.8.
-
-```sh
-cargo mutants --workspace --all-features --re 'surface.rs:(339|346|416):.*(replace > with >=|replace \* with /|replace < with <=)'
-```
-
-### Reading the 0.25.0 audit
-
-| Native suite | Total | Caught | Survived | Did not compile | Timed out |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| Baseline `27802f6` | 1,009 | 147 | 742 | 120 | 0 |
-| [First six jobs on `e4f551f`](https://github.com/fadedDexofan/dargroth-atlas/actions/runs/49224720229) | 1,009 | 802 | 87 | 120 | 0 |
-| [Full rerun](https://github.com/fadedDexofan/dargroth-atlas/actions/runs/49225916707) | 1,011 | 877 | 12 | 122 | 0 |
-
-The follow-up tests replayed all 87 survivors. Extracting the frame size calculation added two mutation candidates and left the release WASM byte-identical. The rerun caught 877 of the 889 mutations that compiled (98.65%). Count candidates at any revision with `cargo mutants --workspace --all-features --list | wc -l`.
-
-### Scope of the 12 survivors
-
-The Rust implementation in the [audit revision](https://github.com/fadedDexofan/dargroth-atlas/tree/dc2ba63/crates) still matches 0.26.4. The test suite has changed. Check this separately from the counts with `git diff dc2ba63 -- 'crates/**/*.rs' ':!crates/**/contracts.rs'`. The historical run counts these cases as survivors even where the outputs are equivalent. Revisit the bounds if the [scene](../src/scene-index.ts), [marker](../src/interiors.ts) or [software relief](../src/surface.ts) caller changes.
+The other ten cases depend on the input bounds below. Revisit these arguments if the [scene](../src/scene-index.ts), [marker](../src/interiors.ts) or [software relief](../src/surface.ts) caller changes.
 
 | Location | Count | Why the current caller cannot distinguish the results |
 | --- | ---: | --- |
@@ -90,8 +72,6 @@ The Rust implementation in the [audit revision](https://github.com/fadedDexofan/
 | `Scene::intersect` | 1 | At `position == end`, the extra right rotation acts on a one-element suffix. The sequence of candidate IDs stays identical. |
 | `in_view` | 3 | Changing `> 0` to `>= 0` on any of the three axes selects the opposite bound only for a zero plane coefficient. With finite bounds either product is numerically zero. Its sign cannot affect the visibility comparison against −0.001. |
 | `shade` | 3 | In the preview and joint passes, slope and joint factors are in [0, 1]. At most three shadow taps subtract 0.075 and 0.09 each before an optional factor of 0.8. Each scaled channel fits in eight bits. No bits overlap between channels or the alpha mask, so XOR and OR pack the same word. |
-| `Frame::triangle` | 1 | A span of 24 has a first offset of zero in `Triangle::span`. Multiplication by that offset and addition to the finite gradients leave numeric coverage and picking unchanged. This claim does not cover the sign bit of a zero depth for arbitrary external inputs. |
-| `Frame::finish` | 1 | With factor exactly one, shading an opaque pixel again preserves all bytes. The material and elevation palettes use alpha 255. Unpainted pixels have nonfinite depth and skip this branch. The public Rust API also accepts translucent palettes. The 0.26.4 test covers all 256 alpha values on an unshaded pixel and catches this mutation. |
 | `layout`, `scene_ray` | 2 | Changing the sign of the fallback for a failed length conversion is unobservable on wasm32. Rust vectors hold at most 2,147,483,647 bytes. A 48-byte placement limits the length to 44,739,242. A successful scene query checks the output slice of four-byte IDs, limiting the count to 536,870,911. Both fit in an i32. This bound does not hold for 64-bit hosts. |
 
 The adapter tests call the exported functions directly. They compare returned buffer addresses with the owners and inspect data through safe references. The browser tests independently read WASM memory. The frame size test checks the last legal pixel count and the next one without allocating a two-gigabyte buffer.
