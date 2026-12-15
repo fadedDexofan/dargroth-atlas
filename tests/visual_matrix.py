@@ -10,9 +10,10 @@ import threading
 from http.server import ThreadingHTTPServer
 from pathlib import Path
 
+from lamp import Handler
 from playwright.sync_api import sync_playwright
 from probes import script
-from ui_review import PROBE, Handler
+from ui_review import PROBE
 
 SIZES = [(390, 844), (1280, 800)]
 VIEWS = [
@@ -173,6 +174,10 @@ def main():
                             page.click('#explore3')
                             page.wait_for_selector('#explorer[data-state=ready]')
                             page.wait_for_load_state('networkidle')
+                            # The room worker can still be cutting the walls after
+                            # all tiles have arrived. Two identical frames alone
+                            # can therefore show the same unfinished section.
+                            page.wait_for_function(script('tests/map-probes.ts', 'sectionVisible'))
                         name = f'{lang}-{width}-{tier + 1}-{view[0]}'
                         frames.append(capture(page, name, view, args.output, args.compare, errors))
                     page.click('#exPlan')

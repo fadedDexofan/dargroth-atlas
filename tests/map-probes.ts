@@ -670,7 +670,10 @@ export const headerBounds = () => {
   return [box('header').height, box('#map').top - box('#tier').bottom, box('#map').top - box('.toolset').bottom];
 };
 
-export const sectionVisible = () => window.probe.section().visible;
+export const sectionVisible = () => {
+  const { visible, cap, cut } = window.probe.section();
+  return visible && cap === cut;
+};
 
 export const lampMotion = () => {
   const { draw, canvas } = window.probe;
