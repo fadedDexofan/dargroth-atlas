@@ -124,6 +124,44 @@ def journey(browser, url, language):
     page.close()
 
 
+def shared_list(browser, url):
+    """Two tabs editing the same run must preserve each other's list and checks."""
+    context = browser.new_context(service_workers='block')
+    first, second = context.new_page(), context.new_page()
+    for page in (first, second):
+        page.goto(url + '?lang=en')
+        page.click('#labButton')
+        page.locator('#labTabs button').nth(2).click()
+        page.select_option('#labBody select', 'ring')
+    first.locator('[data-want=ring_avallor]').click()
+    first.locator('[data-want=ring_teralixor]').click()
+    first.locator('#labTabs button').nth(4).click()
+    # An unrefreshed Add button must never remove an item saved in the first tab.
+    again = second.locator('[data-want=ring_avallor]')
+    if again.get_attribute('aria-pressed') == 'false':
+        again.press('Enter')
+    expect(again).to_have_attribute('aria-pressed', 'true')
+    second.select_option('#labBody select', 'all')
+    second.fill('#labBody input[type=search]', 'item_coin')
+    second.locator('[data-want=item_coin]').click()
+    second.locator('#labTabs button').nth(4).click()
+    second.locator('[data-gear=ring_avallor]').check()
+    first.locator('[data-gear=ring_teralixor]').press('Space')
+    expect(first.locator('[data-gear=ring_teralixor]')).to_be_focused()
+    expect(first.locator('[data-gear=ring_avallor]')).to_be_checked()
+    second.locator('[data-remove=ring_avallor]').press('Enter')
+    expect(second.locator('[data-remove=ring_teralixor]')).to_be_focused()
+    expect(second.locator('[data-gear=ring_teralixor]')).to_be_checked()
+    first.locator('[data-remove=ring_teralixor]').press('Enter')
+    expect(first.locator('[data-remove=item_coin]')).to_be_focused()
+    expect(first.locator('[data-gear]')).to_have_count(1)
+    second.locator('#labTabs button').nth(2).click()
+    second.locator('#labTabs button').nth(4).click()
+    expect(second.locator('[data-gear]')).to_have_count(1)
+    expect(second.locator('[data-gear=item_coin]')).to_be_visible()
+    context.close()
+
+
 def shopping(browser, url, language):
     page = browser.new_page(viewport={'width': 320, 'height': 630}, service_workers='block')
     page.goto(url + '?lang=' + language)
@@ -171,6 +209,30 @@ def shopping(browser, url, language):
     tabs.nth(2).click()
     expect(search).to_have_value('')
     expect(category).to_have_value('armor')
+
+    # The guide and the private list must agree, including for items with
+    # multiple definitions and items whose weight is generated in game.
+    category.select_option('all')
+    weight, size, either = ('Weight', 'Size', ' or ')
+    low, high = '0.15', '0.2'
+    if language == 'ru':
+        weight, size, either = RU[weight], RU[size], RU[either]
+        low, high = '0,15', '0,2'
+    samples = {
+        'grindstone_usual': f'{weight} {low}{either}{high} · {size} S',
+        'bone_sharpen': f'{size} S{either}M',
+        'item_coin': f'{weight} 0 · {size} XS',
+    }
+    for key, text in samples.items():
+        search.fill(key)
+        card = page.locator(f'.itemGrid [data-item="{key}"]')
+        expect(card.get_by_text(text, exact=True)).to_be_visible()
+        card.locator('[data-want]').click()
+    tabs.nth(4).click()
+    for key, text in samples.items():
+        row = page.locator(f'.gearList [data-item="{key}"]')
+        expect(row.get_by_text(text, exact=True)).to_be_visible()
+        expect(row.locator('[data-gear]')).to_have_attribute('aria-description', text)
     page.close()
 
 
@@ -231,9 +293,14 @@ def catalog(browser, url, language):
     card = cards.first
     card.locator('.itemMap').click()
     destinations = page.locator('#placeRows .placeRow')
-    expect(destinations).to_have_count(16)
+    expect(destinations).to_have_count(20)
     labels = destinations.all_inner_texts()
-    assert len(set(labels)) == 16
+    assert len(set(labels)) == 20
+    loose = RU['Loose item'] if language == 'ru' else 'Loose item'
+    expect(destinations.filter(has_text=loose)).to_have_count(4)
+    for spot in destinations.filter(has_text=loose).all():
+        assert NAMES[language]['item_coin'] in spot.get_attribute('aria-label')
+    assert sum(any(f'#{i}' in label for i in range(321937, 321941)) for label in labels) == 4
     page.evaluate(script('tests/item-probes.ts', 'simulateInventory'), 'item_coin')
     page.locator('#itemPlaces .dismiss').click()
     expect(card.locator('.itemMap')).to_be_focused()
@@ -247,7 +314,7 @@ def catalog(browser, url, language):
     expect(row.locator('[data-remove]')).to_be_in_viewport()
     row.locator('.itemMap').click()
     targets = page.locator('#placeRows .placeRow')
-    expect(targets).to_have_count(16)
+    expect(targets).to_have_count(20)
     assert targets.all_inner_texts() == labels
     marker_id = labels[0].split('#')[-1]
     targets.first.press('Enter')
@@ -276,6 +343,8 @@ def return_from_map(browser, url, language, width):
     search.fill('i')
     coin = body.locator('[data-item=item_coin]')
     coin.locator('[data-want]').click()
+    # Returning to an unchanged catalog must not recreate hundreds of cards.
+    original = coin.element_handle()
     coin.locator('.itemMap').click()
     rows = page.locator('#placeRows')
     last = rows.locator('.placeRow').last
@@ -295,6 +364,7 @@ def return_from_map(browser, url, language, width):
     expect(last).to_have_attribute('aria-current', 'location')
     expect(rows.locator('[aria-current]')).to_have_count(1)
     assert rows.evaluate(offset) == location
+    assert original.evaluate(script('tests/item-probes.ts', 'cardIsCurrent'))
     page.keyboard.press('Escape')
     expect(coin.locator('.itemMap')).to_be_focused()
     expect(search).to_have_value('i')
@@ -311,6 +381,14 @@ def return_from_map(browser, url, language, width):
     back.click()
     expect(ring.locator('.itemMap')).to_be_focused()
     expect(search).to_have_value('ring_teralixor')
+    # Live can deliver a new inventory while the catalog is closed.
+    ring.locator('.itemMap').click()
+    page.evaluate(script('tests/item-probes.ts', 'simulateInventory'), 'ring_teralixor')
+    back.click()
+    status = '✓ In inventory'
+    expect(ring).to_contain_text(RU[status] if language == 'ru' else status)
+    page.evaluate(script('tests/item-probes.ts', 'simulateInventory'), None)
+    expect(ring).not_to_contain_text(RU[status] if language == 'ru' else status)
     tabs.nth(4).click()
     missing = body.locator('.itemFilters input[type=checkbox]')
     missing.check()
@@ -356,7 +434,7 @@ def scene_items(browser, url, language):
     page.fill('#term', 'n303')
     page.tap('.locateNote')
     expect(page.locator('#info details')).to_contain_text('#332410')
-    expect(page.locator('#info h3')).to_contain_text(labels.get('Cruel', 'Cruel'))
+    expect(page.locator('#info h3')).to_contain_text(labels.get('Krael', 'Krael'))
     expect(page.locator('#info')).to_contain_text(diary)
     page.tap('#close')
     page.tap('#labButton')
@@ -369,6 +447,7 @@ def scene_items(browser, url, language):
     search.fill('note_')
     source = body.locator('[data-item=note_bloody] .itemMap')
     expect(source).to_have_count(1)
+    original = source.element_handle()
     source.tap()
     rows = page.locator('#placeRows')
     offset = script('tests/item-probes.ts', 'scrollOffset')
@@ -401,7 +480,7 @@ def scene_items(browser, url, language):
         expect(page.locator('#info')).to_contain_text(label)
         if marker == '#332410':
             expect(page.locator('#info')).to_contain_text(diary)
-            expect(page.locator('#info h3')).to_contain_text(labels.get('Cruel', 'Cruel'))
+            expect(page.locator('#info h3')).to_contain_text(labels.get('Krael', 'Krael'))
         back = page.locator('#info .itemReturn')
         expect(back).to_be_in_viewport(ratio=1)
         if marker == '#235331':
@@ -414,6 +493,7 @@ def scene_items(browser, url, language):
         expect(row).to_be_focused()
         expect(row).to_have_attribute('aria-current', 'location')
         assert rows.evaluate(offset) == location
+    assert original.evaluate(script('tests/item-probes.ts', 'cardIsCurrent'))
     page.keyboard.press('Escape')
     expect(source).to_be_focused()
     expect(category).to_have_value('reading')
@@ -444,6 +524,294 @@ def scene_items(browser, url, language):
     category.select_option('all')
     expect(body.locator('[data-item=note_bloody]')).to_be_visible()
     expect(body.locator('.itemMap')).to_have_count(0)
+    page.close()
+
+
+def direct_location(browser, url, language):
+    # A solitary number after On map used to look like a result count, even on tier IV.
+    page = browser.new_page(
+        viewport={'width': 320, 'height': 568}, service_workers='block', has_touch=True
+    )
+    page.goto(url + '?lang=' + language)
+    page.tap('#labButton')
+    page.locator('#labTabs button').nth(2).tap()
+    page.select_option('#labBody select', 'all')
+    search = page.locator('#labBody input[type=search]')
+    search.fill('weapon_Hammer_1hand_534ATL')
+    action = page.locator('#labBody [data-item="weapon_Hammer_1hand_534ATL"] .itemMap')
+    labels = RU if language == 'ru' else {}
+    expect(action).to_have_text(
+        labels.get('On map', 'On map') + ' · ' + labels.get('Tier ', 'Tier ') + '1'
+    )
+    action.tap()
+    expect(page.locator('#itemPlaces')).to_be_hidden()
+    expect(page.locator('#info details')).to_contain_text('#185970')
+    page.tap('#info .itemReturn')
+    expect(action).to_be_focused()
+
+    # A grimoire sets the current route step instead of opening a marker.
+    search.fill('artifact_grimoire_song')
+    book = page.locator('[data-item=artifact_grimoire_song]')
+    title = NAMES[language]['artifact_grimoire_song']
+    label = labels.get('Go to route step', 'Go to route step')
+    step = book.locator('button:not([data-want])')
+    expect(step).to_have_text(label)
+    expect(step).to_have_accessible_name(label + ' · ' + title)
+    step.tap()
+    expect(page.locator('#info')).to_be_hidden()
+    assert page.evaluate(
+        script('tests/guide-probes.ts', 'destination'),
+        [3, 10, '10 · ' + title, 214.09, 128.79],
+    ), (language, page.locator('#brief').text_content())
+    page.close()
+
+
+def repeat_return(browser, url, language):
+    # The marker stays on the map after a return. Its shortcut must restore
+    # the source even after another tab or a different search was opened.
+    page = browser.new_page(service_workers='block')
+    page.goto(url + '?lang=' + language)
+    page.click('#labButton')
+    tabs = page.locator('#labTabs button')
+    tabs.nth(2).click()
+    page.select_option('#labBody select', 'all')
+    search = page.locator('#labBody input[type=search]')
+    search.fill('old_dagger')
+    page.click('#labBody [data-item="old_dagger"] .itemMap')
+    row = page.locator('#placeRows .placeRow').filter(has_text='#184129')
+    row.click()
+    for change in ('tab', 'query', 'category', 'done'):
+        page.locator('#info .itemReturn').press('Enter')
+        expect(tabs.nth(2)).to_have_attribute('aria-selected', 'true', timeout=2000)
+        expect(search).to_have_value('old_dagger')
+        expect(page.locator('#labBody select')).to_have_value('all')
+        expect(row).to_be_focused()
+        page.keyboard.press('Escape')
+        if change == 'tab':
+            tabs.nth(0).click()
+        if change == 'query':
+            search.fill('dagger')
+        if change == 'category':
+            page.select_option('#labBody select', 'armor')
+        page.click('#labClose')
+    back = page.locator('#info .itemReturn')
+    expect(back).to_be_focused()
+    page.keyboard.press('Escape')
+    expect(page.locator('#info')).to_be_hidden()
+    expect(page.locator('#labButton')).to_be_focused()
+    page.close()
+
+
+def pouch_locations(browser, url, language):
+    # A pouch is a container in the scene. It is neither a loose coin nor
+    # evidence that this particular run put any coins inside it.
+    page = browser.new_page(
+        viewport={'width': 320, 'height': 568}, service_workers='block', has_touch=True
+    )
+    page.goto(url + '?lang=' + language)
+    page.tap('#labButton')
+    page.locator('#labTabs button').nth(2).tap()
+    category = page.locator('#labBody select')
+    category.select_option('all')
+    search = page.locator('#labBody input[type=search]')
+    search.fill('BagOfCoins')
+    source = page.locator('#labBody [data-item=BagOfCoins] .itemMap')
+    labels = RU if language == 'ru' else {}
+    name = NAMES[language]['BagOfCoins']
+    expect(source).to_have_text(labels.get('Locations', 'Locations') + ' · 18')
+    source.tap()
+    expect(page.locator('#itemPlacesTitle')).to_have_text(name)
+    rows = page.locator('#placeRows')
+    places = rows.locator('.placeRow')
+    ids = {f'#{n}' for n in range(256252, 256269)} | {'#337501'}
+    expect(places).to_have_count(len(ids))
+    assert set(places.locator('small').all_text_contents()) == ids
+    expect(places.locator('b')).to_have_text([name] * len(ids))
+    action = labels.get('Show on map', 'Show on map')
+    for marker in ids:
+        tier_name = labels.get('Tier ', 'Tier ') + ('2' if marker == '#337501' else '1')
+        expect(places.filter(has_text=marker)).to_have_accessible_name(
+            ' · '.join([action, name, tier_name, marker])
+        )
+    offset = script('tests/item-probes.ts', 'scrollOffset')
+    info = page.locator('#info')
+    for tier, marker in [(1, '#256252'), (2, '#337501'), (1, '#256268')]:
+        row = places.filter(has_text=marker)
+        row.scroll_into_view_if_needed()
+        top = rows.evaluate(offset)
+        row.tap()
+        assert page.locator('#tier').evaluate(script('tests/item-probes.ts', 'currentTier')) == tier - 1
+        expect(info.locator('details')).to_contain_text(marker)
+        expect(info.locator('h3')).to_have_text(name)
+        expect(info.locator('.pointFlag')).to_have_text(
+            labels.get('Possible location', 'Possible location')
+        )
+        hint = 'Empty pouches can disappear.'
+        expect(info.locator('.pointHint')).to_have_text(labels.get(hint, hint))
+        expect(info.locator('.inventory')).to_have_count(0)
+        expect(info.locator('.itemReturn')).to_be_in_viewport(ratio=1)
+        assert page.evaluate(script('tests/item-probes.ts', 'itemTargetVisible'))
+        assert page.evaluate(script('tests/item-probes.ts', 'pointActionsFit'))
+        info.locator('.itemReturn').tap()
+        expect(row).to_be_focused()
+        expect(row).to_have_attribute('aria-current', 'location')
+        expect(rows.locator('[aria-current]')).to_have_count(1)
+        assert rows.evaluate(offset) == top
+    page.tap('#itemPlaces .dismiss')
+    expect(source).to_be_focused()
+    expect(search).to_have_value('BagOfCoins')
+    expect(category).to_have_value('all')
+    search.fill('item_coin')
+    page.tap('#labBody [data-item=item_coin] .itemMap')
+    expect(page.locator('#itemPlacesTitle')).to_have_text(NAMES[language]['item_coin'])
+    expect(places).to_have_count(20)
+    assert ids.isdisjoint(places.locator('small').all_text_contents())
+    page.tap('#itemPlaces .dismiss')
+
+    # Water leads to the tap. Its handle can move and the water is not a loose item.
+    search.fill(NAMES[language]['water'])
+    tap = page.locator('#labBody [data-item=water] .itemMap')
+    expect(tap).to_have_text(labels.get('Locations', 'Locations') + ' · 9')
+    tap.tap()
+    expect(places.locator('b')).to_have_text([labels.get('Reservoir tap', 'Reservoir tap')] * 9)
+    source_row = places.filter(has_text='#247129')
+    source_row.tap()
+    expect(info.locator('h3')).to_have_text(labels.get('Reservoir tap', 'Reservoir tap'))
+    message = 'Bring an empty flask. If the tap handle is missing, search nearby containers.'
+    expect(info.locator('.pointHint')).to_contain_text(labels.get(message, message))
+    page.tap('#info .itemReturn')
+    expect(source_row).to_be_focused()
+    page.tap('#itemPlaces .dismiss')
+    expect(tap).to_be_focused()
+    page.close()
+
+
+def pouch_view_return(browser, url, language):
+    # Switching views used to replace the card with a fresh one and lose
+    # the way back to the item's locations, even with the same marker selected.
+    page = browser.new_page(
+        viewport={'width': 900, 'height': 600}, service_workers='block', has_touch=True
+    )
+    page.goto(url + '?lang=' + language)
+    page.tap('#labButton')
+    page.locator('#labTabs button').nth(2).tap()
+    page.select_option('#labBody select', 'all')
+    page.fill('#labBody input[type=search]', 'BagOfCoins')
+    source = page.locator('#labBody [data-item=BagOfCoins] .itemMap')
+    source.tap()
+    row = page.locator('#placeRows .placeRow').filter(has_text='#337501')
+    row.tap()
+    info = page.locator('#info')
+    name = NAMES[language]['BagOfCoins']
+    expect(info.locator('details')).to_contain_text('#337501')
+    if language == 'en':
+        info.locator('.objectsBar button').last.tap()
+    else:
+        page.tap('#openRelief')
+        expect(page.locator('#object3')).to_have_text(name)
+        page.tap('#explore3')
+    expect(page.locator('#explorer')).to_have_attribute('data-state', 'ready', timeout=35000)
+    expect(page.locator('#exCard b')).to_have_text(name)
+    expect(page.locator('#exCard .inventory')).to_have_count(0)
+    page.tap('#exOrbit')
+    page.tap('#exPlan')
+    back = info.locator('.itemReturn')
+    expect(info.locator('details')).to_contain_text('#337501')
+    expect(back).to_be_visible()
+    page.tap('#openRelief')
+    expect(page.locator('#object3')).to_have_text(name)
+    page.tap('#reliefClose')
+    expect(info.locator('details')).to_contain_text('#337501')
+    back.tap()
+    expect(row).to_be_focused()
+    expect(row).to_have_attribute('aria-current', 'location')
+    # The route objective has no connection to this item. Closing an
+    # inspected card must also end its visit, even at the same map centre.
+    row.tap()
+    page.tap('#openRelief')
+    page.tap('#goal3')
+    page.tap('#reliefClose')
+    expect(info).to_be_hidden()
+    page.tap('#labButton')
+    page.locator('#labTabs button').nth(2).tap()
+    page.select_option('#labBody select', 'all')
+    page.fill('#labBody input[type=search]', 'BagOfCoins')
+    source.tap()
+    row.tap()
+    page.tap('#close')
+    page.tap('#openRelief')
+    page.tap('#reliefClose')
+    expect(info).to_be_hidden()
+    page.close()
+
+
+def pickup_sizes(browser, url, language):
+    # These share the same item key and the same tier. The transform determines
+    # which size is listed here, not the order of the two size alternatives.
+    page = browser.new_page(
+        viewport={'width': 320, 'height': 568}, service_workers='block', has_touch=True
+    )
+    page.goto(url + '?lang=' + language)
+    page.tap('#labButton')
+    page.locator('#labTabs button').nth(2).tap()
+    page.select_option('#labBody select', 'all')
+    page.fill('#labBody input[type=search]', 'ancient_shield_old')
+    card = page.locator('#labBody [data-item="ancient_shield_old"]')
+    size, either, possible = 'Size', ' or ', 'Possible location'
+    if language == 'ru':
+        size, either, possible = RU[size], RU[either], RU[possible]
+    expect(card).to_contain_text(f'{size} M{either}L')
+    card.locator('.itemMap').tap()
+    for marker, variant in [('#219010', 'L'), ('#237414', 'M'), ('#558447', 'M'), ('#424026', 'L')]:
+        label = f'{size} {variant}'
+        row = page.locator('#placeRows .placeRow').filter(has_text=marker)
+        expect(row).to_contain_text(label)
+        assert label in row.get_attribute('aria-label')
+        assert either not in row.inner_text()
+        row.tap()
+        expect(page.locator('#info details')).to_contain_text(marker)
+        flag = page.locator('#info .pointFlag').first
+        expect(flag).to_contain_text(label)
+        expect(flag).to_contain_text(possible)
+        expect(flag).to_be_in_viewport(ratio=0.99)
+        expect(page.locator('#info .pointHint')).to_be_in_viewport(ratio=0.99)
+        assert page.evaluate(script('tests/item-probes.ts', 'itemTargetVisible'))
+        page.tap('#info .itemReturn')
+        expect(row).to_be_focused()
+        expect(row).to_be_in_viewport()
+    page.close()
+
+
+def compact_pickups(browser, url, language):
+    # A wrapped title or shared point used to push the pickup condition below
+    # the card edge, hiding e.g. the Strength check on a small phone.
+    page = browser.new_page(
+        viewport={'width': 320, 'height': 568}, service_workers='block', has_touch=True
+    )
+    page.goto(url + '?lang=' + language)
+    page.tap('#labButton')
+    page.locator('#labTabs button').nth(2).tap()
+    page.select_option('#labBody select', 'all')
+    for key, marker in [
+        ('Old_Draghian_axe', '#187724'),
+        ('Old_Draghian_axe', '#247953'),
+        ('ancient_axe_2hand', '#213014'),
+        ('old_dagger', '#184129'),
+        ('item_coin', '#321939'),
+    ]:
+        page.fill('#labBody input[type=search]', key)
+        page.tap(f'#labBody [data-item="{key}"] .itemMap')
+        page.locator('#placeRows .placeRow').filter(has_text=marker).tap()
+        expect(page.locator('#info details')).to_contain_text(marker)
+        if key != 'item_coin':
+            hint = 'You may need Strength to pull this item free.'
+            expect(page.locator('#info .pointHint')).to_have_text(
+                RU[hint] if language == 'ru' else hint
+            )
+        expect(page.locator('#info .pointHint')).to_be_in_viewport(ratio=0.99, timeout=2000)
+        assert page.evaluate(script('tests/item-probes.ts', 'itemTargetVisible'))
+        page.tap('#info .itemReturn')
+        page.tap('#itemPlaces .dismiss')
     page.close()
 
 
@@ -522,13 +890,23 @@ if __name__ == '__main__':
         threading.Thread(target=server.serve_forever, daemon=True).start()
         engine = os.getenv('BROWSER', 'chromium')
         browser = getattr(pw, engine).launch(
-            executable_path=os.getenv('CHROMIUM') if engine == 'chromium' else None
+            executable_path=os.getenv('CHROMIUM') if engine == 'chromium' else None,
+            args=['--enable-unsafe-swiftshader', '--use-angle=swiftshader']
+            if engine == 'chromium'
+            else [],
         )
+        url = f'http://127.0.0.1:{server.server_port}{PREFIX}'
+        shared_list(browser, url)
         for lang in ('en', 'ru'):
-            url = f'http://127.0.0.1:{server.server_port}{PREFIX}'
             journey(browser, url, lang)
             catalog(browser, url, lang)
             shopping(browser, url, lang)
+            direct_location(browser, url, lang)
+            repeat_return(browser, url, lang)
+            pouch_locations(browser, url, lang)
+            pouch_view_return(browser, url, lang)
+            pickup_sizes(browser, url, lang)
+            compact_pickups(browser, url, lang)
             compact_return(browser, url, lang)
             compact_item_target(browser, url, lang)
             scene_items(browser, url, lang)

@@ -488,7 +488,7 @@ function initTracker() {
       }
       const bookStep = bookSteps[b.id];
       if (!atlasState.veil && typeof bookStep === 'number') {
-        const locate = el(c, 'button', translate('Show on map'), 'bookMap');
+        const locate = el(c, 'button', translate('Go to route step'), 'bookMap');
         locate.ariaLabel = locate.textContent + ' · ' + (books[b.id] || b.id);
         locate.onclick = () => visit(3, bookStep, d);
       }

@@ -1,6 +1,8 @@
 import { suspendedAnchors } from './surface.js';
 import { areas, validZones } from './zones.js';
-import { additionalItems, scenePickup } from './item-guide.js';
+import { additionalItems, scenePickup, stuckItem, type ItemDimensions } from './item-guide.js';
+import { readGuides } from './guide-data.js';
+import { identifyCreatures } from './bestiary.js';
 import { entry } from './entry.js';
 import type { Snapshot } from './live-loot.js';
 import type { Interactions } from './interactions.js';
@@ -12,7 +14,7 @@ import type { Metadata, Row, Light } from './map-layers.js';
 import { local, webLive } from './bridge.js';
 import { installTerms } from './terms.js';
 import { installArt } from './art.js';
-import { indexInteractions, interactionHint } from './interactions.js';
+import { indexInteractions, interactionHint, pouchPoints } from './interactions.js';
 import { itemSearch } from './item-search.js';
 import {
   layerGroups,
@@ -159,6 +161,7 @@ const [
   lights,
   interactions,
   prefills,
+  guideIndex,
   art,
 ] = await Promise.all([
   readAreas(),
@@ -173,18 +176,17 @@ const [
   loadTiers('contours'),
   loadTiers('containers'),
   load('lights') as Promise<Light[][]>,
-  load('interactions') as Promise<(Interactions & { points: Row[]; tapHandles: Record<string, number> })[]>,
+  load('interactions') as Promise<
+    (Interactions & { pouches: unknown; points: Row[]; tapHandles: Record<string, number> })[]
+  >,
   load('prefills') as Promise<Record<string, (string | null)[]>[]>,
+  load('guides').then(readGuides),
   load('art').then((value: unknown) => {
     if (!isArt(value)) throw Error('Invalid art index');
 
     return value;
   }),
-]).catch((error) => {
-  const status = document.getElementById('status');
-  if (status) status.textContent = translate('Could not load the map. Check your connection and reload.');
-  throw error;
-});
+]);
 installArt(art);
 // Use the explicit route order even when the JSON rows are rearranged.
 places.routes = places.routes.map((rows, n) => {
@@ -327,7 +329,13 @@ function localizeCatalog() {
 
 export const creatureNames = new Map(creatures.map(([id, name]) => [id, name]));
 localizeCatalog();
+export const itemDimensions: ReadonlyMap<string, ItemDimensions> = guideIndex.items;
+const creatureTitles = new Map(creatures.map(([id, name]) => [id, name]));
+for (const [tier, rows] of poi.entries())
+  identifyCreatures(rows, entry(guideIndex.creatures, tier), creatureTitles, creatureNames);
 export const extraItems = additionalItems(equipment, itemNames, locale);
+const extraKeys = new Set(extraItems.map((item) => item.id));
+for (const key of itemDimensions.keys()) if (!extraKeys.has(key)) throw Error('Unknown item dimensions for ' + key);
 function itemDictionary(code: string) {
   const names = itemNames[code];
   if (!names) throw Error('Missing item dictionary for ' + code);
@@ -344,6 +352,28 @@ installTerms(
 );
 for (const [tier, rows] of lights.entries()) entry(poi, tier).push(...rows.map((row) => lightPoint(row, translate)));
 
+const lootCatalog = new Map<string | null, { name: string; search: string }>();
+
+function indexItem(key: string) {
+  const cached = lootCatalog.get(key);
+  if (cached) return cached;
+  const name = englishNames[key];
+  if (name === undefined || !Object.hasOwn(englishNames, key)) throw Error('Missing item name for ' + key);
+  const item = {
+    name: localizedNames[key] || name,
+    search: itemSearch({ id: key, name }, itemNames),
+  };
+  lootCatalog.set(key, item);
+  return item;
+}
+
+if (!standalone) for (const key of Object.keys(englishNames)) indexItem(key);
+
+for (const [tier, scene] of interactions.entries()) {
+  const rows = entry(poi, tier);
+  rows.push(...pouchPoints(scene.pouches, rows, indexItem('BagOfCoins')));
+}
+
 export const interactionIndex = interactions.map((scene, tier) => indexInteractions(scene, entry(poi, tier)));
 
 export const zoneLayers = areaData.map((data, tier) => areas(data, entry(poi, tier), entry(interactionIndex, tier)));
@@ -356,23 +386,6 @@ export function linkedPoints(tier: number, row: Row | undefined, hideStory: bool
 
 const staticRows = poi.slice();
 // Standalone only needs translations for keys actually present in the scenes.
-const lootCatalog = new Map<string | null, { name: string; search: string }>();
-
-function indexItem(key: string) {
-  const cached = lootCatalog.get(key);
-  if (cached) return cached;
-  const name = englishNames[key];
-  if (name === undefined) throw Error('Missing item name for ' + key);
-  const item = {
-    name: localizedNames[key] || name,
-    search: itemSearch({ id: key, name }, itemNames),
-  };
-  lootCatalog.set(key, item);
-  return item;
-}
-
-if (!standalone) for (const key of Object.keys(englishNames)) indexItem(key);
-
 function sceneLabel(choices: number | undefined) {
   return choices ? translate('Possible loot') + ' (' + choices + ')' : translate('Scene items');
 }
@@ -408,8 +421,39 @@ function indexLocation(key: string, point: Destination) {
 }
 
 for (const [tier, rows] of staticRows.entries()) {
+  const loose = entry(guideIndex.pickups, tier);
+  const sizes = entry(guideIndex.pickupSizes, tier);
+  const seen = new Set<number>();
   for (const row of rows) {
     const [group, u, v, , , , , , , id, meta] = row;
+    if (group === 15 && typeof id === 'number') {
+      if (seen.has(id)) throw Error('Duplicate item at ' + id);
+      seen.add(id);
+      const key = loose.get(id);
+      if (!key) continue;
+      if (!row[6]) throw Error('Inactive item at ' + id);
+      loose.delete(id);
+      const item = indexItem(key);
+      const size = sizes.get(id);
+      indexLocation(key, [tier, u, v, group, id]);
+      // Preserve the original title as an alias and keep the scene's
+      // activation flag so the zoom layer can still reveal this point.
+      row[10] = {
+        search: item.search + ' ' + row[4],
+        ...(size ? { sizeLabel: translate('Size') + ' ' + size } : {}),
+        hint: stuckItem(tier, id)
+          ? translate('You may need Strength to pull this item free.')
+          : translate('You may find a different item here or none at all.'),
+        item: key,
+      };
+      row[4] = item.name;
+      continue;
+    }
+    // Water is a refill at the reservoir, not a pickup at the movable handle.
+    if (group === 21 && row[7] === 'ReservoirTapAction') {
+      indexLocation('water', [tier, u, v, group, id]);
+      continue;
+    }
     if (group !== 7) {
       if (group !== 11 && group !== 22) continue;
       const pickup = scenePickup(tier, row);
@@ -424,14 +468,16 @@ for (const [tier, rows] of staticRows.entries()) {
       if (holder === 'body') hint = translate('Search the nearby body.');
       if (holder === 'pack') hint = translate('Check the nearby backpack.');
       if (holder === 'creature') hint = translate('Possible loot') + ' · ' + item.name + '.';
-      row[10] = { hint, search: item.search };
+      row[10] = { ...meta, hint, search: [meta?.search, item.search].filter(Boolean).join(' ') };
       continue;
     }
+    if (meta?.item) indexLocation(meta.item, [tier, u, v, group, id]);
     if (!meta?.keys) continue;
     if (meta.choices) possibleContainers.add(id);
     const point: Destination = [tier, u, v, group, id];
     for (const key of new Set(meta.keys)) if (key) indexLocation(key, point);
   }
+  if (loose.size) throw Error('Item locations do not match this tier');
 }
 
 const observedBoxes = new Map<number | string, Metadata | null>();
@@ -472,13 +518,13 @@ for (const [tier, survey] of surveys.entries()) {
     const title = titles.get(key);
     if (!title) continue;
     row[4] = translate('Note') + ' · ' + title;
-    // The Forge Master’s Diary belongs to this Cruel's inventory. Keep
+    // The Forge Master’s Diary belongs to this Krael's inventory. Keep
     // the serialized marker addressable by ID, but locate the carrier.
     if (tier === 2 && key === 'n303' && row[9] === 354765) {
       const carrier = entry(poi, tier).find((r) => r[9] === 332410 && r[7] === 'CruelController');
       const meta = carrier?.[10];
       if (carrier && meta) {
-        row[10] = { hint: translate('A Cruel may be carrying this diary. It can move away from here.') };
+        row[10] = { hint: translate('A Krael may be carrying this diary. It can move away from here.') };
         meta.recordTitle = title;
         meta.hint = translate('Possible loot') + ' · ' + title + ' (' + indexItem('note_bloody').name + ').';
         notePoints.set(key, [tier, carrier[1], carrier[2], carrier[0], carrier[9]]);
@@ -568,7 +614,8 @@ export function pointInfo(
   }
 
   if (!hideStory) {
-    if ((group === 11 || group === 22) && details?.hint) hint = [details.hint, hint].filter(Boolean).join(' ');
+    if ((group === 11 || group === 15 || group === 22) && details?.hint)
+      hint = [details.hint, hint].filter(Boolean).join(' ');
     const extra = interactionHint(
       row,
       linkedPoints(tier, row, false),
@@ -582,10 +629,15 @@ export function pointInfo(
     const seen = tier === liveTier ? observedBoxes.get(id) : null;
     if (seen) stock = contents(seen, true);
     else if (row[10]?.keys) stock = contents(row[10], false);
+    else if (details?.item === 'BagOfCoins') hint = translate('Empty pouches can disappear.');
     else hint = [hint, translate('The starting contents are unknown.')].filter(Boolean).join(' ');
   }
 
-  const flag = !active ? translate('May be absent') : chance || group === 15 ? translate('Possible location') : '';
+  const flag = !active
+    ? translate(group === 22 ? 'Initially inactive' : 'May be absent')
+    : chance || group === 15
+      ? translate('Possible location')
+      : '';
 
   return stock ? { hint, flag, stock } : { hint, flag };
 }

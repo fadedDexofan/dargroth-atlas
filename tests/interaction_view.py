@@ -49,7 +49,9 @@ def main():
         p.locator('#libRows button').first.click()
         expect(p.locator('#info')).to_contain_text('Can call')
         p.locator('#info .pointLinks button').first.click()
-        expect(p.locator('#info')).to_contain_text('Scene placement')
+        expect(p.locator('#info')).to_contain_text(
+            'The creature may move, appear later or be absent in your run.'
+        )
         p.click('#reliefBtn')
         p.wait_for_selector('#explorer[data-state=ready]')
         p.click('#exOptions')

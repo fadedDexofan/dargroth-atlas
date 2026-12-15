@@ -68,13 +68,48 @@ def check_collections(page):
     expect(page.locator('#info')).to_be_hidden()
 
 
+def check_landing(page, language):
+    # The detached landing in the tier I barracks has two loose items. Its
+    # keyboard focus ring must not run behind the floating close button.
+    for number, key in [(185970, 'weapon_Hammer_1hand_534ATL'), (310919, 'weapon_shield_507ATL')]:
+        page.locator('#directory').press('Enter')
+        page.select_option('#which', '0')
+        page.fill('#term', f'#{number}')
+        page.locator('#term').press('Enter')
+        title = page.locator('#info h3')
+        expect(title).to_be_focused()
+        expect(title).to_have_text(NAMES[language][key])
+        position = title.bounding_box()
+        close = page.locator('#close').bounding_box()
+        assert (
+            position['x'] + position['width'] + 6 <= close['x']
+            or position['y'] >= close['y'] + close['height'] + 6
+        ), (position, close)
+        page.keyboard.press('Escape')
+        expect(page.locator('#directory')).to_be_focused()
+
+
 def check_item_names(page, language):
+    check_landing(page, language)
     # Ground markers and their chests should answer to the same item names.
     # Spoiler mode must also hide matches cached during a previous search.
     opener = page.locator('#directory')
     term = page.locator('#term')
     rows = page.locator('#libRows article[data-group]')
     opener.click()
+    # Pouches are searchable containers, but their contents are unknown until Live sees them.
+    page.select_option('#kind', '7')
+    for tier, ids in [('0', range(256252, 256269)), ('1', [337501])]:
+        page.select_option('#which', tier)
+        for query in (NAMES[language]['BagOfCoins'], NAMES['zh']['BagOfCoins'], 'BagOfCoins'):
+            term.fill(query)
+            expect(rows.locator('b')).to_have_text([NAMES[language]['BagOfCoins']] * len(ids))
+            expect(rows.locator('small')).to_contain_text([f'#{marker}' for marker in ids])
+        expect(rows.locator('.resultStock')).to_have_count(0)
+    page.select_option('#which', '')
+    page.select_option('#kind', 'scene')
+    expect(rows).to_have_count(0)
+    page.select_option('#kind', '')
     for tier, key, ids in [
         ('0', 'key_bronze', [183639, 213224]),
         ('2', 'key_metal', [266862, 266863, 462560]),
@@ -204,12 +239,12 @@ def check(page, url, mobile):
     term.fill('205877')
     page.evaluate(script('tests/guide-probes.ts', 'dispatchLoot'))
     expect(page.locator('#libInfo')).to_contain_text(
-        '1 ' + (RU[' of '].strip() if mobile else 'of') + ' 990'
+        '1 ' + (RU[' of '].strip() if mobile else 'of') + ' 1007'
     )
     term.fill('')
     assert first.evaluate(script('tests/guide-probes.ts', 'firstResult'))
     term.fill('2')
-    expect(rows).to_have_count(717)
+    expect(rows).to_have_count(734)
     term.fill('20')
     expect(rows).to_have_count(280)
     term.press('Enter')

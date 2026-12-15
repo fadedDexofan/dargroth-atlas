@@ -5,31 +5,20 @@ type EquipmentItems = Pick<Equipment, 'items' | 'armor'>;
 type NamedItem = Equipment['items'][number] & { search: string };
 type GuideItem = Equipment['items'][number] | Equipment['armor'][number];
 
-// 942 HandItem components in the four 0.4.0.2 scenes agree on these 13 IDs.
-// The serialized sizes are -1, 0 and 1 (ExtraSmall, Small and Medium).
-// Preserve a real zero weight. Other keys, even variants, remain unknown.
-export function itemMeasures(id: string) {
-  switch (id) {
-    case 'key_bronze':
-    case 'key_gold':
-    case 'key_mechanics':
-    case 'key_metal':
-    case 'key_usual':
-      return { size: 'XS', weight: 0 };
-    case 'book_ancient':
-    case 'note_bloody':
-    case 'note_diary_page':
-    case 'note_usual':
-      return { size: 'S', weight: 0 };
-    case 'lamp_vladiora':
-    case 'lamp_white':
-    case 'lamp_yellow':
-      return { size: 'S', weight: 0.6 };
-    case 'trap_bear':
-      return { size: 'M', weight: 0.5 };
-    default:
-      return undefined;
-  }
+export type ItemDimensions = { sizes: string[]; weights: number[] };
+
+// Some definitions share a name but differ in size or weight. Generated
+// weights are absent, while a single zero is a confirmed base weight.
+export function itemMeasures(
+  dimensions: ItemDimensions | undefined,
+  translate: (text: string) => string,
+  fmt: (value: number) => string,
+) {
+  if (!dimensions) return '';
+  const { sizes, weights } = dimensions;
+  const or = translate(' or ');
+  const size = translate('Size') + ' ' + sizes.join(or);
+  return weights.length ? translate('Weight') + ' ' + weights.map(fmt).join(or) + ' · ' + size : size;
 }
 
 // Use prefixes only for browsing categories.
@@ -43,7 +32,9 @@ function family(key: string) {
   )
     return 'tool';
   if (/^(alcohol|flask|bottle)_/.test(key) || ['bandage', 'surgical_kit', 'water'].includes(key)) return 'supply';
+  if (key === 'amulet_darkness_resistance') return 'charm';
   if (key.includes('shield')) return 'shield';
+  if (['bone_sharpen', 'powerful_bone', 'skull_on_bone'].includes(key)) return 'weapon';
   if (/^(weapon|bolt)_|(?:^|_)(axe|sword|knife\d*|dagger|hammer|crossbow|spear)(?:_|$)/i.test(key)) return 'weapon';
   return 'other';
 }
@@ -147,6 +138,15 @@ const pickups: readonly Record<number, Pickup>[] = [
     474317: ['note_usual'],
   },
 ];
+
+// StuckItem belongs to a specific scene object, not every item of that type.
+// The manual pickup checks current Strength. The required value is not exported.
+export function stuckItem(tier: number, transform: number) {
+  return (
+    (tier === 0 && (transform === 184129 || transform === 187724 || transform === 213014)) ||
+    (tier === 1 && transform === 247953)
+  );
+}
 
 export function scenePickup(tier: number, row: Row) {
   const [group, , , , , , active, tag, , id] = row;

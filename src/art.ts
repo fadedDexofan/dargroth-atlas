@@ -28,7 +28,9 @@ export function bundledWorld() {
 
 export function pointKeys(row: Row | null | undefined, keys?: (string | null)[] | null) {
   if (!row) return [];
-  if (row[0] === 22 || row[0] === 24) return [creatureSprite(row[row[0] === 22 ? 7 : 8])];
+  if (row[0] === 22) return [row[10]?.creature ?? creatureSprite(row[7])];
+  if (row[0] === 24) return [creatureSprite(row[8])];
+  if (row[0] === 15 || (row[0] === 7 && row[10]?.item)) return [row[10]?.item];
   if (row[0] === 19) return [row[8]];
 
   return keys ?? [];

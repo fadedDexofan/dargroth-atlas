@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import type { Equipment, Row } from '#atlas/catalog';
+import { readGuides } from '#atlas/guide-data';
 import { additionalItems, itemCategory, itemGuide, itemMeasures, scenePickup } from '#atlas/item-guide';
 import { normalizeName } from '#atlas/item-search';
+import guides from '../web/data/v0.4/guides.json' with { type: 'json' };
 import names from '../web/data/v0.4/item-names.json' with { type: 'json' };
 import source from '../web/data/v0.4/items.json' with { type: 'json' };
 import prefills from '../web/data/v0.4/prefills.json' with { type: 'json' };
@@ -33,7 +35,10 @@ test('the catalog covers every translated key and preserves each separate armor 
   assert.ok(catalog.duplicates.has('Trap'));
 });
 
-test('only item IDs with consistent scene definitions have size and weight, including zero', () => {
+const dimensions = readGuides(guides).items;
+const measures = (id: string) => itemMeasures(dimensions.get(id), (key) => key, String);
+
+test('the 13 scene definitions retain their exact sizes and weights, including zero', () => {
   const expected = {
     key_bronze: ['XS', 0],
     key_gold: ['XS', 0],
@@ -49,13 +54,45 @@ test('only item IDs with consistent scene definitions have size and weight, incl
     lamp_yellow: ['S', 0.6],
     trap_bear: ['M', 0.5],
   };
-  const facts = extra.flatMap(({ id }) => {
-    const measures = itemMeasures(id);
-    return measures ? [[id, [measures.size, measures.weight]]] : [];
-  });
-  assert.deepEqual(Object.fromEntries(facts), expected);
-  assert.equal(itemMeasures('lamp_unknown'), undefined);
-  assert.equal(itemMeasures('trap_usual'), undefined);
+  for (const [key, [size, weight]] of Object.entries(expected)) {
+    assert.deepEqual(dimensions.get(key), { sizes: [size], weights: [weight] }, key);
+    assert.equal(measures(key), `Weight ${weight} · Size ${size}`, key);
+  }
+});
+
+test('all measured IDs have cards, without inheriting dimensions from another variant', () => {
+  const measured = extra.filter((item) => dimensions.has(item.id));
+  assert.equal(measured.length, 171);
+  assert.deepEqual(new Set(measured.map((item) => item.id)), new Set(dimensions.keys()));
+  for (const id of ['lamp_unknown', 'trap_usual', 'lamp_blue', 'lamp_usual', 'BagOfCoins', 'water']) {
+    assert.equal(dimensions.get(id), undefined, id);
+    assert.equal(measures(id), '', id);
+  }
+  assert.equal(measures('item_coin'), 'Weight 0 · Size XS');
+  assert.equal(measures('ghost_lantern'), 'Weight 0.5 · Size S');
+  assert.equal(measures('lamp_red'), 'Weight 0.6 · Size S');
+});
+
+test('dynamic weights are omitted while actual zeroes and discrete alternatives survive', () => {
+  const rows = [...dimensions.keys()].map(measures);
+  assert.equal(rows.filter((text) => text.startsWith('Size ')).length, 133);
+  assert.equal(rows.filter((text) => text.startsWith('Weight 0 · ')).length, 16);
+  assert.equal(rows.filter((text) => text.endsWith('Size M or L')).length, 13);
+  assert.equal(measures('bone_sharpen'), 'Size S or M');
+  for (const id of ['legendary_crossbow', 'ancient_shield_light', 'bottle_usual', 'handtool_pickaxe'])
+    assert.match(measures(id), /^Size [SML]$/, id);
+  assert.equal(measures('bandage'), 'Weight 0.05 · Size S');
+  assert.equal(measures('grindstone_usual'), 'Weight 0.15 or 0.2 · Size S');
+});
+
+test('a missing translation keeps the English label, category and measured ID', () => {
+  const en = { bone_sharpen: names.en.bone_sharpen };
+  assert.throws(() => additionalItems(equipment, { ru: {} }, 'ru'), /Missing English item dictionary/);
+  const [bone] = additionalItems(equipment, { en, ru: {} }, 'ru');
+  assert.ok(bone);
+  assert.equal(bone.name, en.bone_sharpen);
+  assert.equal(itemCategory(bone), 'weapon');
+  assert.equal(measures(bone.id), 'Size S or M');
 });
 
 test('a plan describes its enhancement without adding another item', () => {
@@ -98,6 +135,12 @@ test('known container items are accessible under their own IDs and browsing cate
     key_gold: 'key',
     weapon_shield_505ATL: 'shield',
     legendary_crossbow: 'weapon',
+    bone_sharpen: 'weapon',
+    powerful_bone: 'weapon',
+    skull_on_bone: 'weapon',
+    amulet_darkness_resistance: 'charm',
+    handtool_pickaxe: 'tool',
+    handtool_shovel: 'tool',
     grindstone_usual: 'tool',
     note_usual: 'reading',
     bottle_usual: 'supply',

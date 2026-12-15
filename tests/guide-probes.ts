@@ -592,3 +592,33 @@ export async function routePositions() {
 export function emptyNavigation(navigation: typeof createNavigation) {
   return navigation({ xyz: [], faces: [], floorCount: 0 });
 }
+
+// A unit stranded on the next line looks like the start of a new label.
+export function heightUnitsFit(headings: HTMLElement[]) {
+  for (const heading of headings) {
+    const text = heading.textContent ?? '';
+    const match = /[+−]\d+\.\d\s\S+$/.exec(text);
+    if (!match) continue;
+    const node = heading.firstChild;
+    if (!(node instanceof Text)) return false;
+    const range = document.createRange();
+    range.setStart(node, match.index);
+    range.setEnd(node, text.length);
+    if (range.getClientRects().length > 1) return false;
+  }
+  return true;
+}
+
+export function separatorsFit(labels: HTMLElement[]) {
+  const range = document.createRange();
+  return labels.every((el) => {
+    const text = el.firstChild;
+    if (!(text instanceof Text)) return false;
+    for (const part of text.data.matchAll(/\S\s·/g)) {
+      range.setStart(text, part.index);
+      range.setEnd(text, part.index + part[0].length);
+      if (range.getClientRects().length > 1) return false;
+    }
+    return true;
+  });
+}

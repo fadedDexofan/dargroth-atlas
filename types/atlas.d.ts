@@ -73,7 +73,7 @@ export type AtlasState = {
   done: Record<string, boolean>;
   spots: [number, number, number][];
   bins: Bin<Row>[];
-  beacon: [number, number, number] | null;
+  beacon: [tier: number, x: number, z: number, name?: string] | null;
   inspected?: Row | null;
   veil: boolean;
   restoring?: boolean;

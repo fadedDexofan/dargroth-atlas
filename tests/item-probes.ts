@@ -79,6 +79,10 @@ export function scrollList(node: Element, top: number) {
   node.scrollTop = top;
 }
 
+export function cardIsCurrent(card: Element) {
+  return document.querySelector('#labBody')?.contains(card);
+}
+
 export function scrollOffset(node: Element) {
   return node.scrollTop;
 }

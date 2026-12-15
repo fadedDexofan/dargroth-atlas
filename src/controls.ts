@@ -1,3 +1,4 @@
+import type { Place } from './places.js';
 import type { Equipment, Destination } from './catalog.js';
 import { locale, translate } from './language.js';
 import { $, atlasState, info } from './ui.js';
@@ -79,6 +80,13 @@ export function visit(n: number, original: number, dialog: HTMLDialogElement = $
   go(atlasState.plan?.[n]?.indexOf(original) ?? original);
 }
 
+export function visitPlace({ tier, x, z, step, name }: Place, dialog: HTMLDialogElement) {
+  if (step !== null) return visit(tier, step, dialog);
+  dialog.close();
+  jumpTo(tier, x, z);
+  atlasState.beacon = [tier, x, z, name];
+}
+
 export function visitPoint(
   point: Destination,
   event: MouseEvent,
@@ -87,12 +95,9 @@ export function visitPoint(
   action?: PointAction,
 ) {
   dialog.close();
-  jumpTo(...point, false, action);
+  jumpTo(...point, false, { opener, action });
   const heading = info.querySelector('h3');
   if (event.detail || info.hidden || !heading) return;
   heading.tabIndex = -1;
-  heading.onkeydown = (key) => {
-    if (key.key === 'Escape' && !key.altKey && !key.ctrlKey && !key.metaKey) opener.focus({ preventScroll: true });
-  };
   heading.focus({ preventScroll: true });
 }

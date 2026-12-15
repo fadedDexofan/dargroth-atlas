@@ -130,7 +130,7 @@ def main():
             p.goto(f'http://127.0.0.1:{server.server_port}{PREFIX}?lang={lang}')
             p.click('#directory')
             check_contents(p, lang)
-            for term, count in [('2', 717), ('20', 280), ('205877', 1), ('20', 280), ('205877', 1)]:
+            for term, count in [('2', 734), ('20', 280), ('205877', 1), ('20', 280), ('205877', 1)]:
                 p.fill('#term', term)
                 expect(p.locator('#libRows article')).to_have_count(count)
             result = p.locator('#libRows article').first

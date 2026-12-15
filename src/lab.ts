@@ -1,7 +1,7 @@
 import { entry } from './entry.js';
 import { initTabs } from './tabs.js';
 import { translate } from './language.js';
-import { $, atlasState } from './ui.js';
+import { $, atlasState, planClass } from './ui.js';
 import { click } from './controls.js';
 import { profilePage } from './builds.js';
 import { buildPage } from './calculator.js';
@@ -17,7 +17,7 @@ export type LabActions = {
   items: ItemView;
 };
 
-let refreshLab: (() => void) | null | void = null;
+let refreshLab: ((returning?: boolean) => void) | null | void = null;
 const pages = [buildPage, profilePage, indexPage, storyPage, gearPage];
 
 export function initLab() {
@@ -25,19 +25,43 @@ export function initLab() {
   // A new visit starts a new search and writes nothing to the profile.
   const newSearch = () => ({ category: 'armor', query: '', missingOnly: false });
   let items = newSearch();
+  let renderedPage: (typeof pages)[number] | undefined;
   function openPage(n: number, selected: string | null = null, resume?: ItemView) {
     const page = entry(pages, n);
-    refreshLab = null;
     if (!$('lab').open) {
+      // Reuse the catalog only while the original search is still on screen.
+      // Other tabs share its filters but replace all of its cards.
+      if (
+        resume &&
+        page === indexPage &&
+        renderedPage === page &&
+        resume.category === items.category &&
+        resume.query === items.query &&
+        resume.missingOnly === items.missingOnly
+      ) {
+        $('lab').showModal();
+        refreshLab?.(true);
+        return;
+      }
       items = resume ? { ...resume } : newSearch();
       $('lab').showModal();
     }
+    refreshLab = null;
+    renderedPage = page;
     selectTab(n);
     $('labHelp').dataset.help = page === storyPage ? 'guide' : page === profilePage ? 'runs' : 'items';
     const root = $('labBody');
     root.replaceChildren();
     root.scrollTop = 0;
     refreshLab = page(root, { openPage, refresh: () => openPage(n), selected, items });
+    // A static marker can lead back to the list while Live waits for the
+    // hero. Reopen the waiting tab once, without resetting filters or
+    // rebuilding an active calculator on every position update.
+    if (refreshLab === undefined && !planClass()) {
+      refreshLab = () => {
+        if (planClass()) openPage(n);
+      };
+    }
   }
 
   [

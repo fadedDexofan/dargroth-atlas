@@ -1,4 +1,5 @@
-import { creatureLocations, creatureStats, type LocationGroup } from './bestiary.js';
+import { creatureId, creatureLocations, creatureStats, type LocationGroup } from './bestiary.js';
+import { searchPlaces, type Place } from './places.js';
 import { entry } from './entry.js';
 import { markerPath } from './interiors.js';
 import { initTabs } from './tabs.js';
@@ -9,7 +10,7 @@ import { elevation } from './comparison.js';
 import { decorate, describe } from './art.js';
 import { normalizeName as norm } from './item-search.js';
 import { translate } from './language.js';
-import { $, standalone, atlasState, enabled } from './ui.js';
+import { $, standalone, atlasState, enabled, originalRoutes } from './ui.js';
 import {
   contents,
   poi,
@@ -24,7 +25,7 @@ import {
 } from './catalog.js';
 import { save, read } from './storage.js';
 import { isLiveGroup, groundItems, containerLoot, liveCreatures, layerOrder } from './map-layers.js';
-import { element as make, options, visitPoint } from './controls.js';
+import { element as make, options, visitPoint, visitPlace } from './controls.js';
 
 // Reuse the map artwork and localized letters. The adjacent name and
 // metadata already describe the marker to assistive technology.
@@ -106,9 +107,30 @@ function initLibrary() {
   };
   const labels = [translate('Missing'), translate('Found'), translate('Read')];
 
+  type CardState = { term: string; status: string; scroll: number };
+  type Encounter = { group: LocationGroup; back: () => void };
+  let encounter: Encounter | undefined;
+
   function openPoint(event: MouseEvent, target: Destination) {
     const opener = journal ? $('journalBtn') : $('directory');
-    visitPoint(target, event, box, opener);
+    const origin = encounter;
+    if (!origin || target[3] !== 22) return visitPoint(target, event, box, opener);
+    const tier = filter.value;
+    const scroll = list.scrollTop;
+    visitPoint(target, event, box, $('journalBtn'), (bar) => {
+      const resume = make(bar, 'button', '← ' + translate('Locations'), 'itemReturn');
+      resume.ariaLabel = translate('Locations') + ' · ' + origin.group.name;
+      resume.onclick = () => {
+        if (atlasState.veil) return origin.back();
+        openLib({ view: 'map', source: origin, tier });
+        list.scrollTop = scroll;
+        const button = list.querySelector<HTMLButtonElement>(
+          '[data-entry="place:' + target[0] + ':' + CSS.escape(String(target[4])) + '"]',
+        );
+        (button ?? search).focus({ preventScroll: true });
+        button?.scrollIntoView({ block: 'nearest' });
+      };
+    });
   }
 
   let locations: ReturnType<typeof creatureLocations> | undefined;
@@ -117,25 +139,20 @@ function initLibrary() {
   back.hidden = true;
   $('libTitle').after(back);
 
-  function placeButton(parent: HTMLElement, group: LocationGroup, id: string) {
-    const button = make(parent, 'button', group.name + ' · ' + group.count + ' →', 'beastPlaces');
+  function placeButton(parent: HTMLElement, group: LocationGroup) {
+    const id = group.id;
+    const label = locations?.cards.has(id) ? translate('Locations') : group.name;
+    const button = make(parent, 'button', label + ' · ' + group.count + ' →', 'beastPlaces');
     button.dataset.entry = 'places:' + id;
-    button.ariaLabel = translate('Creature locations') + ' · ' + group.name + ' · ' + group.count;
+    button.ariaLabel = [label, group.count, group.name === label ? '' : group.name].filter(Boolean).join(' · ');
     button.onclick = () => {
       const saved = { term: search.value, status: filter.value, scroll: list.scrollTop };
-      openLib(false, group.name);
-      back.onclick = () => {
-        openLib(true);
-        section = 'beasts';
-        search.value = saved.term;
-        changeSection();
-        filter.value = saved.status;
-        show();
-        list.scrollTop = saved.scroll;
-        list
-          .querySelector<HTMLButtonElement>('button[data-entry="' + CSS.escape('places:' + id) + '"]')
-          ?.focus({ preventScroll: true });
+      const restoreCard = () => {
+        openLib({ view: 'journal', card: saved });
+        const button = list.querySelector<HTMLButtonElement>('button[data-entry="' + CSS.escape('places:' + id) + '"]');
+        (button ?? search).focus({ preventScroll: true });
       };
+      openLib({ view: 'map', source: { group, back: restoreCard } });
     };
   }
 
@@ -162,8 +179,13 @@ function initLibrary() {
       make(footer, 'span', translate('No verified map location.'));
       return;
     }
-    make(footer, 'span', group.variants ? translate('Locations for all variants') : translate('Possible locations'));
-    placeButton(footer, group, id);
+    placeButton(footer, group);
+    for (const tier of group.inactiveTiers)
+      make(
+        footer,
+        'span',
+        translate('It’s unclear whether this creature appears on tier {tier}.').replace('{tier}', String(tier)),
+      );
   }
 
   function mark(key: string, value: number | boolean) {
@@ -194,7 +216,7 @@ function initLibrary() {
       const key = String(id);
       const stats = achievement ? null : creatureStats(extra.map(Number), translate);
       const group = atlasState.veil ? undefined : locations?.cards.get(key);
-      const searchable = stats ? [creatureNames.get(key), group?.name, ...stats.flat()] : [extra[0]];
+      const searchable = stats ? [creatureNames.get(key), group?.family, ...stats.flat()] : [extra[0]];
       if ((f !== '' && (+f !== +done || !state)) || !norm([name, ...searchable, id].join(' ')).includes(q)) continue;
       const row = make(list, 'article', '');
       if (stats) beastCard(row, key, name, stats, group);
@@ -232,15 +254,13 @@ function initLibrary() {
       shown;
     $('libHint').textContent = achievement
       ? translate('Includes hidden achievements. Unlocks apply across the game profile.')
-      : translate(
-          'Health can vary during a run. Night vision is a rating. Several variants can share the same map locations.',
-        );
+      : translate('Health can vary during a run.');
     if (!achievement && !atlasState.veil && !f && locations) {
       const others = locations.others.filter((group) => norm(group.name).includes(q));
       if (others.length) {
         const more = make(list, 'div', '', 'otherCreatures');
         make(more, 'span', translate('Map locations without a bestiary entry'));
-        for (const group of others) placeButton(more, group, group.name);
+        for (const group of others) placeButton(more, group);
       }
     }
     if (!list.childElementCount) make(list, 'article', translate('No matches.'));
@@ -258,6 +278,42 @@ function initLibrary() {
       const button = list.querySelector<HTMLButtonElement>('button[data-entry="' + CSS.escape(entry) + '"]');
       (button ?? search).focus({ preventScroll: true });
     }
+  }
+
+  function renderPlaces(matches: Place[]) {
+    const section = document.createElement('section');
+    section.className = 'placeResults';
+    make(section, 'h3', translate('Places and route'));
+    const limit = 3;
+    for (const [i, place] of matches.entries()) {
+      const { name, tier, step } = place;
+      const order = step === null ? null : (atlasState.plan?.[tier]?.indexOf(step) ?? step);
+      const detail = order === null ? translate('Place') : translate('Step') + ' ' + (order + 1);
+      const subtitle = translate('Tier ') + (tier + 1) + ' · ' + detail;
+      const action = make(section, 'button', '', 'placeMatch');
+      make(action, 'b', name);
+      make(action, 'small', subtitle);
+      action.ariaLabel = [translate('Show on map'), name, subtitle].join(' · ');
+      action.dataset.entry = 'landmark:' + tier + ':' + (step ?? name);
+      action.hidden = i >= limit;
+      action.onclick = () => visitPlace(place, box);
+    }
+    if (matches.length > limit) {
+      const more = make(
+        section,
+        'button',
+        translate('Show {count} more').replace('{count}', String(matches.length - limit)),
+        'expandPlaces',
+      );
+      more.dataset.entry = 'expandPlaces';
+      more.onclick = () => {
+        const remaining = section.querySelectorAll<HTMLButtonElement>('.placeMatch[hidden]');
+        for (const action of remaining) action.hidden = false;
+        more.remove();
+        remaining.item(0).focus();
+      };
+    }
+    list.prepend(section);
   }
 
   function renderRows(refreshLoot: boolean) {
@@ -348,9 +404,12 @@ function initLibrary() {
         staticShown = 0;
         previousSearch = { query, kind: k, tier: f };
       }
+      const allPlaces = k || encounter ? [] : searchPlaces(query, originalRoutes, translate, atlasState.veil);
+      const places = f === '' ? allPlaces : allPlaces.filter(({ tier }) => tier === +f);
       const identifier = query.startsWith('#') ? query.slice(1).trim() : '';
       const destinations = pickupLocations(query, k);
       const matches = (point: Row, tier: number) => {
+        if (encounter) return creatureId(point) === encounter.group.id;
         if (!query) return true;
         if (identifier)
           return (
@@ -407,26 +466,43 @@ function initLibrary() {
           const height = elevation(h, translate);
           row.dataset.group = String(j);
           if (!isLiveGroup(j)) staticResults.set(point, row);
-          make(cell, 'b', title);
-          make(
+          const level = translate('Tier ') + (n + 1);
+          const position = [level, height].filter(Boolean).join(' · ');
+          const details =
+            j === 22 ? 'X\u00a0' + u + ' · Z\u00a0' + v : isLiveGroup(j) ? meta?.flag : entry(groups, j)[0];
+          const size = !atlasState.veil && meta?.sizeLabel;
+          const inactiveCreature = j === 22 && !active;
+          const status = !active
+            ? translate(j === 22 ? 'Initially inactive' : 'May be absent')
+            : !encounter && (chance || j === 15)
+              ? translate('Possible location')
+              : '';
+          // The selected name and uncertainty already head the list of encounters.
+          make(cell, 'b', encounter ? position : title);
+          const metadata = make(
             cell,
             'small',
-            translate('Tier ') +
-              (n + 1) +
-              '  ·  ' +
-              (height ? height + '  ·  ' : '') +
-              (j === 22 ? 'X\u00a0' + u + ' · Z\u00a0' + v : isLiveGroup(j) ? meta?.flag : entry(groups, j)[0]) +
-              '  ·  #' +
-              id +
-              (!isLiveGroup(j) && meta?.flag ? ' · ' + meta.flag : '') +
-              (!active ? ' · ' + translate('May be absent') : chance ? ' · ' + translate('Possible location') : ''),
+            [
+              encounter ? '' : position,
+              details,
+              size,
+              '#' + id,
+              !isLiveGroup(j) && meta?.flag,
+              !inactiveCreature && status,
+            ]
+              .filter(Boolean)
+              .join(j === 22 ? '\u00a0· ' : ' · '),
           );
+          if (inactiveCreature) metadata.append(document.createElement('br'), status);
           if (!atlasState.veil && (j === 7 || j === containerLoot) && meta?.hint)
             describe(make(row, 'span', '', 'resultStock'), '', contents(meta, j === containerLoot), true);
           const action = translate('Show on map');
           const locate = make(row, 'button', action);
           locate.ariaLabel = action + ' · ' + title + ' · ' + translate('Tier ') + (n + 1) + ' · #' + id;
+          if (size) locate.ariaLabel += ' · ' + size;
+          if (inactiveCreature) locate.ariaLabel += ' · ' + status;
           if (isLiveGroup(j)) locate.dataset.entry = n + ':' + j + ':' + id;
+          if (j === 22) locate.dataset.entry = 'place:' + n + ':' + id;
           locate.onclick = (event) => openPoint(event, [n, u, v, j, id]);
         }
       }
@@ -437,15 +513,30 @@ function initLibrary() {
           else batch.style.containIntrinsicBlockSize = batch.childElementCount * 69 + 'px';
         }
       }
-      const shown = staticShown + liveRows.childElementCount;
-      list.prepend(liveRows);
+      const shown = staticShown + liveRows.childElementCount + places.length;
+      // Live rows belong below the place results. Moving a focused section
+      // through prepend would blur its button even if we restored focus.
+      const first = list.firstElementChild;
+      const landmarks = first?.classList.contains('placeResults') ? first : null;
+      if (refreshLoot && landmarks) landmarks.after(liveRows);
+      else {
+        landmarks?.remove();
+        list.prepend(liveRows);
+        if (places.length) renderPlaces(places);
+      }
       // Avoid announcing the same result count after every Live refresh.
-      const count = translate('Showing ') + shown + translate(' of ') + total;
+      const count =
+        encounter && f === ''
+          ? translate('Possible locations') + ' · ' + shown
+          : places.length
+            ? translate('Found ') + shown
+            : translate('Showing ') + shown + translate(' of ') + (encounter?.group.count ?? total);
       if (summary.textContent !== count) summary.textContent = count;
       if (
         !shown &&
         f !== '' &&
-        poi.some((tier, n) => n !== +f && tier.some((point) => included(point) && matches(point, n)))
+        (allPlaces.length ||
+          poi.some((tier, n) => n !== +f && tier.some((point) => included(point) && matches(point, n))))
       ) {
         const empty = make(list, 'article', '', 'searchEmpty');
         make(empty, 'b', translate('No matches on this tier.'));
@@ -471,22 +562,32 @@ function initLibrary() {
     }
   }
 
-  function openLib(view: boolean, creature?: string) {
-    back.hidden = !creature;
-    back.onclick = null;
+  function openLib(state: { view: 'journal'; card?: CardState } | { view: 'map'; source?: Encounter; tier?: string }) {
+    const view = state.view === 'journal';
+    const card = view ? state.card : undefined;
+    const source = view ? undefined : state.source;
+    encounter = source;
+    back.hidden = !source;
+    back.onclick = source?.back ?? null;
     staticResults.clear();
     previousSearch = undefined;
     journal = view;
-    section = '';
+    section = card ? 'beasts' : '';
     box.classList.toggle('mapSearch', !view);
-    search.value = creature ?? '';
+    search.value = card?.term ?? source?.group.name ?? '';
     manualFound = read('archive', {});
     last = '';
-    $('libTitle').textContent = view ? translate('Collections') : translate('Map search');
+    $('libTitle').textContent = view
+      ? translate('Collections')
+      : source
+        ? translate('Locations')
+        : translate('Map search');
     $('libHint').textContent = view
       ? (standalone ? translate('Select the status to change it. ') : translate('Statuses come from inventory. ')) +
         translate('Some entries appear at random.')
-      : translate('Use # before a number for an exact match. Press Enter to open a single result.');
+      : source
+        ? translate('Encounters vary by run. Edit the name to switch to map search and find related creatures.')
+        : translate('Use # before a number for an exact match. Press Enter to open a single result.');
     options(
       type,
       view
@@ -508,15 +609,16 @@ function initLibrary() {
       options(
         filter,
         [['', translate('All tiers')], ...[0, 1, 2, 3].map((n) => [n, translate('Tier ') + (n + 1)] as const)],
-        creature ? '' : String(atlasState.tier),
+        source ? (state.tier ?? '') : String(atlasState.tier),
       );
-      if (creature) type.value = '22';
+      if (source) type.value = '22';
     }
     initialHint = $('libHint').textContent ?? '';
     controls.hidden = !view;
     if (!view) selectTab(null);
-    changeSection();
+    changeSection(card?.status);
     if (!box.open) box.showModal();
+    if (card) list.scrollTop = card.scroll;
     search.focus();
   }
 
@@ -539,8 +641,8 @@ function initLibrary() {
       }
     }
   }, 650);
-  $('directory').onclick = () => openLib(false);
-  $('journalBtn').onclick = () => openLib(true);
+  $('directory').onclick = () => openLib({ view: 'map' });
+  $('journalBtn').onclick = () => openLib({ view: 'journal' });
   $('libClose').onclick = () => box.close();
   const controls = $('libSections');
   for (const [key, label] of [
@@ -560,7 +662,7 @@ function initLibrary() {
 
   const selectTab = initTabs(controls, list);
 
-  function changeSection() {
+  function changeSection(status?: string) {
     type.hidden = !!section;
     if (journal) {
       const rec = !!section;
@@ -573,6 +675,7 @@ function initLibrary() {
               ['0', translate('Remaining')],
             ]
           : [['', translate('All statuses')], ...labels.map((l, j) => [j, l] as const)],
+        status,
       );
       $('libHint').textContent = initialHint;
       selectTab(rec ? (section === 'ach' ? 1 : 2) : 0);
@@ -596,7 +699,7 @@ function initLibrary() {
       !search.value.trim()
     )
       return;
-    const actions = list.querySelectorAll<HTMLButtonElement>('article[data-group] > button');
+    const actions = list.querySelectorAll<HTMLButtonElement>('article[data-group] > button, .placeMatch');
     if (actions.length === 1) {
       event.preventDefault();
       actions.item(0).click();
@@ -604,7 +707,17 @@ function initLibrary() {
   };
 
   // Type and status are independent filters. Only a section switch needs new statuses.
-  search.oninput = type.onchange = filter.onchange = () => show();
+  filter.onchange = () => show();
+  search.oninput = type.onchange = () => {
+    if (encounter) {
+      encounter = undefined;
+      previousSearch = undefined;
+      staticResults.clear();
+      $('libTitle').textContent = translate('Map search');
+      initialHint = translate('Use # before a number for an exact match. Press Enter to open a single result.');
+    }
+    show();
+  };
 }
 
 export { initLibrary };

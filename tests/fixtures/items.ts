@@ -1,4 +1,5 @@
 import type { Destination, Equipment } from '#atlas/catalog';
+import type { ItemDimensions } from '#atlas/item-guide';
 import { vi } from 'vitest';
 import guide from '../../web/data/v0.4/items.json' with { type: 'json' };
 export { locale, translate } from '#tests/fixtures/language';
@@ -13,6 +14,7 @@ export const extraItems: Equipment['items'] = [];
 export const poi = [];
 export const possibleContainers = new Set<Destination[4]>();
 export const guideData = { books: [] };
+export const itemDimensions = new Map<string, ItemDimensions>();
 export const itemLocations = new Map<string, Destination[]>();
 export const bookSteps = {};
 export const atlasState = { bookWishes: [] };

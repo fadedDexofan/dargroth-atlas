@@ -7,7 +7,15 @@ import { shoppingList } from './gear.js';
 import { translate } from './language.js';
 import { itemCategory, itemGuide, itemMeasures } from './item-guide.js';
 import { $, atlasState, standalone, planClass } from './ui.js';
-import { equipment, extraItems, itemLocations, possibleContainers, poi, type Destination } from './catalog.js';
+import {
+  equipment,
+  extraItems,
+  itemDimensions,
+  itemLocations,
+  possibleContainers,
+  poi,
+  type Destination,
+} from './catalog.js';
 import { armorValues } from './mechanics.js';
 import { read, save } from './storage.js';
 import { emptyConfig } from './config.js';
@@ -62,6 +70,15 @@ function keepPosition(root: HTMLElement, list: HTMLElement, fallback: HTMLElemen
 function identify(button: HTMLButtonElement, name: string) {
   button.setAttribute('aria-label', button.textContent + ' · ' + name);
   return button;
+}
+
+// Another tab can change the run after this card was painted. Apply the
+// action the player saw to the latest list, including a repeated Add.
+function setListEntry(key: 'gear' | 'collected', id: string, present: boolean) {
+  const ids = new Set(read(key, []));
+  if (present) ids.add(id);
+  else ids.delete(id);
+  return save(key, [...ids]);
 }
 
 export function gearPage(root: HTMLElement, context: Actions) {
@@ -135,8 +152,7 @@ export function gearPage(root: HTMLElement, context: Actions) {
       box.disabled = !!(held || studied);
       box.dataset.gear = item.id;
       box.onchange = () => {
-        const next = box.checked ? [...collected, item.id] : collected.filter((x) => x !== item.id);
-        if (report(save('collected', next))) render();
+        if (report(setListEntry('collected', item.id, box.checked))) render();
         else box.checked = !box.checked;
       };
 
@@ -145,6 +161,11 @@ export function gearPage(root: HTMLElement, context: Actions) {
       if (found) heading.className += ' positive';
       decorate(heading, [item.key ?? item.id]);
       if (detail) element(text, 'div', detail, 'gearDetail');
+      const measures = itemMeasures(itemDimensions.get(item.id), translate, fmt);
+      if (measures) {
+        element(text, 'div', measures, 'gearDetail');
+        box.ariaDescription = measures;
+      }
       const note = studied
         ? translate('Already read')
         : held
@@ -164,15 +185,7 @@ export function gearPage(root: HTMLElement, context: Actions) {
         );
       if (source === 'list') {
         const remove = click(row, translate('Remove'), () => {
-          if (
-            report(
-              save(
-                'gear',
-                wanted.filter((x) => x !== item.id),
-              ),
-            )
-          )
-            render();
+          if (report(setListEntry('gear', item.id, false))) render();
         });
         identify(remove, name).dataset.remove = item.id;
       }
@@ -186,12 +199,42 @@ export function gearPage(root: HTMLElement, context: Actions) {
   };
   render();
 
-  return watchInventory(render);
+  // Do not turn automatically detected gear into editable missing items
+  // during a gap in Live. A different hero closes the guide altogether.
+  let resume: (() => void) | undefined;
+  return watchInventory(() => {
+    if (!planClass()) {
+      if (resume) return;
+      const tab = $('labTabs').querySelector<HTMLElement>('[aria-selected=true]');
+      const active = document.activeElement;
+      const restore = keepPosition(root, list, missing);
+      const focused = root.contains(active);
+      const control = active === missing ? missing : active === browse ? browse : null;
+      if (focused) tab?.focus({ preventScroll: true });
+      list.replaceChildren();
+      const controls = [...root.children];
+      root.replaceChildren();
+      element(root, 'p', translate('Load a hero first.'));
+      resume = () => {
+        root.replaceChildren(...controls);
+        render();
+        if (!focused || document.activeElement !== tab) return;
+        if (filter.hidden) browse.focus();
+        else if (control) control.focus();
+        else restore();
+      };
+    } else if (resume) {
+      resume();
+      resume = undefined;
+    } else render();
+  });
 }
 
 function inventorySignature() {
   return JSON.stringify([
-    atlasState.live?.progress?.class,
+    planClass(),
+    atlasState.profile,
+    atlasState.veil,
     atlasState.live?.quest?.items,
     atlasState.live?.progress?.books,
   ]);
@@ -323,21 +366,16 @@ export function indexPage(root: HTMLElement, context: Actions) {
       } else if (t.text) {
         emphasize(element(stats, 'div', t.text));
       }
-      const measures = itemMeasures(t.id);
-      if (measures) {
-        element(
-          stats,
-          'div',
-          translate('Weight') + ' ' + fmt(measures.weight) + ' · ' + translate('Size') + ' ' + measures.size,
-        );
-      }
+      if (t.id === 'water') element(stats, 'small', translate('Fill an empty flask at a reservoir tap.'));
+      if (t.id === 'BagOfCoins') element(stats, 'small', translate('Empty pouches can disappear.'));
+      const measures = itemMeasures(itemDimensions.get(t.id), translate, fmt);
+      if (measures) element(stats, 'div', measures);
       if (type === 'effect') continue;
       const actions = element(card, 'div', '', 'itemActions');
       if (planning) {
         const action = click(actions, '', () => {
-          const ids: string[] = read('gear', []);
-          const added = !ids.includes(t.id);
-          if (report(save('gear', added ? [...ids, t.id] : ids.filter((id) => id !== t.id)))) update(added);
+          const added = action.getAttribute('aria-pressed') !== 'true';
+          if (report(setListEntry('gear', t.id, added))) update(added);
         });
         action.dataset.want = t.id;
 
@@ -380,7 +418,7 @@ export function indexPage(root: HTMLElement, context: Actions) {
   search.oninput = () => render();
   render();
 
-  return watchInventory(() => render(true));
+  return watchInventory(() => render(true), render);
 }
 
 function possibleLoot([, , , group, id]: Destination) {
@@ -392,7 +430,7 @@ function locations(parent: HTMLElement, id: string, name: string, context: Actio
   const step = bookSteps[id];
   if (step !== undefined)
     identify(
-      click(parent, translate('Show on map'), () => visit(3, step)),
+      click(parent, translate('Go to route step'), () => visit(3, step)),
       name,
     );
   const points = itemLocations.get(id);
@@ -404,7 +442,7 @@ function locations(parent: HTMLElement, id: string, name: string, context: Actio
     ? translate('Locations') + ' · ' + points.length
     : possibleLoot(first)
       ? translate('Possible loot')
-      : translate('On map') + ' · ' + (first[0] + 1);
+      : translate('On map') + ' · ' + translate('Tier ') + (first[0] + 1);
   const button = identify(
     click(
       parent,
@@ -415,6 +453,7 @@ function locations(parent: HTMLElement, id: string, name: string, context: Actio
           name,
           page,
           openPage: context.openPage,
+          // A marker can be revisited after the player edits these filters.
           items: { ...context.items },
           top: $('labBody').scrollTop,
         };
@@ -436,8 +475,8 @@ function visitItem(
   source: ItemSource,
   places?: { points: Destination[]; top: number },
 ) {
-  // Rebuild from the current inventory. A Live pickup may have removed this
-  // item from "Missing only" while the player was looking at the map.
+  // A Live pickup may have removed this item from "Missing only" while
+  // the player was looking at the map.
   function resume() {
     source.openPage(source.page, null, source.items);
     const body = $('labBody');
@@ -475,7 +514,11 @@ function openLocations(source: ItemSource, points: Destination[], selected?: Des
     const row = poi[tier]?.find((candidate) => candidate[0] === group && candidate[9] === id);
     const prefix = translate('Note') + ' · ';
     const title =
-      row?.[7] === 'Note' && row[4].startsWith(prefix) ? row[4].slice(prefix.length) : (row?.[4] ?? source.name);
+      group === 15
+        ? translate('Loose item')
+        : row?.[7] === 'Note' && row[4].startsWith(prefix)
+          ? row[4].slice(prefix.length)
+          : (row?.[4] ?? source.name);
     const destination = click(
       body,
       '',
@@ -491,11 +534,19 @@ function openLocations(source: ItemSource, points: Destination[], selected?: Des
       target = destination;
     }
     const hint = possibleLoot(point) ? translate('Possible loot') : group === 11 ? row?.[10]?.hint : '';
-    const heading = [row?.[10]?.recordTitle, title, hint].filter(Boolean).join(' · ');
+    const heading = [row?.[10]?.recordTitle, title, row?.[10]?.sizeLabel, hint].filter(Boolean).join(' · ');
     element(destination, 'b', heading);
     element(destination, 'span', 'X ' + x + ' · Z ' + z);
     element(destination, 'small', '#' + id);
-    destination.ariaLabel = translate('Show on map') + ' · ' + tierName + ' · ' + heading + ' · #' + id;
+    destination.ariaLabel = [
+      translate('Show on map'),
+      source.name,
+      tierName,
+      heading === source.name ? '' : heading,
+      '#' + id,
+    ]
+      .filter(Boolean)
+      .join(' · ');
   }
   dialog.showModal();
   body.scrollTop = top;
@@ -503,14 +554,18 @@ function openLocations(source: ItemSource, points: Destination[], selected?: Des
   target?.scrollIntoView({ block: 'nearest' });
 }
 
-function watchInventory(render: () => void) {
+function watchInventory(render: () => void, resume?: () => void) {
   let prev = inventorySignature();
 
-  return () => {
+  return (returning = false) => {
     const next = inventorySignature();
     if (prev !== next) {
       prev = next;
       render();
+    } else if (returning) {
+      // Reconcile saved gear using cached cards, including any changes
+      // made on the map or in another tab.
+      resume?.();
     }
   };
 }
