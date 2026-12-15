@@ -345,14 +345,28 @@ def return_from_map(browser, url, language, width):
     search = body.locator('input[type=search]')
     search.fill('i')
     coin = body.locator('[data-item=item_coin]')
-    coin.locator('[data-want]').click()
+    add = coin.locator('[data-want]')
+    add.click()
     # Returning to an unchanged catalog must not recreate hundreds of cards.
     original = coin.element_handle()
-    coin.locator('.itemMap').click()
+    locations = coin.locator('.itemMap')
+    offset = script('tests/item-probes.ts', 'scrollOffset')
+    if width == 1280:
+        # The pointer is still over the item. Only the catalog should scroll.
+        view = script('tests/map-probes.ts', 'planView')
+        camera, before = page.evaluate(view), body.evaluate(offset)
+        page.mouse.wheel(0, -96)
+        expect(body).not_to_have_js_property('scrollTop', before)
+        assert body.evaluate(offset) < before and page.evaluate(view) == camera
+        expect(add).to_be_focused()
+        page.keyboard.press('Tab')
+        expect(locations).to_be_focused()
+        page.keyboard.press('Enter')
+    else:
+        locations.click()
     rows = page.locator('#placeRows')
     last = rows.locator('.placeRow').last
     last.scroll_into_view_if_needed()
-    offset = script('tests/item-probes.ts', 'scrollOffset')
     top, location = body.evaluate(offset), rows.evaluate(offset)
     assert top > 0 and location > 0
     marker_id = last.locator('small').inner_text()
@@ -369,7 +383,8 @@ def return_from_map(browser, url, language, width):
     assert rows.evaluate(offset) == location
     assert original.evaluate(script('tests/item-probes.ts', 'cardIsCurrent'))
     page.keyboard.press('Escape')
-    expect(coin.locator('.itemMap')).to_be_focused()
+    expect(locations).to_be_focused()
+    expect(locations).to_be_in_viewport(ratio=1)
     expect(search).to_have_value('i')
     expect(category).to_have_value('all')
     expect(coin.locator('[data-want]')).to_have_attribute('aria-pressed', 'true')
