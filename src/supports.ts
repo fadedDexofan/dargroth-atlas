@@ -27,16 +27,26 @@ function wall(top: number): Solid[] {
     [0, top - 40, 205, 4000, 40, 350],
   ];
 }
+const lower = wall(750);
+const middle = wall(1250);
 const upper = wall(1750);
 const books: Solid[] = [...upper, [1415, 1750, 198, 345, 98, 245]];
 // Keyed by the visible container. The support is scenery and has no pick ID.
 export const carriers: ReadonlyMap<number, [Matrix, Solid[]]> = new Map<number, [Matrix, Solid[]]>([
+  [337590, [[1000, 0, 0, 171500, 0, 1000, 0, 0, 0, 0, -1000, 242500], middle]], // PanelWallShelvesFourSectionsCupboard, transform 293320
+  [340957, [[951, 0, -309, 149354, 0, 1000, 0, 0, -309, 0, -951, 242206], middle]], // PanelWallShelvesFourSections, transform 314838
+  [340965, [[1000, 0, 0, 157500, 0, 1000, 0, 0, 0, 0, -1000, 242500], lower]], // PanelWallShelvesFourSections, transform 337829
+  [460550, [[-1000, 0, 0, 283133, 0, 1000, 0, 0, 0, 0, 1000, 104200], middle]], // PanelWallShelvesFourSections, transform 457995
+  [476151, [[-383, 0, 924, 62448, 0, 1000, 0, 0, 924, 0, 383, 109199], lower]], // PanelWallShelvesFourSections, transform 435026
+  [360446, [[1000, 0, 0, 206633, 0, 1000, 0, 0, 0, 0, -1000, 347283], middle]], // PanelWallShelvesFourSections, transform 509561
+  [448655, [[0, 0, -1000, 220633, 0, 1000, 0, 0, -1000, 0, 0, 329283], middle]], // PanelWallShelvesFourSections, transform 343566
+  [562783, [[-1000, 0, 0, 202633, 0, 1000, 0, 0, 0, 0, 1000, 303283], middle]], // PanelWallShelvesFourSections, transform 509466
   [340961, [[-1000, 0, -2, 170426, 0, 1000, 0, 0, -2, 0, 1000, 164924], desk]], // Table_Personal_029ATL, transform 182968
   [340960, [[-1000, 0, 18, 58479, 0, 1000, 0, 0, 18, 0, 1000, 248401], desk]], // Table_Personal_029ATL, transform 181367
   [340966, [[1000, 0, 0, 48460, 0, 1000, 0, 0, 0, 0, -1000, 216720], desk]], // Table_Personal_029ATL, transform 181667
   [340962, [[25, 0, -1000, 184648, 0, 1000, 0, 29, -1000, 0, -25, 204049], cabinet(1950, 1000, 40, 830)]], // Cupboard_Small_022ATL, transform 204208
   [340955, [[145, -2, 989, 66409, -2, 1000, 2, 0, 989, 2, -145, 225127], cabinet(1850, 1500, 40, 612)]], // Cupboard_Shelf_022ATL, transform 197605
-  [329068, [[-1000, 0, 0, 253500, 0, 1000, 0, -13000, 0, 0, 1000, 188500], wall(750)]], // PanelWallShelvesFourSections, transform 293696
+  [329068, [[-1000, 0, 0, 253500, 0, 1000, 0, -13000, 0, 0, 1000, 188500], lower]], // PanelWallShelvesFourSections, transform 293696
   [340959, [[0, 0, -1000, 152540, 0, 1000, 0, 0, -1000, 0, 0, 142460], longCabinet]], // CupboardTechnicalBaseLong, transform 327677
   [340956, [[55, 0, 998, 162800, 0, 1000, 0, 0, 998, 0, -55, 207730], longCabinet]], // CupboardTechnicalBaseLong, transform 327689
   [340964, [[999, 0, -50, 84140, 0, 1000, 0, 0, -50, 0, -999, 165528], longCabinet]], // CupboardTechnicalBaseLong, transform 327685
@@ -60,3 +70,24 @@ export const carriers: ReadonlyMap<number, [Matrix, Solid[]]> = new Map<number, 
   [438664, [[0, 0, 1000, 228633, 0, 1000, 0, 0, 1000, 0, 0, 329283], upper]], // PanelWallShelvesFourSections, transform 509566
   [572494, [[0, 0, 1000, 42613, 0, 1000, 0, 0, 1000, 0, 0, 319343], cabinet(1950, 1085, 58, 1000)]], // Cupboard_Canteen_034to035ATL, transform 573572
 ]);
+
+// These lower shelves share a front panel with the wall section. At 1.10 m
+// the mesh has an open bay between the posts (local X ±1.70 m). Keep the
+// posts and the back upright. Only the four front corners meet the shelf.
+export function openShelves(diagram: Float32Array, start: number, end: number, frames: ReadonlyMap<number, unknown>) {
+  for (const id of [340965, 476151]) {
+    const support = carriers.get(id);
+    if (!support || !frames.has(id)) continue;
+    const [m] = support;
+    for (let i = start; i < end; i += 6) {
+      const x = diagram[i],
+        z = diagram[i + 1];
+      if (x === undefined || z === undefined) throw RangeError('Missing wall vertex');
+      const u = x - m[3] / 1000,
+        v = z - m[11] / 1000;
+      const depth = u * m[2] + v * m[10];
+      // Halfway between the back (60 mm) and the inner lip (120 mm).
+      if (depth > 90 && depth < 380 && Math.abs(u * m[0] + v * m[8]) < 1700) diagram[i + 2] = 0.75;
+    }
+  }
+}

@@ -1,7 +1,8 @@
 import type { Container } from './containers.js';
 import { entry, required } from './entry.js';
 import { chamber, floorPositions, navigationHeight, transform } from './containers.js';
-import { carriers } from './supports.js';
+import { carriers, openShelves } from './supports.js';
+import { navigation } from './walk.js';
 import { createCore } from './core.js';
 
 export type Prop = [
@@ -35,6 +36,7 @@ export type Survey = {
   caps: number[];
   altar?: number[][];
   shafts?: number[][];
+  fallenDeck?: number[];
   outcrops?: { rings: number[][]; caps: number[] };
 };
 export type Surface = {
@@ -184,6 +186,14 @@ export function terrain(
     }
   }
 
+  if (diagramFaces && survey.fallenDeck) {
+    const deck = survey.fallenDeck;
+    for (let i = 0; i < deck.length; i += 9) {
+      const first = xyz.length / 3;
+      for (let j = 0; j < 9; j++) xyz.push(entry(deck, i + j) / 1000);
+      diagramFaces.push(first, first + 1, first + 2, 0);
+    }
+  }
   const wallStart = faces.length;
   walls(survey.walls, survey.caps, faces);
   // Only the diagram needs rock profiles and uncapped shaft walls. The
@@ -513,18 +523,68 @@ export function schematic(
     if (diagram[i] === Math.fround(-0.065)) diagram[i] = 0;
   for (const { start, end, height } of cabinets.values())
     for (let i = start + 2; i < end; i += 3) diagram[i] = height(required(model.xyz[i]));
+  if (model.wallStart < model.propStart)
+    openShelves(diagram, entry(model.faces, model.wallStart) * 3, model.propVertex, model.frames);
   const extra = diagramFaces.length;
   if (!extra) return { ...model, diagram, cabinets, scene: model };
 
   // Keep the walls toggle and container hit ranges aligned with both renderers.
+  const deckEnd = ((survey.fallenDeck?.length ?? 0) / 9) * 4;
+  if (deckEnd) {
+    // The navigation bake climbs over chest lids. Fit the relief and its
+    // backing to the real floor only inside the measured upper triangles.
+    const first = entry(diagramFaces, 0) * 3;
+    const deck = navigation({ xyz: model.xyz, faces: diagramFaces.slice(0, deckEnd), floorCount: model.xyz.length });
+    let left = Infinity,
+      right = -Infinity,
+      near = Infinity,
+      far = -Infinity;
+    for (let i = first; i < first + (survey.fallenDeck?.length ?? 0); i += 3) {
+      const x = required(diagram[i]),
+        z = required(diagram[i + 1]);
+      left = Math.min(x, left);
+      right = Math.max(x, right);
+      near = Math.min(z, near);
+      far = Math.max(z, far);
+    }
+    for (let i = 0; i < first; i += 3) {
+      const x = required(diagram[i]),
+        z = required(diagram[i + 1]),
+        y = required(model.xyz[i + 2]);
+      if (x < left || x > right || z < near || z > far) continue;
+      const h = deck.ground(x, z, y);
+      if (h !== null) diagram[i + 2] = h;
+      else if (y === Math.fround(-0.065)) {
+        // Two backing corners extend past the broken eastern tile. Use
+        // the ATW1 rock (#546) below each, skipping the web (#83) above it.
+        if (x === Math.fround(210.17) && z === Math.fround(84.17)) diagram[i + 2] = -2.1923;
+        if (x === Math.fround(210.2) && z === Math.fround(84.08)) diagram[i + 2] = -2.6835;
+      }
+    }
+  }
+  const wallStart = model.wallStart + deckEnd;
   const propStart = model.propStart + extra;
   const faces = new Uint32Array(model.faces.length + extra);
-  faces.set(model.faces.subarray(0, model.propStart));
-  faces.set(diagramFaces, model.propStart);
+  faces.set(model.faces.subarray(0, model.wallStart));
+  if (deckEnd) {
+    faces.set(diagramFaces.slice(0, deckEnd), model.wallStart);
+    // The backing normally has a constant main-floor colour. Use the
+    // same elevation ramp as the tilted panels wherever they meet.
+    for (let i = model.wallStart - (backing.length / 6) * 4; i < model.wallStart; i += 4) {
+      if (
+        diagram[entry(faces, i) * 3 + 2] ||
+        diagram[entry(faces, i + 1) * 3 + 2] ||
+        diagram[entry(faces, i + 2) * 3 + 2]
+      )
+        faces[i + 3] = 0;
+    }
+  }
+  faces.set(model.faces.subarray(model.wallStart, model.propStart), wallStart);
+  faces.set(deckEnd ? diagramFaces.slice(deckEnd) : diagramFaces, model.propStart + deckEnd);
   faces.set(model.faces.subarray(model.propStart), propStart);
   const sections: Surface['sections'] = model.sections.map(([id, start, end]) => [id, start + extra, end + extra]);
   const altarEnd = (model.altarEnd ?? model.propStart) + extra;
-  return { ...model, diagram, cabinets, scene: model, faces, propStart, altarEnd, sections };
+  return { ...model, diagram, cabinets, scene: model, faces, wallStart, propStart, altarEnd, sections };
 }
 
 // Query the nearest floor vertex, not the highest surface. Route steps and

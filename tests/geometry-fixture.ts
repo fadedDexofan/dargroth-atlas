@@ -74,6 +74,8 @@ export function survey(tier: number): Survey & { notes: Record<string, string> }
   assert.ok(numbers(deck) && numbers(caps) && notes(s.notes));
   const altar = s.altar ?? [];
   assert.ok(rows(altar));
+  const fallenDeck = s.fallenDeck ?? [];
+  assert.ok(numbers(fallenDeck) && fallenDeck.length % 9 === 0);
   const shafts = s.shafts ?? [];
   assert.ok(rows(shafts));
   const outcrops = s.outcrops ?? { rings: [], caps: [] };
@@ -87,6 +89,7 @@ export function survey(tier: number): Survey & { notes: Record<string, string> }
     walls,
     caps,
     altar,
+    fallenDeck,
     shafts,
     outcrops: { rings: outcrops.rings, caps: outcrops.caps },
     notes: s.notes,

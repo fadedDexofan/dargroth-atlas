@@ -108,6 +108,39 @@ def barracks(geo, survey):
         survey[key].extend(offset + i for i in lid_indices(loops))
 
 
+def fallen_deck():
+    """Read the upper stone faces of the tier II barracks, in millimetres."""
+    # Floor4m_Atl002 #240224 and Floor_BrokenPart1 #245047 are on
+    # different planes. Keep the damaged edges of the actual floor tiles.
+    frames = [
+        ([207.83768, -0.33956, 91.97094], [0.01774, 0.98568, -0.16768]),
+        ([206.05904, -2.98617, 77.17365], [0.19533, 0.93606, -0.29265]),
+    ]
+    index = json.loads((ROOT / 'world/index.json').read_bytes())
+    scope = sh.box(195, 73, 218, 99)
+    index['tiers'][1] = [
+        tile
+        for tile in index['tiers'][1]
+        if scope.intersects(
+            sh.box(tile[1], tile[2], tile[1] + tile[4], tile[2] + tile[4]).buffer(tile[5])
+        )
+    ]
+    panels = []
+    for vertices, ids in world_faces(index, 2, {2}):
+        tri = vertices[ids].astype(float)
+        inside = sh.contains_xy(scope, tri[:, :, 0], tri[:, :, 2]).all(axis=1)
+        tri = tri[inside & (tri[:, :, 1] < 0.8).all(axis=1)]
+        # Reflected winding. Require all three corners on the measured plane
+        # within two quantization steps of the ATW1 vertices.
+        normal = np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0])
+        for origin, up in frames:
+            aligned = np.abs((tri - origin) @ up).max(axis=1) < 0.002
+            panels.extend(tri[aligned & (normal[:, 1] < -0.0001)])
+    if len(panels) != 106:
+        raise ValueError('Review the tilted tier II barracks floor')
+    return np.rint(np.array(panels)[:, :, [0, 2, 1]] * 1000).astype(int).ravel().tolist()
+
+
 def outcrops(geo, survey, low):
     """Use only the 1.10 m rock cut outside reviewed paths and existing walls."""
     rock = area(low)
@@ -167,6 +200,8 @@ if __name__ == '__main__':
             barracks(geo, survey)
             if geo != json.loads(geometry.read_text()):
                 geometry.write_text(json.dumps(geo, separators=(',', ':')) + '\n')
+        if tier == 2:
+            survey['fallenDeck'] = fallen_deck()
         if folder:
             rows = build(folder, survey, geo, tier)
             contours.write_text(json.dumps(rows, separators=(',', ':')) + '\n')
