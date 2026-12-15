@@ -300,6 +300,28 @@ def shaders(src, used, dest):
     return resources
 
 
+def fallback_shaders(materials, used, surfaces):
+    """Select a finish for untextured submeshes without changing the section geometry."""
+    finishes = {'Stone': 0, 'StoneFloor': 2, 'Wood': 4, 'Metal': 5, 'Bronza': 11}
+    result = {}
+    for i, key in enumerate(sorted(materials)):
+        if i not in used or i in surfaces:
+            continue
+        name = materials[key][0]
+        # Bench_TileBronza and Bench_TileWood share the same object family.
+        # Only the suffix describes the material applied to this part.
+        tile = re.search(r'_Tile(StoneFloor|Stone|Wood|Metal|Bronza)', name)
+        if tile:
+            shader = finishes[tile[1]]
+        elif name == 'MAT_SpiderWeb':
+            shader = 8
+        else:
+            continue
+        if shader != kind(name):
+            result[i] = shader
+    return result
+
+
 def finish(src, root):
     import json
 
@@ -316,7 +338,12 @@ def finish(src, root):
         sum(bool(v[1]) for v in mats.values()),
         flush=True,
     )
-    manifest = dict(version=1, tiers=[t['tiles'] for t in tiers], surfaces=mats)
+    manifest = dict(
+        version=1,
+        tiers=[t['tiles'] for t in tiers],
+        surfaces=mats,
+        fallbacks=fallback_shaders(src.materials, used, mats),
+    )
     (dest / 'index.json').write_bytes(encoded(manifest))
 
 

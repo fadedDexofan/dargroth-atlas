@@ -53,6 +53,22 @@ function entries<T>(value: unknown, valid: (row: unknown) => row is T): value is
   return record(value) && Object.values(value).every(valid);
 }
 
+function validFallbacks(value: unknown, surfaces: Surfaces): value is Record<number, number> {
+  if (!record(value)) return false;
+  return Object.entries(value).every(([key, kind]) => {
+    const id = Number(key);
+    return (
+      Number.isInteger(id) &&
+      id >= 0 &&
+      id < 65535 &&
+      String(id) === key &&
+      !Object.hasOwn(surfaces, key) &&
+      typeof kind === 'number' &&
+      [0, 2, 4, 5, 8, 11].includes(kind)
+    );
+  });
+}
+
 function isContactList(value: unknown): value is number[][] {
   return Array.isArray(value) && value.every((row: unknown) => Array.isArray(row) && row.every(Number.isFinite));
 }
@@ -68,17 +84,18 @@ export async function readWorld(tier: number, signal: AbortSignal | null = null)
   const data: unknown = await r.json();
   if (!record(data) || data.version !== 1 || !Array.isArray(data.tiers)) throw Error('Invalid world manifest');
   const tiles: unknown = data.tiers[tier - 1];
-  const { surfaces, contacts } = data;
+  const { surfaces, contacts, fallbacks } = data;
   if (
     !Array.isArray(tiles) ||
     !tiles.length ||
     !tiles.every(isTile) ||
     !entries(surfaces, isSurface) ||
+    (fallbacks !== undefined && !validFallbacks(fallbacks, surfaces)) ||
     (contacts !== undefined && !entries(contacts, isContactList))
   )
     throw Error('Invalid world manifest');
 
-  return { tiles, surfaces, contacts, web: !live() };
+  return { tiles, surfaces, contacts, fallbacks, web: !live() };
 }
 
 export async function worldFile(id: string, signal: AbortSignal | null = null, art = false) {

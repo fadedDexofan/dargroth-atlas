@@ -202,3 +202,54 @@ test('contact ranges cannot spill into another object or shift it twice', () => 
   ])
     assert.throws(() => worldRoom(tile(), 3, () => {}, edits), /model contact/);
 });
+
+test('untextured scenery uses the material finish without changing ATW1 geometry', async (t) => {
+  const { readWorld } = await import('#atlas/world');
+  const root = new URL('../web/data/v0.4/world/', import.meta.url);
+  const manifest = readFileSync(new URL('index.json', root));
+  vi.stubGlobal('location', { origin: 'http://127.0.0.1:19747' });
+  vi.stubGlobal('fetch', async () => new Response(manifest));
+  t.onTestFinished(() => {
+    vi.unstubAllGlobals();
+  });
+  const world = await readWorld(2);
+  assert.ok(world?.fallbacks);
+  // MAT_SpiderWeb, Ladder_TileMetal, Bench_TileBronza, TableDistiller_TileStone, Bench_Stone_TileStoneFloor.
+  for (const [id, kind] of [
+    [83, 8],
+    [324, 5],
+    [652, 11],
+    [355, 0],
+    [565, 2],
+  ] as const) {
+    assert.equal(world.surfaces[id], undefined);
+    assert.equal(world.fallbacks[id], kind);
+  }
+  const tile = world.tiles.find(([, x, z]) => x === 48 && z === 64);
+  assert.ok(tile);
+  const bytes = gunzipSync(readFileSync(new URL(tile[0] + '.bin', root)));
+  const original = new Set<number>();
+  worldRoom(
+    bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength),
+    2,
+    (_xyz, _indices, kind, { surface }) => {
+      if (surface === 83) original.add(kind);
+    },
+  );
+  assert.deepEqual([...original], [6]);
+});
+
+test('reject invalid fallback shaders and overrides for textured materials', async (t) => {
+  const { readWorld } = await import('#atlas/world');
+  vi.stubGlobal('location', { origin: 'http://127.0.0.1:19747' });
+  const key = 'a'.repeat(64);
+  const manifest = { version: 1, tiers: [[[key, 16, 32, 245, 16, 2]]], surfaces: { 7: [key, null, [1, 1, 0, 0], 0] } };
+  let fallbacks: unknown;
+  vi.stubGlobal('fetch', async () => Response.json({ ...manifest, fallbacks }));
+  t.onTestFinished(() => {
+    vi.unstubAllGlobals();
+  });
+  for (fallbacks of [null, [], { 83: '8' }, { 83: 3.5 }, { 83: 13 }, { 83: -1 }, { 7: 8 }, { '01': 8 }, { 65535: 8 }]) {
+    await assert.rejects(readWorld(1), /Invalid world manifest/);
+  }
+});
