@@ -222,3 +222,24 @@ export function floorSource(mode: number): Source {
     survey: { tiles: [], walls: [], stairs: [] },
   };
 }
+
+export function worldManifest(root: URL) {
+  const data: unknown = JSON.parse(readFileSync(new URL('index.json', root), 'utf8'));
+  assert.ok(data && typeof data === 'object' && 'tiers' in data && 'contacts' in data);
+  const { tiers, contacts } = data;
+  type Cell = [string, number, number, ...number[]];
+  const tile = (v: unknown): v is Cell =>
+    Array.isArray(v) && v.length >= 3 && typeof v[0] === 'string' && v.slice(1).every(Number.isFinite);
+  const tier = (v: unknown): v is Cell[] => Array.isArray(v) && v.every(tile);
+  type Contact = [number, number, number, number, number, number, ...number[]];
+  const rows = (v: unknown): v is Contact[] =>
+    Array.isArray(v) && v.every((r: unknown) => Array.isArray(r) && r.length >= 6 && r.every(Number.isFinite));
+  assert.ok(Array.isArray(tiers) && tiers.every(tier));
+  assert.ok(contacts && typeof contacts === 'object');
+  const indexed: Record<string, Contact[]> = {};
+  for (const [key, items] of Object.entries(contacts)) {
+    assert.ok(rows(items));
+    indexed[key] = items;
+  }
+  return { tiers, contacts: indexed };
+}

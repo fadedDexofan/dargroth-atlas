@@ -1,5 +1,15 @@
 import { required } from './entry.js';
 
+function compareBuffer(a: ArrayLike<number>, b: ArrayLike<number>) {
+  if (a === b) return 0;
+  if (a.length !== b.length) return a.length - b.length;
+  for (let i = 0; i < a.length; i++) {
+    const delta = required(a[i]) - required(b[i]);
+    if (delta) return delta;
+  }
+  return 0;
+}
+
 // Intersect wall faces with the horizontal clipping plane. ATX triangles
 // have no winding and adjacent rooms need not share vertex indices.
 export function sectionCaps(
@@ -15,8 +25,9 @@ export function sectionCaps(
     indices.push(i, i + 1, i + 2, i, i + 2, i + 3);
   }
 
-  type Segment = { x: number; z: number; u: number; v: number; len: number; kind: number; seen?: Segment };
+  type Segment = { x: number; z: number; u: number; v: number; len: number; kind: number; seen: number };
   const bins = new Map<number, Segment[]>();
+  let visit = 0;
 
   function edge(x: number, z: number, X: number, Z: number, kind: number) {
     const len = Math.hypot(X - x, Z - z);
@@ -27,21 +38,27 @@ export function sectionCaps(
     const w = 0.035;
     quad(x - v * w, z + u * w, X - v * w, Z + u * w, X + v * w, Z - u * w, x + v * w, z - u * w);
     const reach = kind === 3 ? 1.13 : kind === 4 ? 0.52 : 0.69;
-    const segment = { x, z, X, Z, u, v, len, kind };
+    const segment = { x, z, u, v, len, kind, seen: 0 };
+    // A face may span several cells. Pair it only once with each new edge.
+    visit++;
     // Query neighbours in world space. Sorting by dominant axis would
     // separate two faces of the same wall near a 45-degree turn.
-    const left = Math.floor(Math.min(x, X) / 2),
-      right = Math.floor(Math.max(x, X) / 2);
-    const low = Math.floor(Math.min(z, Z) / 2),
-      high = Math.floor(Math.max(z, Z) / 2);
-    for (let i = left - 1; i <= right + 1; i++)
-      for (let j = low - 1; j <= high + 1; j++) {
+    // A bridge cannot extend more than reach along the normal. Only
+    // inspect cells intersecting that expanded segment.
+    const minX = Math.min(x, X),
+      maxX = Math.max(x, X),
+      minZ = Math.min(z, Z),
+      maxZ = Math.max(z, Z);
+    const endX = Math.floor((maxX + reach) / 2),
+      endZ = Math.floor((maxZ + reach) / 2);
+    for (let i = Math.floor((minX - reach) / 2); i <= endX; i++)
+      for (let j = Math.floor((minZ - reach) / 2); j <= endZ; j++) {
         const key = i * 4096 + j;
         const rows = bins.get(key);
         if (!rows) continue;
         for (const q of rows) {
-          if (q.seen === segment || q.kind !== kind) continue;
-          q.seen = segment;
+          if (q.seen === visit || q.kind !== kind) continue;
+          q.seen = visit;
           const dot = u * q.u + v * q.v;
           if (Math.abs(dot) < 0.965) continue;
           const t = (q.x - x) * u + (q.z - z) * v;
@@ -62,6 +79,10 @@ export function sectionCaps(
         }
       }
 
+    const left = Math.floor(minX / 2),
+      right = Math.floor(maxX / 2),
+      low = Math.floor(minZ / 2),
+      high = Math.floor(maxZ / 2);
     for (let i = left; i <= right; i++)
       for (let j = low; j <= high; j++) {
         const key = i * 4096 + j;
@@ -71,7 +92,13 @@ export function sectionCaps(
       }
   }
 
-  for (const { xyz, faces, kind } of parts) {
+  // The second edge sets the projection axis when two wall faces meet.
+  // Room downloads finish in arbitrary order. Order the batches once per
+  // cut, without moving vertices or changing the caller's upload order.
+  const ordered = parts
+    .slice()
+    .sort((a, b) => a.kind - b.kind || compareBuffer(a.xyz, b.xyz) || compareBuffer(a.faces, b.faces));
+  for (const { xyz, faces, kind } of ordered) {
     if (kind !== 0 && kind !== 3 && kind !== 4) continue;
     for (let i = 0; i < faces.length; i += 3) {
       let a = required(faces[i]) * 3,

@@ -64,3 +64,44 @@ test('the north-up mini-map covers 25 metres at every screen size', () => {
   assert.deepEqual(miniTarget(start, 1, 0.5), { x: 62.5, y: -2, z: 23 });
   assert.equal(miniTarget(start, 0.95, 0.95), null);
 });
+
+test('the same walls produce the same cut regardless of room download order', () => {
+  const outer = face(-2, 2, 0, 0);
+  const inner = face(-2, 2, 0.45, 0.09);
+  const corner = face(-2, 2, 0.4, Math.PI / 2, 3);
+  const trim = { ...outer, faces: [0, 1, 2] };
+  const alternate = { ...outer, faces: [0, 2, 1] };
+  const walls = [outer, inner, corner, trim, alternate, { ...trim }];
+  const original = walls.slice();
+  for (const height of [0.25, 1.75, 2.8]) {
+    const expected = sectionCaps(walls, height);
+    assert.ok(covered(expected, 0, 0.2));
+    assert.ok(!covered(expected, 0, 0.9));
+    for (let shift = 0; shift < walls.length; shift++) {
+      const order = walls.slice(shift).concat(walls.slice(0, shift)).reverse();
+      assert.deepEqual(sectionCaps(order, height), expected);
+    }
+  }
+  assert.deepEqual(walls, original);
+});
+
+test('wall pairs crossing cell boundaries keep the same width limits on both axes', () => {
+  for (const [kind, width] of [
+    [0, 0.69],
+    [3, 1.13],
+    [4, 0.52],
+  ] as const) {
+    for (const offset of [-2, 0, 2]) {
+      for (const angle of [0, Math.PI / 2, Math.PI / 4]) {
+        const x = -offset * Math.sin(angle),
+          z = offset * Math.cos(angle);
+        for (const delta of [-0.001, 0.001]) {
+          const gap = (width + delta) / 2;
+          const a = face(-3, 3, offset - gap, angle, kind),
+            b = face(3, -3, offset + gap, angle, kind);
+          assert.equal(covered(sectionCaps([a, b], 2), x, z), delta < 0);
+        }
+      }
+    }
+  }
+});

@@ -53,6 +53,12 @@ node bench/relief-parity.ts "$BASE"
 
 The geometry probe alternates build order over five rounds. Scene and raster digests must match throughout. The p95 and p99 of five build samples both equal the maximum. The parity probe compares rendered colours and picking results.
 
+### Wall sections in 3D
+
+Run `node bench/sections.ts "$BASE/web"` after building both sites. The probe decodes the current tier III rooms around X 94, Z 139.7 once. It compares the two renderers at a cut height of 2.8 m. The current mesh must have identical vertex and index hashes in forward and reverse room order. Inspect the release hashes for order dependence before interpreting the timings.
+
+The probe alternates which renderer runs first. It skips six warmups and reports median and p95 over 30 calls per renderer. These timings cover the wall section calculation only. Worker messages, the spatial index, texture loading and GPU drawing contribute to the time a player waits.
+
 ### Browser interaction
 
 ```sh

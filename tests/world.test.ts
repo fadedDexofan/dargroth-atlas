@@ -1,7 +1,9 @@
+import { worldManifest } from '#tests/geometry-fixture';
 import { entry } from '#atlas/entry';
 import { buildIndex } from '#atlas/scene-index';
 import { test, vi } from 'vitest';
 import assert from 'node:assert/strict';
+import { sectionCaps } from '#atlas/sections';
 import { worldRoom } from '#atlas/rooms';
 import { createRoomLoader } from '#atlas/room-worker';
 import { readFileSync } from 'node:fs';
@@ -89,30 +91,35 @@ test('published world uses the project path, with no companion files or credenti
   );
 });
 
-function manifest(root: URL) {
-  const data: unknown = JSON.parse(readFileSync(new URL('index.json', root), 'utf8'));
-  assert.ok(data && typeof data === 'object' && 'tiers' in data && 'contacts' in data);
-  const { tiers, contacts } = data;
-  type Cell = [string, number, number, ...number[]];
-  const tile = (v: unknown): v is Cell =>
-    Array.isArray(v) && v.length >= 3 && typeof v[0] === 'string' && v.slice(1).every(Number.isFinite);
-  const tier = (v: unknown): v is Cell[] => Array.isArray(v) && v.every(tile);
-  type Contact = [number, number, number, number, number, number, ...number[]];
-  const rows = (v: unknown): v is Contact[] =>
-    Array.isArray(v) && v.every((r: unknown) => Array.isArray(r) && r.length >= 6 && r.every(Number.isFinite));
-  assert.ok(Array.isArray(tiers) && tiers.every(tier));
-  assert.ok(contacts && typeof contacts === 'object');
-  const indexed: Record<string, Contact[]> = {};
-  for (const [key, items] of Object.entries(contacts)) {
-    assert.ok(rows(items));
-    indexed[key] = items;
-  }
-  return { tiers, contacts: indexed };
-}
+test('the adjoining rooms in the Deep Forge give identical wall tops when they load in reverse', () => {
+  const root = new URL('../web/data/v0.4/world/', import.meta.url);
+  const { tiers, contacts } = worldManifest(root);
+  const rooms = entry(tiers, 2).filter(([, x, z]) => x === 80 && (z === 128 || z === 144));
+  assert.equal(rooms.length, 2);
+  const batches = rooms.map(([key]) => {
+    const bytes = gunzipSync(readFileSync(new URL(key + '.bin', root)));
+    const parts: Parameters<typeof sectionCaps>[0] = [];
+    worldRoom(
+      bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength),
+      3,
+      (xyz, indices, kind, { count }) => {
+        if (kind === 0 || kind === 3 || kind === 4) parts.push({ xyz, faces: indices.subarray(0, count), kind });
+      },
+      contacts[key],
+    );
+    assert.ok(parts.length);
+    return parts;
+  });
+  const forward = sectionCaps(batches.flat(), 2.8);
+  const reverse = sectionCaps(batches.reverse().flat(), 2.8);
+  assert.ok(forward.indices.length > 0);
+  assert.equal(forward.indices.length, reverse.indices.length);
+  assert.deepEqual(forward, reverse);
+});
 
 test('static scenery excludes gear attached to hidden character rigs', () => {
   const root = new URL('../web/data/v0.4/world/', import.meta.url);
-  const { tiers } = manifest(root);
+  const { tiers } = worldManifest(root);
   // Audited 0.4 material slots for ghost gear, player backpack, quiver and bolts.
   // Check only the former rig locations. Other uses of these materials are valid.
   const rigSurfaces = new Set([183, 141, 142, 43]);
@@ -145,7 +152,7 @@ test('static scenery excludes gear attached to hidden character rigs', () => {
 
 test('room loading seats loose models on the nearest surface before building the scene index', async () => {
   const root = new URL('../web/data/v0.4/world/', import.meta.url);
-  const { tiers, contacts } = manifest(root);
+  const { tiers, contacts } = worldManifest(root);
   const loader = createRoomLoader(1, new AbortController().signal);
   // Two pickups beside omitted bodies. The second is supported by a dish.
   for (const [id, expected] of [
