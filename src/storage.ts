@@ -129,6 +129,9 @@ function read<K extends keyof Profile>(k: K, def: Profile[K]): Profile[K] {
 }
 
 function save<K extends keyof Profile>(k: K, v: Profile[K]) {
+  // Restore commits before the document reloads. A Live request cancelled by
+  // pagehide can still run its disconnect handler with pre-restore data.
+  if (atlasState.restoring) return false;
   try {
     profileStorage().setItem(slot(k), JSON.stringify(v));
     return true;

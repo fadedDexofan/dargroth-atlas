@@ -17,6 +17,8 @@ RELEASE = 'https://github.com/fadedDexofan/dargroth-atlas/releases/tag/'
 def recovery(context: BrowserContext, root: Path) -> None:
     calls = []
     errors = []
+    held: list[Route] = []
+    hold = False
     online = False
     state = dict(live=True, id=706, tier=1, frame=0, x=1, y=2, z=3, dx=0, dz=1)
 
@@ -32,6 +34,9 @@ def recovery(context: BrowserContext, root: Path) -> None:
             if prefix != MOD or request.frame != launcher.main_frame or name != 'state':
                 errors.append(request.url)
             calls.append(request.url)
+            if hold and not held:
+                held.append(route)
+                return
             if online:
                 state['frame'] += 1
                 route.fulfill(json=state)
@@ -188,6 +193,10 @@ def recovery(context: BrowserContext, root: Path) -> None:
     restored.on('dialog', accept)
     with restored.expect_file_chooser() as upload:
         restored.get_by_text('Restore backup', exact=True).click()
+    # Keep one real snapshot outstanding until pagehide. The bridge rejects
+    # that request when closing the old document, after the import commits.
+    hold = True
+    launcher.wait_for_event('request', predicate=lambda req: req.url.startswith(MOD + 'state'))
     with restored.expect_event('domcontentloaded'):
         upload.value.set_files(
             {
@@ -196,6 +205,8 @@ def recovery(context: BrowserContext, root: Path) -> None:
                 'buffer': downloaded.value.path().read_bytes(),
             }
         )
+    assert len(held) == 1
+    held[0].abort()  # Release the intercepted request after the old document is gone.
     assert len(prompts) == 1 and 'Restore backup?' in prompts[0], prompts
     expect(restored.locator('#status')).to_contain_text('706')
     expect(restored.locator('#loc')).to_be_enabled()

@@ -324,7 +324,7 @@ function startLive() {
   };
 
   window.addEventListener('pagehide', () => {
-    if (!atlasState.restoring && atlasState.live) save('trail', atlasState.track);
+    if (atlasState.live) save('trail', atlasState.track);
   });
   new ResizeObserver(() => {
     if (atlasState.width !== c.clientWidth || atlasState.height !== c.clientHeight) resize();

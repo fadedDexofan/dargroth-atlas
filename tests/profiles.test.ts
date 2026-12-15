@@ -253,6 +253,25 @@ test('named runs are scoped by class and require their own valid label', () => {
   assert.equal(runs.activeRun('Hunter'), 'plan-Hunter');
 });
 
+test('late writes cannot replace an imported trail while waiting for reload', () => {
+  const stale: [number, number, number][] = [[1, 304.5, -11.5]];
+  const trail = [[1, 230.5, 21.5]];
+  assert.ok(storage.save('trail', stale));
+  const backup = { format: 'dargroth-local-1', entries: [['sid-live04.plan-BlackSmith.trail', trail]] };
+  accept.mockReturnValueOnce(false);
+  profiles.restore(backup);
+  assert.ok(storage.save('trail', stale));
+  accept.mockReturnValueOnce(true);
+  profiles.restore(backup);
+  assert.ok(atlasState.restoring);
+  assert.deepEqual(storage.read('trail', []), trail);
+  // A pending Live poll rejects when the old tab unloads. Its disconnect
+  // handler still knows only the pre-import coordinates.
+  assert.equal(storage.save('trail', stale), false);
+  assert.deepEqual(storage.read('trail', []), trail);
+  assert.ok(atlasState.storageAvailable);
+});
+
 test('a private backup round-trips profile and shelf data, preserving unrelated keys', () => {
   const id = 'plan-BlackSmith-' + '1'.repeat(24);
   const saved = plan();
