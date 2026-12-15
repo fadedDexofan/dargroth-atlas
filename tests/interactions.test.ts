@@ -169,18 +169,27 @@ test('the collider room has one record, three consoles and no fixed route throug
 });
 
 test('the three Astral Collider controls use their scene numbers and the walkthrough names the journal record', () => {
+  const heading = ru['Astral Collider console 1'];
+  const recordTitle = ru['Record of the Collider Warden'];
+  const device = ru['Altar console'];
+  const room = ru['Astral Collider'];
+  assert.ok(typeof heading === 'string' && typeof recordTitle === 'string');
+  assert.ok(typeof device === 'string' && typeof room === 'string');
+  assert.ok(heading.startsWith(entry(device.split(' '), 0) + ' '));
+  assert.ok(heading.includes(entry(room.split(' '), 1)));
+  assert.match(heading, / №\u202f1$/u);
   for (const [i, id] of [211170, 310302, 323404].entries()) {
     const control = firstTierRows.find((row) => row[9] === id);
     assert.ok(control);
     assert.equal(control[0], 21);
     assert.equal(control[4], 'Astral Collider console ' + (i + 1));
-    assert.equal(ru[control[4]], 'Пульт Астрального Коллайдера № ' + (i + 1));
+    assert.equal(ru[control[4]], heading.slice(0, -1) + (i + 1));
   }
   const step = entry(entry(places().routes, 0), 9);
   assert.equal(step[6], 'collider');
   assert.ok(step[4].includes('Record of the Collider Warden'));
   const hint = ru[step[4]];
-  assert.ok(typeof hint === 'string' && hint.includes('Запись смотрителя Коллайдера'));
+  assert.ok(typeof hint === 'string' && hint.includes('«' + recordTitle + '»'));
 });
 
 test('Fixture directions distinguish keys, linked switches and return passages', () => {

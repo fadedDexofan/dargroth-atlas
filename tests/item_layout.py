@@ -6,7 +6,7 @@ from pathlib import Path
 
 from playwright.sync_api import expect, sync_playwright
 from probes import script
-from smoke import PREFIX, ProjectHandler, ProjectServer
+from smoke import PREFIX, RU, ProjectHandler, ProjectServer
 
 
 def check(browser, url, lang, width, errors):
@@ -37,19 +37,22 @@ def check(browser, url, lang, width, errors):
     capture('effects')
     if page.locator('.itemStats').evaluate_all(script('tests/item-probes.ts', 'rawEnhancements')):
         errors.append((lang, width, 'raw enhancement id'))
-    for group, item, text in [
-        ('key', 'key_bronze', 'Weight 0 · Size XS' if lang == 'en' else 'Вес 0 · Размер XS'),
-        ('light', 'lamp_white', 'Weight 0.6 · Size S' if lang == 'en' else 'Вес 0,6 · Размер S'),
-        ('tool', 'trap_bear', 'Weight 0.5 · Size M' if lang == 'en' else 'Вес 0,5 · Размер M'),
+    labels = RU if lang == 'ru' else {}
+    weight = labels.get('Weight', 'Weight')
+    size = labels.get('Size', 'Size')
+    for group, item, value, code in [
+        ('key', 'key_bronze', '0', 'XS'),
+        ('light', 'lamp_white', '0.6', 'S'),
+        ('tool', 'trap_bear', '0.5', 'M'),
     ]:
+        value = value.replace('.', ',') if lang == 'ru' else value
+        text = f'{weight} {value} · {size} {code}'
         category.select_option(group)
         card = page.locator(f'.itemGrid [data-item="{item}"]')
         expect(card.locator('.itemStats')).to_contain_text(text)
         card.scroll_into_view_if_needed()
         capture(group)
-    expect(page.locator('.itemGrid [data-item="trap_usual"] .itemStats')).not_to_contain_text(
-        'Weight' if lang == 'en' else 'Вес'
-    )
+    expect(page.locator('.itemGrid [data-item="trap_usual"] .itemStats')).not_to_contain_text(weight)
     category.select_option('ring')
     page.locator('.itemGrid .subCard:has(.itemMap) [data-want]').first.click()
     tabs.nth(4).click()

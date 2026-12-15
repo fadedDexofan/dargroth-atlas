@@ -348,6 +348,17 @@ def scene_items(browser, url, language):
     )
     page.set_default_timeout(5000)
     page.goto(url + '?lang=' + language)
+    # This record belongs to the creature. The journal and the item guide
+    # must agree on the carrier rather than point to a stationary pickup.
+    labels = RU if language == 'ru' else {}
+    diary = labels.get('Forge Master’s Diary', 'Forge Master’s Diary')
+    page.tap('#journalBtn')
+    page.fill('#term', 'n303')
+    page.tap('.locateNote')
+    expect(page.locator('#info details')).to_contain_text('#332410')
+    expect(page.locator('#info h3')).to_contain_text(labels.get('Cruel', 'Cruel'))
+    expect(page.locator('#info')).to_contain_text(diary)
+    page.tap('#close')
     page.tap('#labButton')
     tabs = page.locator('#labTabs button')
     tabs.nth(2).tap()
@@ -365,7 +376,6 @@ def scene_items(browser, url, language):
     expect(rows.locator('.placeRow')).to_have_count(9)
     # The camp note shares a transform with a quest action. The bell ringer's
     # note is on a body. The tier III note belongs to a creature that can move.
-    labels = RU if language == 'ru' else {}
     for marker, hint in [
         ('#235331', 'Diary of the Crimson Swords Paladin'),
         ('#320914', 'Search the nearby body.'),
@@ -374,6 +384,8 @@ def scene_items(browser, url, language):
         row = rows.locator('.placeRow').filter(has_text=marker)
         label = labels.get(hint, hint)
         expect(row).to_contain_text(label)
+        if marker == '#332410':
+            expect(row).to_contain_text(diary)
         if marker == '#235331':
             expect(row.locator('b')).to_have_text(label)
         row.scroll_into_view_if_needed()
@@ -388,6 +400,7 @@ def scene_items(browser, url, language):
         expect(page.locator('#info h3')).to_be_focused()
         expect(page.locator('#info')).to_contain_text(label)
         if marker == '#332410':
+            expect(page.locator('#info')).to_contain_text(diary)
             expect(page.locator('#info h3')).to_contain_text(labels.get('Cruel', 'Cruel'))
         back = page.locator('#info .itemReturn')
         expect(back).to_be_in_viewport(ratio=1)

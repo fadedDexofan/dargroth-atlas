@@ -5,7 +5,7 @@ import threading
 
 from playwright.sync_api import expect, sync_playwright
 from probes import script
-from smoke import PREFIX, RU, ProjectHandler, ProjectServer
+from smoke import NAMES, PREFIX, RU, ProjectHandler, ProjectServer
 
 
 def check_collections(page):
@@ -68,12 +68,88 @@ def check_collections(page):
     expect(page.locator('#info')).to_be_hidden()
 
 
+def check_item_names(page, language):
+    # Ground markers and their chests should answer to the same item names.
+    # Spoiler mode must also hide matches cached during a previous search.
+    opener = page.locator('#directory')
+    term = page.locator('#term')
+    rows = page.locator('#libRows article[data-group]')
+    opener.click()
+    for tier, key, ids in [
+        ('0', 'key_bronze', [183639, 213224]),
+        ('2', 'key_metal', [266862, 266863, 462560]),
+        ('2', 'key_gold', [275383, 476146]),
+    ]:
+        page.select_option('#which', tier)
+        for query in (NAMES[language][key], NAMES['zh'][key], key):
+            term.fill(query)
+            expect(rows).to_have_count(len(ids))
+            for marker in ids:
+                row = rows.filter(has_text='#' + str(marker))
+                expect(row).to_contain_text(NAMES[language][key])
+    page.select_option('#which', '')
+    for key, total in [
+        ('key_bronze', 4),
+        ('key_gold', 3),
+        ('key_mechanics', 3),
+        ('key_metal', 5),
+        ('key_usual', 2),
+        ('note_diary_page', 3),
+        ('note_bloody', 9),
+    ]:
+        term.fill(NAMES[language][key])
+        expect(rows).to_have_count(total)
+        order = rows.locator('small').all_text_contents()
+        term.fill(key)
+        expect(rows).to_have_count(total)
+        assert rows.locator('small').all_text_contents() == order
+    expect(rows.filter(has_text='#332410')).to_have_count(1)
+    expect(rows.filter(has_text='#354765')).to_have_count(0)
+    # A category-specific lookup still accepts raw quest action names.
+    page.select_option('#kind', '10')
+    expect(rows.filter(has_text='#235331')).to_have_count(1)
+    page.select_option('#kind', '')
+    expect(rows).to_have_count(9)
+    # Extending an exact catalog key switches back to matching raw scene
+    # names. A note and a quest action share this transform.
+    term.fill('note_bloody_2')
+    expect(rows.filter(has_text='#235331')).to_have_count(2)
+    term.fill('#235331')
+    expect(rows).to_have_count(2)
+    term.fill('note_usual')
+    expect(rows).to_have_count(12)
+    page.select_option('#which', '0')
+    term.fill(NAMES['de']['note_bloody'])
+    title = 'Diary of the Crimson Swords Paladin'
+    expect(rows.filter(has_text='#235331').locator('b')).to_contain_text(
+        RU[title] if language == 'ru' else title
+    )
+    term.fill(NAMES[language]['key_bronze'])
+    rows.filter(has_text='#213224').locator('button').press('Enter')
+    expect(page.locator('#info h3')).to_have_text(NAMES[language]['key_bronze'])
+    page.click('#close')
+    for hide in (True, False):
+        page.click('#show')
+        page.locator('#veil').set_checked(hide)
+        page.click('#closeLayers')
+        opener.click()
+        for query in (NAMES[language]['key_bronze'], 'key_bronze', NAMES['zh']['key_bronze']):
+            term.fill(query)
+            expect(rows).to_have_count(0 if hide else 2)
+        page.select_option('#which', '')
+        for query in ('note_bloody', NAMES[language]['note_bloody']):
+            term.fill(query)
+            expect(rows).to_have_count(0 if hide else 9)
+        page.click('#libClose')
+
+
 def check(page, url, mobile):
     errors = []
     page.on('pageerror', lambda error: errors.append(str(error)))
     page.goto(url + ('?lang=ru' if mobile else '?lang=en'))
     page.set_default_timeout(30000)
     check_collections(page)
+    check_item_names(page, 'ru' if mobile else 'en')
     opener = page.locator('#directory')
     term = page.locator('#term')
     dialog = page.locator('#library')
@@ -128,14 +204,14 @@ def check(page, url, mobile):
     term.fill('205877')
     page.evaluate(script('tests/guide-probes.ts', 'dispatchLoot'))
     expect(page.locator('#libInfo')).to_contain_text(
-        '1 ' + (RU[' of '].strip() if mobile else 'of') + ' 981'
+        '1 ' + (RU[' of '].strip() if mobile else 'of') + ' 990'
     )
     term.fill('')
     assert first.evaluate(script('tests/guide-probes.ts', 'firstResult'))
     term.fill('2')
-    expect(rows).to_have_count(711)
+    expect(rows).to_have_count(717)
     term.fill('20')
-    expect(rows).to_have_count(279)
+    expect(rows).to_have_count(280)
     term.press('Enter')
     expect(term).to_be_focused()
     term.fill('205877')

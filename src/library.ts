@@ -20,6 +20,7 @@ import {
   archiveRows,
   groups,
   groupAvailable,
+  itemLocations,
 } from './catalog.js';
 import { save, read } from './storage.js';
 import { isLiveGroup, groundItems, containerLoot, liveCreatures, layerOrder } from './map-layers.js';
@@ -46,6 +47,14 @@ function resultMarker(point: Row) {
   } else icon.textContent = symbol;
 
   return icon;
+}
+
+// A complete key or note ID names a catalog item. Matching parts of
+// editor names too would duplicate the quest action or a carrier's note.
+function pickupLocations(query: string, kind: string) {
+  if (kind && kind !== '11') return;
+  if (atlasState.veil || !(query.startsWith('key_') || query.startsWith('note_'))) return;
+  return itemLocations.get(query);
 }
 
 function initLibrary() {
@@ -265,6 +274,7 @@ function initLibrary() {
       previousSearch.tier === f &&
       !query.startsWith('#') &&
       !previousSearch.query.startsWith('#') &&
+      !pickupLocations(previousSearch.query, k) &&
       query.includes(previousSearch.query);
     if (refreshLoot || narrow) {
       // Keep static search results and keyboard focus during Live updates.
@@ -339,12 +349,18 @@ function initLibrary() {
         previousSearch = { query, kind: k, tier: f };
       }
       const identifier = query.startsWith('#') ? query.slice(1).trim() : '';
-      const matches = (point: Row) =>
-        !query ||
-        (identifier
-          ? String(point[9]).toLowerCase() === identifier ||
+      const destinations = pickupLocations(query, k);
+      const matches = (point: Row, tier: number) => {
+        if (!query) return true;
+        if (identifier)
+          return (
+            String(point[9]).toLowerCase() === identifier ||
             (point[10]?.aliasId !== undefined && String(point[10].aliasId) === identifier)
-          : searchText(point).includes(query));
+          );
+        if (destinations && !isLiveGroup(point[0]))
+          return destinations.some(([n, , , group, id]) => n === tier && group === point[0] && id === point[9]);
+        return searchText(point).includes(query);
+      };
       const included = (point: Row) => {
         const group = point[0];
         if (k === 'scene') return group === 7 && !!point[10]?.hint && !atlasState.veil;
@@ -363,12 +379,12 @@ function initLibrary() {
           if (narrow && !isLiveGroup(j)) {
             const result = staticResults.get(point);
             if (result?.isConnected) {
-              if (matches(point)) staticShown++;
+              if (matches(point, n)) staticShown++;
               else result.remove();
             }
             continue;
           }
-          if (!matches(point)) continue;
+          if (!matches(point, n)) continue;
           // The browser can defer layout of distant groups without removing
           // searchable text, keyboard targets or variable-height translations.
           let parent: HTMLElement | DocumentFragment = liveRows;
@@ -429,7 +445,7 @@ function initLibrary() {
       if (
         !shown &&
         f !== '' &&
-        poi.some((tier, n) => n !== +f && tier.some((point) => included(point) && matches(point)))
+        poi.some((tier, n) => n !== +f && tier.some((point) => included(point) && matches(point, n)))
       ) {
         const empty = make(list, 'article', '', 'searchEmpty');
         make(empty, 'b', translate('No matches on this tier.'));

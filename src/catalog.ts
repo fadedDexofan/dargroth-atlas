@@ -359,13 +359,16 @@ const staticRows = poi.slice();
 const lootCatalog = new Map<string | null, { name: string; search: string }>();
 
 function indexItem(key: string) {
-  if (lootCatalog.has(key)) return;
+  const cached = lootCatalog.get(key);
+  if (cached) return cached;
   const name = englishNames[key];
   if (name === undefined) throw Error('Missing item name for ' + key);
-  lootCatalog.set(key, {
+  const item = {
     name: localizedNames[key] || name,
     search: itemSearch({ id: key, name }, itemNames),
-  });
+  };
+  lootCatalog.set(key, item);
+  return item;
 }
 
 if (!standalone) for (const key of Object.keys(englishNames)) indexItem(key);
@@ -413,10 +416,15 @@ for (const [tier, rows] of staticRows.entries()) {
       if (!pickup) continue;
       const [key, holder] = pickup;
       indexLocation(key, [tier, u, v, group, id]);
-      if (holder === 'body') row[10] = { hint: translate('Search the nearby body.') };
-      if (holder === 'pack') row[10] = { hint: translate('Check the nearby backpack.') };
-      if (holder === 'creature')
-        row[10] = { hint: translate('Possible loot') + ' · ' + (localizedNames[key] || englishNames[key]) + '.' };
+      // Keep journal titles and the carrier's name. Their item names are
+      // search aliases, just like the translated contents of a chest.
+      const item = indexItem(key);
+      if (row[7] === 'Key') row[4] = item.name;
+      let hint = '';
+      if (holder === 'body') hint = translate('Search the nearby body.');
+      if (holder === 'pack') hint = translate('Check the nearby backpack.');
+      if (holder === 'creature') hint = translate('Possible loot') + ' · ' + item.name + '.';
+      row[10] = { hint, search: item.search };
       continue;
     }
     if (!meta?.keys) continue;
@@ -460,8 +468,23 @@ export const notePoints: Map<string, Destination> = new Map();
 for (const [tier, survey] of surveys.entries()) {
   for (const row of entry(poi, tier)) {
     const key = survey.notes[row[9]];
-    if (row[7] !== 'Note' || key === undefined || !titles.has(key)) continue;
-    row[4] = translate('Note') + ' · ' + titles.get(key);
+    if (row[7] !== 'Note' || key === undefined) continue;
+    const title = titles.get(key);
+    if (!title) continue;
+    row[4] = translate('Note') + ' · ' + title;
+    // The Forge Master’s Diary belongs to this Cruel's inventory. Keep
+    // the serialized marker addressable by ID, but locate the carrier.
+    if (tier === 2 && key === 'n303' && row[9] === 354765) {
+      const carrier = entry(poi, tier).find((r) => r[9] === 332410 && r[7] === 'CruelController');
+      const meta = carrier?.[10];
+      if (carrier && meta) {
+        row[10] = { hint: translate('A Cruel may be carrying this diary. It can move away from here.') };
+        meta.recordTitle = title;
+        meta.hint = translate('Possible loot') + ' · ' + title + ' (' + indexItem('note_bloody').name + ').';
+        notePoints.set(key, [tier, carrier[1], carrier[2], carrier[0], carrier[9]]);
+        continue;
+      }
+    }
     notePoints.set(key, [tier, row[1], row[2], row[0], row[9]]);
   }
 }

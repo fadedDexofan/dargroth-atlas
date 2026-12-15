@@ -491,7 +491,7 @@ function openLocations(source: ItemSource, points: Destination[], selected?: Des
       target = destination;
     }
     const hint = possibleLoot(point) ? translate('Possible loot') : group === 11 ? row?.[10]?.hint : '';
-    const heading = hint ? title + ' · ' + hint : title;
+    const heading = [row?.[10]?.recordTitle, title, hint].filter(Boolean).join(' · ');
     element(destination, 'b', heading);
     element(destination, 'span', 'X ' + x + ' · Z ' + z);
     element(destination, 'small', '#' + id);

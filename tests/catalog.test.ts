@@ -183,6 +183,20 @@ test('keys and notes lead once to their actual holder or independent marker on t
         }
         assert.equal(group, id === 332410 ? 22 : 11);
         assert.equal(row[7], id === 332410 ? 'CruelController' : key.startsWith('key_') ? 'Key' : 'Note');
+        if (row[7] === 'Key') assert.equal(row[4], labels[key]);
+        if (row[7] === 'Note') {
+          const note = entry(catalog.surveys, tier).notes[id];
+          const title = catalog.archiveRows.find(([entryId]) => entryId === note)?.[1];
+          assert.ok(title && row[4].includes(title), row[4]);
+        }
+        if (group === 22) assert.equal(row[4], ru.Cruel);
+        assert.equal(catalog.groupAvailable(group, true), false);
+        const search = row[10]?.search;
+        assert.ok(search?.includes(key), key + ' #' + id);
+        for (const dictionary of Object.values<Record<string, string>>(names)) {
+          const label = dictionary[key];
+          assert.ok(label && search?.includes(normalizeName(label)), key + ' #' + id + ' ' + label);
+        }
         const hint = catalog.pointInfo(tier, row, false).hint;
         if (hint.includes(ru['Search the nearby body.'])) bodies++;
         if (id === 312173) assert.ok(hint.includes(ru['Check the nearby backpack.']));
@@ -192,4 +206,18 @@ test('keys and notes lead once to their actual holder or independent marker on t
     }
   }
   assert.equal(bodies, 13);
+});
+
+test('the diary and item guide share the moving carrier without exposing a spoiler on the raw point', () => {
+  const tier = 2;
+  const rows = entry(catalog.poi, tier);
+  const record = rows.find((r) => r[9] === 354765);
+  const carrier = rows.find((r) => r[9] === 332410);
+  assert.ok(record && carrier);
+  assert.equal(entry(catalog.surveys, tier).notes[354765], 'n303');
+  assert.deepEqual(catalog.notePoints.get('n303'), [tier, carrier[1], carrier[2], 22, 332410]);
+  assert.ok(catalog.itemLocations.get('note_bloody')?.some((p) => p[4] === carrier[9]));
+  assert.equal(carrier[10]?.recordTitle, ru['Forge Master’s Diary']);
+  assert.ok(catalog.pointInfo(tier, record, false).hint.includes(ru.Cruel));
+  for (const row of [record, carrier]) assert.equal(catalog.pointInfo(tier, row, true).hint, '');
 });

@@ -144,7 +144,6 @@ export const englishTerms = {
   book: [
     'bloodstained diary page',
     'diary page',
-    'keeper’s note',
     'keepers’ notes',
     'Architect’s notes',
     'Chief Architect’s Notes',
