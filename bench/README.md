@@ -53,6 +53,8 @@ node bench/relief-parity.ts "$BASE"
 
 The geometry probe alternates build order over five rounds. Both rasterizers draw the same current schematic, including the bell and furniture supports. Scene and raster digests must match throughout. The p95 and p99 of five build samples both equal the maximum. The parity probe compares rendered colours and picking results.
 
+For the 0.30.0 candidate, `node bench/raster.ts` over all four tiers measured 11.25 ms median user CPU per frame, down from 14.45 ms in 0.29.3. Total CPU time fell from 5.05 to 4.14 seconds on the same Linux host. All image and picking digests matched. The benchmark excludes browser composition and GPU drawing. In a separate stress test that discarded the renderer for every frame, tier IV at 3 pixels per metre slowed after 210 fresh pairs. Starting on tier IV did not reproduce the slowdown. Report repeated initialisation separately from movement within a loaded tier.
+
 ### Wall sections in 3D
 
 Build both sites and run the two probes separately.

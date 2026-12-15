@@ -182,3 +182,23 @@ fn ray_batch_distinguishes_empty_invalid_and_hit() {
     INPUT.with_borrow_mut(|data| data[0][9] = u32::MAX);
     assert_eq!(cast(1), -2);
 }
+
+#[test]
+fn frame_rejects_nan_cut_and_nonfinite_triangle_heights() {
+    let begin = |cut| begin_frame(2, 2, cut, 1., 1., 1., 1., 0., 1., 0., 0., 0., 0., 0.);
+    let draw = |a, b, c| {
+        triangle(
+            0, 1, 0, 1, 0., 0., 1., 0., 0., 1., 4., 0., 0., a, b, c, 2, 42, 1.,
+        )
+    };
+    assert!(begin(f64::NAN).is_null());
+    for cut in [f64::NEG_INFINITY, f64::INFINITY] {
+        assert!(!begin(cut).is_null());
+        for h in [f64::NEG_INFINITY, f64::INFINITY, f64::NAN] {
+            assert_eq!(draw(h, 0., 0.), 0);
+            assert_eq!(draw(0., h, 0.), 0);
+            assert_eq!(draw(0., 0., h), 0);
+        }
+        assert_eq!(draw(0., 0., 0.), 1);
+    }
+}

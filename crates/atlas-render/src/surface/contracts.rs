@@ -728,3 +728,128 @@ fn short_spans_preserve_signed_depth_at_the_first_sample() -> Result<()> {
     }
     Ok(())
 }
+
+#[test]
+fn level_stone_matches_row_at_a_time_for_each_material_and_zoom() -> Result<()> {
+    let mut full = Frame::default();
+    let mut rows = Frame::default();
+    for scale in [7., 7.01, 17., 48.] {
+        for kind in [0, 3, 4] {
+            for (right, bottom) in [(9, 4), (10, 3), (10, 4), (26, 17), (67, 17)] {
+                let camera = Camera {
+                    scale,
+                    detail: scale,
+                    ..CAMERA
+                };
+                full.begin(&camera)?.fill(COLOR);
+                rows.begin(&camera)?.fill(COLOR);
+                let face = Triangle {
+                    ax: 2.,
+                    ay: 1.,
+                    right,
+                    bottom,
+                    kind,
+                    ..FACE
+                };
+                full.triangle(&face)?;
+                for y in 1..=bottom {
+                    rows.triangle(&Triangle {
+                        top: y,
+                        bottom: y,
+                        ..face
+                    })?;
+                }
+                assert_eq!(full.depth(), rows.depth());
+                assert_eq!(full.color, rows.color);
+                assert_eq!(full.finish()?, rows.finish()?);
+            }
+        }
+    }
+    Ok(())
+}
+
+#[test]
+fn narrow_prop_faces_keep_the_depth_test_and_partial_height_cut() -> Result<()> {
+    let mut frame = Frame::default();
+    for right in [25, 26, 27] {
+        frame.begin(&CAMERA)?;
+        for (depth, solid) in [(1., 1), (1., 2), (0., 3)] {
+            frame.triangle(&Triangle {
+                right,
+                ax: 2.,
+                ay: 1.,
+                ha: 0.,
+                hb: 2.,
+                hc: 0.,
+                za: depth,
+                zb: 0.,
+                zc: 0.,
+                solid,
+                kind: 6,
+                ..FACE
+            })?;
+        }
+        for (index, (&color, &depth)) in frame.color.iter().zip(frame.depth()).enumerate() {
+            let x = index % 70;
+            let y = index / 70;
+            // u=(x-2)/32, v=(y-1)/8. The height cut excludes u>1/2.
+            if (2..=18).contains(&x) && y >= 1 && x + 4 * y <= 38 {
+                assert_eq!((color, depth), (2, 1.));
+            } else {
+                assert_eq!((color, depth), (0, f32::NEG_INFINITY));
+            }
+        }
+    }
+    Ok(())
+}
+
+#[test]
+fn nan_cut_is_invalid_but_infinite_cuts_show_all_or_hide_all() -> Result<()> {
+    let mut frame = Frame::default();
+    assert_eq!(
+        frame.begin(&Camera {
+            cut: f64::NAN,
+            ..CAMERA
+        }),
+        Err(Viewport)
+    );
+    assert_eq!(frame.finish(), Err(Viewport));
+    for cut in [f64::NEG_INFINITY, f64::INFINITY] {
+        frame.begin(&Camera { cut, ..CAMERA })?;
+        frame.triangle(&FACE)?;
+        assert_eq!(
+            frame.depth().iter().any(|z| z.is_finite()),
+            cut.is_sign_positive()
+        );
+    }
+    Ok(())
+}
+
+#[test]
+fn nonfinite_vertex_heights_never_modify_the_frame() -> Result<()> {
+    let mut frame = Frame::default();
+    frame.begin(&CAMERA)?;
+    frame.triangle(&FACE)?;
+    let color = frame.color.clone();
+    let depth = frame.depth().to_owned();
+    for h in [f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
+        for [ha, hb, hc] in [[h, 0., 0.], [0., h, 0.], [0., 0., h], [h, h, h]] {
+            for right in [14, 67] {
+                let face = Triangle {
+                    ha,
+                    hb,
+                    hc,
+                    right,
+                    ax: 2.,
+                    solid: 42,
+                    za: 9.,
+                    ..FACE
+                };
+                assert_eq!(frame.triangle(&face), Err(Coordinate));
+                assert_eq!(frame.color, color);
+                assert_eq!(frame.depth(), depth);
+            }
+        }
+    }
+    Ok(())
+}

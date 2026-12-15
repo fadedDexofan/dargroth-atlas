@@ -57,9 +57,14 @@ pub struct Frame {
     stretch: f64,
     tilt: f64,
     rise: f64,
+    center: [f64; 2],
+    grid: StoneGrid,
+}
+
+#[derive(Default)]
+struct StoneGrid {
     cos: f64,
     sin: f64,
-    center: [f64; 2],
     origin: [f64; 2],
 }
 
@@ -72,7 +77,7 @@ fn frame_pixels(width: usize, height: usize) -> Result<usize> {
 
 impl Frame {
     /// # Errors
-    /// Rejects zero dimensions, nonpositive scale and frames that do not fit in memory.
+    /// Rejects invalid dimensions, nonpositive or nonfinite scale and NaN height cuts.
     pub fn begin(&mut self, input: &Camera) -> Result<&mut [u32]> {
         let Camera {
             width,
@@ -91,7 +96,8 @@ impl Frame {
             oy,
         } = *input;
         let len = frame_pixels(width, height)?;
-        if !scale.is_finite() || scale <= 0. {
+        // Infinite cuts deliberately include or hide every finite elevation.
+        if cut.is_nan() || !scale.is_finite() || scale <= 0. {
             return Err(Viewport);
         }
         self.width = 0;
@@ -109,14 +115,20 @@ impl Frame {
         self.stretch = stretch;
         self.tilt = tilt;
         self.rise = rise;
-        self.cos = cos;
-        self.sin = sin;
         self.center = [x, y];
-        self.origin = [ox, oy];
+        self.grid = StoneGrid {
+            cos,
+            sin,
+            origin: [ox, oy],
+        };
         self.ramp.resize(4001, 0);
         Ok(&mut self.ramp)
     }
 }
+
+const SHORT_SPAN: usize = 24;
+// Eight stone tones (0.5% apart) and the grout.
+const TONES: [f64; 9] = [1., 0.995, 0.99, 0.985, 0.98, 0.975, 0.97, 0.965, 0.85];
 
 fn shade(rgb: u32, factor: f64) -> Result<u32> {
     let channel = |n: u32| {
@@ -140,6 +152,13 @@ impl Frame {
     fn joint(&self, x: f64, y: f64, depth_value: f64, block: f64) -> Result<f64> {
         let u = (x - self.center[0]) / self.scale;
         let v = ((y - self.center[1]) / self.scale) * self.tilt + depth_value * self.rise;
+        let index = self.grid.tone(u, v, block, self.detail)?;
+        TONES.get(index).copied().ok_or(Buffer)
+    }
+}
+
+impl StoneGrid {
+    fn tone(&self, u: f64, v: f64, block: f64, detail: f64) -> Result<usize> {
         let tx = (self.origin[0] + u * self.cos + v * self.sin) / block;
         let ty = (self.origin[1] - u * self.sin + v * self.cos) / block;
         // Only distance to the nearest joint matters. At a half block either
@@ -148,20 +167,122 @@ impl Frame {
             .abs()
             .min((ty - ty.round_ties_even()).abs())
             * block
-            * self.detail;
+            * detail;
         if edge < 0.65 {
-            return Ok(0.85);
+            return Ok(8);
         }
         let noise = (tx.floor().to_i32().ok_or(Coordinate)?.wrapping_mul(3457)
             ^ ty.floor().to_i32().ok_or(Coordinate)?.wrapping_mul(7717))
             & 7;
-        Ok(1. - 0.005 * f64::from(noise))
+        noise.to_usize().ok_or(Coordinate)
+    }
+}
+
+impl Frame {
+    fn solid_face(&mut self, input: &Triangle, left_px: f64, solid: u32) -> Result<()> {
+        let Triangle {
+            top,
+            bottom,
+            left,
+            right,
+            ..
+        } = *input;
+        let width = self.width;
+        for y in top..=bottom {
+            let row = y.to_f64().ok_or(Coordinate)?;
+            let [mut u, mut v] = input.start(left_px, row);
+            let segment = y * width + left..=y * width + right;
+            for (depth, color) in self
+                .depth
+                .get_mut(segment.clone())
+                .ok_or(Buffer)?
+                .iter_mut()
+                .zip(self.color.get_mut(segment).ok_or(Buffer)?)
+            {
+                if Triangle::inside(u, v) {
+                    let depth_value = input.depth_at(u, v);
+                    let height = input.ha + u * (input.hb - input.ha) + v * (input.hc - input.ha);
+                    if depth_value >= f64::from(*depth) && height <= self.cut {
+                        *depth = depth_value.to_f32().ok_or(Coordinate)?;
+                        *color = solid;
+                    }
+                }
+                u += input.ux;
+                v += input.vx;
+            }
+        }
+
+        Ok(())
+    }
+}
+
+#[derive(Clone, Copy)]
+struct Scanline {
+    start: usize,
+    end: usize,
+    u: f64,
+    v: f64,
+}
+
+impl Frame {
+    fn level_line(
+        &mut self,
+        input: &Triangle,
+        y: usize,
+        line: Scanline,
+        solid: u32,
+        palette: Option<&[u32; TONES.len()]>,
+    ) -> Result<()> {
+        let Scanline {
+            start,
+            end,
+            mut u,
+            mut v,
+        } = line;
+        let width = self.width;
+        let row = y.to_f64().ok_or(Coordinate)?;
+        let v0 = ((row - self.center[1]) / self.scale) * self.tilt;
+        if input.ha > self.cut || start > end {
+            return Ok(());
+        }
+        let span = y * width + start..=y * width + end;
+        for (x, (depth, color)) in (start..).zip(
+            self.depth
+                .get_mut(span.clone())
+                .ok_or(Buffer)?
+                .iter_mut()
+                .zip(self.color.get_mut(span).ok_or(Buffer)?),
+        ) {
+            if Triangle::inside(u, v) {
+                let depth_value = input.depth_at(u, v);
+                if depth_value >= f64::from(*depth) {
+                    *depth = depth_value.to_f32().ok_or(Coordinate)?;
+                    *color = if let Some(colors) = palette {
+                        let block = if input.kind == 3 { 1. } else { 2. };
+                        let coord = (x.to_f64().ok_or(Coordinate)? - self.center[0]) / self.scale;
+                        let idx = self.grid.tone(
+                            coord,
+                            v0 + depth_value * self.rise,
+                            block,
+                            self.detail,
+                        )?;
+                        *colors.get(idx).ok_or(Buffer)?
+                    } else {
+                        solid
+                    };
+                }
+            }
+            u += input.ux;
+            v += input.vx;
+        }
+
+        Ok(())
     }
 }
 
 impl Frame {
     /// # Errors
-    /// Rejects spans outside the active frame and unrepresentable projected coordinates.
+    /// Rejects spans outside the frame, nonfinite heights and unrepresentable coordinates.
     pub fn triangle(&mut self, input: &Triangle) -> Result<()> {
         let Triangle {
             left,
@@ -172,9 +293,7 @@ impl Frame {
             ..
         } = *input;
         let width = self.width;
-        if left > right || right >= width || top > bottom || bottom >= self.depth.len() / width {
-            return Err(Viewport);
-        }
+        input.validate(width, self.depth.len())?;
         let left_px = left.to_f64().ok_or(Coordinate)?;
         let span = right - left;
 
@@ -186,49 +305,53 @@ impl Frame {
         } else {
             solid
         };
+        // In the overview most walls and props span a few pixels. No
+        // horizontal clipping, palette or per-pixel ramp is needed here.
+        if !joints && span <= SHORT_SPAN && (level || input.kind != 0) && !self.preview {
+            return self.solid_face(input, left_px, solid);
+        }
+        // Level stone has one base colour. Only build the nine shades
+        // for larger triangles, where the table pays for itself.
+        let flat = level && input.slant.to_bits() == 1_f64.to_bits();
+        let palette = if flat && joints && span >= 8 && bottom - top >= 3 {
+            let mut colors = [0; TONES.len()];
+            for (color, tone) in colors.iter_mut().zip(TONES) {
+                *color = shade(solid, tone)?;
+            }
+            Some(colors)
+        } else {
+            None
+        };
         for y in top..=bottom {
             let row = y.to_f64().ok_or(Coordinate)?;
-            let mut u = input.ux * (left_px - input.ax) + input.uy * (row - input.ay);
-            let mut v = input.vx * (left_px - input.ax) + input.vy * (row - input.ay);
-            let Some((first, last)) = input.span(span, u, v) else {
-                continue;
-            };
-            if span > 24 {
+            let [mut u, mut v] = input.start(left_px, row);
+            let (start, end) = if span > SHORT_SPAN {
+                let Some((first, last)) = input.span(span, u, v) else {
+                    continue;
+                };
                 u += input.ux * first;
                 v += input.vx * first;
-            }
-            // A level face has one colour and one cutoff decision across its
-            // entire span. Keep the exact edge tolerance and depth tie order.
-            let start = left + first.to_usize().ok_or(Coordinate)?;
-            let end = left + last.to_usize().ok_or(Coordinate)?;
-            if level && !joints && input.slant.to_bits() == 1_f64.to_bits() {
-                if input.ha > self.cut || start > end {
-                    continue;
-                }
-                let span = y * width + start..=y * width + end;
-                for (depth, color) in self
-                    .depth
-                    .get_mut(span.clone())
-                    .ok_or(Buffer)?
-                    .iter_mut()
-                    .zip(self.color.get_mut(span).ok_or(Buffer)?)
-                {
-                    if u >= -1e-6 && v >= -1e-6 && u + v <= 1.000_001 {
-                        let depth_value = input.za + u * input.zb + v * input.zc;
-                        if depth_value >= f64::from(*depth) {
-                            *depth = depth_value.to_f32().ok_or(Coordinate)?;
-                            *color = solid;
-                        }
-                    }
-                    u += input.ux;
-                    v += input.vx;
-                }
+                (
+                    left + first.to_usize().ok_or(Coordinate)?,
+                    left + last.to_usize().ok_or(Coordinate)?,
+                )
+            } else {
+                (left, right)
+            };
+            if flat && (!joints || palette.is_some()) {
+                self.level_line(
+                    input,
+                    y,
+                    Scanline { start, end, u, v },
+                    solid,
+                    palette.as_ref(),
+                )?;
                 continue;
             }
             for x in start..=end {
-                if u >= -1e-6 && v >= -1e-6 && u + v <= 1.000_001 {
+                if Triangle::inside(u, v) {
                     let pixel_index = y * width + x;
-                    let depth_value = input.za + u * input.zb + v * input.zc;
+                    let depth_value = input.depth_at(u, v);
                     if depth_value >= f64::from(*self.depth.get(pixel_index).ok_or(Buffer)?) {
                         let height =
                             input.ha + u * (input.hb - input.ha) + v * (input.hc - input.ha);
@@ -421,13 +544,41 @@ fn shade_interior(
 }
 
 impl Triangle {
+    fn validate(&self, width: usize, pixels: usize) -> Result<()> {
+        if self.left > self.right
+            || self.right >= width
+            || self.top > self.bottom
+            || self.bottom >= pixels / width
+        {
+            return Err(Viewport);
+        }
+        if !self.ha.is_finite() || !self.hb.is_finite() || !self.hc.is_finite() {
+            return Err(Coordinate);
+        }
+        Ok(())
+    }
+
+    fn inside(u: f64, v: f64) -> bool {
+        u >= -1e-6 && v >= -1e-6 && u + v <= 1.000_001
+    }
+    fn depth_at(&self, u: f64, v: f64) -> f64 {
+        self.za + u * self.zb + v * self.zc
+    }
+
+    fn start(&self, left: f64, row: f64) -> [f64; 2] {
+        [
+            self.ux * (left - self.ax) + self.uy * (row - self.ay),
+            self.vx * (left - self.ax) + self.vy * (row - self.ay),
+        ]
+    }
+
     fn span(&self, span: usize, u: f64, v: f64) -> Option<(f64, f64)> {
         let ux = self.ux;
         let vx = self.vx;
         let sum = ux + vx;
         let mut first = 0.;
         let mut last = span.to_f64()?;
-        if span > 24 {
+        if span > SHORT_SPAN {
             if ux > 0. {
                 first = f64::max(first, (-1e-6 - u) / ux);
             } else if ux < 0. {
