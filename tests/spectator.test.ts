@@ -1,3 +1,4 @@
+import { entry } from '#atlas/entry';
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -76,12 +77,12 @@ for (const n of [1, 2, 3, 4]) {
       [430, 820],
       [1920, 960],
       [480, 180],
-    ]) {
+    ] as const) {
       for (const [yaw, pitch] of [
         [0, Math.PI / 2],
         [-0.48, 0.8],
         [1.1, 0.3],
-      ]) {
+      ] as const) {
         const stretch = 1.5;
         const rows: [number, number, number, number][] = [[22, 125, 335, -29.5]];
         const { ox, oy, scale } = fitTier(m, { width, height, yaw, pitch, stretch, cut: 10, rows });
@@ -95,7 +96,7 @@ for (const n of [1, 2, 3, 4]) {
             assert.fail('clipped point ' + [x, z, y].join());
         }
 
-        for (let j = 0; j < m.floorCount; j += 3) check(m.xyz[j], m.xyz[j + 1], m.xyz[j + 2]);
+        for (let j = 0; j < m.floorCount; j += 3) check(entry(m.xyz, j), entry(m.xyz, j + 1), entry(m.xyz, j + 2));
         for (const [, x, z, y] of rows) check(x, z, y);
       }
     }
@@ -117,13 +118,16 @@ test('camp cupboard bodies retain their roll and fifteen parts beside the detach
   for (const [x, z] of [
     [111838, 229405],
     [111952, 227828],
-  ]) {
+  ] as const) {
     const row = instances.find((v) => v[4] === x && v[12] === z);
     assert.ok(row);
-    assert.equal(shapes[row[0]][0], 'cabinet');
-    assert.equal(shapes[row[0]][1].length, 15);
-    assert.ok(Math.abs(row[6]) < 100);
-    const [{ xyz }] = furnitureBatches({ shapes, instances: [row] });
+    const [name, parts] = entry(shapes, entry(row, 0));
+    assert.equal(name, 'cabinet');
+    assert.equal(parts.length, 15);
+    assert.ok(Math.abs(entry(row, 6)) < 100);
+    const [batch] = furnitureBatches({ shapes, instances: [row] });
+    assert.ok(batch);
+    const { xyz } = batch;
     assert.equal(xyz.length, 15 * 8 * 3);
     const heights = xyz.filter((_, i) => i % 3 === 1);
     assert.ok(Math.min(...heights) < 0.18 && Math.max(...heights) > 0.7);
@@ -137,7 +141,12 @@ test('outer rooms on tier four have survey walls and floors past the stream cuto
   assert.ok((outside.get(2)?.length ?? 0) > 90);
   for (const v of outside.values())
     for (let i = 0; i < v.length; i += 9) {
-      assert.ok(beyondRooms((v[i] + v[i + 3] + v[i + 6]) / 3, (v[i + 2] + v[i + 5] + v[i + 8]) / 3));
+      assert.ok(
+        beyondRooms(
+          (entry(v, i) + entry(v, i + 3) + entry(v, i + 6)) / 3,
+          (entry(v, i + 2) + entry(v, i + 5) + entry(v, i + 8)) / 3,
+        ),
+      );
     }
 
   assert.equal(reliefTile(t, 128, 128, true).size, 0);

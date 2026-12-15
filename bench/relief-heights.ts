@@ -1,7 +1,8 @@
+import { entry, required } from '#atlas/entry';
 // Isolate marker-height lookup from canvas paint and browser scheduling.
 // Every timed run starts with a cold lookup, including building the grid.
 import assert from 'node:assert/strict';
-import { entry, pairOrder, geometry, places, survey } from '#tests/geometry-fixture';
+import { pairOrder, geometry, places, survey } from '#tests/geometry-fixture';
 import process from 'node:process';
 import { floorHeightLookup, terrain, type Surface } from '#atlas/surface';
 
@@ -13,10 +14,10 @@ function reference(model: Surface) {
     let best = Infinity,
       value = 0;
     for (let k = 0; k < model.floorCount; k += 3) {
-      const d = (entry(model.xyz, k) - x) ** 2 + (entry(model.xyz, k + 1) - z) ** 2;
+      const d = (required(model.xyz[k]) - x) ** 2 + (required(model.xyz[k + 1]) - z) ** 2;
       if (d < best) {
         best = d;
-        value = entry(model.xyz, k + 2);
+        value = required(model.xyz[k + 2]);
       }
     }
     return value;

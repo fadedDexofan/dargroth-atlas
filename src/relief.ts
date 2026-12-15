@@ -1,4 +1,5 @@
-import type { Pixel, Pin } from './comparison.js';
+import { entry } from './entry.js';
+import type { Pixel, Pin, Rect } from './comparison.js';
 import type { Row } from './map-layers.js';
 import { frameControls, probeFrame, recordFrame } from './frame-stats.js';
 import { isLiveGroup, refreshStack } from './map-layers.js';
@@ -351,7 +352,7 @@ function initRelief() {
     renderedRows = null;
 
     recordFrame(canvas, gpu ? 'WebGL 2' : 'Rust · WASM', frameTime, [ox, oy, scale, yaw, pitch, cut, stretch]);
-    const controls = [ruler, angle].map((el) => [
+    const controls: Rect[] = [ruler, angle].map((el) => [
       el.offsetLeft - 14,
       el.offsetLeft + el.offsetWidth + 14,
       el.offsetTop - 14,
@@ -412,7 +413,8 @@ function initRelief() {
           continue;
         }
         if (p.note && i === 48) group = closestBadge(notes, x, y, 96);
-        if (i === offsets.length) {
+        const offset = offsets[i];
+        if (!offset) {
           // In a narrow view the spiral can miss a gap at the edge.
           [a, b] = placeLabel(x, y, w, h, controls, reserved, 15, 31);
           if (blocked(a, b) || a < 15 || b < 15 || a > w - 15 || b > h - 15 || nearBadge(a, b, 31)) {
@@ -421,8 +423,8 @@ function initRelief() {
           }
           break;
         }
-        a = x + offsets[i][0];
-        b = y + offsets[i][1];
+        a = x + offset[0];
+        b = y + offset[1];
       }
       if (group) {
         group.target.items.push(p);
@@ -483,8 +485,8 @@ function initRelief() {
       for (const pt of [selection, paired]) {
         if (!pt?.row) continue;
         const group = pt.row[0];
-        const boxes = interactionIndex[layer].boxes[pt.row[9]];
-        if (boxes) outline(ctx, { boxes, color: groups[group][1], group }, (x, y, z) => project(x, z, y), true);
+        const boxes = entry(interactionIndex, layer).boxes[pt.row[9]];
+        if (boxes) outline(ctx, { boxes, color: entry(groups, group)[1], group }, (x, y, z) => project(x, z, y), true);
       }
     }
 
@@ -492,17 +494,18 @@ function initRelief() {
     ctx.beginPath();
     if ($('points3').checked) {
       if ($('number').checked && !$('heightFilter').selectedIndex) {
-        const order = routes[layer]
+        const steps = entry(routes, layer);
+        const order = steps
           .map((_, j) => j)
           .sort((a, b) => Number(b === atlasState.step) - Number(a === atlasState.step));
         for (const j of order) {
           if (atlasState.veil && j !== atlasState.step && !finished(key(j))) continue;
-          const [u, v, title] = routes[layer][j];
+          const [u, v, title] = entry(steps, j);
           badge(
             {
               u,
               v,
-              h: routeY[j],
+              h: entry(routeY, j),
               title,
               step: j,
               text: String(j + 1),
@@ -650,7 +653,7 @@ function initRelief() {
           details?.flag,
           translate,
         );
-        const hint = step != null && !atlasState.veil ? routes[layer][step][4] : details?.hint;
+        const hint = step != null && !atlasState.veil ? entry(entry(routes, layer), step)[4] : details?.hint;
         text = [summary, hint].filter(Boolean).join(' · ');
       } else text = 'X ' + x.toFixed(1) + ' · Z ' + z.toFixed(1) + ' · Y ' + y.toFixed(2) + translate(' m');
     }
@@ -665,7 +668,9 @@ function initRelief() {
       return;
     }
 
-    paired = fromRow(links[+pairs.value].row);
+    const link = links[+pairs.value];
+    if (!link) return;
+    paired = fromRow(link.row);
     fullTier = false;
     fitPair = true;
     if (Math.max(selection.h, paired.h) > +$('cut').value) $('cut').value = '10';
@@ -757,18 +762,18 @@ function initRelief() {
     if (tier !== atlasState.tier || d.open) return;
     layer = tier;
     $('reliefTitle').textContent = translate('Relief · Tier ') + (layer + 1);
-    $('sceneName').textContent = $('tier').selectedOptions[0].textContent.split(' · ').pop() ?? '';
+    $('sceneName').textContent = entry($('tier').selectedOptions, 0).textContent.split(' · ').pop() ?? '';
     notePins = new WeakMap();
     model = schematic(
-      data[layer],
-      terrainMask[layer],
-      surveys[layer],
-      interiors[layer].props,
-      atlasState.veil ? null : containers[layer],
+      entry(data, layer),
+      entry(terrainMask, layer),
+      entry(surveys, layer),
+      entry(interiors, layer).props,
+      atlasState.veil ? null : entry(containers, layer),
       backing,
     );
     const { nearest } = model;
-    routeY = routes[layer].map(([u, v]) => nearest(u, v));
+    routeY = entry(routes, layer).map(([u, v]) => nearest(u, v));
     viewKey = '';
     settings(false);
     move = false;
@@ -797,9 +802,9 @@ function initRelief() {
 
   $('goal3').onclick = () => {
     const j = atlasState.step,
-      [u, v, title] = routes[layer][j];
+      [u, v, title] = entry(entry(routes, layer), j);
     settings(false);
-    focus({ u, v, h: routeY[j], title, step: j }, Math.max(14, Math.min(30, canvas.clientWidth / 30)));
+    focus({ u, v, h: entry(routeY, j), title, step: j }, Math.max(14, Math.min(30, canvas.clientWidth / 30)));
   };
 
   $('explore3').onclick = () => openCamera('relief');
@@ -1018,9 +1023,10 @@ function initRelief() {
       ArrowLeft: [45, 0],
       ArrowRight: [-45, 0],
     };
-    if (Object.hasOwn(keys, e.key)) {
+    const delta = Object.hasOwn(keys, e.key) ? keys[e.key] : undefined;
+    if (delta) {
       e.preventDefault();
-      pan(...keys[e.key]);
+      pan(...delta);
       motion(true);
     }
 

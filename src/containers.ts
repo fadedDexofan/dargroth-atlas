@@ -7,11 +7,14 @@ const wood = 9,
 const frontPanel = new Set(['cupboard', 'wall', 'shelf']);
 
 type Box = [number, number, number, number, number, number];
-type Matrix = [number, number, number, number, number, number, number, number, number, number, number, number];
+export type Matrix = [number, number, number, number, number, number, number, number, number, number, number, number];
+export function isMatrix(values: number[]): values is Matrix {
+  return values.length === 12 && values.every(Number.isFinite);
+}
 export type Container = [id: number, style: string, matrix: Matrix, parts: Box[]];
 export type Furniture = { shapes: [string, Box[]][]; instances: number[][] };
 
-function transform(m: Matrix, x: number, y: number, z: number): [number, number, number] {
+export function transform(m: Matrix, x: number, y: number, z: number): [number, number, number] {
   return [
     (m[0] * x + m[1] * y + m[2] * z + m[3]) / 1000,
     (m[4] * x + m[5] * y + m[6] * z + m[7]) / 1000,

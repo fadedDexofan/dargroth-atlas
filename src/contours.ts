@@ -1,15 +1,18 @@
 import type { Bounds } from './viewport.js';
+import { entry } from './entry.js';
 import { nests } from './foundations.js';
 
 export type Context = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
 type Layer = Path2D | ((view: Bounds) => Path2D);
 
-export function outlinesPath(rings: number[][]) {
-  const path = new Path2D();
+export function tracePath(path: Path2D, points: number[]) {
+  path.moveTo(entry(points, 0) / 100, entry(points, 1) / 100);
+  for (let j = 2; j < points.length; j += 2) path.lineTo(entry(points, j) / 100, entry(points, j + 1) / 100);
+}
 
+export function outlinesPath(rings: number[][], path = new Path2D()) {
   for (const points of rings) {
-    path.moveTo(points[0] / 100, points[1] / 100);
-    for (let j = 2; j < points.length; j += 2) path.lineTo(points[j] / 100, points[j + 1] / 100);
+    tracePath(path, points);
     path.closePath();
   }
 
@@ -17,7 +20,9 @@ export function outlinesPath(rings: number[][]) {
 }
 
 export function planDetails(tier: number, sections: number[][][], create: (rings: number[][]) => Layer = outlinesPath) {
-  const [rocks, peaks, pockets] = sections.map(create);
+  const rocks = create(entry(sections, 0));
+  const peaks = create(entry(sections, 1));
+  const pockets = create(entry(sections, 2));
   const silk = new Path2D();
   const folds = new Path2D();
 

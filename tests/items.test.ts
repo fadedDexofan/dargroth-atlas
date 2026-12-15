@@ -1,3 +1,4 @@
+import { entry } from '#atlas/entry';
 import assert from 'node:assert/strict';
 import { registerHooks } from 'node:module';
 import { test, vi } from 'vitest';
@@ -77,7 +78,10 @@ test('armor cards and shopping lists use game sprites but retain the exact plann
   });
   const { indexPage, gearPage } = await import('#atlas/items');
   const keys: Record<string, number> = art.keys;
-  const expected = guide.armor.map(({ key }) => art.sprites[keys[key]]);
+  const expected = guide.armor.map(({ key }) => {
+    const index = keys[key];
+    return index === undefined ? undefined : entry(art.sprites, index);
+  });
   assert.equal(expected.filter(Boolean).length, 86);
   for (const render of [indexPage, gearPage]) {
     cells.length = 0;
@@ -92,15 +96,16 @@ test('armor cards and shopping lists use game sprites but retain the exact plann
     const buttons = cells.filter((c) => c.tag === 'button' && (c.dataset.want || c.textContent === 'Remove'));
     assert.equal(buttons.length, guide.armor.length);
     for (const [i, button] of buttons.entries()) {
+      const item = entry(guide.armor, i);
       const label = button.attributes.get('aria-label');
-      assert.ok(label?.includes(guide.armor[i].name), 'Button label must identify the item');
-      assert.ok(label?.includes('#' + guide.armor[i].id.slice(5)), 'Armor with duplicate names must remain distinct');
+      assert.ok(label?.includes(item.name), 'Button label must identify the item');
+      assert.ok(label?.includes('#' + item.id.slice(5)), 'Armor with duplicate names must remain distinct');
     }
     const headings = cells.filter((c) => c.tag === 'b');
     assert.equal(headings.length, guide.armor.length);
     for (const [i, node] of headings.entries()) {
       const urls = node.children.map((image) => image.src);
-      assert.deepEqual(urls, expected[i] ? ['data:image/webp;base64,' + expected[i]] : [], guide.armor[i].id);
+      assert.deepEqual(urls, expected[i] ? ['data:image/webp;base64,' + expected[i]] : [], entry(guide.armor, i).id);
     }
   }
 });

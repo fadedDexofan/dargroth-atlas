@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import type { Container } from '#atlas/containers';
+import { entry } from '#atlas/entry';
 import { containers, rasterContext, geometry, places, survey as readSurvey } from '#tests/geometry-fixture';
 import * as surface from '#atlas/surface';
 import * as pins from '#atlas/interiors';
@@ -63,8 +64,10 @@ test('all four diagrams use the exported container sections without decorative s
 
 test('projected chest pins sit on their anchors unless blocked and route badges stay readable', () => {
   const [pin] = pins.layoutScene([[7, 100, 100, 0]], (x, y) => [x, y], 300, 200, [], 30, []);
+  assert.ok(pin);
   assert.deepEqual([pin.u, pin.v], [100, 100]);
   const [shifted] = pins.layoutScene([[7, 100, 100, 0]], (x, y) => [x, y], 300, 200, [[100, 100]], 30, []);
+  assert.ok(shifted);
   assert.ok(Math.hypot(shifted.u - 100, shifted.v - 100) >= 30);
   assert.equal(shifted.connector, false);
 });
@@ -113,7 +116,7 @@ test('viewport and height clipping preserve a crossing triangle with no vertices
     [-10, 0],
     [0, 10],
     [0, -10],
-  ]) {
+  ] as const) {
     assert.equal(surface.raster(ctx, scene, { ...view, ox, oy }, 1, true)(50, 50), null);
   }
 
@@ -144,17 +147,29 @@ test('indexed marker heights match a full floor scan on every tier', () => {
     const mesh = surface.terrain(data, terrainMask, readSurvey(i + 1));
     const height = surface.floorHeightLookup(mesh);
     const { xyz, floorCount } = mesh;
+    // Validate each vertex once. The reference still scans every vertex in
+    // source order for each marker, independently of the spatial index.
+    const vertices: [number, number, number][] = [];
+    for (let k = 0; k < floorCount; k += 3) vertices.push([entry(xyz, k), entry(xyz, k + 1), entry(xyz, k + 2)]);
     for (const [, x, z] of rows) {
       let best = Infinity,
         expected = 0;
-      for (let k = 0; k < floorCount; k += 3) {
-        const distance = (xyz[k] - x) ** 2 + (xyz[k + 1] - z) ** 2;
+      for (const vertex of vertices) {
+        const distance = (vertex[0] - x) ** 2 + (vertex[1] - z) ** 2;
         if (distance < best) {
           best = distance;
-          expected = xyz[k + 2];
+          expected = vertex[2];
         }
       }
       assert.equal(height(x, z), expected);
     }
   }
+});
+
+test('the software renderer rejects partial vertices, partial faces and bad indices', () => {
+  const base = surface.terrain([[0, 1, 0, 0, 100, 0, 0, 100]], [0], survey);
+  const draw = (model: surface.Surface) => surface.raster(ctx, model, view, 10, true);
+  assert.throws(() => draw({ ...base, xyz: base.xyz.slice(0, -1) }), /Incomplete vertex/);
+  assert.throws(() => draw({ ...base, faces: base.faces.slice(0, -1) }), /Incomplete face/);
+  assert.throws(() => draw({ ...base, faces: new Uint32Array([0, 1, base.xyz.length / 3, 0]) }), /Invalid face index/);
 });

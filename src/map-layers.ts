@@ -1,7 +1,7 @@
 import type { Snapshot } from './live-loot.js';
 // The first 16 groups come from the scene catalog. Dynamic IDs use distinct
 // prefixes because Unity instance IDs are not scene transform IDs.
-export const layerGroups = [
+export const layerGroups: [string, string, string][] = [
   ['Initially lit', '#ffe391', '☀'],
   ['Lights to activate', '#eea66d', '✧'],
   ['Other light sources', '#c2bddf', '◌'],
@@ -200,7 +200,7 @@ function findContainer(x: number, z: number, y: number, candidates: Map<number, 
 
 export function lootPoints(
   frame: Pick<Snapshot, 'items' | 'containers' | 'creatures'>,
-  origin: number[],
+  origin: [number, number],
   scene: Row[],
   catalog: Catalog,
   tr: Translate,

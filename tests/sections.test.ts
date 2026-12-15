@@ -1,3 +1,4 @@
+import { entry } from '#atlas/entry';
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import { sectionCaps } from '#atlas/sections';
@@ -18,10 +19,13 @@ function face(x: number, X: number, z: number, angle: number, kind = 0) {
 function covered({ xyz, indices }: ReturnType<typeof sectionCaps>, x: number, z: number) {
   for (let j = 0; j < indices.length; j += 3) {
     const edges = [0, 1, 2].map((k) => {
-      const a = indices[j + k] * 3,
-        b = indices[j + ((k + 1) % 3)] * 3;
+      const a = entry(indices, j + k) * 3,
+        b = entry(indices, j + ((k + 1) % 3)) * 3;
 
-      return (x - xyz[a]) * (xyz[b + 2] - xyz[a + 2]) - (z - xyz[a + 2]) * (xyz[b] - xyz[a]);
+      return (
+        (x - entry(xyz, a)) * (entry(xyz, b + 2) - entry(xyz, a + 2)) -
+        (z - entry(xyz, a + 2)) * (entry(xyz, b) - entry(xyz, a))
+      );
     });
     if (edges.every((v) => v >= -1e-6) || edges.every((v) => v <= 1e-6)) return true;
   }
@@ -54,7 +58,7 @@ test('parallel walls across a corridor, floors and plinths do not become a roof'
   assert.ok(covered(pillar, 0.1, 0.49));
 });
 test('the north-up mini-map covers 25 metres at every screen size', () => {
-  const start = [50, -2, 23];
+  const start: [number, number, number] = [50, -2, 23];
   assert.deepEqual(miniTarget(start, 0.5, 0.5), { x: 50, y: -2, z: 23 });
   assert.deepEqual(miniTarget(start, 0.25, 0.25), { x: 43.75, y: -2, z: 16.75 });
   assert.deepEqual(miniTarget(start, 1, 0.5), { x: 62.5, y: -2, z: 23 });

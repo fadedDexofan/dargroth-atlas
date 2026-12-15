@@ -12,8 +12,10 @@ export function checkedFiles(project: string) {
     throw Error('Missing file list for ' + project);
   if (!('compilerOptions' in parsed)) throw Error('Missing options for ' + project);
   const options = parsed.compilerOptions;
-  if (!options || typeof options !== 'object' || !('strict' in options) || options.strict !== true)
-    throw Error('Enable strict checking for ' + project);
+  if (!options || typeof options !== 'object') throw Error('Invalid options for ' + project);
+  for (const key of ['strict', 'exactOptionalPropertyTypes', 'noUncheckedIndexedAccess']) {
+    if (Object.getOwnPropertyDescriptor(options, key)?.value !== true) throw Error('Enable ' + key + ' in ' + project);
+  }
   const paths = new Set<string>();
   for (const path of parsed.files) {
     if (typeof path !== 'string') throw Error('Invalid path in ' + project);

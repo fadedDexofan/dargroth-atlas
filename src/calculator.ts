@@ -1,9 +1,10 @@
+import { entry } from './entry.js';
 import type { LabActions } from './lab.js';
 import type { Plan } from './profiles.js';
 import { emphasize } from './terms.js';
 import { translate } from './language.js';
 import { atlasState, standalone, className } from './ui.js';
-import { equipment, presets, guideData } from './catalog.js';
+import { equipment, classPreset, guideData } from './catalog.js';
 import { compute, skillCost } from './mechanics.js';
 import { save } from './storage.js';
 import { snapshot, shelf } from './profiles.js';
@@ -48,7 +49,7 @@ function values(plan: Plan) {
   const cfg = plan.config;
 
   return compute(
-    presets[plan.class].specs,
+    classPreset(plan.class).specs,
     [...plan.goals, ...plan.wishes],
     cfg,
     equipment.armor.find((t) => t.id === cfg.armor),
@@ -258,7 +259,7 @@ export function buildPage(root: HTMLElement, { refresh }: LabActions) {
   }
 
   element(extra, 'h4', translate('Bonuses and penalties'));
-  for (const spec of presets[plan.class].specs)
+  for (const spec of classPreset(plan.class).specs)
     number(extra, cfg.delta, spec.id, spec.name + ' (' + spec.value + ')', -50, 50);
   click(
     extra,
@@ -281,10 +282,10 @@ export function buildPage(root: HTMLElement, { refresh }: LabActions) {
 
   function compare() {
     const other =
-      second.value === '' ? { ...plan, goals: [], wishes: [], config: emptyConfig() } : list[+second.value].plan;
+      second.value === '' ? { ...plan, goals: [], wishes: [], config: emptyConfig() } : entry(list, +second.value).plan;
     base = values(other);
     referenceArmor = other.config.armor;
-    view.reference(second.selectedOptions[0].textContent ?? '', other, base);
+    view.reference(second.selectedOptions.item(0)?.textContent ?? '', other, base);
     update();
   }
   second.onchange = compare;
@@ -326,21 +327,18 @@ export function buildPage(root: HTMLElement, { refresh }: LabActions) {
     emphasize(element(box, 'div', t.description));
   }
 
-  const skills = standalone ? presets[plan.class].skills : atlasState.live?.progress?.skills || [];
-  const rows = skills.filter((t) => !t.perk && plan.targets[t.id]);
+  const skills = standalone ? classPreset(plan.class).skills : atlasState.live?.progress?.skills || [];
+  const rows = skills.flatMap((skill) => {
+    const target = plan.targets[skill.id];
+    return !skill.perk && target ? [{ skill, target }] : [];
+  });
   element(result, 'h4', translate('Skill progress left'));
   if (!rows.length) element(result, 'small', translate('Set goals in Skills.'));
-  for (const s of rows)
+  for (const { skill: s, target } of rows)
     element(
       result,
       'p',
-      s.name +
-        ' · ' +
-        s.level +
-        ' → ' +
-        plan.targets[s.id] +
-        ' · ' +
-        fmt(skillCost(s.level, plan.targets[s.id], s.value || 0)),
+      s.name + ' · ' + s.level + ' → ' + target + ' · ' + fmt(skillCost(s.level, target, s.value || 0)),
     );
   element(
     result,

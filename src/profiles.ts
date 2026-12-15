@@ -133,9 +133,9 @@ function allowed(k: string, v: unknown) {
   }
 
   const parts = /^sid-live04\.(?:plan-(?:Warrior|Thief|BlackSmith|Hunter)(?:-[a-f0-9]{24})?|-?\d+)\.([\w-]+)$/.exec(k);
-  if (!parts) return false;
+  if (!parts?.[1]) return false;
   const name = parts[1];
-  if (name === 'name') return namedRun.test(k.split('.')[1]) && validName(v);
+  if (name === 'name') return namedRun.test(k.split('.')[1] ?? '') && validName(v);
 
   return validProfileValue(name, v);
 }

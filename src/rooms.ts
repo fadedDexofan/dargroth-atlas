@@ -1,3 +1,5 @@
+import { entry, required } from './entry.js';
+
 export function rooms(
   buffer: ArrayBuffer,
   tier: number,
@@ -20,7 +22,7 @@ export function rooms(
     if (precise) pos += (m % 2) * 2; // align the next float32 batch
     const xyz = precise ? verts : new Float32Array(verts.length);
     if (!precise) {
-      for (let i = 0; i < verts.length; i++) xyz[i] = verts[i] * 0.02;
+      for (let i = 0; i < verts.length; i++) xyz[i] = required(verts[i]) * 0.02;
     }
 
     add(xyz, indices, kind);
@@ -71,24 +73,29 @@ export function worldRoom(
       unit <= 0
     )
       throw Error('Invalid world batch');
-    const values = new Int16Array(buffer, pos, n * 5);
     const xyz = new Float32Array(n * 3),
       st = new Float32Array(n * 2);
-    for (let i = 0; i < n; i++) {
-      xyz[i * 3] = x + step * values[i * 5];
-      xyz[i * 3 + 1] = y + step * values[i * 5 + 1];
-      xyz[i * 3 + 2] = z + step * values[i * 5 + 2];
-      st[i * 2] = u + unit * values[i * 5 + 3];
-      st[i * 2 + 1] = v + unit * values[i * 5 + 4];
+    // Each vertex packs five little-endian signed words (XYZ, UV).
+    for (let i = 0, offset = pos; i < n; i++, offset += 10) {
+      xyz[i * 3] = x + step * data.getInt16(offset, true);
+      xyz[i * 3 + 1] = y + step * data.getInt16(offset + 2, true);
+      xyz[i * 3 + 2] = z + step * data.getInt16(offset + 4, true);
+      st[i * 2] = u + unit * data.getInt16(offset + 6, true);
+      st[i * 2 + 1] = v + unit * data.getInt16(offset + 8, true);
     }
 
     // Rigged bodies are absent from static scenery. The offline contact pass
     // records the first surface under each loose model, in millimetres.
     // Apply once before picking, section cuts and both detail levels share xyz.
     let end = 0;
-    while (next < contacts.length && contacts[next][0] === pos - 44) {
-      const [, start, length, material, mm] = contacts[next++];
+    while (next < contacts.length) {
+      const [offset, start, length, material, mm] = entry(contacts, next);
+      if (offset !== pos - 44) break;
+      next++;
       if (
+        start === undefined ||
+        length === undefined ||
+        mm === undefined ||
         !Number.isInteger(start) ||
         !Number.isInteger(length) ||
         start < end ||
@@ -101,12 +108,12 @@ export function worldRoom(
       )
         throw Error('Invalid model contact');
       end = start + length;
-      for (let i = start; i < end; i++) xyz[3 * i + 1] -= mm / 1000;
+      for (let i = start; i < end; i++) xyz[3 * i + 1] = required(xyz[3 * i + 1]) - mm / 1000;
     }
 
     pos += 10 * n;
     const indices = new Uint16Array(buffer, pos, count + lod);
-    for (let i = 0; i < indices.length; i++) if (indices[i] >= n) throw Error('Invalid world index');
+    for (let i = 0; i < indices.length; i++) if (required(indices[i]) >= n) throw Error('Invalid world index');
     pos += indices.byteLength;
     add(xyz, indices, kind, { st, surface, small, count, lod });
   }

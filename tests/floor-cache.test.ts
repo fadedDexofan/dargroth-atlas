@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test, vi } from 'vitest';
 import type { TestContext } from 'vitest';
 import type { Frame, Job, Reply } from '#atlas/floor';
+import { entry } from '#atlas/entry';
 import { floorSource, rasterContext } from '#tests/geometry-fixture';
 import { createFloorCache } from '#atlas/floor-cache';
 
@@ -87,12 +88,12 @@ test('changing tier or hiding secrets discards in-flight and cached images', (t)
   assert.equal(c.jobs.length, 1);
   assert.ok(c.finish().closed);
   assert.equal(c.draw({}, tier), false);
-  assert.equal(c.jobs[0].source, tier);
+  assert.equal(entry(c.jobs, 0).source, tier);
   const base = c.finish();
   assert.equal(c.draw({}, tier), true);
   assert.equal(c.draw({ secrets: false }, tier), false);
   assert.ok(base.closed);
-  assert.equal(c.jobs[0].frame.secrets, false);
+  assert.equal(entry(c.jobs, 0).frame.secrets, false);
   assert.deepEqual(c.images, [base]);
 });
 
@@ -107,8 +108,8 @@ test('zoom reuses the overview, refines only the last view and preserves the fur
   assert.ok(c.images.every((image) => image === base));
   await new Promise((resolve) => setTimeout(resolve, 160));
   assert.equal(c.jobs.length, 1);
-  assert.equal(c.jobs[0].frame.x, 49);
-  assert.equal(c.jobs[0].source, null);
+  assert.equal(entry(c.jobs, 0).frame.x, 49);
+  assert.equal(entry(c.jobs, 0).source, null);
   const detail = c.finish();
   assert.equal(c.draw({ x: 49 }), true);
   assert.equal(c.images.at(-1), detail);

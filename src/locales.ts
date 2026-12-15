@@ -1,5 +1,5 @@
 // Only registered codes may reach the asset loader. Unknown languages use English.
-export const locales = ['en', 'ru'];
+export const locales: [string, ...string[]] = ['en', 'ru'];
 
 export function resolveLocale(request?: string | null) {
   const code = request?.toLowerCase().split(/[-_]/, 1)[0];

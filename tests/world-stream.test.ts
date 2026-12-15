@@ -59,7 +59,7 @@ test('world textures stream nearest first, share requests and release each resou
     [2, 5],
     [3, 7],
     [3, 1],
-  ])
+  ] as const)
     assert.equal(stream.material(id, score), null);
   stream.end();
   assert.equal(stream.streaming, true);

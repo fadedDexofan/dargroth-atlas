@@ -1,10 +1,16 @@
+import { entry } from './entry.js';
 import { activeRun, showRun } from './runs.js';
 import { translate } from './language.js';
 import { atlasState, defaults, originalRoutes, planClass, standalone, $ } from './ui.js';
 import { prefix, read, save } from './storage.js';
-import { routes, guideData, presets } from './catalog.js';
+import { routes, guideData, presets, classPreset } from './catalog.js';
 import { resize } from './map.js';
 import { routeUI } from './route.js';
+
+function orderedSteps(tier: number, order: number[]) {
+  const steps = entry(originalRoutes, tier);
+  return order.map((j) => entry(steps, j));
+}
 
 function applyPlan() {
   atlasState.targets = read('targets', {});
@@ -14,7 +20,7 @@ function applyPlan() {
   );
   atlasState.goals = read('goals', []);
   atlasState.bookWishes = read('wishes', []);
-  atlasState.plan.forEach((row, n) => (routes[n] = row.map((j) => originalRoutes[n][j])));
+  atlasState.plan.forEach((row, n) => (routes[n] = orderedSteps(n, row)));
 }
 
 function switchHero(id: string) {
@@ -43,7 +49,7 @@ function selectClass() {
 
   atlasState.manual = {
     ...guideData,
-    ...presets[cls],
+    ...classPreset(cls),
     class: cls,
     traits: guideData.traits.map((t) => ({
       ...t,
@@ -73,14 +79,18 @@ function startPlanner() {
 function swapPlan(n: number, j: number, delta: number) {
   if (!atlasState.plan) return false;
   const next = atlasState.plan.slice();
-  const row = next[n].slice(),
-    old = atlasState.plan[atlasState.tier][atlasState.step];
-  [row[j], row[j + delta]] = [row[j + delta], row[j]];
+  const row = next[n]?.slice();
+  const old = atlasState.plan[atlasState.tier]?.[atlasState.step];
+  const from = row?.[j],
+    to = row?.[j + delta];
+  if (!row || old === undefined || from === undefined || to === undefined) return false;
+  row[j] = to;
+  row[j + delta] = from;
   next[n] = row;
   if (!save('order', next)) return false;
   atlasState.plan = next;
-  routes[n] = row.map((q) => originalRoutes[n][q]);
-  atlasState.step = atlasState.plan[atlasState.tier].indexOf(old);
+  routes[n] = orderedSteps(n, row);
+  atlasState.step = entry(next, atlasState.tier).indexOf(old);
   routeUI();
   atlasState.renderProgress(true);
   return true;

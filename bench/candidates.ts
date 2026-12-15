@@ -1,9 +1,10 @@
+import { entry } from '#atlas/entry';
 // Isolate the explorer's CPU selection stage from rasterization and streaming.
 // Use a full scan to verify priority and clipping independently of the index.
 import { strict as assert } from 'node:assert';
 import { pathToFileURL } from 'node:url';
 import { lightPoint } from '#atlas/map-layers';
-import { entry, pairOrder, places } from '#tests/geometry-fixture';
+import { pairOrder, places } from '#tests/geometry-fixture';
 import { scenes, lights, poi, loot } from '#tests/marker-fixture';
 import type { Marker, Query, markerQuery as selectMarkers } from '#atlas/interactions';
 

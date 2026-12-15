@@ -1,3 +1,4 @@
+import { entry } from '#atlas/entry';
 import { buildIndex } from '#atlas/scene-index';
 import { test, vi } from 'vitest';
 import assert from 'node:assert/strict';
@@ -26,6 +27,7 @@ function tile() {
 test('Live world restores Unity coordinates and UVs, indexing only full geometry for picking', async () => {
   const loader = createRoomLoader(3, new AbortController().signal);
   const [p] = await loader.decode(Uint8Array.from(gzipSync(new Uint8Array(tile()))).buffer);
+  assert.ok(p);
   assert.deepEqual([p.kind, p.surface, p.small, p.count, p.lod], [2, 410, 1, 6, 3]);
   assert.deepEqual([...p.xyz], [10, -1, 23, 11, -1, 23, 10, -1, 22, 11, -1, 22]);
   assert.ok(p.st);
@@ -74,7 +76,7 @@ test('published world uses the project path, with no companion files or credenti
   assert.ok(world);
   assert.ok(world.web);
   const { signal } = new AbortController();
-  await worldFile(world.tiles[0][0], signal);
+  await worldFile(entry(world.tiles, 0)[0], signal);
   await worldFile(key, undefined, true);
   assert.deepEqual(signals, [null, signal, null]);
   const base = new URL('../web/data/v0.4/', import.meta.url);
@@ -95,11 +97,12 @@ function manifest(root: URL) {
   const tile = (v: unknown): v is Cell =>
     Array.isArray(v) && v.length >= 3 && typeof v[0] === 'string' && v.slice(1).every(Number.isFinite);
   const tier = (v: unknown): v is Cell[] => Array.isArray(v) && v.every(tile);
-  const rows = (v: unknown): v is number[][] =>
+  type Contact = [number, number, number, number, number, number, ...number[]];
+  const rows = (v: unknown): v is Contact[] =>
     Array.isArray(v) && v.every((r: unknown) => Array.isArray(r) && r.length >= 6 && r.every(Number.isFinite));
   assert.ok(Array.isArray(tiers) && tiers.every(tier));
   assert.ok(contacts && typeof contacts === 'object');
-  const indexed: Record<string, number[][]> = {};
+  const indexed: Record<string, Contact[]> = {};
   for (const [key, items] of Object.entries(contacts)) {
     assert.ok(rows(items));
     indexed[key] = items;
@@ -121,7 +124,7 @@ test('static scenery excludes gear attached to hidden character rigs', () => {
   ];
   for (const [tier, cells] of locations.entries()) {
     const remaining = new Set(cells);
-    for (const [key, x, z] of tiers[tier]) {
+    for (const [key, x, z] of entry(tiers, tier)) {
       if (!remaining.delete([x, z].join())) continue;
       const bytes = gunzipSync(readFileSync(new URL(key + '.bin', root)));
       let triangles = 0;
@@ -148,11 +151,11 @@ test('room loading seats loose models on the nearest surface before building the
   for (const [id, expected] of [
     [205523, 0],
     [208541, 0.099],
-  ]) {
-    const entry = Object.entries(contacts).find(([, items]) => items.some((r) => r[5] === id));
-    assert.ok(entry);
-    const [key, rows] = entry;
-    assert.ok(tiers[0].some(([hash]) => hash === key));
+  ] as const) {
+    const contact = Object.entries(contacts).find(([, items]) => items.some((r) => r[5] === id));
+    assert.ok(contact);
+    const [key, rows] = contact;
+    assert.ok(entry(tiers, 0).some(([hash]) => hash === key));
     const compressed = readFileSync(new URL(key + '.bin', root));
     const before = await loader.decode(Uint8Array.from(compressed).buffer);
     const after = await loader.decode(Uint8Array.from(compressed).buffer, rows);
@@ -163,18 +166,20 @@ test('room loading seats loose models on the nearest surface before building the
     let index = 0;
     for (let pos = 8; pos < offset; index++)
       pos += 44 + 10 * raw.readUInt32LE(pos + 4) + 2 * (raw.readUInt32LE(pos + 8) + raw.readUInt32LE(pos + 12));
-    const mesh = after[index];
+    const mesh = entry(after, index);
+    const original = entry(before, index);
     assert.equal(mesh.surface, mat);
     let min = Infinity;
     for (let v = 3 * start; v < 3 * (start + count); v += 3) {
-      assert.equal(mesh.xyz[v], before[index].xyz[v]);
-      assert.equal(mesh.xyz[v + 2], before[index].xyz[v + 2]);
-      assert.ok(Math.abs(before[index].xyz[v + 1] - mesh.xyz[v + 1] - mm / 1000) < 0.00001);
-      min = Math.min(min, mesh.xyz[v + 1]);
+      assert.equal(mesh.xyz[v], original.xyz[v]);
+      assert.equal(mesh.xyz[v + 2], original.xyz[v + 2]);
+      const y = entry(mesh.xyz, v + 1);
+      assert.ok(Math.abs(entry(original.xyz, v + 1) - y - mm / 1000) < 0.00001);
+      min = Math.min(min, y);
     }
 
     assert.ok(Math.abs(min - expected) < 0.001);
-    assert.deepEqual(mesh.indices, before[index].indices);
+    assert.deepEqual(mesh.indices, original.indices);
     assert.deepEqual(mesh.spatial, buildIndex(mesh.xyz, mesh.indices.subarray(0, mesh.count)));
   }
 });

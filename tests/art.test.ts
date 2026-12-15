@@ -29,6 +29,7 @@ test('ground, scene and live sprites use stable keys independent of translated l
   };
   const spawn: Row = [22, 1, 2, 3, 'translated', 1, 1, 'SpiderController', '', 1];
   const [creature, ground, box, unknown, empty] = lootPoints(frame, [0, 0], [spawn], new Map(), (v) => v, 7);
+  assert.ok(creature && ground && box && unknown && empty);
   assert.deepEqual(pointKeys(spawn), ['creature_spider_cave']);
   assert.deepEqual(pointKeys(creature), pointKeys(spawn));
   assert.deepEqual(pointKeys(ground), ['my_key']);

@@ -1,5 +1,6 @@
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
+import { entry } from '#atlas/entry';
 import { data, geometry, numbers, survey } from '#tests/geometry-fixture';
 import { foundations, nestSurface } from '#atlas/foundations';
 import { terrain } from '#atlas/surface';
@@ -7,12 +8,12 @@ import { navigation } from '#atlas/walk';
 
 function covers(v: ArrayLike<number>, x: number, z: number) {
   for (let i = 0; i < v.length; i += 9) {
-    const ax = v[i],
-      az = v[i + 2],
-      dx = v[i + 3] - ax,
-      dz = v[i + 5] - az,
-      ex = v[i + 6] - ax,
-      ez = v[i + 8] - az;
+    const ax = entry(v, i),
+      az = entry(v, i + 2),
+      dx = entry(v, i + 3) - ax,
+      dz = entry(v, i + 5) - az,
+      ex = entry(v, i + 6) - ax,
+      ez = entry(v, i + 8) - az;
     const d = dx * ez - ex * dz;
     if (Math.abs(d) < 1e-9) continue;
     const u = ((x - ax) * ez - (z - az) * ex) / d,
@@ -34,7 +35,7 @@ test('camp sight lines at X109.4 Z243.6: west wall, ground cutouts and east nest
     [110, 243.8],
     [111.15, 244.45],
     [115.7, 241.9],
-  ]) {
+  ] as const) {
     assert.equal(nav.ground(x, z, 0, 0.35), null);
     assert.ok(covers(stone, x, z), [x, z].join());
   }
@@ -54,7 +55,7 @@ test('camp sight lines at X109.4 Z243.6: west wall, ground cutouts and east nest
     [114, 244.5],
     [114, 216.5],
     [189, 208.5],
-  ]) {
+  ] as const) {
     assert.ok(nestSurface(1, x, 2, z) && covers(mound, x, z));
     assert.equal(nestSurface(1, x, -12, z), false);
     assert.equal(nestSurface(2, x, 2, z), false);
@@ -87,19 +88,19 @@ test('structural backing covers both corner gaps and preserves the elevator shaf
   const v = data('backing-1');
   assert.ok(numbers(v));
   const support: number[] = [];
-  for (let i = 0; i < v.length; i += 2) support.push(v[i] / 100, -0.065, v[i + 1] / 100);
+  for (let i = 0; i < v.length; i += 2) support.push(entry(v, i) / 100, -0.065, entry(v, i + 1) / 100);
   for (const [x, z] of [
     [116.5, 239.5],
     [116.97, 239],
     [95, 245.5],
     [93.44, 244.2],
     [95.4, 244.6],
-  ])
+  ] as const)
     assert.ok(covers(support, x, z));
   for (const [x, z] of [
     [101.5, 234.5],
     [100, 236],
     [101, 233],
-  ])
+  ] as const)
     assert.ok(!covers(support, x, z));
 });

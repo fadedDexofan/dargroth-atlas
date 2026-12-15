@@ -1,3 +1,4 @@
+import { entry } from '#atlas/entry';
 // Deterministic geometry-only workload. No GL driver or network in timed regions.
 import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
@@ -6,7 +7,7 @@ import { pathToFileURL } from 'node:url';
 import { createHash } from 'node:crypto';
 import assert from 'node:assert/strict';
 
-import { entry, record } from '#tests/geometry-fixture';
+import { record } from '#tests/geometry-fixture';
 import type { Caster, RoomMesh } from '#atlas/scene-index';
 import type { Material } from '#atlas/rooms';
 import type * as sceneModule from '#atlas/scene-index';

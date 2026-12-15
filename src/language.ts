@@ -33,7 +33,7 @@ export const markerSymbols = pack?.markerSymbols ?? [];
 
 export const compass = pack?.compass ?? ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
 
-const next = locales[(locales.indexOf(locale) + 1) % locales.length];
+const next = locales[locales.indexOf(locale) + 1] ?? locales[0];
 
 export function switchLanguage() {
   const url = new URL(location.href);

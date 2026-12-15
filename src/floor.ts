@@ -1,7 +1,8 @@
 import type { Context } from './contours.js';
 import type { Bounds } from './viewport.js';
 import { ringLayer, windowBounds } from './viewport.js';
-import { planDetails, paintContours } from './contours.js';
+import { entry } from './entry.js';
+import { planDetails, paintContours, outlinesPath, tracePath } from './contours.js';
 
 // Each box is a local collider footprint in centimetres. Decorative details
 // illustrate its category, not the texture or contents of the game asset.
@@ -47,6 +48,10 @@ export type Reply = Result | { failed: true; message: string };
 
 const woods = new Set(['chest', 'box', 'safe', 'jewel', 'cabinet']);
 
+function floorBand(y: number) {
+  return y < -160 ? 2 : y > 160 ? 3 : 1;
+}
+
 function paintInteriors(
   g: Context,
   rows: Prop[],
@@ -56,7 +61,7 @@ function paintInteriors(
 ) {
   if (zoom < 3) return;
   for (const [kind, x, z, y, w, d, , angle] of rows) {
-    const band = y < -160 ? 2 : y > 160 ? 3 : 1;
+    const band = floorBand(y);
     if ((filter && filter !== band) || !contains(x / 100, z / 100, Math.max(w, d) * 0.01)) continue;
     g.save();
     g.translate(x / 100, z / 100);
@@ -113,22 +118,17 @@ export function createFloor({ tier, mode, filter: F, plans, data, outlines, cont
     highlight = mode === 3,
     planMode = highlight || mode === 0;
   const overlay = new Path2D();
-  if (highlight)
-    for (let [k, rings] of outlines)
-      if (!F || k === F)
-        for (let f of rings) {
-          overlay.moveTo(f[0] / 100, f[1] / 100);
-          for (let j = 2; j < f.length; j += 2) overlay.lineTo(f[j] / 100, f[j + 1] / 100);
-          overlay.closePath();
-        }
+  if (highlight) {
+    for (const [k, rings] of outlines) if (!F || k === F) outlinesPath(rings, overlay);
+  }
 
   const palette = planMode ? ['', '#e2d6b8', '#78bac6', '#e7a359'] : ['', '#e6d8b6', '#70b3c7', '#f2a355'];
 
   const paths: [string, Layer][] = [];
   for (const [k, rings] of planMode ? plans[0] : outlines) {
     if (F && F !== k) continue;
-    const loops = raw ? data.filter((f) => (f[0] < -160 ? 2 : f[0] > 160 ? 3 : 1) === k).map((f) => f.slice(2)) : rings;
-    paths.push([k + palette[k], ringLayer(loops)]);
+    const loops = raw ? data.filter((f) => floorBand(entry(f, 0)) === k).map((f) => f.slice(2)) : rings;
+    paths.push([k + entry(palette, k), ringLayer(loops)]);
   }
 
   const layers: {
@@ -145,49 +145,44 @@ export function createFloor({ tier, mode, filter: F, plans, data, outlines, cont
     }
 
     layers.treads = ringLayer(
-      survey.stairs.filter(([h]) => !F || F === (h < -160 ? 2 : h > 160 ? 3 : 1)).map((row) => row.slice(1)),
+      survey.stairs.filter((row) => !F || F === floorBand(entry(row, 0))).map((row) => row.slice(1)),
     );
   }
 
-  let lines = null;
-  if (planMode && F < 2) {
-    let [, , , , , jamb, pass, tip] = (lines = Array.from(
-      {
-        length: 8,
-      },
-      () => new Path2D(),
-    ));
-    const pathsByType = lines;
-    const [, ...strokes] = plans;
-    strokes.forEach((set, idx) => {
-      if (idx === 0 || idx === 2) return;
-      for (let f of set) {
-        let [u, v, b, d] = f.map((v) => v / 100),
-          p = pathsByType[idx];
-        if (idx === 1) {
-          const X = (u + b) / 2,
-            Y = (v + d) / 2,
-            U = (b - u) / 4,
-            V = (d - v) / 4;
-          for (let s of [-1, 1]) {
-            jamb.moveTo(X + 2 * s * U, Y + 2 * s * V);
-            jamb.lineTo(X + 1.14 * s * U, Y + 1.14 * s * V);
-            tip.moveTo(X + 1.14 * s * U - 0.56 * V, Y + 1.14 * s * V + 0.56 * U);
-            tip.lineTo(X + 1.14 * s * U + 0.56 * V, Y + 1.14 * s * V - 0.56 * U);
-          }
-
-          pass.moveTo(X - 1.07 * U, Y - 1.07 * V);
-          pass.lineTo(X + 1.07 * U, Y + 1.07 * V);
-          continue;
-        }
-
-        p.moveTo(u, v);
-        for (let t = 2; t < f.length; t += 2) p.lineTo(f[t] / 100, f[t + 1] / 100);
-      }
-    });
-  }
-
+  const lines = planMode && F < 2 ? planLines(plans) : null;
   return { layers, paths, lines, overlay, planMode, highlight, filter: F, props };
+}
+
+function planLines(plans: Source['plans']) {
+  const jamb = new Path2D();
+  const pass = new Path2D();
+  const tip = new Path2D();
+  const hidden = new Path2D();
+  const joints = new Path2D();
+
+  const [, , doors, , secrets, seams] = plans;
+  if (!doors || !secrets || !seams) throw RangeError('Missing floor plan strokes');
+  for (const stroke of secrets) tracePath(hidden, stroke);
+  for (const stroke of seams) tracePath(joints, stroke);
+  for (const door of doors) {
+    const u = entry(door, 0) / 100,
+      v = entry(door, 1) / 100,
+      b = entry(door, 2) / 100,
+      d = entry(door, 3) / 100;
+    const X = (u + b) / 2,
+      Y = (v + d) / 2,
+      U = (b - u) / 4,
+      V = (d - v) / 4;
+    for (const s of [-1, 1]) {
+      jamb.moveTo(X + 2 * s * U, Y + 2 * s * V);
+      jamb.lineTo(X + 1.14 * s * U, Y + 1.14 * s * V);
+      tip.moveTo(X + 1.14 * s * U - 0.56 * V, Y + 1.14 * s * V + 0.56 * U);
+      tip.lineTo(X + 1.14 * s * U + 0.56 * V, Y + 1.14 * s * V - 0.56 * U);
+    }
+    pass.moveTo(X - 1.07 * U, Y - 1.07 * V);
+    pass.lineTo(X + 1.07 * U, Y + 1.07 * V);
+  }
+  return { jamb, pass, tip, hidden, joints };
 }
 
 function drawPaths(g: Context, view: Bounds, scene: ReturnType<typeof createFloor>, zoom: number, secrets: boolean) {
@@ -222,7 +217,7 @@ function drawPaths(g: Context, view: Bounds, scene: ReturnType<typeof createFloo
     if (lines && key[0] === '1' && zoom > 5) {
       g.save();
       g.clip(p);
-      pen(lines[4], '#52472835', 0.75 / zoom);
+      pen(lines.joints, '#52472835', 0.75 / zoom);
       g.restore();
     }
   }
@@ -240,7 +235,7 @@ function drawPaths(g: Context, view: Bounds, scene: ReturnType<typeof createFloo
   }
 
   if (!lines) return;
-  let [, , , hid, , jamb, pass, tip] = lines;
+  const { hidden, jamb, pass, tip } = lines;
   g.lineJoin = 'round';
   g.lineCap = 'square';
   if (section) {
@@ -262,10 +257,8 @@ function drawPaths(g: Context, view: Bounds, scene: ReturnType<typeof createFloo
     if (zoom > 9) pen(section, '#677672', 0.036);
   }
 
-  for (let p of [jamb]) {
-    pen(p, '#fff3ce', 0.98);
-    pen(p, ink, Math.max(0.77, 1.1 / zoom));
-  }
+  pen(jamb, '#fff3ce', 0.98);
+  pen(jamb, ink, Math.max(0.77, 1.1 / zoom));
 
   g.lineCap = 'butt';
   pen(pass, '#e4d6b4', 1.15);
@@ -273,7 +266,7 @@ function drawPaths(g: Context, view: Bounds, scene: ReturnType<typeof createFloo
   pen(tip, ink, 0.27);
   if (secrets) {
     g.setLineDash([0.54, 0.29]);
-    pen(hid, '#8544b7', 0.38);
+    pen(hidden, '#8544b7', 0.38);
     g.setLineDash([]);
   }
 }
@@ -287,12 +280,7 @@ export function renderFloor(g: Context, scene: ReturnType<typeof createFloor>, f
     ((u - x) * cos + (v - y) * sin) / zoom,
     ((v - y) * cos - (u - x) * sin) / zoom,
   ];
-  const corners = [
-    [-pad, -pad],
-    [w + pad, -pad],
-    [-pad, h + pad],
-    [w + pad, h + pad],
-  ].map(([x, y]) => world(x, y));
+  const corners = [world(-pad, -pad), world(w + pad, -pad), world(-pad, h + pad), world(w + pad, h + pad)];
   g.save();
   g.translate(x, y);
   g.rotate(angle);

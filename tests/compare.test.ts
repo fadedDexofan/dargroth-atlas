@@ -1,7 +1,8 @@
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
-import type { Pixel } from '#atlas/comparison';
+import type { Pixel, Rect } from '#atlas/comparison';
 import type { Row } from '#atlas/map-layers';
+import { entry } from '#atlas/entry';
 import { data, interiors, objectData, pointTiers, rasterContext, record, row } from '#tests/geometry-fixture';
 import { translator } from '#atlas/locales';
 import {
@@ -78,8 +79,8 @@ test('Both endpoints fit the relief viewport, including tall shafts and coincide
     const sources: unknown = lights[tier];
     assert.ok(Array.isArray(sources) && sources.every(light));
     const rows = [
-      ...poi[tier],
-      ...items[tier].items,
+      ...entry(poi, tier),
+      ...entry(items, tier).items,
       ...scene.points,
       ...sources.map(([x, z, h, id]): Row => [16, x, z, h, '', 0, 1, '', '', 'light-' + id]),
     ];
@@ -93,13 +94,13 @@ test('Both endpoints fit the relief viewport, including tall shafts and coincide
         [480, 169],
         [488, 142],
         [1280, 640],
-      ]) {
+      ] as const) {
         for (const [yaw, pitch, stretch] of [
           [-0.48, 0.87, 1.5],
           [0, Math.PI / 2, 1],
           [1.1, 0.2, 5],
           [2.7, 0.7, 1.5],
-        ]) {
+        ] as const) {
           const { ox, oy, scale } = pairView(first, second, w, h, yaw, pitch, stretch);
           assert.ok(scale > 0 && scale <= 75);
           const points = [first, second].map(([, u, v, h]) => ({ u, v, h }));
@@ -111,7 +112,7 @@ test('Both endpoints fit the relief viewport, including tall shafts and coincide
                   y * stretch * Math.cos(pitch)),
           ];
           const targets: Parameters<typeof drawPair>[4] = [];
-          const controls = [
+          const controls: Rect[] = [
             [-8, 245, 0, 76],
             [w - (h < 250 ? 222 : 78), w, 0, h < 250 ? 76 : 240],
             [0, 160, h - 52, h],
@@ -122,13 +123,14 @@ test('Both endpoints fit the relief viewport, including tall shafts and coincide
             h,
             controls,
           );
-          drawPair(ctx, points[0], points[1], project, targets, labels);
+          drawPair(ctx, entry(points, 0), entry(points, 1), project, targets, labels);
           for (const { x, y } of targets) {
             assert.ok(x >= 22 && x <= w - 22 && y >= 22 && y <= h - 22);
             assert.ok(!controls.some(([l, r, t, d]) => x >= l - 8 && x <= r + 8 && y >= t - 8 && y <= d + 8));
           }
 
           const [A, B] = targets;
+          assert.ok(A && B);
           assert.ok(A.radius !== undefined && B.radius !== undefined);
           assert.ok(
             Math.hypot(A.x - B.x, A.y - B.y) >= A.radius + B.radius,
@@ -184,7 +186,7 @@ test('taps near two badges prefer the nearest center and respect the hit radius'
 });
 
 test('camera labels avoid toolbars and viewport edges without moving reachable pins', () => {
-  const controls = [
+  const controls: Rect[] = [
     [-18, 235, 0, 107],
     [530, 640, 0, 115],
     [0, 128, 252, 362],
@@ -198,7 +200,7 @@ test('camera labels avoid toolbars and viewport edges without moving reachable p
     [135, 18],
     [51, 320],
     [631, 244],
-  ]) {
+  ] as const) {
     const [u, v] = placeLabel(x, y, 640, 362, controls, labels, 18, 32);
     assert.ok(u >= 18 && u <= 622 && v >= 18 && v <= 344);
     assert.ok(!controls.some(([l, r, t, b]) => u >= l && u <= r && v >= t && v <= b));
@@ -214,7 +216,7 @@ test('label search matches exhaustive columns, including ties and fully covered 
     h = 650,
     margin = 14,
     gap = 30;
-  const controls = [
+  const controls: Rect[] = [
     [-8, 245, 0, 76],
     [312, w, 0, 240],
     [0, 160, h - 52, h],
@@ -226,7 +228,7 @@ test('label search matches exhaustive columns, including ties and fully covered 
     [303, 212],
     [186, 574],
   ];
-  for (const rects of [[], controls, [[0, w, 0, h]]]) {
+  for (const rects of [[], controls, [[0, w, 0, h]]] satisfies Rect[][]) {
     for (const [x, y] of [
       [195, 325],
       [14, 14],
@@ -235,7 +237,7 @@ test('label search matches exhaustive columns, including ties and fully covered 
       [0, h],
       [w, h],
       [260.3, 315.2],
-    ]) {
+    ] as const) {
       const xs = [
         x,
         margin,
@@ -250,9 +252,9 @@ test('label search matches exhaustive columns, including ties and fully covered 
         ...rects.flatMap(([, , a, b]) => [a - 1, b + 1]),
         ...labels.flatMap(([, b]) => [b - gap, b + gap]),
       ];
-      const distance = ([a, b]: number[]) => (x - a) ** 2 + (y - b) ** 2;
+      const distance = ([a, b]: Pixel) => (x - a) ** 2 + (y - b) ** 2;
       const valid = xs
-        .flatMap((a) => ys.map((b) => [a, b]))
+        .flatMap((a) => ys.map((b): Pixel => [a, b]))
         .filter(
           ([a, b]) =>
             a >= margin &&

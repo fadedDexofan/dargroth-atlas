@@ -19,7 +19,7 @@ test('both READMEs put languages above the logo and every badge in one block bel
   for (const path of readmes) {
     const body = read(path);
     const [top, rest] = body.split('.github/images/atlas.svg');
-    assert.ok(rest, path);
+    assert.ok(top && rest, path);
     const russian = '\u0420\u0443\u0441\u0441\u043a\u0438\u0439';
     const active = path === 'README.md' ? 'English' : russian;
     const alternate = path === 'README.md' ? 'README.ru.md' : 'README.md';
@@ -29,13 +29,16 @@ test('both READMEs put languages above the logo and every badge in one block bel
       top
         .replace(/<[^>]+>/g, '')
         .replace(/\s+/g, ' ')
-        .split('[!')[0]
+        .replace(/\[!.*/, '')
         .trim(),
       'English · ' + russian,
     );
     const block = rest.match(/<p align="center">([\s\S]*?)<\/p>/)?.[1];
     assert.ok(block, path);
-    const badges = Array.from(block.matchAll(/src="\.github\/images\/badges\/([^"]+\.svg)"/g), ([, file]) => file);
+    const badges = Array.from(block.matchAll(/src="\.github\/images\/badges\/([^"]+\.svg)"/g), ([, file]) => {
+      assert.ok(file, path);
+      return file;
+    });
     assert.deepEqual(badges.sort(), expected);
     assert.equal(body.split('src="' + badgeRoot + '/').length - 1, expected.length);
   }
@@ -50,7 +53,10 @@ test('the player guides point to the current Live version', () => {
 });
 
 function links(path: string) {
-  return Array.from(read(path).matchAll(/(?:\]\(|(?:src|href)=")([^")]+)[")]/g), ([, url]) => url);
+  return Array.from(read(path).matchAll(/(?:\]\(|(?:src|href)=")([^")]+)[")]/g), ([, url]) => {
+    assert.ok(url, path);
+    return url;
+  });
 }
 
 test('Markdown links resolve in the checkout, including repository links and section headings', () => {
@@ -67,12 +73,13 @@ test('Markdown links resolve in the checkout, including repository links and sec
       const target = file ? join(repo ? '.' : dirname(path), file) : path;
       assert.ok(statSync(target).size > 0, target);
       if (anchor) {
-        const headings = Array.from(read(target).matchAll(/^#+ (.+)$/gm), ([, text]) =>
-          text
+        const headings = Array.from(read(target).matchAll(/^#+ (.+)$/gm), ([, text]) => {
+          assert.ok(text, path);
+          return text
             .toLowerCase()
             .replace(/[^\p{L}\p{N}_ -]/gu, '')
-            .replaceAll(' ', '-'),
-        );
+            .replaceAll(' ', '-');
+        });
         assert.ok(headings.includes(anchor), path + ' ' + url);
       }
     }
@@ -84,13 +91,13 @@ test('player guides also work at the root of a Live archive without the source t
   const packaged = ['README.md', 'GUIDE.md', 'MECHANICS.md', 'LICENSE', 'NOTICE.txt', 'SHA256.txt'];
   for (const path of guides) {
     for (const url of links(path)) {
-      if (!/^https?:|^#/.test(url)) assert.ok(packaged.includes(url.split('#')[0]), path + ' ' + url);
+      if (!/^https?:|^#/.test(url)) assert.ok(packaged.includes(url.replace(/#.*$/, '')), path + ' ' + url);
     }
   }
 });
 
 test('the project guide points to each maintained reference and technical guide', () => {
-  const paths = links('AGENTS.md').map((url) => url.split('#')[0]);
+  const paths = links('AGENTS.md').map((url) => url.replace(/#.*$/, ''));
   const guides = [
     ...readdirSync('docs')
       .filter((file) => file.endsWith('.md'))

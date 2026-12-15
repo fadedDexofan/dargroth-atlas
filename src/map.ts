@@ -1,5 +1,6 @@
 import type { Source } from './floor.js';
-import type { Pixel } from './comparison.js';
+import { entry, required } from './entry.js';
+import type { Pixel, Rect } from './comparison.js';
 import { frameControls, recordFrame } from './frame-stats.js';
 import { createFloorCache } from './floor-cache.js';
 import { translate } from './language.js';
@@ -12,8 +13,8 @@ type Layers = {
   behind: () => void;
   avatar: () => void;
   spotlight: () => void;
-  placeSteps: (controls: number[][]) => void;
-  dots: (controls: number[][], overlays: number[][]) => void;
+  placeSteps: (controls: Rect[]) => void;
+  dots: (controls: Rect[], overlays: Rect[]) => void;
   paintSteps: () => void;
 };
 
@@ -44,15 +45,15 @@ function focus(u: number, v: number, X = atlasState.width / 2, Y = atlasState.he
 
 function fit(full: boolean | 0 | 1) {
   atlasState.fitMode = full ? 1 : 0;
-  let [l, t, b, d] = bounds[atlasState.tier];
+  let [l, t, b, d] = entry(bounds, atlasState.tier);
   if (full) {
     l = t = 0;
     b = 0;
     d = 0;
-    for (let f of data[atlasState.tier])
+    for (let f of entry(data, atlasState.tier))
       for (let j = 2; j < f.length; j += 2) {
-        b = Math.max(b, f[j] / 100 + 2);
-        d = Math.max(d, f[j + 1] / 100 + 2);
+        b = Math.max(b, required(f[j]) / 100 + 2);
+        d = Math.max(d, required(f[j + 1]) / 100 + 2);
       }
   }
 
@@ -86,12 +87,12 @@ function build() {
       tier,
       mode,
       filter,
-      plans: plans[tier],
-      data: data[tier],
-      outlines: outlines[tier],
-      contours: contours[tier],
-      survey: surveys[tier],
-      props: interiors[tier].props,
+      plans: entry(plans, tier),
+      data: entry(data, tier),
+      outlines: entry(outlines, tier),
+      contours: entry(contours, tier),
+      survey: entry(surveys, tier),
+      props: entry(interiors, tier).props,
     };
     scene = createFloor(source);
   }
@@ -154,7 +155,7 @@ const captions: [number, number, string][][] = [
   ],
 ];
 
-function printNames(controls: number[][], nav: HTMLElement | null) {
+function printNames(controls: Rect[], nav: HTMLElement | null) {
   if (atlasState.veil || !$('names').checked || $('heightFilter').selectedIndex) return;
   const navLeft = nav?.offsetLeft ?? Infinity,
     navTop = nav?.offsetTop ?? Infinity;
@@ -162,20 +163,20 @@ function printNames(controls: number[][], nav: HTMLElement | null) {
   g.font = '600 12px system-ui';
   g.textAlign = 'center';
   g.textBaseline = 'middle';
-  let taken = [
+  const taken: [number, number, number, number][] = [
     ...atlasState.spots,
-    ...atlasState.bins.map((o) => [o.u, o.v]),
+    ...atlasState.bins.map((o): Pixel => [o.u, o.v]),
     ...atlasState.notes.filter((v) => v[0] === atlasState.tier).map((v) => project(v[1], v[2])),
   ].map(([X, Y]) => [X, Y, 15, 15]);
   for (const [left, right, top, bottom] of controls)
     taken.push([(left + right) / 2, (top + bottom) / 2, (right - left) / 2, (bottom - top) / 2]);
   let count = 0;
-  for (let [u, v, name] of captions[atlasState.tier]) {
+  for (let [u, v, name] of entry(captions, atlasState.tier)) {
     if ((atlasState.zoom < 3 && count >= 4) || (atlasState.width < 580 && atlasState.zoom < 5 && count >= 2)) break;
     let [X, Y] = project(u, v);
     if (X < 0 || Y < 0 || X > atlasState.width || Y > atlasState.height) continue;
     let W = g.measureText(name).width / 2 + 8;
-    const positions = [
+    const positions: Pixel[] = [
       [0, -29],
       [0, 29],
       [W + 23, 0],
@@ -253,17 +254,11 @@ function background(g: CanvasRenderingContext2D, w: number, h: number, meters: n
   g.save();
   g.translate(atlasState.offsetX, atlasState.offsetY);
   g.rotate(atlasState.angle);
-  const corners = [
-    [0, 0],
-    [w, 0],
-    [0, h],
-    [w, h],
-  ].map(([x, y]) => world(x, y).map((n) => n / meters));
-
-  const extent = (i: number) => [
-    Math.floor(Math.min(...corners.map((c) => c[i]))),
-    Math.ceil(Math.max(...corners.map((c) => c[i]))),
-  ];
+  const corners = [world(0, 0), world(w, 0), world(0, h), world(w, h)];
+  const extent = (i: 0 | 1): [number, number] => {
+    const axis = corners.map((point) => point[i] / meters);
+    return [Math.floor(Math.min(...axis)), Math.ceil(Math.max(...axis))];
+  };
   const [x0, x1] = extent(0),
     [y0, y1] = extent(1);
   g.strokeStyle = '#86baa710';
@@ -313,7 +308,7 @@ function planControls(meters: number) {
 
   // The ruler width changes with zoom. Use the incoming width so we can
   // read layout once, before writing the new ruler and compass styles.
-  const controls: number[][] = [];
+  const controls: Rect[] = [];
   const scale = $('scale');
   if (scale.offsetHeight) {
     const x = scale.offsetLeft,

@@ -1,3 +1,4 @@
+import { entry } from './entry.js';
 import type { Hero } from './ui.js';
 import { ended, endSession, hosted, connectUrl, readLive, mapRoot, webLive } from './bridge.js';
 import { translate } from './language.js';
@@ -32,7 +33,7 @@ function updateLoot() {
 }
 
 function mapPoint(t: number, X: number, Z: number): [number, number] {
-  let [ox, oz] = origins[t - 1];
+  let [ox, oz] = entry(origins, t - 1);
 
   return [X - ox, oz - Z];
 }
@@ -60,7 +61,7 @@ function behind() {
   g.lineCap = 'round';
   if ($('trail').checked) {
     g.beginPath();
-    let prev = null;
+    let prev: [number, number] | null = null;
     for (const [tier, u, v] of atlasState.track) {
       if (tier !== atlasState.live.tier) {
         prev = null;
@@ -184,7 +185,7 @@ function update(s: State) {
   }
 
   let prev = atlasState.track[atlasState.track.length - 1];
-  if (!prev || prev[0] !== s.tier || dist(point, prev.slice(1)) > 0.55) {
+  if (!prev || prev[0] !== s.tier || dist(point, [prev[1], prev[2]]) > 0.55) {
     atlasState.track.push([s.tier, +point[0].toFixed(2), +point[1].toFixed(2)]);
     if (atlasState.track.length > 6000) atlasState.track.shift();
     if (Date.now() - atlasState.lastSave > 2500) {

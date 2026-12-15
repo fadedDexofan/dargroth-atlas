@@ -1,3 +1,4 @@
+import { entry } from '#atlas/entry';
 import assert from 'node:assert/strict';
 import { test, vi } from 'vitest';
 import { lootSource, type Snapshot } from '#atlas/live-loot';
@@ -25,16 +26,16 @@ test('a tier switch, a reload or a disconnect cancels a pending revision without
     const first = poll(hero, 7);
     await poll(hero, 7);
     assert.equal(requests.length, 1);
-    requests[0].resolve(snapshot);
+    entry(requests, 0).resolve(snapshot);
     await first;
     const stale = poll({ ...hero, lootRev: 6 }, 7);
     assert.deepEqual(updates, [snapshot]);
     const next = poll(change, 7);
-    assert.equal(requests[1].signal.aborted, true);
+    assert.equal(entry(requests, 1).signal.aborted, true);
     assert.deepEqual(updates, [snapshot, null]);
-    if (change?.tier === 3) requests[2].resolve({ ...snapshot, tier: 3 });
+    if (change?.tier === 3) entry(requests, 2).resolve({ ...snapshot, tier: 3 });
     await next;
-    requests[1].resolve({ ...snapshot, rev: 6 });
+    entry(requests, 1).resolve({ ...snapshot, rev: 6 });
     await stale;
     assert.deepEqual(updates.at(-1), change?.tier === 3 ? { ...snapshot, tier: 3 } : null);
   }
@@ -161,26 +162,26 @@ test('switching to creatures and reconnecting drops a delayed mixed snapshot eve
     },
   );
   const active = poll(hero, 7);
-  requests[0].resolve(snapshot);
+  entry(requests, 0).resolve(snapshot);
   await active;
   assert.deepEqual(updates.at(-1), [7, ['creature-13', 'item-11', 'container-12']]);
 
   const next = { ...hero, lootRev: 6 };
   const delayed = poll(next, 7);
   const creatures = poll(next, 4);
-  assert.ok(requests[1].signal.aborted);
+  assert.ok(entry(requests, 1).signal.aborted);
   assert.deepEqual(updates.at(-1), [0, []]);
-  requests[2].resolve({ ...snapshot, rev: 6, hasLoot: false, items: [], containers: [] });
+  entry(requests, 2).resolve({ ...snapshot, rev: 6, hasLoot: false, items: [], containers: [] });
   await creatures;
   assert.deepEqual(updates.at(-1), [4, ['creature-13']]);
 
   await poll(null, 4);
   assert.deepEqual(updates.at(-1), [0, []]);
   const reconnect = poll(next, 7);
-  requests[3].resolve({ ...snapshot, rev: 6, creatures: [], items: [] });
+  entry(requests, 3).resolve({ ...snapshot, rev: 6, creatures: [], items: [] });
   await reconnect;
   assert.deepEqual(updates.at(-1), [7, ['container-12']]);
-  requests[1].resolve({ ...snapshot, rev: 6 });
+  entry(requests, 1).resolve({ ...snapshot, rev: 6 });
   await delayed;
   assert.equal(updates.length, 5);
   assert.equal(requests.length, 4);

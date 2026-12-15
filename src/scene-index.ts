@@ -4,6 +4,7 @@ import type { Matrix4 as Matrix, Mesh, ShaderMaterial } from './three.js';
 // buffer: container picking and the wall slicer use its triangle numbers.
 import { Vector3, BufferAttribute, BufferGeometry } from './three.js';
 import { createCore } from './core.js';
+import { entry, required } from './entry.js';
 
 // One scratch instance per worker. Copy the finished arrays before transferring
 // them to the renderer, since the next batch can grow or reuse WASM memory.
@@ -68,7 +69,7 @@ export function clipPlanes(out: Float64Array, matrix: Matrix) {
   for (let plane = 0; plane < 6; plane++) {
     const i = plane >> 1;
     const sign = plane % 2 ? -1 : 1;
-    for (let j = 0; j < 4; j++) out[plane * 4 + j] = e[4 * j + 3] + sign * e[4 * j + i];
+    for (let j = 0; j < 4; j++) out[plane * 4 + j] = required(e[4 * j + 3]) + sign * required(e[4 * j + i]);
   }
 }
 
@@ -92,9 +93,8 @@ export function createScene() {
     rows = new Float64Array(buffer, ptr, meshes.length * stride);
     planes = new Float64Array(buffer, core.scene_planes(), 24);
     ids = new Uint32Array(buffer, core.scene_candidates(), meshes.length);
-    for (let i = 0; i < meshes.length; i++) {
-      const m = meshes[i],
-        offset = i * stride;
+    for (const [i, m] of meshes.entries()) {
+      const offset = i * stride;
       if (m.spatial) rows.set(m.spatial.bounds.subarray(0, 6), offset);
       const sphere = m.geometry.boundingSphere;
       if (sphere) {
@@ -124,9 +124,9 @@ export function createScene() {
     ) {
       prepare(meshes);
       const selected = core.scene_select(
-        eye[0],
-        eye[1],
-        eye[2],
+        entry(eye, 0),
+        entry(eye, 1),
+        entry(eye, 2),
         cut,
         reach,
         aerial,
@@ -136,14 +136,14 @@ export function createScene() {
       if (selected === 0) throw RangeError('Invalid visibility flags');
       near.length = rowIds.length = 0;
       for (let i = 0; i < meshes.length; i++) {
-        const m = meshes[i],
+        const m = required(meshes[i]),
           offset = i * stride;
-        const detail = rows[offset + 12];
+        const detail = required(rows[offset + 12]);
         m.visible = detail !== 0;
         if (!detail) continue;
         if (m.scenery) {
           const { count, lod } = m.scenery;
-          m.range = rows[offset + 11];
+          m.range = required(rows[offset + 11]);
           if (lod) {
             if (detail === 2) m.geometry.setDrawRange(count, lod);
             else m.geometry.setDrawRange(0, count);
@@ -160,7 +160,10 @@ export function createScene() {
     clip(matrix: Matrix, cut: number) {
       clipPlanes(planes, matrix);
       core.scene_clip(cut);
-      for (let i = 0; i < near.length; i++) near[i].visible = !!rows[rowIds[i] + 13];
+      for (let i = 0; i < near.length; i++) {
+        const offset = required(rowIds[i]);
+        required(near[i]).visible = !!required(rows[offset + 13]);
+      }
     },
 
     candidates(meshes: RoomMesh[], ray: Ray, limit: number, cut: number) {
@@ -177,19 +180,22 @@ export function createScene() {
 
 // Parallel rays need a containment test. For the common oblique ray, reuse
 // the sign of each reciprocal to pick the near and far planes at every node.
-function parallelHit(bounds: Float32Array, j: number, origin: number[], inv: number[], limit: number, cut: number) {
+function parallelHit(bounds: Float32Array, j: number, origin: Vector3, inv: Vector3, limit: number, cut: number) {
   let near = 0;
   for (let k = 0; k < 3; k++) {
-    const a = bounds[j + k],
-      b = k === 1 ? Math.min(cut, bounds[j + k + 3]) : bounds[j + k + 3];
+    const a = required(bounds[j + k]),
+      high = required(bounds[j + k + 3]);
+    const b = k === 1 ? Math.min(cut, high) : high;
     if (b < a) return false;
-    if (!Number.isFinite(inv[k])) {
-      if (origin[k] < a || origin[k] > b) return false;
+    const o = origin.getComponent(k),
+      d = inv.getComponent(k);
+    if (!Number.isFinite(d)) {
+      if (o < a || o > b) return false;
       continue;
     }
 
-    const s = (a - origin[k]) * inv[k],
-      t = (b - origin[k]) * inv[k];
+    const s = (a - o) * d,
+      t = (b - o) * d;
     near = Math.max(near, Math.min(s, t));
     limit = Math.min(limit, Math.max(s, t));
     if (near > limit + 1e-8) return false;
@@ -199,8 +205,7 @@ function parallelHit(bounds: Float32Array, j: number, origin: number[], inv: num
 }
 
 export function createTracer(scene = createScene()) {
-  const origin: number[] = [],
-    inv: number[] = [];
+  const inv = new Vector3();
   const core = createCore();
   const ptr = core.ray_input(),
     batch = core.ray_batch();
@@ -220,18 +225,15 @@ export function createTracer(scene = createScene()) {
     blockedBelow = 0,
   ): Hit | undefined {
     const { ray } = caster;
-    ray.origin.toArray(origin);
-    ray.direction.toArray(inv);
-    for (let i = 0; i < 3; i++) inv[i] = 1 / inv[i];
-    const dx = inv[0],
-      dy = inv[1],
-      dz = inv[2];
+    const { origin, direction } = ray;
+    const dx = 1 / direction.x,
+      dy = 1 / direction.y,
+      dz = 1 / direction.z;
     const finite = Number.isFinite(dx) && Number.isFinite(dy) && Number.isFinite(dz);
+    if (!finite) inv.set(dx, dy, dz);
     const x = dx < 0 ? 3 : 0,
       z = dz < 0 ? 5 : 2;
-    const ox = origin[0],
-      oy = origin[1],
-      oz = origin[2];
+    const { x: ox, y: oy, z: oz } = origin;
 
     let best: Hit | undefined,
       bestId = Infinity,
@@ -239,13 +241,13 @@ export function createTracer(scene = createScene()) {
 
     function intersects(bounds: Float32Array, j: number) {
       if (!finite) return parallelHit(bounds, j, origin, inv, limit, cut);
-      const low = bounds[j + 1];
+      const low = required(bounds[j + 1]);
       if (low > cut) return false;
-      let near = Math.max(0, (bounds[j + x] - ox) * dx, (bounds[j + z] - oz) * dz);
-      let far = Math.min(limit, (bounds[j + (3 - x)] - ox) * dx, (bounds[j + (7 - z)] - oz) * dz);
+      let near = Math.max(0, (required(bounds[j + x]) - ox) * dx, (required(bounds[j + z]) - oz) * dz);
+      let far = Math.min(limit, (required(bounds[j + (3 - x)]) - ox) * dx, (required(bounds[j + (7 - z)]) - oz) * dz);
       if (near > far + 1e-8) return false;
       const a = (low - oy) * dy;
-      const b = (Math.min(cut, bounds[j + 4]) - oy) * dy;
+      const b = (Math.min(cut, required(bounds[j + 4])) - oy) * dy;
       near = Math.max(near, dy < 0 ? b : a);
       far = Math.min(far, dy < 0 ? a : b);
 
@@ -253,7 +255,7 @@ export function createTracer(scene = createScene()) {
     }
 
     for (const id of scene.candidates(meshes, ray, limit, cut)) {
-      const mesh = meshes[id];
+      const mesh = entry(meshes, id);
       if (!mesh.visible || (skipInfill && mesh.infill)) continue;
       // Sliced caps and height-adjusted surfaces have mutable vertices.
       if (!mesh.spatial) {
@@ -269,7 +271,9 @@ export function createTracer(scene = createScene()) {
       }
 
       const { bounds, nodes, faces } = mesh.spatial;
-      const xyz = mesh.geometry.attributes.position.array;
+      const position = mesh.geometry.attributes.position;
+      if (!position) throw Error('Missing mesh positions');
+      const xyz = position.array;
       const indices = mesh.geometry.index.array;
       if (!nodes.length) continue;
       let count = 0;
@@ -279,28 +283,30 @@ export function createTracer(scene = createScene()) {
         count = 0;
         if (faceIndex === -1) return;
         if (faceIndex < 0) throw RangeError('Invalid ray batch');
-        if (best && hit[3] === limit && (id > bestId || (id === bestId && faceIndex >= best.faceIndex))) return;
+        const distance = required(hit[3]);
+        if (best && distance === limit && (id > bestId || (id === bestId && faceIndex >= best.faceIndex))) return;
         bestId = id;
-        limit = hit[3];
-        best = { object: mesh, faceIndex, distance: limit, point: new Vector3(hit[0], hit[1], hit[2]) };
+        limit = distance;
+        best = { object: mesh, faceIndex, distance, point: new Vector3().fromArray(hit) };
       };
 
       // The scene pass already tested the root at the original far limit.
       for (let n = 0; n < nodes.length;) {
         if ((n || best) && !intersects(bounds, n * 2)) {
-          n = nodes[n + 2] * 3;
+          n = required(nodes[n + 2]) * 3;
           continue;
         }
 
-        for (let i = nodes[n]; i < nodes[n + 1]; i++) {
-          const face = faces[i],
+        const end = required(nodes[n + 1]);
+        for (let i = required(nodes[n]); i < end; i++) {
+          const face = required(faces[i]),
             start = face * 3;
           let off = count * 10;
           for (let j = start; j < start + 3; j++) {
-            const k = indices[j] * 3;
-            input[off++] = xyz[k];
-            input[off++] = xyz[k + 1];
-            input[off++] = xyz[k + 2];
+            const k = required(indices[j]) * 3;
+            input[off++] = required(xyz[k]);
+            input[off++] = required(xyz[k + 1]);
+            input[off++] = required(xyz[k + 2]);
           }
 
           words[off] = face;

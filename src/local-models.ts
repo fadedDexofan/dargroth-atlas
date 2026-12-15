@@ -1,3 +1,5 @@
+import { entry } from './entry.js';
+import { isMatrix, type Matrix } from './containers.js';
 import { buildIndex, meshSphere } from './scene-index.js';
 import { bundledModels } from './art.js';
 
@@ -13,11 +15,16 @@ type Pack = {
   furniture: number[][];
 };
 type Geometry = { xyz: Float32Array; st: Float32Array; indices: Uint32Array; n: number };
-type Part = { owner: number; geometry: Geometry; m: number[]; uv: number[] };
+type UV = [number, number, number, number];
+type Part = { owner: number; geometry: Geometry; m: Matrix; uv: UV };
 type Cell = { texture: number; kind: number; parts: Part[]; vertices: number; elements: number };
 
 function numbers(value: unknown): value is number[] {
   return Array.isArray(value) && value.every(Number.isFinite);
+}
+
+function isUV(values: number[]): values is UV {
+  return values.length === 4 && values.every(Number.isFinite);
 }
 
 function validPack(value: unknown): value is Pack {
@@ -83,21 +90,20 @@ export function localBatches(pack: Pack, tier: number, containers: ReadonlySet<n
       !Number.isInteger(texture) ||
       texture < -1 ||
       texture >= pack.images.length ||
-      m.length !== 12 ||
-      uv.length !== 4 ||
-      !m.every(Number.isFinite) ||
-      !uv.every(Number.isFinite)
+      !isMatrix(m) ||
+      !isUV(uv)
     )
       throw Error('Invalid model instance');
     let geometry = shapes.get(ref);
     if (!geometry) {
-      const [p, t, f] = pack.meshes[ref];
+      const [p, t, f] = entry(pack.meshes, ref);
       const xyz = decode(p, Float32Array),
         st = decode(t, Float32Array),
         indices = decode(f, Uint32Array);
       const n = xyz.length / 3;
       if (
         !n ||
+        !Number.isInteger(n) ||
         st.length !== n * 2 ||
         !indices.length ||
         indices.length % 3 ||
@@ -134,16 +140,15 @@ export function localBatches(pack: Pack, tier: number, containers: ReadonlySet<n
     for (const { owner, geometry, m, uv } of parts) {
       const p = geometry.xyz;
       for (let i = 0; i < geometry.n; i++) {
-        const x = p[i * 3],
-          y = p[i * 3 + 1],
-          z = p[i * 3 + 2];
-        for (let j = 0; j < 3; j++) {
-          const k = j * 4;
-          xyz[3 * (v + i) + j] = m[k] * x + m[k + 1] * y + m[k + 2] * z + m[k + 3];
-        }
-
-        st[2 * (v + i)] = geometry.st[i * 2] * uv[0] + uv[2];
-        st[2 * (v + i) + 1] = geometry.st[i * 2 + 1] * uv[1] + uv[3];
+        const x = entry(p, i * 3),
+          y = entry(p, i * 3 + 1),
+          z = entry(p, i * 3 + 2);
+        const offset = 3 * (v + i);
+        xyz[offset] = m[0] * x + m[1] * y + m[2] * z + m[3];
+        xyz[offset + 1] = m[4] * x + m[5] * y + m[6] * z + m[7];
+        xyz[offset + 2] = m[8] * x + m[9] * y + m[10] * z + m[11];
+        st[2 * (v + i)] = entry(geometry.st, i * 2) * uv[0] + uv[2];
+        st[2 * (v + i) + 1] = entry(geometry.st, i * 2 + 1) * uv[1] + uv[3];
       }
 
       owners.fill(owner, f / 3, (f + geometry.indices.length) / 3);

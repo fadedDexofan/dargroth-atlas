@@ -49,7 +49,9 @@ export function decorate(node: Element, keys: Iterable<string | null | undefined
   const fragment = document.createDocumentFragment();
   for (const key of new Set(keys)) {
     if (!key || !Object.hasOwn(table.keys, key)) continue;
-    const src = table.sprites[table.keys[key]];
+    const index = table.keys[key];
+    if (index === undefined) continue;
+    const src = table.sprites[index];
     if (!src) continue;
     const img = document.createElement('img');
     img.alt = '';

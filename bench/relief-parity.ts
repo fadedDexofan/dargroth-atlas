@@ -1,7 +1,8 @@
+import { entry } from '#atlas/entry';
 // Compare terrain colour and depth picking against another checkout.
 // Both renderers receive the current geometry, camera and cut plane.
 import assert from 'node:assert/strict';
-import { entry, geometry, interiors, places, rasterContext, survey } from '#tests/geometry-fixture';
+import { geometry, interiors, places, rasterContext, survey } from '#tests/geometry-fixture';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { raster, terrain, type Surface, type View } from '#atlas/surface';

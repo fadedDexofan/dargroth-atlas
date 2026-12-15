@@ -1,7 +1,8 @@
 import { badgeProximity } from '#atlas/comparison';
 import { test } from 'vitest';
 import * as current from '#atlas/interiors';
-import type { Pixel } from '#atlas/comparison';
+import type { Pixel, Rect } from '#atlas/comparison';
+import { entry } from '#atlas/entry';
 import { places, interiors } from '#tests/geometry-fixture';
 import assert from 'node:assert/strict';
 import { layoutPoints as referenceLayout } from '#tests/reference-layout';
@@ -12,15 +13,15 @@ let seed = 312232;
 const rng = () => ((seed = (1664525 * seed + 1013904223) >>> 0) >>> 0) / 4294967296;
 test('WASM preserves projected markers, priority, control clearance and connector visibility', () => {
   for (const [index, tier] of tiers.entries()) {
-    const rows = [...tier, ...items[index].items].sort((a, b) => b[0] - a[0]);
+    const rows = [...tier, ...entry(items, index).items].sort((a, b) => b[0] - a[0]);
     for (let i = 0; i < 80; i++) {
-      const w = [321, 430, 740, 1024, 1920][i % 5],
+      const w = entry([321, 430, 740, 1024, 1920], i % 5),
         h = w > 740 ? 650 : 813;
       const rot = Math.PI * 2 * rng(),
         cos = Math.cos(rot),
         sin = Math.sin(rot),
-        zoom = [0.2, 3, 6, 11.999, 12, 18, 42, 100, 220][i % 9];
-      const point = rows[Math.floor(rows.length * rng())];
+        zoom = entry([0.2, 3, 6, 11.999, 12, 18, 42, 100, 220], i % 9);
+      const point = entry(rows, Math.floor(rows.length * rng()));
       const x = w / 2 - zoom * (cos * point[1] - sin * point[2]),
         y = h / 2 - zoom * (cos * point[2] + sin * point[1]);
       const project = (u: number, v: number, yh = 0): Pixel => [
@@ -29,7 +30,7 @@ test('WASM preserves projected markers, priority, control clearance and connecto
       ];
       const left = w - 100,
         top = h - 130;
-      const rects = [
+      const rects: Rect[] = [
         [left, w, top, h],
         [0, 35, h - 50, h],
       ];
@@ -60,7 +61,7 @@ test('dense phone layouts retain selectable points after exhausting spiral posit
     [0, 153.79, 184.58, 6, [272024]],
     [2, 127.65, 109.53, 4, [271441, 321092]],
   ] as const) {
-    const rows = [...tiers[tier], ...items[tier].items].sort((a, b) => b[0] - a[0]);
+    const rows = [...entry(tiers, tier), ...entry(items, tier).items].sort((a, b) => b[0] - a[0]);
     const x = 215 - zoom * x0,
       y = 350 - zoom * y0;
     const project = (u: number, v: number): Pixel => [x + zoom * u, y + zoom * v];
@@ -130,7 +131,12 @@ test('badge proximity matches the full scan as steps, clusters and notes join a 
     for (let i = 0; i < 520; i++) {
       const x = ((i * 71) % width) + 0.25;
       const y = ((i * 97) % 800) - 0.25;
-      if (i === 32) points.push(...tiers[0].slice(0, 123).map((r): Pixel => [r[1], r[2]]));
+      if (i === 32)
+        points.push(
+          ...entry(tiers, 0)
+            .slice(0, 123)
+            .map((r): Pixel => [r[1], r[2]]),
+        );
       check(x, y);
       points.push([x, y]);
       check(x, y);

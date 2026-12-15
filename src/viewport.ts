@@ -1,3 +1,5 @@
+import { required } from './entry.js';
+
 export type Bounds = { left: number; top: number; right: number; bottom: number };
 
 // Cull whole rings only. Removing an edge or breaking a compound fill across
@@ -8,8 +10,8 @@ export function ringBounds(points: ArrayLike<number>) {
     right = -Infinity,
     bottom = -Infinity;
   for (let i = 0; i < points.length; i += 2) {
-    const x = points[i] / 100,
-      y = points[i + 1] / 100;
+    const x = required(points[i]) / 100,
+      y = required(points[i + 1]) / 100;
     left = Math.min(left, x);
     right = Math.max(right, x);
     top = Math.min(top, y);
@@ -40,8 +42,8 @@ export function windowBounds(corners: ReadonlyArray<readonly [number, number]>, 
 export function ringLayer(rings: ReadonlyArray<ArrayLike<number>>) {
   const entries = rings.map((r) => {
     const path = new Path2D();
-    path.moveTo(r[0] / 100, r[1] / 100);
-    for (let i = 2; i < r.length; i += 2) path.lineTo(r[i] / 100, r[i + 1] / 100);
+    path.moveTo(required(r[0]) / 100, required(r[1]) / 100);
+    for (let i = 2; i < r.length; i += 2) path.lineTo(required(r[i]) / 100, required(r[i + 1]) / 100);
     path.closePath();
 
     return { ...ringBounds(r), path };

@@ -1,3 +1,4 @@
+import { entry, required } from './entry.js';
 import type { Bin, Marker as InteriorsMarker } from './interiors.js';
 import type { Pixel } from './comparison.js';
 import type { Container } from './containers.js';
@@ -47,7 +48,13 @@ const metres = (n: number) => n.toFixed(1) + tr(' m');
 
 const distance = (p: Position, q: Position) => Math.hypot(p.x - q.x, p.y - q.y, p.z - q.z);
 
-const position = ([x, y, z]: number[]): Focus => ({ x, y, z });
+const position = ([x, y, z]: Vec): Focus => ({ x, y, z });
+
+function translateFoot(foot: Vec, delta: Vec) {
+  foot[0] += delta[0];
+  foot[1] += delta[1];
+  foot[2] += delta[2];
+}
 
 function minimap(
   model: Terrain,
@@ -58,11 +65,13 @@ function minimap(
   const c = map.getContext('2d') as CanvasRenderingContext2D;
   c.setTransform(4, 0, 0, 4, 200, 200);
   c.beginPath();
-  for (let j = 0; j < model.faces.length && model.faces[j] * 3 < model.floorCount; j += 4) {
+  for (let j = 0; j < model.faces.length && required(model.faces[j]) * 3 < model.floorCount; j += 4) {
     for (let i = 0; i < 3; i++) {
-      const k = model.faces[j + i] * 3;
-      if (!i) c.moveTo(model.xyz[k], model.xyz[k + 1]);
-      else c.lineTo(model.xyz[k], model.xyz[k + 1]);
+      const k = required(model.faces[j + i]) * 3;
+      const x = required(model.xyz[k]),
+        z = required(model.xyz[k + 1]);
+      if (!i) c.moveTo(x, z);
+      else c.lineTo(x, z);
     }
 
     c.closePath();
@@ -70,8 +79,8 @@ function minimap(
 
   c.fillStyle = '#556967';
   c.fill();
-  paintContours(c, planDetails(tier + 1, contours[tier]), 4, true);
-  const walls = outlinesPath(surveys[tier].walls);
+  paintContours(c, planDetails(tier + 1, entry(contours, tier)), 4, true);
+  const walls = outlinesPath(entry(surveys, tier).walls);
   c.fillStyle = '#142325';
   c.fill(walls, 'evenodd');
   c.strokeStyle = '#acaaa0';
@@ -157,8 +166,8 @@ export async function explore(
     motionTime: number | null = null,
     world: ReturnType<typeof dungeon>,
     selected: Pin | undefined | null,
-    foot: number[],
-    eye: number[],
+    foot: Vec,
+    eye: Vec,
     yaw: number,
     pitch: number,
     mode: Mode = 'Fly',
@@ -175,17 +184,17 @@ export async function explore(
     failed = false;
   const nav = navigation(model),
     mini = minimap(model, tier);
-  const objectives = routes[tier].map(([x, z, title, , hint], step) => ({
+  const objectives = entry(routes, tier).map(([x, z, title, , hint], step) => ({
     x,
     z,
-    y: heights[step],
+    y: entry(heights, step),
     title,
     hint: atlasState.veil ? '' : hint,
     step,
     color: finished(key(step)) ? '#95dbbf' : '#ffd28c',
     text: String(step + 1),
   }));
-  const goal = objectives[atlasState.step] || objectives[0];
+  const goal = objectives[atlasState.step] ?? entry(objectives, 0);
   const showGoal = $('number').checked && !$('heightFilter').selectedIndex;
   const steps = objectives.filter((a) => showGoal && (!atlasState.veil || a === goal || finished(key(a.step))));
 
@@ -205,7 +214,7 @@ export async function explore(
       : null;
   }
 
-  const models: Container[] = atlasState.veil ? [] : containers[tier];
+  const models: Container[] = atlasState.veil ? [] : entry(containers, tier);
 
   const frames: ReadonlyMap<Row[9] | undefined, Frame> = new Map(models.map((row) => [row[0], chamber(row)]));
 
@@ -218,11 +227,11 @@ export async function explore(
   let query: Query<Pin>;
 
   let allowWaypoint = true;
-  const index = interactionIndex[tier];
+  const index = entry(interactionIndex, tier);
 
   function markerFor(row: Row): Pin {
     const [group, x, z, y, title, , , , , id, meta] = row;
-    const [, color, text] = groups[group];
+    const [, color, text] = entry(groups, group);
     const key = group === 7 ? id : meta?.containerId;
 
     return attachGeometry({ x, z, y, title, group, id, color, text, row, frame: frames.get(key) ?? null }, index);
@@ -449,7 +458,7 @@ export async function explore(
     yaw = mode === 'Walk' ? nav.heading(foot) : (p.frame?.yaw ?? 0.32);
     if (mode === 'Fly') {
       const offset = flyDelta(yaw, pitch, 0, -1, 0, zoom);
-      foot = foot.map((v, i) => v + offset[i]);
+      translateFoot(foot, offset);
       foot[1] -= 0.83;
     }
 
@@ -471,7 +480,9 @@ export async function explore(
           1 - (2 * (event.clientY - box.top)) / box.height,
         );
         if (at) {
-          for (const i of [0, 2]) foot[i] += (at[i] - foot[i]) * (1 - next / zoom);
+          const scale = 1 - next / zoom;
+          foot[0] += (at[0] - foot[0]) * scale;
+          foot[2] += (at[2] - foot[2]) * scale;
         }
       }
 
@@ -485,7 +496,7 @@ export async function explore(
         0,
         Math.abs(delta) * Math.max(8, Math.abs(foot[1])) * speedFactor,
       );
-      foot = foot.map((n, i) => n + v[i]);
+      translateFoot(foot, v);
     }
   }
 
@@ -583,7 +594,7 @@ export async function explore(
         rise,
         speed * dt * (k('ShiftLeft') || k('ShiftRight') ? 3 : 1),
       );
-      foot = foot.map((v, i) => v + velocity[i]);
+      translateFoot(foot, velocity);
 
       return true;
     }
@@ -678,9 +689,9 @@ export async function explore(
           [-1.35, 0.8, pitch],
           [1.35, 0.8, pitch],
           [Math.PI, 0.8, pitch],
-        ]) {
+        ] satisfies [number, number, number][]) {
           const offset = flyDelta(yaw + turn, tilt, 0, -1, 0, zoom * scale);
-          const next = [target.x + offset[0], target.y + offset[1], target.z + offset[2]];
+          const next: Vec = [target.x + offset[0], target.y + offset[1], target.z + offset[2]];
           if (!world.seesContainer(next, target)) continue;
           yaw += turn;
           zoom *= scale;
@@ -765,7 +776,7 @@ export async function explore(
       ? query(p, orbit ? zoom * 1.65 : 120, cut, false, goal, destination, live, waypoint, projectedPins?.accept)
       : [live as Pin];
     const bounds = canvas.getBoundingClientRect();
-    const controls = [];
+    const controls: [number, number, number, number][] = [];
     // The scene canvas and its controls are direct children of .exView.
     for (const element of (canvas.parentElement as HTMLElement).children as HTMLCollectionOf<HTMLElement>) {
       if (element === canvas || element === labels || element.hidden) continue;
@@ -832,7 +843,7 @@ export async function explore(
     );
     for (const bin of bins) {
       const items = (bin.rows as typeof projected).map((row) => row[4]);
-      targets.push({ u: bin.u, v: bin.v, a: items[0], items });
+      targets.push({ u: bin.u, v: bin.v, a: entry(items, 0), items });
       bin.rows = items.map((a) => a.row ?? [noteGroup]);
     }
 
@@ -1049,7 +1060,7 @@ export async function explore(
   for (const [id, n] of [
     ['exUp', 1],
     ['exDown', -1],
-  ] as [string, number][]) {
+  ] satisfies [string, number][]) {
     on($(id), 'pointerdown', (e) => {
       $(id).setPointerCapture(e.pointerId);
       lift = n;
@@ -1079,7 +1090,7 @@ export async function explore(
   click('exNext', () => {
     if (pile.length < 2) return;
     const index = (itemIndex + 1) % pile.length;
-    select(pile[index], pile, index);
+    select(entry(pile, index), pile, index);
   });
   click('exSlice', () => {
     $('exHeight').disabled = !$('exSlice').checked;
@@ -1108,7 +1119,7 @@ export async function explore(
   click('exGoal', () => visit(goal));
   click('exHome', () => visit(origin));
   click('exHero', () => visit(hero() || goal));
-  for (const m of ['Walk', 'Fly', 'Orbit'] as Mode[]) click('ex' + m, () => setMode(m));
+  for (const m of ['Walk', 'Fly', 'Orbit'] satisfies Mode[]) click('ex' + m, () => setMode(m));
 
   function exit(view?: View) {
     d.close();
@@ -1196,7 +1207,7 @@ export async function explore(
   $('exSlice').checked = false;
   $('exHeight').disabled = true;
   $('exHeight').value = '3';
-  const tierName = $('tier').selectedOptions[0].textContent;
+  const tierName = entry($('tier').selectedOptions, 0).textContent;
   $('exName').textContent = tierName;
   $('exGoal').hidden = !showGoal;
   ($('exGoal').querySelector('span') as HTMLElement).textContent = goal.title;

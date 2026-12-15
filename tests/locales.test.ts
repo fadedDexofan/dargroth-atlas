@@ -10,7 +10,7 @@ import translations from '../web/data/v0.4/item-names.json' with { type: 'json' 
 import guide from '../web/data/v0.4/items.json' with { type: 'json' };
 import prefills from '../web/data/v0.4/prefills.json' with { type: 'json' };
 
-const names: Record<string, Record<string, string>> = translations;
+const names: Record<keyof typeof translations, Record<string, string>> = translations;
 
 test('default language, unsupported requests, regional codes and missing labels', () => {
   for (const request of [null, '', 'en', 'en-GB', 'fr', '../../test', 'constructor'])
@@ -30,6 +30,7 @@ test('all Live counter IDs map to fixed pin slots in both languages', () => {
   const tr = translator(ru);
   for (const [slot, id] of ids.entries()) {
     const rows = supplies({ [id]: 0 });
+    assert.ok(rows[0]);
     assert.equal(rows[0].slot, slot);
     const localized = tr(rows[0].label);
     assert.notEqual(localized, rows[0].label);

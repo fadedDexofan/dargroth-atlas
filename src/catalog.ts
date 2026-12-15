@@ -1,3 +1,4 @@
+import { entry } from './entry.js';
 import type { Snapshot } from './live-loot.js';
 import type { Interactions } from './interactions.js';
 import type { Container } from './containers.js';
@@ -50,11 +51,11 @@ export type Destination = [tier: number, u: number, v: number, group: number, id
 type Places = {
   routes: Step[][];
   routeOrder: string[][];
-  groups: string[][];
+  groups: [string, string, string][];
   poi: Row[][];
   mountedRopes: number[][];
   origins: [number, number][];
-  bounds: number[][];
+  bounds: [number, number, number, number][];
 };
 type Heroes = { presets: Record<string, Preset>; guideData: Guide };
 type Collections = {
@@ -179,6 +180,7 @@ places.routes = places.routes.map((rows, n) => {
   const index = new Map(rows.map((row) => [row[6], row]));
   const order = places.routeOrder[n];
   if (
+    !order ||
     index.size !== rows.length ||
     order.length !== rows.length ||
     new Set(order).size !== rows.length ||
@@ -197,6 +199,12 @@ places.routes = places.routes.map((rows, n) => {
 export const { routes, groups, poi, origins, bounds } = places;
 
 export const { presets, guideData } = heroes;
+
+export function classPreset(id: string) {
+  const preset = presets[id];
+  if (!preset || !Object.hasOwn(presets, id)) throw RangeError('Unknown class ' + id);
+  return preset;
+}
 
 export const { archiveRows, honors, creatures } = collections;
 
@@ -230,7 +238,8 @@ export function groupAvailable(group: number, veil: boolean) {
 
 groups.push(['Items', '#a4e1ef', '◇'], ...layerGroups);
 for (const [i, layer] of interiors.entries()) {
-  for (const row of poi[i]) {
+  const rows = entry(poi, i);
+  for (const row of rows) {
     if (row[0] !== 7) continue;
     if (/JewelryBox/.test(row[8])) row[4] = 'Jewelry box';
     else if (/Safe/.test(row[8])) row[4] = 'Safe';
@@ -249,7 +258,7 @@ for (const [i, layer] of interiors.entries()) {
     else if (/^Flask_/.test(name)) row[4] = 'Flask';
   }
 
-  poi[i].push(...layer.items, ...interactions[i].points);
+  rows.push(...layer.items, ...entry(interactions, i).points);
 }
 
 function localizeCatalog() {
@@ -285,21 +294,28 @@ function localizeCatalog() {
 }
 
 localizeCatalog();
+function itemDictionary(code: string) {
+  const names = itemNames[code];
+  if (!names) throw Error('Missing item dictionary for ' + code);
+  return names;
+}
+const englishNames = itemDictionary('en');
+const localizedNames = itemDictionary(locale);
 installTerms(
   gameTerms,
   creatures.map((row) => row[1]),
   guideData.traits.map((t) => t.name),
   archiveRows.map((row) => row[1]),
-  Object.values(itemNames[locale]),
+  Object.values(localizedNames),
 );
-for (const [tier, rows] of lights.entries()) poi[tier].push(...rows.map((row) => lightPoint(row, translate)));
+for (const [tier, rows] of lights.entries()) entry(poi, tier).push(...rows.map((row) => lightPoint(row, translate)));
 
-export const interactionIndex = interactions.map((scene, tier) => indexInteractions(scene, poi[tier]));
+export const interactionIndex = interactions.map((scene, tier) => indexInteractions(scene, entry(poi, tier)));
 
 export function linkedPoints(tier: number, row: Row | undefined, hideStory: boolean) {
   if (hideStory || !row) return [];
 
-  return interactionIndex[tier].links.get(row[9]) ?? [];
+  return entry(interactionIndex, tier).links.get(row[9]) ?? [];
 }
 
 const staticRows = poi.slice();
@@ -308,14 +324,15 @@ const lootCatalog = new Map<string | null, { name: string; search: string }>();
 
 function indexItem(key: string) {
   if (lootCatalog.has(key)) return;
-  const name = itemNames.en[key];
+  const name = englishNames[key];
+  if (name === undefined) throw Error('Missing item name for ' + key);
   lootCatalog.set(key, {
-    name: itemNames[locale]?.[key] || name,
+    name: localizedNames[key] || name,
     search: itemSearch({ id: key, name }, itemNames),
   });
 }
 
-if (!standalone) for (const key of Object.keys(itemNames.en)) indexItem(key);
+if (!standalone) for (const key of Object.keys(englishNames)) indexItem(key);
 
 function sceneLabel(choices: number | undefined) {
   return choices ? translate('Possible loot') + ' (' + choices + ')' : translate('Scene items');
@@ -327,8 +344,8 @@ lootCatalog.set(null, { name: translate('Unidentified item'), search: '' });
 for (const [tier, scene] of staticRows.entries()) {
   for (const row of scene) {
     if (row[0] !== 7) continue;
-    const keys = prefills[tier][row[9]];
-    if (!Array.isArray(keys) || !keys.length || !keys.every((k) => k === null || Object.hasOwn(itemNames.en, k)))
+    const keys = entry(prefills, tier)[row[9]];
+    if (!Array.isArray(keys) || !keys.length || !keys.every((k) => k === null || Object.hasOwn(englishNames, k)))
       continue;
     for (const key of keys) if (key !== null) indexItem(key);
     // This chest has a character-dependent selection event (docs/LOOT.md).
@@ -364,11 +381,11 @@ let liveTier: number | null = null;
 
 export function replaceLoot(frame: Snapshot | null, mask: number) {
   observedBoxes.clear();
-  if (liveTier != null) poi[liveTier] = staticRows[liveTier];
+  if (liveTier != null) poi[liveTier] = entry(staticRows, liveTier);
   liveTier = frame ? frame.tier - 1 : null;
   if (frame && liveTier !== null) {
-    const scene = staticRows[liveTier];
-    const points = lootPoints(frame, origins[liveTier], scene, lootCatalog, translate, mask);
+    const scene = entry(staticRows, liveTier);
+    const points = lootPoints(frame, entry(origins, liveTier), scene, lootCatalog, translate, mask);
     for (const row of points) {
       const meta = row[10];
       if (meta?.containerId == null) continue;
@@ -388,9 +405,9 @@ const titles = new Map(archiveRows.map(([id, name]) => [id, name]));
 
 export const notePoints: Map<string, Destination> = new Map();
 for (const [tier, survey] of surveys.entries()) {
-  for (const row of poi[tier]) {
+  for (const row of entry(poi, tier)) {
     const key = survey.notes[row[9]];
-    if (row[7] !== 'Note' || !titles.has(key)) continue;
+    if (row[7] !== 'Note' || key === undefined || !titles.has(key)) continue;
     row[4] = translate('Note') + ' · ' + titles.get(key);
     notePoints.set(key, [tier, row[1], row[2], row[0], row[9]]);
   }
@@ -455,7 +472,7 @@ export function pointInfo(
   let hint = '';
   if (!hideStory) {
     // The archive keeper is both a conversation and a later hand-in.
-    hint = routes[tier]
+    hint = entry(routes, tier)
       .filter((r) => r[5] === id)
       .map((r) => r[4])
       .join(' ');

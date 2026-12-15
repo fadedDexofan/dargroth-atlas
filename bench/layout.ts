@@ -1,5 +1,6 @@
+import { entry } from '#atlas/entry';
 import { resolve } from 'node:path';
-import { entry, pairOrder, interiors, places } from '#tests/geometry-fixture';
+import { pairOrder, interiors, places } from '#tests/geometry-fixture';
 import type { Pixel } from '#atlas/comparison';
 import type { Row } from '#atlas/map-layers';
 import { pathToFileURL } from 'node:url';

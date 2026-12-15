@@ -1,6 +1,7 @@
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
-import { entry, containers, furniture, geometry, pointTiers, survey } from '#tests/geometry-fixture';
+import { entry } from '#atlas/entry';
+import { containers, furniture, geometry, pointTiers, survey } from '#tests/geometry-fixture';
 import { chamber, containerBatches, floorPositions, remainingFurniture } from '#atlas/containers';
 
 const poi = pointTiers();

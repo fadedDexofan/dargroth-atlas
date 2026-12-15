@@ -1,15 +1,6 @@
+import { entry } from '#atlas/entry';
 import assert from 'node:assert/strict';
-import {
-  entry,
-  containers,
-  data,
-  geometry,
-  interiors,
-  numbers,
-  places,
-  rasterContext,
-  survey,
-} from '#tests/geometry-fixture';
+import { containers, data, geometry, interiors, numbers, places, rasterContext, survey } from '#tests/geometry-fixture';
 import { createHash } from 'node:crypto';
 import { pathToFileURL } from 'node:url';
 import process from 'node:process';

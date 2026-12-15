@@ -1,3 +1,4 @@
+import { entry } from '#atlas/entry';
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import * as T from '#atlas/three';
@@ -7,16 +8,16 @@ import { buildIndex, createTracer, clipPlanes, createScene, meshSphere } from '#
 
 // Independent pre-WASM frustum reference from 0.22.1.
 function inView(planes: Float64Array, bounds: Float32Array, cut: number) {
-  if (bounds[1] > cut) return false;
+  if (entry(bounds, 1) > cut) return false;
   for (let i = 0; i < 24; i += 4) {
-    const x = planes[i],
-      y = planes[i + 1],
-      z = planes[i + 2];
+    const x = entry(planes, i),
+      y = entry(planes, i + 1),
+      z = entry(planes, i + 2);
     const d =
-      x * (x > 0 ? bounds[3] : bounds[0]) +
-      y * (y > 0 ? Math.min(cut, bounds[4]) : bounds[1]) +
-      z * (z > 0 ? bounds[5] : bounds[2]) +
-      planes[i + 3];
+      x * (x > 0 ? entry(bounds, 3) : entry(bounds, 0)) +
+      y * (y > 0 ? Math.min(cut, entry(bounds, 4)) : entry(bounds, 1)) +
+      z * (z > 0 ? entry(bounds, 5) : entry(bounds, 2)) +
+      entry(planes, i + 3);
     if (d < -0.001) return false;
   }
 
@@ -89,8 +90,9 @@ test('nearest ray hits retain owner triangle, cut and distance limits', () => {
       const { geometry } = expected.object;
       const faceIndex = expected.faceIndex;
       assert.ok(hit && faceIndex != null);
-      const at = (j: number) =>
-        new T.Vector3().fromBufferAttribute(geometry.attributes.position, geometry.index.getX(faceIndex * 3 + j));
+      const position = geometry.attributes.position;
+      assert.ok(position);
+      const at = (j: number) => new T.Vector3().fromBufferAttribute(position, geometry.index.getX(faceIndex * 3 + j));
       const point = ray.ray.intersectTriangle(at(0), at(1), at(2), false, new T.Vector3());
       assert.ok(point);
       distance = point.distanceTo(ray.ray.origin);
@@ -151,6 +153,7 @@ test('coplanar faces keep the first owner across batch boundaries and early box 
       index,
       attributes: { position },
     } = m.geometry;
+    assert.ok(position);
     for (let i = 0; i < position.array.length; i += 9) position.array.set([-1, 0, -1, 1, 0, -1, 0, 0, 1], i);
     if (m === b) position.array.set([2, 4, 2, 3, 4, 2, 3, 4, 3], 9);
     m.geometry.computeBoundingSphere();

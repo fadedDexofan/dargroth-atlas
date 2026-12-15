@@ -1,3 +1,6 @@
+import { entry } from './entry.js';
+import { isMatrix, transform, type Furniture, type Container } from './containers.js';
+import type { Vec } from './interactions.js';
 import type { Row } from './map-layers.js';
 // World space is X right, Y up, Z south. Look along -Z at yaw zero.
 export function flyDelta(
@@ -59,7 +62,7 @@ export function fitTier(
   }
 
   const xyz = model.diagram ?? model.xyz;
-  for (let i = 0; i < model.floorCount; i += 3) include(xyz[i], xyz[i + 1], xyz[i + 2]);
+  for (let i = 0; i < model.floorCount; i += 3) include(entry(xyz, i), entry(xyz, i + 1), entry(xyz, i + 2));
   for (const [, x, z, y] of rows) if (y <= cut) include(x, z, y);
 
   return {
@@ -70,13 +73,15 @@ export function fitTier(
 }
 
 // Assemble collision-derived proxies in spatial batches for frustum culling.
-type Box = [x: number, y: number, z: number, w: number, h: number, d: number];
+type Box = Container[3][number];
 type FurnitureBatch = { xyz: number[]; indices: number[]; material: number };
 
-export function furnitureBatches({ shapes, instances }: { shapes: [string, Box[]][]; instances: number[][] }) {
+export function furnitureBatches({ shapes, instances }: Furniture) {
   const batches: Map<string, FurnitureBatch> = new Map();
-  for (const [id, ...m] of instances) {
-    const [kind, parts] = shapes[id];
+  for (const [id, ...values] of instances) {
+    if (id === undefined || !isMatrix(values)) throw RangeError('Invalid furniture instance');
+    const m = values;
+    const [kind, parts] = entry(shapes, id);
     const cell = [Math.floor(m[3] / 16000), Math.floor(m[11] / 16000)];
 
     function solid(box: Box, material: number, round = false) {
@@ -97,7 +102,7 @@ export function furnitureBatches({ shapes, instances }: { shapes: [string, Box[]
           const a = (x + w * 0.5 * (round ? Math.cos(angle) : i === 0 || i === 3 ? -1 : 1)) / 100;
           const b = (y + h * 0.5 * level) / 100;
           const c = (z + d * 0.5 * (round ? Math.sin(angle) : i < 2 ? -1 : 1)) / 100;
-          for (let j = 0; j < 12; j += 4) xyz.push((m[j] * a + m[j + 1] * b + m[j + 2] * c + m[j + 3]) / 1000);
+          xyz.push(...transform(m, a, b, c));
         }
       }
 
@@ -133,7 +138,7 @@ export function furnitureBatches({ shapes, instances }: { shapes: [string, Box[]
 // The HUD plan stays north-up as the camera turns. Inputs are CSS fractions.
 export const miniSpan = 25;
 
-export function miniTarget([x, y, z]: number[], u: number, v: number) {
+export function miniTarget([x, y, z]: Vec, u: number, v: number) {
   if (Math.hypot(u - 0.5, v - 0.5) > 0.5) return null;
 
   return { x: x + (u - 0.5) * miniSpan, y, z: z + (v - 0.5) * miniSpan };

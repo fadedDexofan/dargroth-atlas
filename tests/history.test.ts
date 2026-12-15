@@ -4,13 +4,13 @@ import type * as markers from '#atlas/markers';
 import type * as gestures from '#atlas/gestures';
 import { test, vi, type TestContext } from 'vitest';
 import assert from 'node:assert/strict';
+import { entry } from '#atlas/entry';
 import { containers, rasterContext } from '#tests/geometry-fixture';
-import type { Pixel } from '#atlas/comparison';
+import type { Pixel, Rect } from '#atlas/comparison';
 import type { Row } from '#atlas/map-layers';
 import { registerHooks } from 'node:module';
 
-// These tests can be replayed against the original modules without checking
-// out an old app. Each title starts with the fixing commit (see tests/README.md).
+// Each regression test names the commit that fixed the bug (see tests/README.md).
 function install(t: TestContext, stubs: Record<string, unknown>) {
   for (const [key, stub] of Object.entries(stubs)) {
     const previous = Object.getOwnPropertyDescriptor(globalThis, key);
@@ -22,8 +22,8 @@ function install(t: TestContext, stubs: Record<string, unknown>) {
   }
 }
 
-// Only the module under test sees these browser substitutes. The nearest
-// badge calculation lives in comparison.js and has to run in the original.
+// Scope browser substitutes to the module under test. Use the real badge
+// comparison and indexed reads during selection.
 type Fixture = {
   gestures: { initGestures: typeof gestures.initGestures; c: EventTarget };
   markers: {
@@ -40,7 +40,7 @@ async function isolate<Name extends keyof Fixture>(t: TestContext, name: Name, s
   const fixture = 'data:text/javascript,' + encodeURIComponent(source) + '#' + encodeURIComponent(t.task.name);
   const hooks = registerHooks({
     resolve(specifier, context, next) {
-      if (context.parentURL === target.href && specifier !== './comparison.js')
+      if (context.parentURL === target.href && specifier !== './comparison.js' && specifier !== './entry.js')
         return { shortCircuit: true, url: fixture };
 
       return next(specifier, context);
@@ -82,7 +82,7 @@ async function picker(t: TestContext) {
     export const $ = () => ({ checked: true }), enabled = new Set([1,10]);
     export const atlasState = { tier: 0, zoom: 5, pressPoint: [0,0], bins: [] };
     export const dist = ([u,v], [x,y]) => Math.hypot(u-x,v-y), project = (x,y) => [x,y];
-    export const layerSets = {}, poi = [[]], groupAvailable = () => true, isLiveGroup = () => false;
+    export const layerSets = {}, layerNames = [], poi = [[]], groupAvailable = () => true, isLiveGroup = () => false;
     export let decorate, pointKeys, describe, layerOrder, groundItems, containerLoot, liveCreatures,
       refreshStack, linkButtons, sceneLayers, outline, translate, compass, cycle, g, rr, draw, build,
       focus, routeUI, layoutPoints, paintPoints, groups, pointInfo, poiRevision, linkedPoints, interactionIndex;
@@ -90,7 +90,7 @@ async function picker(t: TestContext) {
   );
   const door: Row = [1, 0, 0, 0, 'Door', 0, 1, '', '', 77];
   const action: Row = [10, 0, 0, 0, 'Quest', 0, 1, '', '', 77];
-  poi[0].push(door, action);
+  entry(poi, 0).push(door, action);
 
   return {
     door,
@@ -139,13 +139,12 @@ test('a477f65 every upright chest has metal above its wooden crown', async () =>
   }
 });
 
-function drawTargets(pair: typeof comparison, ends: Pixel[], controls: number[][] = []) {
+function drawTargets(pair: typeof comparison, ends: Pixel[], controls: Rect[] = []) {
   const targets: Parameters<typeof pair.drawPair>[4] = [];
   const ctx = rasterContext(320, 460);
   const points = ends.map(([u, v]) => ({ u, v, h: 0 }));
-  // The previous drawPair calculated label positions internally.
-  const labels = pair.placePair?.(ends, 320, 460, controls);
-  pair.drawPair(ctx, points[0], points[1], (u, v) => [u, v], targets, labels);
+  const labels = pair.placePair(ends, 320, 460, controls);
+  pair.drawPair(ctx, entry(points, 0), entry(points, 1), (u, v) => [u, v], targets, labels);
   assert.deepEqual(
     targets.map((target) => target.items),
     points.map((p) => [p]),
@@ -164,13 +163,14 @@ test('eeead8d close pairs stay tappable when B projects left of A', async () => 
       [160, 180],
       [160 - gap, 180],
     ]);
+    assert.ok(a && b);
     assert.ok(a.x - b.x >= a.radius + b.radius, 'reversed or overlapping pair at gap ' + gap);
   }
 });
 
 test('eeead8d visible targets stay on the canvas and outside toolbar exclusions', async () => {
   const pair = await import('#atlas/comparison');
-  const control = [0, 120, 0, 76];
+  const control: Rect = [0, 120, 0, 76];
   for (const corner of [
     [0, 0],
     [320, 0],
@@ -179,6 +179,7 @@ test('eeead8d visible targets stay on the canvas and outside toolbar exclusions'
     [70, 45],
   ] satisfies Pixel[]) {
     const [a, b] = drawTargets(pair, [corner, [160, 230]], [control]);
+    assert.ok(a && b);
     assert.ok(a.x >= a.radius && a.x <= 320 - a.radius, 'horizontal clipping at ' + corner);
     assert.ok(a.y >= a.radius && a.y <= 460 - a.radius, 'vertical clipping at ' + corner);
     assert.ok(a.x > control[1] || a.y > control[3], 'toolbar overlap at ' + corner);

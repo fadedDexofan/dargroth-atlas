@@ -41,10 +41,13 @@ function paint({ source, frame, preview }: PlanWorkerJob, { createFloor, renderF
       bottom = 380;
     for (const ring of source.data) {
       for (let i = 2; i < ring.length; i += 2) {
-        left = Math.min(left, ring[i] / 100);
-        top = Math.min(top, ring[i + 1] / 100);
-        right = Math.max(right, ring[i] / 100);
-        bottom = Math.max(bottom, ring[i + 1] / 100);
+        const x = ring[i];
+        const z = ring[i + 1];
+        if (x === undefined || z === undefined) throw RangeError('Incomplete floor outline');
+        left = Math.min(left, x / 100);
+        top = Math.min(top, z / 100);
+        right = Math.max(right, x / 100);
+        bottom = Math.max(bottom, z / 100);
       }
     }
 

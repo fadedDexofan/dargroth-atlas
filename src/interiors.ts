@@ -1,6 +1,7 @@
 import type { Row } from './map-layers.js';
-import type { Pixel } from './comparison.js';
+import type { Pixel, Rect } from './comparison.js';
 import { createCore } from './core.js';
+import { entry, required } from './entry.js';
 import { placeLabel } from './comparison.js';
 
 type View = { left: number; top: number; x: number; y: number; cos: number; sin: number };
@@ -16,6 +17,12 @@ const core = createCore();
 const directions = Float64Array.from({ length: 64 }, (_, i) => (i % 2 ? Math.sin : Math.cos)(Math.floor(i / 2) * 2.4));
 
 type Project<R> = (x: number, z: number, height: number, row: R) => Pixel;
+
+function rectangle(row: number[]): row is Rect {
+  return (
+    row.length === 4 && row[0] !== undefined && row[1] !== undefined && row[2] !== undefined && row[3] !== undefined
+  );
+}
 
 // Each input row contains map X, Z and group. Relief projects height in JS.
 // The shared float64 ABI keeps threshold comparisons in CSS coordinates.
@@ -69,9 +76,9 @@ export function layoutPoints<R extends Point>(
     data[pos++] = point[1];
   }
 
+  // prepare() reuses memory. A short row would expose the previous frame's coordinates.
+  if (!controls.every(rectangle)) throw RangeError('Invalid marker control rectangle');
   for (const rect of controls) {
-    // prepare() reuses memory. A short row would expose the previous frame's coordinates.
-    if (rect.length !== 4) throw RangeError('Invalid marker control rectangle');
     data.set(rect, pos);
     pos += 4;
   }
@@ -82,19 +89,24 @@ export function layoutPoints<R extends Point>(
 
   const bins: Bin<R>[] = [];
   for (let i = 0; i < placements.length; i += 6) {
-    const code = placements[i + 1];
+    const index = required(placements[i]),
+      code = required(placements[i + 1]);
     const group = code < 0 ? -1 - code : code;
-    const row = rows[placements[i]];
-    if (group < bins.length) bins[group].rows.push(row);
-    else
-      bins.push({
-        x: placements[i + 2],
-        y: placements[i + 3],
-        u: placements[i + 4],
-        v: placements[i + 5],
-        rows: [row],
-        connector: code >= 0,
-      });
+    const row = entry(rows, index);
+    const bin = bins[group];
+    if (bin) {
+      bin.rows.push(row);
+      continue;
+    }
+    if (group !== bins.length) throw RangeError('Invalid marker group');
+    bins.push({
+      x: required(placements[i + 2]),
+      y: required(placements[i + 3]),
+      u: required(placements[i + 4]),
+      v: required(placements[i + 5]),
+      rows: [row],
+      connector: code >= 0,
+    });
   }
 
   // On dense projections the last trial position may lie behind a toolbar.
@@ -108,14 +120,15 @@ export function layoutPoints<R extends Point>(
         continue;
       }
 
-      const x = input[start + 3 * i],
-        y = input[start + 3 * i + 1];
+      const x = required(input[start + 3 * i]),
+        y = required(input[start + 3 * i + 1]);
       if (x < 0 || y < 0 || x > width || y > height) continue;
       const [u, v] = placeLabel(x, y, width, height, controls, reserved, 14, 30);
       const nearby = bins.find(
         (b) => (b.u - u) ** 2 + (b.v - v) ** 2 < 27 ** 2 || (b.x - x) ** 2 + (b.y - y) ** 2 < 25 ** 2,
       );
-      if (nearby) nearby.rows.push(rows[i]);
+      const row = entry(rows, i);
+      if (nearby) nearby.rows.push(row);
       else if (
         u >= 14 &&
         v >= 14 &&
@@ -124,7 +137,7 @@ export function layoutPoints<R extends Point>(
         !controls.some(([l, r, t, b]) => u >= l && u <= r && v >= t && v <= b) &&
         !reserved.some(([a, b]) => (u - a) ** 2 + (v - b) ** 2 < 30 ** 2)
       )
-        bins.push({ u, v, x, y, rows: [rows[i]], connector: true });
+        bins.push({ u, v, x, y, rows: [row], connector: true });
     }
   }
 
@@ -326,9 +339,10 @@ export function paintPoints(g: Context, bins: Bin<Marker>[], groups: string[][])
     const end = Math.min(start + capacity, bins.length);
     pending.length = 0;
     for (let i = start; i < end; i++) {
-      const { rows } = bins[i];
-      const [j, , , , , possible, , kind, name] = rows[0];
-      const [, color, symbol] = groups[j];
+      const { rows } = entry(bins, i);
+      const [j, , , , , possible, , kind, name] = entry(rows, 0);
+      const [, color, symbol] = entry(groups, j);
+      if (color === undefined || symbol === undefined) throw RangeError('Incomplete marker style');
       const id = glyphFor(j, kind ?? '', name ?? '');
       const key = [j, color, rows.length > 1 ? rows.length : id || symbol, !!possible].join('/');
       let cell = cells.get(key);
@@ -351,8 +365,8 @@ export function paintPoints(g: Context, bins: Bin<Marker>[], groups: string[][])
       pending.push(cell);
     }
     for (let i = start; i < end; i++) {
-      const { u, v } = bins[i];
-      const cell = pending[i - start];
+      const { u, v } = entry(bins, i);
+      const cell = entry(pending, i - start);
       const left = Math.round(u * ratio) - size / 2,
         top = Math.round(v * ratio) - size / 2;
       g.drawImage(ctx.canvas, cell[0], cell[1], size, size, left / ratio, top / ratio, size / ratio, size / ratio);

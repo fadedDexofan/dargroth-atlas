@@ -1,5 +1,6 @@
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
+import { entry } from '#atlas/entry';
 import { record } from '#tests/geometry-fixture';
 import { counts, relations, scenes, lights, poi, loot } from '#tests/marker-fixture';
 import type { Marker } from '#atlas/interactions';
@@ -9,10 +10,10 @@ import { indexInteractions, markerQuery, projectedMarkers } from '#atlas/interac
 
 for (const [tier, scene] of scenes.entries()) {
   const rows: Row[] = [
-    ...poi[tier],
-    ...loot[tier].items,
+    ...entry(poi, tier),
+    ...entry(loot, tier).items,
     ...scene.points,
-    ...lights[tier].map((r) => lightPoint(r, (x) => x)),
+    ...entry(lights, tier).map((r) => lightPoint(r, (x) => x)),
   ];
 
   test('Scene inventory, transforms and directed relationships on tier ' + (tier + 1), () => {
@@ -33,7 +34,7 @@ for (const [tier, scene] of scenes.entries()) {
     for (const row of rows) {
       assert.ok(row.slice(1, 4).every(Number.isFinite));
       const anchor = scene.anchors[row[9]];
-      if (anchor) assert.ok(Math.hypot(...anchor.map((v, i) => v - [row[1], row[2], row[3]][i])) <= 5);
+      if (anchor) assert.ok(Math.hypot(...anchor.map((v, i) => v - entry([row[1], row[2], row[3]], i))) <= 5);
     }
 
     for (const [from, kind, to] of scene.links) {
@@ -83,10 +84,10 @@ test('The full-tier query includes enabled points, notes and hero without the lo
   const p = { x: 0, y: 0, z: 0 };
   for (const [tier, scene] of scenes.entries()) {
     const rows: Row[] = [
-      ...poi[tier],
-      ...loot[tier].items,
+      ...entry(poi, tier),
+      ...entry(loot, tier).items,
       ...scene.points,
-      ...lights[tier].map((r) => lightPoint(r, (x) => x)),
+      ...entry(lights, tier).map((r) => lightPoint(r, (x) => x)),
     ];
     const points: Marker[] = rows.map(([group, x, z, y, , , , , , id]) => ({ group, x, z, y, id }));
     const note = { x: 150, y: 0, z: 160, note: true };
@@ -107,8 +108,8 @@ test('Discarding offscreen markers before sorting preserves visible order and ne
     id,
     group: 4,
   }));
-  const goal = points[2];
-  const waypoint = { ...points[5], id: 11 };
+  const goal = entry(points, 2);
+  const waypoint = { ...entry(points, 5), id: 11 };
   const hero = { ...origin, hero: true };
   const query = markerQuery<Marker>(points);
   const args = [origin, 120, 0, false, goal, waypoint, hero, waypoint] as const;

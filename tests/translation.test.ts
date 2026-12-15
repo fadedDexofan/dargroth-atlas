@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import russian from '../web/data/v0.4/ru.json' with { type: 'json' };
+import { entry } from '#atlas/entry';
 import { places } from '#tests/geometry-fixture';
 import collections from '../web/data/v0.4/collections.json' with { type: 'json' };
 
@@ -94,6 +95,7 @@ test('literal UI messages have Russian translations', () => {
   for (const file of readdirSync('web/src').filter((name) => name.endsWith('.js') && name !== 'three.js')) {
     const source = read('src/' + file);
     for (const [, literal] of source.matchAll(/\b(?:translate|tr)\(\s*'((?:\\.|[^'\\])*)'(?=\s*,?\s*\))/g)) {
+      assert.ok(literal !== undefined);
       const message = literal.replaceAll("\\'", "'").replaceAll('\\n', '\n');
       if (/[a-z]/i.test(message)) messages.add(message);
     }
@@ -114,13 +116,14 @@ test('The Beacon lifts nearby curses without promising a clean tier', () => {
 
 test('all five Hall of Heroes plates use the same localized names as their legends', () => {
   const books = collections.archiveRows.filter((row) => row[2] === 'Legends of the Shi Warriors');
-  const plates = poi[1].filter((row) => {
+  const plates = entry(poi, 1).filter((row) => {
     assert.ok(typeof row[4] === 'string');
     return row[4].startsWith('Plate · ');
   });
   assert.equal(books.length, 5);
   assert.equal(plates.length, 5);
   for (const [, title] of books) {
+    assert.ok(typeof title === 'string');
     const hero = title.split(':')[0];
     const plate = plates.find((row) => row[4] === 'Plate · ' + hero);
     assert.ok(plate, title);

@@ -1,3 +1,4 @@
+import { entry } from './entry.js';
 // Spark in the Dark 0.4. Pure calculations. See MECHANICS.md for the game methods.
 export type Armor = { kind: number; quality: number; adj: number; rare?: boolean };
 export type Loadout = {
@@ -42,14 +43,21 @@ export function overload(weight: number, limit: number) {
   return limit / weight >= 0.85 ? 1 : limit / weight >= 0.7 ? 2 : 3;
 }
 
+const armorTypes = [
+  { weight: 3, defense: 1, durability: 400 },
+  { weight: 7, defense: 1.7, durability: 600 },
+  { weight: 10, defense: 2.4, durability: 800 },
+];
+
 export function armorValues(item: Armor | null | undefined, tier: number) {
   if (!item) return { weight: 0, defense: [0, 0], durability: [0, 0] };
-  const k = item.kind,
-    baseWeight = [3, 7, 10][k],
-    tierIndex = tier - 1;
+  const type = entry(armorTypes, item.kind);
+  const baseWeight = type.weight;
+  const quality = entry([1, 0.8, 0.6], item.quality);
+  const tierIndex = tier - 1;
   const scale = item.rare ? 1.1 : 1;
-  const defense = (10 + 2 * tierIndex) * [1, 1.7, 2.4][k] * scale;
-  const durability = [400, 600, 800][k] * (1 + 0.05 * tierIndex) * scale;
+  const defense = (10 + 2 * tierIndex) * type.defense * scale;
+  const durability = type.durability * (1 + 0.05 * tierIndex) * scale;
   const weight = baseWeight + item.adj;
 
   const range = (n: number, factor: number) => {
@@ -60,8 +68,8 @@ export function armorValues(item: Armor | null | undefined, tier: number) {
 
   return {
     weight,
-    defense: range(defense, (weight / baseWeight) * [1, 0.8, 0.6][item.quality]),
-    durability: range(durability, (1 + 0.2 * item.adj) * [1, 0.8, 0.6][item.quality]),
+    defense: range(defense, (weight / baseWeight) * quality),
+    durability: range(durability, (1 + 0.2 * item.adj) * quality),
   };
 }
 
@@ -73,6 +81,8 @@ export function compute(
 ) {
   const values = Object.fromEntries(specs.map((t) => [t.id, Math.max(1, t.value + (config.delta[t.id] || 0))]));
   const { Strength: s, Constitution: c, Will: w, Perception: p } = values;
+  if (s === undefined || c === undefined || w === undefined || p === undefined)
+    throw RangeError('Incomplete class attributes');
 
   const has = (x: string) => traits.includes(x);
 
@@ -87,7 +97,7 @@ export function compute(
     (marked ? 1.1 : 1) *
     (1 + book('beyond_gaze', 'alien_sight', 0.2, 0.1)) *
     (config.invisible ? 1.2 : 1);
-  const difficulty = [0.8, 1, 1.2][config.mode ?? 1];
+  const difficulty = entry([0.8, 1, 1.2], config.mode ?? 1);
   const darkness = w * 4 * (marked ? 0.9 : 1);
   const darknessRate =
     (config.cursed ? 10 : 1) *

@@ -9,7 +9,6 @@
     "rootDir": ".",
     "outDir": "../web",
     "types": [],
-    "noUncheckedIndexedAccess": true,
     "noEmit": false
   },
   "include": [

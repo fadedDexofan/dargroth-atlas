@@ -1,3 +1,4 @@
+import { entry } from './entry.js';
 import { markerPath } from './interiors.js';
 import { initTabs } from './tabs.js';
 import type { Profile } from './storage.js';
@@ -17,7 +18,7 @@ import { element as make, options } from './controls.js';
 // Reuse the map artwork and localized letters. The adjacent name and
 // metadata already describe the marker to assistive technology.
 function resultMarker(point: Row) {
-  const [, color, symbol] = groups[point[0]];
+  const [, color, symbol] = entry(groups, point[0]);
   const path = markerPath(point);
   const icon = document.createElement('span');
   icon.className = 'resultMarker';
@@ -48,7 +49,7 @@ function initLibrary() {
   const staticResults = new Map<Row, HTMLElement>();
   let staticShown = 0;
   let previousSearch: { query: string; kind: string; tier: string } | undefined;
-  const indexes: WeakMap<Row, string>[] = [new WeakMap(), new WeakMap()];
+  const indexes = [new WeakMap<Row, string>(), new WeakMap<Row, string>()] as const;
 
   function searchText(point: Row) {
     const searchable = indexes[atlasState.veil ? 1 : 0];
@@ -62,7 +63,7 @@ function initLibrary() {
         kind,
         object,
         id,
-        groups[j][0],
+        entry(groups, j)[0],
         atlasState.veil ? null : meta?.hint,
         meta?.flag,
         atlasState.veil ? null : meta?.search,
@@ -225,8 +226,8 @@ function initLibrary() {
           cell,
           'small',
           [
-            kinds[key[0]],
-            series === kinds[key[0]] ? '' : series,
+            kinds[key.charAt(0)],
+            series === kinds[key.charAt(0)] ? '' : series,
             level ? translate('Level ') + level : '',
             '#' + key.slice(1),
           ]
@@ -325,7 +326,7 @@ function initLibrary() {
               (n + 1) +
               '  ·  ' +
               (height ? height + '  ·  ' : '') +
-              (isLiveGroup(j) ? meta?.flag : groups[j][0]) +
+              (isLiveGroup(j) ? meta?.flag : entry(groups, j)[0]) +
               '  ·  #' +
               id +
               (!isLiveGroup(j) && meta?.flag ? ' · ' + meta.flag : '') +
@@ -408,7 +409,9 @@ function initLibrary() {
         : [
             ['', translate('All types')],
             ...(atlasState.veil ? [] : ([['scene', translate('Scene items')]] as const)),
-            ...layerOrder.filter((j) => groupAvailable(j, atlasState.veil)).map((j) => [j, groups[j][0]] as const),
+            ...layerOrder
+              .filter((j) => groupAvailable(j, atlasState.veil))
+              .map((j) => [j, entry(groups, j)[0]] as const),
           ],
     );
     options(
@@ -453,7 +456,7 @@ function initLibrary() {
     ['', translate('Texts')],
     ['ach', translate('Achievements')],
     ['beasts', translate('Bestiary')],
-  ]) {
+  ] as const) {
     const tab = make(controls, 'button', label);
     tab.onclick = () => {
       if (tab.getAttribute('aria-selected') === 'true') return;
@@ -502,7 +505,7 @@ function initLibrary() {
     const actions = list.querySelectorAll<HTMLButtonElement>('article[data-group] > button');
     if (actions.length === 1) {
       event.preventDefault();
-      actions[0].click();
+      actions.item(0).click();
     }
   };
 

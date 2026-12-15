@@ -5,6 +5,7 @@ import { gunzipSync } from 'node:zlib';
 import { terrain } from '#atlas/surface';
 import { reliefTile, navigation } from '#atlas/walk';
 
+import { entry } from '#atlas/entry';
 import { data, geometry, places, survey } from '#tests/geometry-fixture';
 
 const read = (name: string) => readFileSync(new URL('../web/data/v0.4/' + name, import.meta.url));
@@ -38,8 +39,8 @@ test('walk follows slopes, slides at the edge and cannot hop to a stacked floor 
   assert.equal(nav.ground(2, 2, 5.9), 6);
   assert.equal(nav.ground(4.15, 1, 2), null);
   assert.equal(nav.ground(3, 1, 4, 0.34), null);
-  const p = nav.advance([0.2, 0.1, 1], 5.5, 1.5);
-  assert.ok(p[0] <= 4 && p[0] > 3.9 && p[1] > 1.9 && p[2] > 2.4);
+  const [x, y, z] = nav.advance([0.2, 0.1, 1], 5.5, 1.5);
+  assert.ok(x <= 4 && x > 3.9 && y > 1.9 && z > 2.4);
   assert.deepEqual(nav.snap(-4, 2, 6), [0, 6, 2]);
 });
 for (const tier of [1, 2, 3, 4]) {
@@ -86,7 +87,7 @@ for (const tier of [1, 2, 3, 4]) {
     assert.ok(count > 0);
     const geo = geometry(tier);
     const nav = navigation(terrain(geo.data, geo.terrainMask, survey(tier)));
-    for (const [x, z, title] of places().routes[tier - 1]) {
+    for (const [x, z, title] of entry(places().routes, tier - 1)) {
       const p = nav.snap(x, z);
       assert.ok(p && p.every(Number.isFinite), title);
       assert.ok(nav.ground(p[0], p[2], p[1], 0.1) !== null, title);

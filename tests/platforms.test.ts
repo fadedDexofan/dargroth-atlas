@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict';
 import type { Source } from '#atlas/floor';
+import { entry } from '#atlas/entry';
 import { geometry, survey as readSurvey, rasterContext } from '#tests/geometry-fixture';
 import { test } from 'vitest';
 import { terrain, schematic, raster } from '#atlas/surface';
 import { navigation } from '#atlas/walk';
 
-const pads = [
+const pads: [number, number, number][][] = [
   [
     [168, 245.6, -11.95],
     [113, 216, -11.95],
@@ -31,10 +32,12 @@ function below(rows: Source['outlines'], x: number, z: number) {
   assert.ok(floor);
   for (const ring of floor[1]) {
     for (let j = 0, i = ring.length - 2; j < ring.length; i = j, j += 2) {
-      const a = ring[i + 1],
-        b = ring[j + 1],
+      const start = entry(ring, i),
+        a = entry(ring, i + 1),
+        b = entry(ring, j + 1),
         y = 100 * z;
-      if (a > y !== b > y && 100 * x < ring[i] + ((ring[j] - ring[i]) * (y - a)) / (b - a)) winding += b > a ? 1 : -1;
+      if (a > y !== b > y && 100 * x < start + ((entry(ring, j) - start) * (y - a)) / (b - a))
+        winding += b > a ? 1 : -1;
     }
   }
 
@@ -70,14 +73,14 @@ for (const [layer, samples] of pads.entries()) {
     assert.equal(omitted.size, [158, 124, 182, 128][layer]);
     assert.equal(terrainMask.length, [8277, 12642, 7355, 7240][layer]);
     assert.ok(terrainMask.every((i) => !omitted.has(i) && data[i]));
-    assert.ok(serviceFaces.every((i) => data[i][0] < -160));
+    assert.ok(serviceFaces.every((i) => entry(entry(data, i), 0) < -160));
 
     // The rope room and tower have real floors below ordinary play space.
     if (tier === 1)
       for (const [x, z, h] of [
         [88, 218, -8.0753],
         [247, 198, -12.9149],
-      ]) {
+      ] as const) {
         assert.ok(below(plans[0], x, z));
         assert.ok(below(outlines, x, z));
         const ground = nav.ground(x, z, h, 0.4);

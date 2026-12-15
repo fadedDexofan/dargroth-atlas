@@ -1,5 +1,6 @@
 import type { Container } from './containers.js';
-import { chamber, floorPositions } from './containers.js';
+import { entry, required } from './entry.js';
+import { chamber, floorPositions, transform } from './containers.js';
 import { createCore } from './core.js';
 
 export type Prop = [
@@ -47,6 +48,13 @@ export type View = {
   detailScale?: number;
 };
 
+const corners = [
+  [-1, -1],
+  [1, -1],
+  [1, 1],
+  [-1, 1],
+] as const;
+
 // Orthographic depth buffer. The same depth serves rendering and picking,
 // including on WebViews without WebGL. Coordinates in metres: right, down, Y.
 export function terrain(
@@ -69,7 +77,7 @@ export function terrain(
   function polygon(xy: number[], h: number, ys: number[] | null | undefined, kind: number) {
     const base = xyz.length / 3;
     for (let j = 0; j < xy.length; j += 2) {
-      const i = point(xy[j], xy[j + 1], ys?.[j / 2] ?? h);
+      const i = point(entry(xy, j), entry(xy, j + 1), ys?.[j / 2] ?? h);
       if (i >= base + 2) faces.push(base, i - 1, i, kind);
     }
   }
@@ -79,26 +87,26 @@ export function terrain(
     if (clipped) {
       for (let j = 0; j < clipped.length; j += 9) {
         const start = xyz.length / 3;
-        for (let k = j; k < j + 9; k += 3) point(clipped[k], clipped[k + 1], clipped[k + 2]);
+        for (let k = j; k < j + 9; k += 3) point(entry(clipped, k), entry(clipped, k + 1), entry(clipped, k + 2));
         faces.push(start, start + 1, start + 2, 0);
       }
 
       continue;
     }
 
-    const [avg, , ...xy] = data[i];
-    polygon(xy, avg, survey.slopes[i], 0);
+    const row = entry(data, i);
+    polygon(row.slice(2), entry(row, 0), survey.slopes[i], 0);
   }
 
   const floorCount = xyz.length;
-  for (const [h, ...xy] of survey.stairs) polygon(xy, h, null, 1);
+  for (const step of survey.stairs) polygon(step.slice(1), entry(step, 0), null, 1);
   const deckStart = xyz.length / 3;
   for (const ring of survey.tiles) {
-    for (let j = 0; j < ring.length; j += 2) point(ring[j], ring[j + 1], 0);
+    for (let j = 0; j < ring.length; j += 2) point(entry(ring, j), entry(ring, j + 1), 0);
   }
 
   for (let i = 0; i < survey.deck.length; i += 3) {
-    for (let k = 0; k < 3; k++) faces.push(deckStart + survey.deck[i + k]);
+    for (let k = 0; k < 3; k++) faces.push(deckStart + entry(survey.deck, i + k));
     faces.push(4);
   }
 
@@ -106,7 +114,7 @@ export function terrain(
   // range (floorCount) or infer a floor across a shaft from its outline.
   for (let j = 0; j < backing.length; j += 6) {
     const base = xyz.length / 3;
-    for (let i = j; i < j + 6; i += 2) point(backing[i], backing[i + 1], -6.5);
+    for (let i = j; i < j + 6; i += 2) point(entry(backing, i), entry(backing, i + 1), -6.5);
     faces.push(base, base + 1, base + 2, 4);
   }
 
@@ -115,15 +123,17 @@ export function terrain(
   for (const ring of survey.walls) {
     const base = xyz.length / 3;
     for (let i = 0; i < ring.length; i += 2) {
-      const a = point(ring[i], ring[i + 1], 110);
-      point(ring[i], ring[i + 1], 0);
+      const x = entry(ring, i);
+      const z = entry(ring, i + 1);
+      const a = point(x, z, 110);
+      point(x, z, 0);
       const b = i + 2 === ring.length ? base : a + 2;
       faces.push(a, b, b + 1, 2, a, b + 1, a + 1, 2);
     }
   }
 
   for (let i = 0; i < survey.caps.length; i += 3) {
-    for (let k = 0; k < 3; k++) faces.push(start + survey.caps[i + k] * 2);
+    for (let k = 0; k < 3; k++) faces.push(start + entry(survey.caps, i + k) * 2);
     faces.push(3);
   }
 
@@ -138,12 +148,7 @@ export function terrain(
     function box(u: number, v: number, bottom: number, width: number, depth: number, height: number, material: number) {
       const k = xyz.length / 3;
       for (const level of [bottom, bottom + height]) {
-        for (const [du, dv] of [
-          [-1, -1],
-          [1, -1],
-          [1, 1],
-          [-1, 1],
-        ]) {
+        for (const [du, dv] of corners) {
           const i = u + (du * width) / 2,
             j = v + (dv * depth) / 2;
           point(x + i * cos - j * sin, z + i * sin + j * cos, y + level);
@@ -202,18 +207,13 @@ export function terrain(
     ) {
       const base = xyz.length / 3;
       for (const top of [false, true]) {
-        for (const [sx, sz] of [
-          [-1, -1],
-          [1, -1],
-          [1, 1],
-          [-1, 1],
-        ]) {
+        for (const [sx, sz] of corners) {
           const u = (x + (sx * (top ? cap : width)) / 2) / 1000,
             v = (y + (top ? height : 0)) / 1000,
             w = (z + (sz * depth) / 2) / 1000;
 
-          const axis = (i: number) => (m[i] * u + m[i + 1] * v + m[i + 2] * w + m[i + 3]) / 1000;
-          xyz.push(axis(0), axis(8), axis(4));
+          const [px, py, pz] = transform(m, u, v, w);
+          xyz.push(px, pz, py);
         }
       }
 
@@ -275,7 +275,7 @@ export function schematic(
   const model = terrain(data, mask, survey, furniture, backing, containers);
   const floor = floorPositions(model, containers);
   const diagram = model.xyz.slice();
-  for (let i = 0; i < model.floorCount; i += 3) diagram[i + 2] = Math.abs(floor[i + 1]) < 0.01 ? 0 : model.xyz[i + 2];
+  for (let i = 0; i < model.floorCount; i += 3) if (Math.abs(required(floor[i + 1])) < 0.01) diagram[i + 2] = 0;
   return { ...model, diagram };
 }
 
@@ -294,7 +294,7 @@ export function floorHeightLookup({ xyz, floorCount }: Pick<Surface, 'xyz' | 'fl
     if (!grid && --remaining === 0) {
       grid = new Map();
       for (let k = 0; k < floorCount; k += 3) {
-        const id = cell(xyz[k], xyz[k + 1]);
+        const id = cell(required(xyz[k]), required(xyz[k + 1]));
         const list = grid.get(id);
         if (list) list.push(k);
         else grid.set(id, [k]);
@@ -309,7 +309,7 @@ export function floorHeightLookup({ xyz, floorCount }: Pick<Surface, 'xyz' | 'fl
           const list = grid.get(center + i * stride + j);
           if (!list) continue;
           for (const k of list) {
-            const d = (xyz[k] - x) ** 2 + (xyz[k + 1] - z) ** 2;
+            const d = (required(xyz[k]) - x) ** 2 + (required(xyz[k + 1]) - z) ** 2;
             if (d < best || (d === best && k < index)) {
               best = d;
               index = k;
@@ -317,17 +317,17 @@ export function floorHeightLookup({ xyz, floorCount }: Pick<Surface, 'xyz' | 'fl
           }
         }
       // All points outside these nine cells are at least one cell away.
-      if (best < size * size) return xyz[index + 2];
+      if (best < size * size) return required(xyz[index + 2]);
     }
 
     // Sparse floors, shafts and positions beyond the map need an exact scan.
     let value = 0;
     best = Infinity;
     for (let k = 0; k < floorCount; k += 3) {
-      const d = (xyz[k] - x) ** 2 + (xyz[k + 1] - z) ** 2;
+      const d = (required(xyz[k]) - x) ** 2 + (required(xyz[k + 1]) - z) ** 2;
       if (d < best) {
         best = d;
-        value = xyz[k + 2];
+        value = required(xyz[k + 2]);
       }
     }
     return value;
@@ -440,22 +440,27 @@ export function raster(
   }
 
   const limit = furniture ? xyz.length : (model.propVertex ?? xyz.length);
-  for (let i = 0; i < limit; i += 3) {
-    const u = xyz[i] - ox,
-      v = xyz[i + 1] - oy,
-      height = xyz[i + 2] * stretch;
+  for (let i = 0, vertex = 0; i < limit; i += 3, vertex++) {
+    const x = xyz[i],
+      z = xyz[i + 1],
+      elevation = xyz[i + 2];
+    if (x === undefined || z === undefined || elevation === undefined) throw RangeError('Incomplete vertex');
+    const u = x - ox,
+      v = z - oy,
+      height = elevation * stretch;
     const t = u * sin + v * cos;
-    screen[i] = X + scale * (u * cos - v * sin);
-    screen[i + 1] = Y + scale * (t * tilt - height * rise);
+    const sx = Math.fround(X + scale * (u * cos - v * sin));
+    const sy = Math.fround(Y + scale * (t * tilt - height * rise));
+    screen[i] = sx;
+    screen[i + 1] = sy;
     screen[i + 2] = t * rise + height * tilt;
-    // Test the rounded screen coordinates used by the rasterizer. A common
-    // bit rejects a face only when all vertices lie beyond the same plane.
-    outside[i / 3] =
-      Number(screen[i] < 0) |
-      (Number(screen[i] >= w) << 1) |
-      (Number(screen[i + 1] < 0) << 2) |
-      (Number(screen[i + 1] >= h) << 3) |
-      (Number(xyz[i + 2] > cut) << 4);
+    // Test the same rounded coordinates that the rasterizer receives.
+    outside[vertex] =
+      Number(sx < 0) |
+      (Number(sx >= w) << 1) |
+      (Number(sy < 0) << 2) |
+      (Number(sy >= h) << 3) |
+      (Number(elevation > cut) << 4);
   }
 
   const end = furniture ? faces.length : propStart;
@@ -465,20 +470,29 @@ export function raster(
       continue;
     }
 
-    if (outside[faces[i]] & outside[faces[i + 1]] & outside[faces[i + 2]]) continue;
-    const a = 3 * faces[i],
-      b = 3 * faces[i + 1],
-      c = 3 * faces[i + 2],
+    const ia = faces[i],
+      ib = faces[i + 1],
+      ic = faces[i + 2],
       kind = faces[i + 3];
-    const ha = xyz[a + 2],
-      hb = xyz[b + 2],
-      hc = xyz[c + 2];
-    const ax = screen[a],
-      ay = screen[a + 1],
-      bx = screen[b],
-      by = screen[b + 1],
-      cx = screen[c],
-      cy = screen[c + 1];
+    if (ia === undefined || ib === undefined || ic === undefined || kind === undefined)
+      throw RangeError('Incomplete face');
+    const ca = outside[ia],
+      cb = outside[ib],
+      cc = outside[ic];
+    if (ca === undefined || cb === undefined || cc === undefined) throw RangeError('Invalid face index');
+    if (ca & cb & cc) continue;
+    const a = 3 * ia,
+      b = 3 * ib,
+      c = 3 * ic;
+    const ha = required(xyz[a + 2]),
+      hb = required(xyz[b + 2]),
+      hc = required(xyz[c + 2]);
+    const ax = required(screen[a]),
+      ay = required(screen[a + 1]),
+      bx = required(screen[b]),
+      by = required(screen[b + 1]),
+      cx = required(screen[c]),
+      cy = required(screen[c + 1]);
     const left = Math.max(0, Math.ceil(Math.min(ax, bx, cx))),
       right = Math.min(w - 1, Math.floor(Math.max(ax, bx, cx)));
     const top = Math.max(0, Math.ceil(Math.min(ay, by, cy))),
@@ -490,9 +504,9 @@ export function raster(
       uy = (ax - cx) / det,
       vx = (ay - by) / det,
       vy = (bx - ax) / det;
-    const za = screen[a + 2],
-      zb = screen[b + 2] - za,
-      zc = screen[c + 2] - za;
+    const za = required(screen[a + 2]),
+      zb = required(screen[b + 2]) - za,
+      zc = required(screen[c + 2]) - za;
     const side = kind === 2 || (kind >= 6 && kind % 2 === 0);
     // On a diagram wall, both triangles use a horizontal edge for lighting.
     // The diagonal of the second triangle otherwise leaves a dark wedge.
@@ -500,7 +514,8 @@ export function raster(
     const dx = diagonal ? cx - bx : bx - ax,
       dy = diagonal ? cy - by : by - ay;
     const light = side ? 0.68 + 0.32 * Math.abs(dx / (Math.hypot(dx, dy) || 1)) : 1;
-    const solid = model.diagram && kind === 4 ? ramp[2000] : side ? shade(materials[kind], light) : materials[kind];
+    const material = model.diagram && kind === 4 ? required(ramp[2000]) : required(materials[kind]);
+    const solid = side ? shade(material, light) : material;
     const slant = kind === 0 ? Math.max(0.72, 1 - 0.24 * Math.abs(ux * (hb - ha) + vx * (hc - ha)) * scale) : 1;
     const rendered = core.triangle(
       left,
@@ -538,12 +553,12 @@ export function raster(
     ctx.putImageData(image, 0, 0);
   }
 
-  const pick = (x: number, y: number) => {
+  const pick = (x: number, y: number): [number, number, number] | null => {
     if (x < 0 || y < 0 || x >= w || y >= h) return null;
     x = Math.floor(x);
     y = Math.floor(y);
     const z = depth[y * w + x];
-    if (!Number.isFinite(z)) return null;
+    if (z === undefined || !Number.isFinite(z)) return null;
     const u = (x - X) / scale,
       v = (y - Y) / scale,
       t = v * tilt + z * rise;
@@ -559,25 +574,26 @@ export function raster(
     x = Math.floor(x);
     y = Math.floor(y);
     const z = depth[y * w + x];
-    if (!Number.isFinite(z)) return null;
+    if (z === undefined || !Number.isFinite(z)) return null;
     for (const [id, first, last] of model.sections) {
       for (let i = first; i < last; i += 4) {
-        const a = faces[i] * 3,
-          b = faces[i + 1] * 3,
-          c = faces[i + 2] * 3;
-        const ax = screen[a],
-          ay = screen[a + 1],
-          bx = screen[b] - ax,
-          by = screen[b + 1] - ay,
-          cx = screen[c] - ax,
-          cy = screen[c + 1] - ay;
+        const a = required(faces[i]) * 3,
+          b = required(faces[i + 1]) * 3,
+          c = required(faces[i + 2]) * 3;
+        const ax = required(screen[a]),
+          ay = required(screen[a + 1]),
+          bx = required(screen[b]) - ax,
+          by = required(screen[b + 1]) - ay,
+          cx = required(screen[c]) - ax,
+          cy = required(screen[c + 1]) - ay;
         const det = bx * cy - by * cx;
         if (Math.abs(det) < 1e-6) continue;
         const u = ((x - ax) * cy - (y - ay) * cx) / det,
           v = ((y - ay) * bx - (x - ax) * by) / det;
         if (u < -1e-6 || v < -1e-6 || u + v > 1.000001) continue;
 
-        const at = (buf: Float32Array) => buf[a + 2] * (1 - u - v) + buf[b + 2] * u + buf[c + 2] * v;
+        const at = (buf: Float32Array) =>
+          required(buf[a + 2]) * (1 - u - v) + required(buf[b + 2]) * u + required(buf[c + 2]) * v;
         if (at(xyz) <= cut && Math.abs(at(screen) - z) < 0.00005) return id;
       }
     }

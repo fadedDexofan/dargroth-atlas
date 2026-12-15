@@ -1,3 +1,4 @@
+import type { Rect } from './comparison.js';
 // Count actual redraws. A standalone animation loop would measure the display.
 const idle = 1200;
 
@@ -161,7 +162,7 @@ export function recordFrame(
 
 // Use the same exclusion margin as the relief ruler. Exported plans
 // have no on-screen controls.
-export function frameControls(canvas: HTMLCanvasElement) {
+export function frameControls(canvas: HTMLCanvasElement): Rect[] {
   if (!enabled || surface !== canvas || !badge.isConnected) return [];
   const x = badge.offsetLeft,
     y = badge.offsetTop;

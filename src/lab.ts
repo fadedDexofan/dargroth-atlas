@@ -1,3 +1,4 @@
+import { entry } from './entry.js';
 import { initTabs } from './tabs.js';
 import { translate } from './language.js';
 import { $, atlasState } from './ui.js';
@@ -18,14 +19,15 @@ const pages = [buildPage, profilePage, indexPage, storyPage, gearPage];
 
 export function initLab() {
   function openPage(n: number, selected: string | null = null) {
+    const page = entry(pages, n);
     refreshLab = null;
     if (!$('lab').open) $('lab').showModal();
     selectTab(n);
-    $('labHelp').dataset.help = pages[n] === storyPage ? 'guide' : pages[n] === profilePage ? 'runs' : 'items';
+    $('labHelp').dataset.help = page === storyPage ? 'guide' : page === profilePage ? 'runs' : 'items';
     const root = $('labBody');
     root.replaceChildren();
     root.scrollTop = 0;
-    refreshLab = pages[n](root, { openPage, refresh: () => openPage(n), selected });
+    refreshLab = page(root, { openPage, refresh: () => openPage(n), selected });
   }
 
   [

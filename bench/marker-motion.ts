@@ -1,4 +1,5 @@
-import { entry, pairOrder, places } from '#tests/geometry-fixture';
+import { entry } from '#atlas/entry';
+import { pairOrder, places } from '#tests/geometry-fixture';
 import { scenes, lights, poi, loot } from '#tests/marker-fixture';
 import type { Pixel } from '#atlas/comparison';
 import { layoutScene } from '#atlas/interiors';

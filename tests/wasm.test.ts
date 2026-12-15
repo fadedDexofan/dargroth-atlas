@@ -50,7 +50,7 @@ test('scene flags are validated on every table replacement even at the same leng
     [1.5, -1],
     [16, -1],
     [0, 1],
-  ]) {
+  ] as const) {
     const ptr = core.scene_input(1);
     new Float64Array(core.memory.buffer, ptr, 14)[10] = flags;
     assert.equal(core.scene_ray(0, 0, 0, 0, 0, 1, 100, 70), expected);

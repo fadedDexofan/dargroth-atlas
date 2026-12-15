@@ -2,6 +2,7 @@ import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import type { Light, Row } from '#atlas/map-layers';
 import type { Snapshot } from '#atlas/live-loot';
+import { entry } from '#atlas/entry';
 import { data as fixture, objectData, numbers, places } from '#tests/geometry-fixture';
 import { lightPoint, lootPoints, liveMask, refreshStack, layerOrder, layerGroups } from '#atlas/map-layers';
 import { lootSource } from '#atlas/live-loot';
@@ -92,6 +93,7 @@ test('complete local light catalog is searchable and does not collide with stati
 
 test('live loot projects coordinates, preserves duplicates, and distinguishes empty from unknown', () => {
   const [item, matched, empty, unknown] = lootPoints(frame, [-10, 20], [chest], catalog, tr, 3);
+  assert.ok(item && matched && empty && unknown);
   assert.deepEqual(item.slice(0, 5), [19, 5, 10, 2, 'Bandage']);
   assert.equal(details(matched).containerId, 11380);
   assert.notEqual(matched[9], item[9]);
@@ -103,7 +105,7 @@ test('live loot projects coordinates, preserves duplicates, and distinguishes em
   assert.equal(Object.hasOwn(details(unknown), 'search'), false);
   assert.equal(Object.hasOwn(details(matched), 'containerId'), true);
   assert.equal(Object.hasOwn(details(unknown), 'containerId'), false);
-  assert.equal(details(lootPoints(frame, [-10, 20], [chest, chest], catalog, tr, 2)[0]).containerId, undefined);
+  assert.equal(details(entry(lootPoints(frame, [-10, 20], [chest, chest], catalog, tr, 2), 0)).containerId, undefined);
   assert.equal(lootPoints(frame, [-10, 20], [chest], catalog, tr, 1).length, 1);
   assert.equal(liveMask(new Set([19, 20]), true), 0);
   assert.equal(liveMask(new Set([20]), false), 2);
@@ -121,9 +123,9 @@ test('loot polling is opt-in, revision-bound and rejects stale responses even af
   assert.equal(requests.length, 0);
   const first = poll(state, 3);
   const second = poll({ ...state, id: 3 }, 3);
-  requests[1]({ ...frame, id: 3 });
+  entry(requests, 1)({ ...frame, id: 3 });
   await second;
-  requests[0](frame);
+  entry(requests, 0)(frame);
   await first;
   assert.equal(results.at(-1)?.id, 3);
   await poll({ ...state, id: 3 }, 3);
@@ -162,12 +164,13 @@ test('wrong tier, revision, malformed payloads, and disconnections never preserv
 test('a revision preserves selected identity and removes all stale grouped rows', () => {
   const [item, box] = lootPoints(frame, [-10, 20], [chest], catalog, tr, 3);
   const next = lootPoints({ ...frame, containers: [[11, -5, 2, 10, true, []]] }, [-10, 20], [chest], catalog, tr, 2);
+  assert.ok(item && box);
   const hits = [item, box, chest];
   assert.equal(refreshStack(hits, 0, next), null);
   assert.deepEqual(refreshStack(hits, 1, next), { rows: [next[0], chest], index: 0 });
   const refreshed = refreshStack(hits, 1, next);
   assert.ok(refreshed);
-  assert.equal(details(refreshed.rows[0]).hint, 'Empty');
+  assert.equal(details(entry(refreshed.rows, 0)).hint, 'Empty');
   assert.deepEqual(refreshStack(hits, 2, []), { rows: [chest], index: 0 });
   assert.equal(refreshStack(hits, 1, []), null);
 });
@@ -186,7 +189,10 @@ test('layer controls cover every group and each light action has a translation',
     [...layerOrder].sort((a, b) => a - b),
     Array.from({ length: 16 + layerGroups.length }, (_, i) => i),
   );
-  for (const [label] of layerGroups) localize(label);
+  for (const [label] of layerGroups) {
+    assert.ok(label);
+    localize(label);
+  }
   for (const row of data) {
     const point = lightPoint(row, localize);
     if (point[0] === 17) assert.ok(details(point).hint);
@@ -198,9 +204,9 @@ test('container matching includes exactly two centimetres across signs and all t
     for (const axis of [1, 2, 3] as const) {
       const shifted: Row = [...chest];
       shifted[axis] += sign * 0.02;
-      assert.equal(details(lootPoints(frame, [-10, 20], [shifted], catalog, tr, 2)[0]).containerId, 11380);
+      assert.equal(details(entry(lootPoints(frame, [-10, 20], [shifted], catalog, tr, 2), 0)).containerId, 11380);
       shifted[axis] += sign * 0.01;
-      assert.equal(details(lootPoints(frame, [-10, 20], [shifted], catalog, tr, 2)[0]).containerId, undefined);
+      assert.equal(details(entry(lootPoints(frame, [-10, 20], [shifted], catalog, tr, 2), 0)).containerId, undefined);
     }
   }
 });
@@ -208,11 +214,12 @@ test('container matching includes exactly two centimetres across signs and all t
 test('all scene containers map back to their own IDs after a world-space round trip', () => {
   const { poi, origins } = places();
   for (const [tier, scene] of poi.entries()) {
-    const [ox, oz] = origins[tier];
+    const origin = entry(origins, tier);
+    const [ox, oz] = origin;
     const fixtures = scene.filter((row) => row[0] === 7);
     assert.ok(fixtures.length);
     const containers: Snapshot['containers'] = fixtures.map(([, x, z, y], i) => [i, x + ox, y, oz - z, false, null]);
-    const projected = lootPoints({ containers, items: [] }, origins[tier], scene, catalog, tr, 2);
+    const projected = lootPoints({ containers, items: [] }, origin, scene, catalog, tr, 2);
     assert.deepEqual(
       projected.map((row) => details(row).containerId),
       fixtures.map((row) => row[9]),
@@ -232,6 +239,7 @@ test('Observed creatures have separate identities and never imply a spawn or a d
   const rows = lootPoints(data, [-10, 20], scene, catalog, tr, 4);
   assert.equal(liveMask(new Set([24]), false), 4);
   assert.equal(liveMask(new Set([24, 20, 19]), true), 0);
+  assert.ok(rows[0] && rows[1]);
   assert.deepEqual(rows[0].slice(0, 5), [24, 5, 10, 2, 'Spider']);
   assert.equal(rows[0][9], 'creature-11');
   assert.equal(rows[1][4], 'Creature');

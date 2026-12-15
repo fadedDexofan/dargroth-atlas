@@ -1,3 +1,5 @@
+import { required } from './entry.js';
+
 // Intersect wall faces with the horizontal clipping plane. ATX triangles
 // have no winding and adjacent rooms need not share vertex indices.
 export function sectionCaps(
@@ -72,31 +74,42 @@ export function sectionCaps(
   for (const { xyz, faces, kind } of parts) {
     if (kind !== 0 && kind !== 3 && kind !== 4) continue;
     for (let i = 0; i < faces.length; i += 3) {
-      let a = faces[i] * 3,
-        b = faces[i + 1] * 3,
-        c = faces[i + 2] * 3;
-      const x = xyz[a + 1] < height,
-        y = xyz[b + 1] < height,
-        z = xyz[c + 1] < height;
+      let a = required(faces[i]) * 3,
+        b = required(faces[i + 1]) * 3,
+        c = required(faces[i + 2]) * 3;
+      let ay = required(xyz[a + 1]),
+        by = required(xyz[b + 1]),
+        cy = required(xyz[c + 1]);
+      const x = ay < height,
+        y = by < height,
+        z = cy < height;
       if (x === y && y === z) continue;
       if (x === y) {
         const t = a;
         a = c;
         c = t;
+        const ty = ay;
+        ay = cy;
+        cy = ty;
       } else if (x === z) {
         const t = a;
         a = b;
         b = t;
+        const ty = ay;
+        ay = by;
+        by = ty;
       }
 
-      const h = height - xyz[a + 1],
-        s = h / (xyz[b + 1] - xyz[a + 1]),
-        t = h / (xyz[c + 1] - xyz[a + 1]);
+      const ax = required(xyz[a]),
+        az = required(xyz[a + 2]);
+      const h = height - ay,
+        s = h / (by - ay),
+        t = h / (cy - ay);
       edge(
-        xyz[a] + s * (xyz[b] - xyz[a]),
-        xyz[a + 2] + s * (xyz[b + 2] - xyz[a + 2]),
-        xyz[a] + t * (xyz[c] - xyz[a]),
-        xyz[a + 2] + t * (xyz[c + 2] - xyz[a + 2]),
+        ax + s * (required(xyz[b]) - ax),
+        az + s * (required(xyz[b + 2]) - az),
+        ax + t * (required(xyz[c]) - ax),
+        az + t * (required(xyz[c + 2]) - az),
         kind,
       );
     }

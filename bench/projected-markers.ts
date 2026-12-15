@@ -1,6 +1,7 @@
+import { entry } from '#atlas/entry';
 // Fly/Walk: 96 poses per tier with every layer on. No DOM, GL or visibility rays.
 import assert from 'node:assert/strict';
-import { entry, places, containers } from '#tests/geometry-fixture';
+import { places, containers } from '#tests/geometry-fixture';
 import { scenes, lights, poi, loot } from '#tests/marker-fixture';
 import type { Pixel } from '#atlas/comparison';
 import type { Marker, Query } from '#atlas/interactions';

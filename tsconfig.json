@@ -15,6 +15,7 @@
     "rootDirs": [".", "bench"],
     "noEmit": true,
     "strict": true,
+    "noUncheckedIndexedAccess": true,
     "exactOptionalPropertyTypes": true,
     "esModuleInterop": true,
     "forceConsistentCasingInFileNames": true,

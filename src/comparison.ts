@@ -1,3 +1,6 @@
+import { entry } from './entry.js';
+
+export type Rect = [left: number, right: number, top: number, bottom: number];
 // Catalog coordinates are X, Z, height. Measurements use unexaggerated metres.
 type LocationRow = [unknown, number, number, number, ...unknown[]];
 export type Pixel = [x: number, y: number];
@@ -80,19 +83,17 @@ export function placeLabel(
   y: number,
   w: number,
   h: number,
-  rects: number[][],
+  rects: Rect[],
   labels: ReadonlyArray<[x: number, y: number, step?: number]>,
   margin: number,
   gap: number,
 ): Pixel {
   const free = (a: number, b: number) => {
     if (!(a >= margin && b >= margin && a <= w - margin && b <= h - margin)) return false;
-    for (let i = 0; i < rects.length; i++) {
-      const r = rects[i];
+    for (const r of rects) {
       if (a >= r[0] && a <= r[1] && b >= r[2] && b <= r[3]) return false;
     }
-    for (let i = 0; i < labels.length; i++) {
-      const p = labels[i];
+    for (const p of labels) {
       if ((a - p[0]) ** 2 + (b - p[1]) ** 2 < gap * gap) return false;
     }
     return true;
@@ -130,11 +131,12 @@ export function placeLabel(
 }
 
 // Preserve left/right order even when A is to the right of B.
-export function placePair(ends: Pixel[], w: number, h: number, controls: number[][]) {
-  const [[ax, ay], [bx, by]] = ends;
+export function placePair(ends: Pixel[], w: number, h: number, controls: Rect[]) {
+  const [ax, ay] = entry(ends, 0);
+  const [bx, by] = entry(ends, 1);
   const spread = Math.hypot(ax - bx, ay - by) < 48 ? (ax <= bx ? 26 : -26) : 0;
   // The relief toolbar rectangles already include 14 px for normal markers.
-  const rects = controls.map(([l, r, t, d]) => [l - 8, r + 8, t - 8, d + 8]);
+  const rects: Rect[] = controls.map(([l, r, t, d]) => [l - 8, r + 8, t - 8, d + 8]);
 
   const labels: Pixel[] = [];
   for (const [i, [u, v]] of ends.entries()) {
@@ -157,10 +159,11 @@ export function drawPair(
   labels: Pixel[],
   paintMarkers?: () => void,
 ) {
-  const ends = [a, b].map((p) => project(p.u, p.v, p.h));
+  const ends: [Pixel, Pixel] = [project(a.u, a.v, a.h), project(b.u, b.v, b.h)];
   connection(ctx, ends[0], ends[1]);
-  for (const [i, [x, y]] of labels.entries()) {
-    if (x !== ends[i][0] || y !== ends[i][1]) connection(ctx, ends[i], [x, y]);
+  for (const [i, point] of ends.entries()) {
+    const label = entry(labels, i);
+    if (label[0] !== point[0] || label[1] !== point[1]) connection(ctx, point, label);
   }
 
   paintMarkers?.();
@@ -169,7 +172,7 @@ export function drawPair(
   ctx.textBaseline = 'middle';
   ctx.font = 'bold 15px system-ui';
   for (const [i, point] of [a, b].entries()) {
-    const [x, y] = labels[i];
+    const [x, y] = entry(labels, i);
     const color = i ? '#7ce7cf' : '#ffd488';
     ctx.beginPath();
     ctx.arc(x, y, 17, 0, Math.PI * 2);
@@ -201,16 +204,20 @@ export function markerSummary(
   tr: Translate,
 ) {
   const { x, y, z } = p;
+  const heroX = live?.point?.[0],
+    heroZ = live?.point?.[1];
   const near =
-    !p.hero && live?.tier === tier + 1 && [x, y, z, live.point?.[0], live.y, live.point?.[1]].every(Number.isFinite);
+    !p.hero &&
+    live?.tier === tier + 1 &&
+    heroX !== undefined &&
+    heroZ !== undefined &&
+    [x, y, z, heroX, live.y, heroZ].every(Number.isFinite);
   const label = p.step != null ? tr('Route step') + ' ' + (p.step + 1) : category;
 
   return [
     label !== p.title && label !== flag ? label : '',
     flag,
-    near
-      ? tr('From hero') + ' ' + Math.hypot(x - live.point[0], y - live.y, z - live.point[1]).toFixed(1) + tr(' m')
-      : '',
+    near ? tr('From hero') + ' ' + Math.hypot(x - heroX, y - live.y, z - heroZ).toFixed(1) + tr(' m') : '',
     elevation(y, tr),
   ]
     .filter(Boolean)
@@ -259,7 +266,7 @@ export function badgeProximity(points: readonly Pixel[], width: number) {
 
     cells ??= new Map();
     while (indexed < points.length) {
-      const point = points[indexed++];
+      const point = entry(points, indexed++);
       const key = Math.floor(point[0] / 32) + stride * Math.floor(point[1] / 32);
       const cell = cells.get(key);
       if (cell) cell.push(point);

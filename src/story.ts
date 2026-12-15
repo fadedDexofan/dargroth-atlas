@@ -56,7 +56,12 @@ export const signals: Record<string, string> = {
 };
 
 export function automaticSteps(events?: string[] | null) {
-  return Object.fromEntries((events ?? []).filter((e) => Object.hasOwn(signals, e)).map((e) => [signals[e], true]));
+  const completed: Record<string, boolean> = {};
+  for (const event of events ?? []) {
+    const step = signals[event];
+    if (typeof step === 'string' && Object.hasOwn(signals, event)) completed[step] = true;
+  }
+  return completed;
 }
 
 // False is meaningful. Never interpret an unavailable section as a failed condition.
@@ -172,7 +177,7 @@ export function validOutcomes(value: unknown) {
     typeof value === 'object' &&
     !Array.isArray(value) &&
     Object.entries(value).every(
-      ([id, key]) => Object.hasOwn(branches, id) && branches[id].some((row) => row[0] === key),
+      ([id, key]) => Object.hasOwn(branches, id) && branches[id]?.some((row) => row[0] === key),
     )
   );
 }

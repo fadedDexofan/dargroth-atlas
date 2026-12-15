@@ -1,6 +1,7 @@
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import type { Armor, Loadout } from '#atlas/mechanics';
+import { entry } from '#atlas/entry';
 import { geometry, objectData, places, record } from '#tests/geometry-fixture';
 import { armorValues, compute, grimoireChance, overload, skillCost } from '#atlas/mechanics';
 
@@ -68,13 +69,13 @@ test('strict grimoire roll, skill levels, burden boundaries', () => {
 test('armor generation and quality', () => {
   const item = { quality: 0, kind: 0, adj: 0, rare: false };
   const v = armorValues(item, 1);
-  close(v.defense[0], 9);
-  close(v.defense[1], 10.9);
-  close(armorValues({ ...item, quality: 2 }, 1).durability[0], 216);
+  close(entry(v.defense, 0), 9);
+  close(entry(v.defense, 1), 10.9);
+  close(entry(armorValues({ ...item, quality: 2 }, 1).durability, 0), 216);
   for (const a of armor)
     for (const n of [1, 2, 3, 4]) {
       const r = armorValues(a, n);
-      assert.ok(r.weight > 0 && r.defense[1] >= r.defense[0] && r.durability[0] > 0);
+      assert.ok(r.weight > 0 && entry(r.defense, 1) >= entry(r.defense, 0) && entry(r.durability, 0) > 0);
     }
 });
 test('stable identity and data integrity', () => {
@@ -106,7 +107,8 @@ test('story links resolve to catalog records in v0.4', () => {
   for (const [id, groups] of Object.entries(textChecks)) {
     assert.match(id, /^(?:0|[1-9]\d*)_(?:0|[1-9]\d*)$/);
     const [tier, step] = id.split('_').map(Number);
-    assert.ok(routes[tier][step]);
+    assert.ok(tier !== undefined && step !== undefined);
+    assert.ok(entry(routes, tier)[step]);
     for (const [label, keys] of groups) {
       assert.ok(translations[label]);
       for (const key of keys) assert.ok(archive.has(key), key);

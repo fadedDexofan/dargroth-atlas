@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
+import { entry } from '#atlas/entry';
 import {
   geometry,
   interiors as loadInteriors,
@@ -23,7 +24,8 @@ for (let n = 1; n <= 4; n++) {
     const geo = geometry(n),
       survey = loadSurvey(n);
     for (const [i, heights] of Object.entries(survey.slopes)) {
-      const [average, , ...xy] = geo.data[Number(i)];
+      const [average, , ...xy] = entry(geo.data, Number(i));
+      assert.ok(average !== undefined);
       assert.equal(xy.length, 2 * heights.length);
       assert.ok(Math.abs(average - heights.reduce((a, b) => a + b, 0) / heights.length) <= 1);
     }
@@ -37,12 +39,14 @@ for (let n = 1; n <= 4; n++) {
       assert.ok(indices.every((k) => Number.isInteger(k) && k >= 0 && k < count));
     }
 
-    for (const row of poi[n - 1].filter((r) => r[7] === 'Note')) {
-      assert.ok(archive.has(survey.notes[row[9]]));
+    const tier = entry(poi, n - 1);
+    for (const row of tier.filter((r) => r[7] === 'Note')) {
+      const note = survey.notes[row[9]];
+      assert.ok(note && archive.has(note));
     }
 
-    const { props, items } = interiors[n - 1];
-    const existing = new Set(poi[n - 1].map((row) => row[9]));
+    const { props, items } = entry(interiors, n - 1);
+    const existing = new Set(tier.map((row) => row[9]));
     assert.ok(items.length > 0 && props.length > 0);
     for (const row of items) {
       assert.equal(row[0], 15);

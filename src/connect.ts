@@ -77,8 +77,9 @@ window.addEventListener('message', (event) => {
     event.ports.length !== 1
   )
     return;
-  disconnect();
   const [port] = event.ports;
+  if (!port) return;
+  disconnect();
 
   const requests: Map<number, AbortController> = new Map();
   session = { port, requests };

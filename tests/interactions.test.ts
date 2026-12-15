@@ -1,5 +1,6 @@
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
+import { entry } from '#atlas/entry';
 import { data, objectData, places, interiors, numbers, record, row } from '#tests/geometry-fixture';
 import type { Interactions, Vec } from '#atlas/interactions';
 import type { Light, Row } from '#atlas/map-layers';
@@ -84,10 +85,10 @@ assert.ok(list(lights, (tier): tier is Light[] => list(tier, light)) && lights.l
 for (const [tier, scene] of scenes.entries()) {
   test('Interaction references resolve within tier ' + (tier + 1), () => {
     const rows = [
-      ...poi[tier],
-      ...items[tier].items,
+      ...entry(poi, tier),
+      ...entry(items, tier).items,
       ...scene.points,
-      ...lights[tier].map((r) => lightPoint(r, (x) => x)),
+      ...entry(lights, tier).map((r) => lightPoint(r, (x) => x)),
     ];
     const { links, anchors, boxes } = indexInteractions(scene, rows);
     const ids = new Set(rows.map((r) => r[9]));
@@ -127,8 +128,14 @@ for (const [tier, scene] of scenes.entries()) {
 }
 
 test('Fixture directions distinguish keys, linked switches and return passages', () => {
-  const rows = [...poi[0], ...items[0].items, ...scenes[0].points, ...lights[0].map((r) => lightPoint(r, (x) => x))];
-  const { links } = indexInteractions(scenes[0], rows);
+  const scene = entry(scenes, 0);
+  const rows = [
+    ...entry(poi, 0),
+    ...entry(items, 0).items,
+    ...scene.points,
+    ...entry(lights, 0).map((r) => lightPoint(r, (x) => x)),
+  ];
+  const { links } = indexInteractions(scene, rows);
   for (const [a, b, forward, back] of [
     [194176, 198278, 'Requires', 'Used at'],
     [211397, 202932, 'Opens', 'Opened by'],
@@ -148,20 +155,21 @@ test('Scene layer toggles are independent of Live and keep the planner selection
   const all = sceneLayers(enabled, true, true, true, true);
   for (const k of [4, 5, 6, 8, 9, 12, 21, 22, 23]) assert.ok(all.has(k) && !isLiveGroup(k));
   assert.equal(liveMask(all, false), 1);
-  const row = scenes[0].points[0];
+  const row = entry(entry(scenes, 0).points, 0);
   const stack = refreshStack([row], 0, []);
   assert.ok(stack);
   assert.equal(stack.rows[0], row);
 });
 
 test('A projected collider excludes internal corners and never spans the camera plane', () => {
-  const square = [
+  const square: [number, number][] = [
     [0, 0],
     [1, 0],
     [1, 1],
     [0, 1],
   ];
-  const points = [...square, [0.2, 0.2], [1, 1], [0.3, 0]].map(([x, y]): Vec => [x, y, 0]);
+  const samples: [number, number][] = [...square, [0.2, 0.2], [1, 1], [0.3, 0]];
+  const points = samples.map(([x, y]): Vec => [x, y, 0]);
   assert.deepEqual(
     silhouette(points, (x, y) => [x, y]),
     square,
@@ -187,16 +195,17 @@ test('Only confirmed rope pairs start attached, with a hint in both directions',
   assert.deepEqual(mountedRopes, expected);
   const count = [0, 0, 0, 0];
   for (const [tier, rows] of poi.entries()) {
-    const ends = new Set<Row[9]>(expected[tier]);
-    for (const key of expected[tier]) {
-      const pair: Interactions['links'] = scenes[tier].links.filter(([a, kind]) => a === key && kind === 'leads');
+    const ropes = entry(expected, tier);
+    const links = entry(scenes, tier).links;
+    const ends = new Set<Row[9]>(ropes);
+    for (const key of ropes) {
+      const pair: Interactions['links'] = links.filter(([a, kind]) => a === key && kind === 'leads');
       assert.equal(pair.length, 1);
-      const other = pair[0][2];
-      assert.ok(scenes[tier].links.some(([a, kind, b]) => a === other && kind === 'leads' && b === key));
+      const other = entry(pair, 0)[2];
+      assert.ok(links.some(([a, kind, b]) => a === other && kind === 'leads' && b === key));
       ends.add(other);
     }
 
-    const links = scenes[tier].links;
     for (const row of rows.filter((r) => r[7] === 'RopeTransition')) {
       const destinations = links
         .filter(([a]) => a === row[9])
@@ -209,7 +218,7 @@ test('Only confirmed rope pairs start attached, with a hint in both directions',
       const hint = interactionHint(row, destinations, mountedRopes[tier]);
       assert.ok(ru[hint]);
       assert.equal(hint.includes('already attached'), ends.has(row[9]));
-      if (ends.has(row[9])) count[tier]++;
+      if (ends.has(row[9])) count[tier] = entry(count, tier) + 1;
     }
   }
 

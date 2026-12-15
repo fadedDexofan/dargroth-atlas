@@ -1,3 +1,4 @@
+import { entry } from './entry.js';
 import type { LabActions } from './lab.js';
 import type { Profile } from './storage.js';
 import { emphasize } from './terms.js';
@@ -32,9 +33,11 @@ function renderConditions(container: HTMLElement, id: string, found: Profile['ar
     const heading = element(group, 'b');
 
     refresh();
-    const shared = ids.length > 1 && ids.every((key) => textNames.get(key) === textNames.get(ids[0]));
+    const first = ids[0];
+    const commonName = first === undefined ? undefined : textNames.get(first);
+    const shared = commonName !== undefined && ids.length > 1 && ids.every((key) => textNames.get(key) === commonName);
     const entries = shared ? element(group, 'details', '', 'diaryPages') : group;
-    if (shared) element(entries, 'summary', textNames.get(ids[0]) + ' · ' + ids.length, 'bookName');
+    if (shared) element(entries, 'summary', commonName + ' · ' + ids.length, 'bookName');
     for (const key of ids) {
       const row = element(entries, 'div', '', 'textEntry');
       const label = shared ? translate('Note') + ' #' + key.slice(1) : textNames.get(key);
@@ -52,7 +55,7 @@ function renderConditions(container: HTMLElement, id: string, found: Profile['ar
       state.dataset.entry = key;
       const show = () => {
         const value = Number(found?.[key] ?? 0);
-        state.textContent = found ? textStatus[value] : '—';
+        state.textContent = (found && textStatus[value]) || '—';
         state.classList.toggle('positive', !!found && value >= threshold);
         if (standalone) {
           state.title = translate('Next status') + ' · ' + textStatus[(value + 1) % textStatus.length];
@@ -126,7 +129,8 @@ export function storyPage(root: HTMLElement, { selected }: LabActions) {
   function render(keep = false, restoreMark?: string) {
     let markTarget: HTMLButtonElement | undefined;
     const n = +floor.value;
-    const order = atlasState.plan?.[n] || originalRoutes[n].map((_, j) => j);
+    const steps = entry(originalRoutes, n);
+    const order = atlasState.plan?.[n] || steps.map((_, j) => j);
 
     const pending = (j: number) => (beforeStep[n + '_' + j] || []).filter((p) => !finished(n + '_' + p));
     const next = order.find((j) => !finished(n + '_' + j) && !pending(j).length);
@@ -142,7 +146,7 @@ export function storyPage(root: HTMLElement, { selected }: LabActions) {
     const found = standalone ? read('archive', {}) : atlasState.live?.journal?.found;
     for (const [ix, j] of order.entries()) {
       const id = n + '_' + j,
-        step = originalRoutes[n][j],
+        step = entry(steps, j),
         done = finished(id);
       if (atlasState.veil && !done && next !== j && selected !== id) continue;
       const stage = element(list, 'section', '', 'subCard stage');
@@ -164,7 +168,7 @@ export function storyPage(root: HTMLElement, { selected }: LabActions) {
             continue;
           }
 
-          const label = (complete ? '✓ ' : '') + number + ' · ' + originalRoutes[n][m][2];
+          const label = (complete ? '✓ ' : '') + number + ' · ' + entry(steps, m)[2];
           const button = click(group, label, () => visit(n, m), 'requiredStep');
           button.ariaLabel = translate('Show on map') + ' · ' + label;
         }

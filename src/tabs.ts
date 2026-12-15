@@ -1,3 +1,4 @@
+import { entry } from './entry.js';
 // Only the selected tab belongs to the normal Tab order. The same panel is
 // repopulated on each activation, including switches from inside the panel.
 export function initTabs(list: HTMLElement, panel: HTMLElement) {
@@ -33,8 +34,9 @@ export function initTabs(list: HTMLElement, panel: HTMLElement) {
         return;
     }
     event.preventDefault();
-    visible[next].focus();
-    visible[next].click();
+    const target = entry(visible, next);
+    target.focus();
+    target.click();
   });
 
   return (index: number | null) => {
@@ -44,7 +46,7 @@ export function initTabs(list: HTMLElement, panel: HTMLElement) {
       panel.removeAttribute('tabindex');
       return;
     }
-    const current = tabs[index];
+    const current = entry(tabs, index);
     tabs.forEach((tab) => {
       tab.tabIndex = tab === current ? 0 : -1;
       tab.setAttribute('aria-selected', String(tab === current));

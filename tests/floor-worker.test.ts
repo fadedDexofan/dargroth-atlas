@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test, vi } from 'vitest';
 import type { Frame, Job, Reply } from '#atlas/floor';
+import { entry } from '#atlas/entry';
 import { floorSource } from '#tests/geometry-fixture';
 
 test('floor worker transfers its bitmap and reports a missing canvas context', async (t) => {
@@ -45,14 +46,14 @@ test('floor worker transfers its bitmap and reports a missing canvas context', a
   };
   const source = floorSource(1);
   await scope.onmessage({ data: { frame, source, preview: false } });
-  const [[reply, transfer]] = messages;
+  const [reply, transfer] = entry(messages, 0);
   assert.ok(!reply.failed && transfer);
   assert.equal(reply.image, bitmap);
   assert.equal(reply.view, frame);
   assert.deepEqual(Array.isArray(transfer) ? transfer : transfer.transfer, [bitmap]);
   context = null;
   await scope.onmessage({ data: { frame, source: null, preview: true } });
-  const failure = messages[1][0];
+  const failure = entry(messages, 1)[0];
   assert.equal(failure.failed, true);
   assert.ok(failure.message);
 });

@@ -1,7 +1,9 @@
+import { required } from './entry.js';
+import type { Vec as Position } from './interactions.js';
+
 // The same clipped navigation triangles as the relief, indexed by 2 m cells.
 // Stacked passages must be queried at the current elevation, never max(Y).
 type Mesh = { xyz: ArrayLike<number>; faces: ArrayLike<number>; floorCount: number };
-type Position = [x: number, y: number, z: number];
 type Triangle = {
   a: Position;
   b: Position;
@@ -18,9 +20,13 @@ export function navigation({ xyz, faces, floorCount }: Mesh) {
     tris: Triangle[] = [],
     cell: (x: number, z: number) => number = (x, z) => Math.floor(x / 2) * 4096 + Math.floor(z / 2);
 
-  const point = (i: number): Position => [xyz[i * 3], xyz[i * 3 + 2], xyz[i * 3 + 1]];
-  for (let j = 0; j < faces.length && faces[j] * 3 < floorCount; j += 4) {
-    const [a, b, c] = [faces[j], faces[j + 1], faces[j + 2]].map(point);
+  const point = (i: number): Position => [required(xyz[i * 3]), required(xyz[i * 3 + 2]), required(xyz[i * 3 + 1])];
+  for (let j = 0; j < faces.length; j += 4) {
+    const first = required(faces[j]);
+    if (first * 3 >= floorCount) break;
+    const a = point(first),
+      b = point(required(faces[j + 1])),
+      c = point(required(faces[j + 2]));
     const [x, , z] = a,
       dx = b[0] - x,
       dz = b[2] - z,
@@ -70,7 +76,7 @@ export function navigation({ xyz, faces, floorCount }: Mesh) {
         [a, b],
         [b, c],
         [c, a],
-      ]) {
+      ] as const) {
         const dx = q[0] - p[0],
           dz = q[2] - p[2],
           dy = q[1] - p[1];
@@ -92,7 +98,7 @@ export function navigation({ xyz, faces, floorCount }: Mesh) {
     return result;
   }
 
-  function advance(p: number[], dx: number, dz: number) {
+  function advance(p: Position, dx: number, dz: number) {
     const count = Math.max(1, Math.ceil(Math.hypot(dx, dz) / 0.07));
     dx /= count;
     dz /= count;
@@ -102,7 +108,7 @@ export function navigation({ xyz, faces, floorCount }: Mesh) {
         [x + dx, z + dz],
         [x + dx, z],
         [x, z + dz],
-      ]) {
+      ] as const) {
         if (X === x && Z === z) continue;
         const h = ground(X, Z, y, 0.34);
         if (h === null) continue;
@@ -114,7 +120,7 @@ export function navigation({ xyz, faces, floorCount }: Mesh) {
     return p;
   }
 
-  function heading([x, y, z]: number[]) {
+  function heading([x, y, z]: Position) {
     let best = 0,
       yaw = 0;
     for (let i = 0; i < 32; i++) {
@@ -150,15 +156,15 @@ export const beyondRooms = (x: number, z: number) => Math.abs(x - 140) >= 183 ||
 export function reliefTile({ xyz, faces, floorCount }: Mesh, x: number, z: number, edgeOnly = false) {
   const batches: Map<number, number[]> = new Map();
   for (let j = 0; j < faces.length; j += 4) {
-    const a = faces[j] * 3,
-      b = faces[j + 1] * 3,
-      c = faces[j + 2] * 3;
+    const a = required(faces[j]) * 3,
+      b = required(faces[j + 1]) * 3,
+      c = required(faces[j + 2]) * 3;
     if (a < floorCount) continue;
-    const u = (xyz[a] + xyz[b] + xyz[c]) / 3,
-      v = (xyz[a + 1] + xyz[b + 1] + xyz[c + 1]) / 3;
+    const u = (required(xyz[a]) + required(xyz[b]) + required(xyz[c])) / 3,
+      v = (required(xyz[a + 1]) + required(xyz[b + 1]) + required(xyz[c + 1])) / 3;
     if (u < x || u >= x + 64 || v < z || v >= z + 64) continue;
     if (edgeOnly && !beyondRooms(u, v)) continue;
-    const k = faces[j + 3],
+    const k = required(faces[j + 3]),
       wall = k === 2 || k === 3;
     const kind = wall ? 0 : k === 4 || k === 1 ? 2 : k === 15 ? 6 : k === 13 ? 5 : 4;
     let verts = batches.get(kind);
@@ -168,8 +174,8 @@ export function reliefTile({ xyz, faces, floorCount }: Mesh, x: number, z: numbe
     }
 
     for (const i of [a, b, c]) {
-      const h = xyz[i + 2];
-      verts.push(xyz[i], wall ? (h > 0 ? 3.85 : -0.14) : h, xyz[i + 1]);
+      const h = required(xyz[i + 2]);
+      verts.push(required(xyz[i]), wall ? (h > 0 ? 3.85 : -0.14) : h, required(xyz[i + 1]));
     }
   }
 

@@ -1,3 +1,4 @@
+import { entry } from '#atlas/entry';
 import assert from 'node:assert/strict';
 import { afterEach, test, vi } from 'vitest';
 import { paintPoints, type Bin, type Marker } from '#atlas/interiors';
@@ -102,7 +103,7 @@ test('recycled cells preserve draw order and density changes refresh the sheet',
   const previous = sheet.draws();
   sheet.paint([333], 1.5);
   assert.equal(sheet.draws(), previous + 1);
-  assert.ok(sheet.sizes.at(-1)! > sheet.sizes[0]);
+  assert.ok(entry(sheet.sizes, sheet.sizes.length - 1) > entry(sheet.sizes, 0));
 });
 
 test('a new cluster count cannot force a sheet snapshot for every icon', () => {

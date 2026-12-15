@@ -1,3 +1,4 @@
+import { required } from './entry.js';
 import type { Surface, View as SurfaceView } from './surface.js';
 // Orthographic relief. The camera always looks down, so at a fixed screen
 // pixel its closest surface has the greatest world height. Store height
@@ -188,26 +189,26 @@ function localBatches(bounds: Float32Array) {
   const ends = new Uint32Array(bounds.length / 6);
   let count = 0;
   for (let i = 0; i < bounds.length;) {
-    let x = bounds[i],
-      z = bounds[i + 1],
-      y = bounds[i + 2];
-    let right = bounds[i + 3],
-      far = bounds[i + 4],
-      high = bounds[i + 5];
+    let x = required(bounds[i]),
+      z = required(bounds[i + 1]),
+      y = required(bounds[i + 2]);
+    let right = required(bounds[i + 3]),
+      far = required(bounds[i + 4]),
+      high = required(bounds[i + 5]);
     i += 6;
     while (i < bounds.length) {
-      const left = Math.min(x, bounds[i]),
-        nextRight = Math.max(right, bounds[i + 3]);
+      const left = Math.min(x, required(bounds[i])),
+        nextRight = Math.max(right, required(bounds[i + 3]));
       if (nextRight - left > batchSpan) break;
-      const near = Math.min(z, bounds[i + 1]),
-        nextFar = Math.max(far, bounds[i + 4]);
+      const near = Math.min(z, required(bounds[i + 1])),
+        nextFar = Math.max(far, required(bounds[i + 4]));
       if (nextFar - near > batchSpan) break;
       x = left;
       z = near;
       right = nextRight;
       far = nextFar;
-      y = Math.min(y, bounds[i + 2]);
-      high = Math.max(high, bounds[i + 5]);
+      y = Math.min(y, required(bounds[i + 2]));
+      high = Math.max(high, required(bounds[i + 5]));
       i += 6;
     }
     const k = count * 6;
@@ -287,33 +288,39 @@ function prepareRange(
     let stop = ends.length;
     while (startBatch < stop) {
       const mid = (startBatch + stop) >>> 1;
-      if (ends[mid] <= first) startBatch = mid + 1;
+      if (required(ends[mid]) <= first) startBatch = mid + 1;
       else stop = mid;
     }
   }
-  for (let j = startBatch, i = first; i < last; i = ends[j++]) {
+  let next = first;
+  for (let j = startBatch; next < last; j++) {
+    const i = next;
+    next = required(ends[j]);
     const k = j * 6;
-    const low = bounds[k + 2];
+    const low = required(bounds[k + 2]);
     if (low > cut) continue;
-    const dx = (bounds[k + 3] - bounds[k]) * 0.5,
-      dz = (bounds[k + 4] - bounds[k + 1]) * 0.5;
-    const x = bounds[k] + dx - ox,
-      z = bounds[k + 1] + dz - oy;
+    const left = required(bounds[k]),
+      near = required(bounds[k + 1]);
+    const dx = (required(bounds[k + 3]) - left) * 0.5,
+      dz = (required(bounds[k + 4]) - near) * 0.5;
+    const x = left + dx - ox,
+      z = near + dz - oy;
     if (Math.abs(x * cos - z * sin) > w + dx * a + dz * b) continue;
     const y = (x * sin + z * cos) * tilt,
       extent = (dx * b + dz * a) * tilt;
-    if (y - extent - bounds[k + 5] * vertical > h || y + extent - low * vertical < -h) continue;
+    if (y - extent - required(bounds[k + 5]) * vertical > h || y + extent - low * vertical < -h) continue;
     // For wide views, keep the original contiguous draw as soon as
     // two thirds of the range would require a fresh index upload.
     if (count >= limit) break;
-    const end = Math.min(last, ends[j]) * 0.75;
+    const end = Math.min(last, next) * 0.75;
     for (let v = i * 0.75; v < end; v++) indices[count++] = v;
   }
 
   if (!count) return;
   if (count >= limit) return { indexed: false, start: first * 0.75, count: (last - first) * 0.75 };
   // Accepted vertices remain in ascending order, so a complete span needs no index buffer.
-  if (indices[count - 1] - indices[0] === count - 1) return { indexed: false, start: indices[0], count };
+  const firstIndex = required(indices[0]);
+  if (required(indices[count - 1]) - firstIndex === count - 1) return { indexed: false, start: firstIndex, count };
 
   // Each face range owns its part of the GPU index buffer. The floor and
   // decorations must coexist when walls are off, including during a pan.
@@ -514,12 +521,12 @@ export function createReliefGPU(lost: () => void, allowSoftware = false) {
         last = key;
       }
 
-      const z = (bytes[0] << 16) | (bytes[1] << 8) | bytes[2];
+      const z = (required(bytes[0]) << 16) | (required(bytes[1]) << 8) | required(bytes[2]);
 
       return z === 0xffffff ? null : 32 - (64 * z) / 0xffffff;
     }
 
-    const pick = (x: number, y: number) => {
+    const pick = (x: number, y: number): [number, number, number] | null => {
       const measured = read(x, y);
       if (measured === null) return null;
       // Zero lies between two 24-bit depth values. Avoid negative zero in the readout.
@@ -531,7 +538,7 @@ export function createReliefGPU(lost: () => void, allowSoftware = false) {
     };
 
     pick.container = (x: number, y: number) =>
-      decor && read(x, y) !== null ? (model.sections[bytes[3] - 1]?.[0] ?? null) : null;
+      decor && read(x, y) !== null ? (model.sections[required(bytes[3]) - 1]?.[0] ?? null) : null;
 
     return pick;
   }

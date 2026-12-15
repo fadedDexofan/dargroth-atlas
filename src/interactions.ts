@@ -1,3 +1,4 @@
+import { entry } from './entry.js';
 import type { Row } from './map-layers.js';
 import { describeLink } from './comparison.js';
 
@@ -15,7 +16,7 @@ const labels = {
   calls: ['Can call', 'Called from'],
   hatch: ['Hatch', 'Ladder'],
   leads: ['Leads to', 'Arrival from'],
-};
+} as const;
 
 type Id = string | number;
 export type Vec = [number, number, number];
@@ -56,7 +57,7 @@ export function indexInteractions(data: Interactions, rows: Row[]) {
     if (!row) throw Error('Missing interaction target ' + target);
     const list = links.get(key) ?? [];
     if (list.some((p) => p.row === row && p.kind === kind)) return;
-    list.push({ row, kind, label: labels[kind][Number(reverse)] });
+    list.push({ row, kind, label: labels[kind][reverse ? 1 : 0] });
     links.set(key, list);
   }
 
@@ -88,7 +89,9 @@ export function attachGeometry<T extends { id: Id; anchor?: Position; boxes?: Ve
 ) {
   const check = index.anchors[point.id];
   if (check) point.anchor = { x: check[0], z: check[1], y: check[2] };
-  point.boxes = index.boxes[point.id];
+  const boxes = index.boxes[point.id];
+  if (boxes) point.boxes = boxes;
+  else delete point.boxes;
 
   return point;
 }
@@ -114,7 +117,9 @@ export function linkButtons(
   }
 }
 
-export const layerSets: Record<string, number[]> = {
+export const layerNames = ['Interact', 'Secrets', 'Enemies', 'Traps', 'Loot'] as const;
+export type LayerName = (typeof layerNames)[number];
+export const layerSets: Record<LayerName, number[]> = {
   Interact: [1, 2, 3, 5, 6, 11, 12, 13, 14, 21],
   Secrets: [4],
   Enemies: [9, 22, 23],
@@ -139,7 +144,8 @@ export function sceneLayers(
     Traps: traps,
     Loot: loot,
   };
-  for (const [name, show] of Object.entries(state)) {
+  for (const name of layerNames) {
+    const show = state[name];
     if (show === undefined) continue;
     for (const id of layerSets[name]) {
       if (show) layers.add(id);
@@ -166,8 +172,8 @@ export function silhouette(corners: Vec[], project: Projection) {
     const result: Pixel[] = [];
     for (const c of points) {
       while (result.length >= 2) {
-        const a = result[result.length - 2],
-          b = result[result.length - 1];
+        const a = entry(result, result.length - 2),
+          b = entry(result, result.length - 1);
         if ((b[0] - a[0]) * (c[1] - a[1]) > (b[1] - a[1]) * (c[0] - a[0])) break;
         result.pop();
       }
@@ -196,8 +202,10 @@ export function outline(
   for (const corners of point.boxes) {
     const hull = silhouette(corners, project);
     if (!hull) continue;
-    path.moveTo(...hull[0]);
-    for (let i = 1; i < hull.length; i++) path.lineTo(...hull[i]);
+    for (const [i, pixel] of hull.entries()) {
+      if (i === 0) path.moveTo(...pixel);
+      else path.lineTo(...pixel);
+    }
     path.closePath();
     any = true;
   }

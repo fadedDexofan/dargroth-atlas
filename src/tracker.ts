@@ -1,3 +1,4 @@
+import { entry } from './entry.js';
 import { initTabs } from './tabs.js';
 import type { Trait, Skill } from './catalog.js';
 import { emphasize } from './terms.js';
@@ -263,23 +264,24 @@ function initTracker() {
     }
 
     const free = Math.max(0, p.limit - p.used - p.queued);
-    hint.textContent = [
-      translate('Obtained ') +
-        p.used +
-        translate(' of ') +
-        p.limit +
-        translate('   · Queued ') +
-        p.queued +
-        translate('   · Free ') +
-        free +
-        '     ' +
-        (free ? translate('One trait granted per rest.') : translate('Counters paused. Queued traits occupy slots.')),
-      translate('Each book has two possible outcomes. Books leave all regular trait slots free.'),
-      translate('Level progress and perks.'),
-      translate('Current, base and maximum values.'),
-      translate('Statistics for the current tier.'),
-      translate('Events confirmed by the game.'),
-    ][tab];
+    hint.textContent =
+      [
+        translate('Obtained ') +
+          p.used +
+          translate(' of ') +
+          p.limit +
+          translate('   · Queued ') +
+          p.queued +
+          translate('   · Free ') +
+          free +
+          '     ' +
+          (free ? translate('One trait granted per rest.') : translate('Counters paused. Queued traits occupy slots.')),
+        translate('Each book has two possible outcomes. Books leave all regular trait slots free.'),
+        translate('Level progress and perks.'),
+        translate('Current, base and maximum values.'),
+        translate('Statistics for the current tier.'),
+        translate('Events confirmed by the game.'),
+      ][tab] ?? '';
     if (standalone)
       hint.textContent =
         [
@@ -317,7 +319,11 @@ function initTracker() {
           const box = el(grid, 'article', null, 'row');
           const hidden = atlasState.veil && !finished(n + '_' + j) && (n !== atlasState.tier || ix !== atlasState.step);
           const title =
-            ix + 1 + ' · ' + (hidden ? '•••' : originalRoutes[n][j][2]) + (finished(n + '_' + j) ? ' ✓' : '');
+            ix +
+            1 +
+            ' · ' +
+            (hidden ? '•••' : entry(entry(originalRoutes, n), j)[2]) +
+            (finished(n + '_' + j) ? ' ✓' : '');
           const location = el(box, 'button', title, 'routeMap');
           location.dataset.location = n + '_' + j;
           location.onclick = () => visit(n, j, d);
@@ -333,7 +339,7 @@ function initTracker() {
                 (b) => b instanceof HTMLButtonElement,
               );
               const same = buttons[delta === -1 ? 0 : 1];
-              (same.disabled ? buttons.find((b) => !b.disabled) : same)?.focus();
+              (same && !same.disabled ? same : buttons.find((b) => !b.disabled))?.focus();
             };
           }
 
@@ -432,7 +438,7 @@ function initTracker() {
     }
 
     for (const b of p.books) {
-      const outcomes = [byId[b.success], byId[b.failure]].filter(Boolean),
+      const outcomes = [byId[b.success], byId[b.failure]].filter((t) => t !== undefined),
         got = outcomes.find((t) => t.state === 'owned');
       const c = card(
         1,
@@ -475,10 +481,11 @@ function initTracker() {
           for (const update of choices) update();
         };
       }
-      if (!atlasState.veil && Object.hasOwn(bookSteps, b.id)) {
+      const bookStep = bookSteps[b.id];
+      if (!atlasState.veil && typeof bookStep === 'number') {
         const locate = el(c, 'button', translate('Show on map'), 'bookMap');
         locate.ariaLabel = locate.textContent + ' · ' + (books[b.id] || b.id);
-        locate.onclick = () => visit(3, bookSteps[b.id], d);
+        locate.onclick = () => visit(3, bookStep, d);
       }
     }
 
@@ -535,11 +542,13 @@ function initTracker() {
       card(4, 'l/' + id, stats[id] || id, typeof v === 'boolean' ? (v ? translate('Yes') : translate('No')) : v);
     if (!standalone && d.open && tab === 5)
       for (const event of atlasState.live?.events ?? []) {
-        const entry = el(grid, 'article', '✓  ' + (heroMilestones[event] || event));
-        emphasize(entry);
-        if (!atlasState.veil && Object.hasOwn(signals, event)) {
-          const [tier, stage] = signals[event].split('_').map(Number);
-          el(entry, 'button', translate('Show on map'), 'bookMap').onclick = () => visit(tier, stage, d);
+        const eventRow = el(grid, 'article', '✓  ' + (heroMilestones[event] || event));
+        emphasize(eventRow);
+        const signal = signals[event];
+        if (!atlasState.veil && typeof signal === 'string') {
+          const [tier, stage] = signal.split('_').map(Number);
+          if (tier === undefined || stage === undefined) continue;
+          el(eventRow, 'button', translate('Show on map'), 'bookMap').onclick = () => visit(tier, stage, d);
         }
       }
 

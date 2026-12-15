@@ -1,3 +1,5 @@
+import { entry, required } from './entry.js';
+
 // Active pivot_Wall_Hole{1,2}_001ATL_SpiderEggs transforms in the 0.4 index.
 // Local depth points from the opening back into the rubble. The baked Web
 // navigation island over each nest is a collision proxy, not a tiled bridge.
@@ -7,8 +9,9 @@ export const nests = [
   [117.5, 244.5, 1, 0],
   [117.5, 216.5, 1, 0],
   [185.5, 208.5, -1, 0],
-];
+] as const;
 
+type Vertex = [x: number, y: number, z: number];
 export type Terrain = {
   xyz: ArrayLike<number>;
   faces: ArrayLike<number>;
@@ -37,24 +40,25 @@ export function foundations(tier: number, terrain: Terrain, ground: Ground) {
     core: number[] = [];
   sealVoids(terrain, ground, stone);
 
-  function quad(buf: number[], a: number[], b: number[], c: number[], d: number[]) {
+  function quad(buf: number[], a: Vertex, b: Vertex, c: Vertex, d: Vertex) {
     buf.push(...a, ...b, ...c, ...a, ...c, ...d);
   }
 
   // Continue the floor underneath the wall plinths. The baked walkable
   // contour stops short of walls by the navigation agent's clearance.
-  const foot = (i: number) => [xyz[3 * i], -0.012, xyz[3 * i + 1]];
+  const foot = (i: number): Vertex => [required(xyz[3 * i]), -0.012, required(xyz[3 * i + 1])];
   for (let j = wallStart; j < propStart; j += 4) {
-    const a = foot(faces[j]),
-      b = foot(faces[j + 1]),
-      c = foot(faces[j + 2]);
-    if (faces[j + 3] !== 2 || a[0] !== c[0] || a[2] !== c[2]) continue;
+    if (required(faces[j + 3]) !== 2) continue;
+    const a = foot(required(faces[j]));
+    const c = foot(required(faces[j + 2]));
+    if (a[0] !== c[0] || a[2] !== c[2]) continue;
+    const b = foot(required(faces[j + 1]));
     const dx = b[0] - a[0],
       dz = b[2] - a[2],
       length = Math.hypot(dx, dz);
     if (length < 0.01) continue;
 
-    const offset = (p: number[], s: number, t: number) => [
+    const offset = (p: Vertex, s: number, t: number): Vertex => [
       p[0] + (dx * s - dz * t) / length,
       -0.012,
       p[2] + (dz * s + dx * t) / length,
@@ -83,7 +87,7 @@ export function foundations(tier: number, terrain: Terrain, ground: Ground) {
 
   if (tier === 1)
     for (const [x, z, u, v] of nests) {
-      const at = (depth: number, side: number, height: number) => [
+      const at = (depth: number, side: number, height: number): Vertex => [
         x - depth * u + side * v,
         height,
         z - depth * v - side * u,
@@ -95,7 +99,7 @@ export function foundations(tier: number, terrain: Terrain, ground: Ground) {
         for (let k = 0; k < 3; k++) {
           const depth = 0.85 + 1.37 * k;
           const centre = sign * (2.06 + 0.13 * Math.cos(2 * k + sign));
-          const levels = [
+          const levels: [height: number, width: number][] = [
             [-0.2, 1],
             [1.25, 1.05],
             [2.8, 1],
@@ -105,7 +109,7 @@ export function foundations(tier: number, terrain: Terrain, ground: Ground) {
 
           function corner(j: number, l: number) {
             const a = (j * 2 * Math.PI) / 9 + 0.14 * l;
-            const [y, w] = levels[l];
+            const [y, w] = entry(levels, l);
             const radius = w * (1 + 0.11 * Math.cos(a * 3 + depth));
 
             return at(depth + 1.09 * radius * Math.cos(a), centre + 0.91 * radius * Math.sin(a), y);
@@ -156,22 +160,27 @@ function sealVoids({ xyz, faces, floorCount }: Terrain, ground: Ground, stone: n
   const edges = new Map<string, [number, number]>(),
     coords = new Map<number, number>();
 
-  const id = (i: number) => Math.round(xyz[i * 3] * 100) * 100000 + Math.round(xyz[i * 3 + 1] * 100);
-  for (let i = 0; i < faces.length && faces[i] * 3 < floorCount; i += 4) {
-    const a = faces[i],
-      b = faces[i + 1],
-      c = faces[i + 2];
-    if ([a, b, c].some((p) => Math.abs(xyz[3 * p + 2] - 0.11) > 0.3)) continue;
-    for (let j = 0; j < 3; j++) {
-      const p = faces[i + j],
-        q = faces[i + ((j + 1) % 3)],
-        u = id(p),
-        v = id(q);
-      const key = u < v ? u + ':' + v : v + ':' + u;
-      if (edges.has(key)) edges.delete(key);
-      else edges.set(key, [u, v]);
-      coords.set(u, p);
-    }
+  const id = (i: number) =>
+    Math.round(required(xyz[i * 3]) * 100) * 100000 + Math.round(required(xyz[i * 3 + 1]) * 100);
+  const level = (i: number) => Math.abs(required(xyz[3 * i + 2]) - 0.11) <= 0.3;
+  function edge(p: number, u: number, v: number) {
+    const key = u < v ? u + ':' + v : v + ':' + u;
+    if (edges.has(key)) edges.delete(key);
+    else edges.set(key, [u, v]);
+    coords.set(u, p);
+  }
+  for (let i = 0; i < faces.length; i += 4) {
+    const a = required(faces[i]);
+    if (a * 3 >= floorCount) break;
+    const b = required(faces[i + 1]);
+    const c = required(faces[i + 2]);
+    if (!level(a) || !level(b) || !level(c)) continue;
+    const u = id(a);
+    const v = id(b);
+    const w = id(c);
+    edge(a, u, v);
+    edge(b, v, w);
+    edge(c, w, u);
   }
 
   const links = new Map<number, number[]>();
@@ -191,14 +200,14 @@ function sealVoids({ xyz, faces, floorCount }: Terrain, ground: Ground, stone: n
 
     let prev: number | undefined,
       at: number | undefined = start;
-    const ring = [];
+    const ring: Vertex[] = [];
     while (at !== undefined && !seen.has(at)) {
       seen.add(at);
       const neighbours = links.get(at);
       const index = coords.get(at);
       if (neighbours?.length !== 2 || index === undefined) break;
       const p = index * 3;
-      ring.push([xyz[p], -0.012, xyz[p + 1]]);
+      ring.push([required(xyz[p]), -0.012, required(xyz[p + 1])]);
       [prev, at] = [at, neighbours.find((n) => n !== prev)];
     }
 
@@ -213,6 +222,7 @@ function sealVoids({ xyz, faces, floorCount }: Terrain, ground: Ground, stone: n
     }
 
     if (valid)
-      for (let i = 0; i < ring.length; i++) stone.push(x, -0.012, z, ...ring[i], ...ring[(i + 1) % ring.length]);
+      for (const [i, point] of ring.entries())
+        stone.push(x, -0.012, z, ...point, ...entry(ring, (i + 1) % ring.length));
   }
 }

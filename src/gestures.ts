@@ -98,13 +98,11 @@ function initGestures() {
       return;
     }
 
-    let s = prompt(
-      idx < 0 ? translate('Marker name') : translate('Edit marker or clear to delete'),
-      idx < 0 ? '' : atlasState.notes[idx][3],
-    );
+    const note = atlasState.notes[idx];
+    let s = prompt(note ? translate('Edit marker or clear to delete') : translate('Marker name'), note?.[3] ?? '');
     if (s === null) return;
-    const [u, v] = idx < 0 ? world(...pressPoint) : [atlasState.notes[idx][1], atlasState.notes[idx][2]];
-    if (idx >= 0) atlasState.notes.splice(idx, 1);
+    const [u, v]: Pixel = note ? [note[1], note[2]] : world(...pressPoint);
+    if (note) atlasState.notes.splice(idx, 1);
     if (s.trim()) {
       if (!$('mapPins').checked) $('mapPins').click();
       atlasState.notes.push([atlasState.tier, u, v, s.trim()]);

@@ -52,7 +52,7 @@ const g = c.getContext('2d', { alpha: false }) as CanvasRenderingContext2D;
 
 const fingers: Map<number, Point> = new Map();
 
-const dist = (p: readonly number[], q: readonly number[]) => Math.hypot(p[0] - q[0], p[1] - q[1]);
+const dist = (p: Readonly<Point>, q: Readonly<Point>) => Math.hypot(p[0] - q[0], p[1] - q[1]);
 const originalRoutes = routes.map((a) => a.slice()),
   defaults = originalRoutes.map((a) => a.map((_, j) => j));
 

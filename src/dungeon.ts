@@ -1,3 +1,5 @@
+import { entry, required } from './entry.js';
+import type { Vec } from './interactions.js';
 import type { Pixel } from './comparison.js';
 import type { Material } from './rooms.js';
 import type { Terrain, Ground } from './foundations.js';
@@ -367,12 +369,13 @@ export function dungeon(
   function buildFoundations(backing: number[]) {
     const floor = floorPositions(terrain, containers),
       indices = [];
-    for (let i = 0; i < terrain.faces.length && terrain.faces[i] * 3 < floor.length; i += 4) {
-      const a = terrain.faces[i],
-        b = terrain.faces[i + 1],
-        c = terrain.faces[i + 2];
-
-      const center = (offset: number) => (floor[3 * a + offset] + floor[3 * b + offset] + floor[3 * c + offset]) / 3;
+    for (let i = 0; i < terrain.faces.length; i += 4) {
+      const a = required(terrain.faces[i]);
+      if (a * 3 >= floor.length) break;
+      const b = required(terrain.faces[i + 1]),
+        c = required(terrain.faces[i + 2]);
+      const center = (offset: number) =>
+        (entry(floor, 3 * a + offset) + entry(floor, 3 * b + offset) + entry(floor, 3 * c + offset)) / 3;
       if (tier !== 1 || !nestSurface(tier, center(0), center(1), center(2))) indices.push(a, b, c);
     }
 
@@ -381,18 +384,24 @@ export function dungeon(
     function addFloor(xyz: ArrayLike<number>, faces: ArrayLike<number>, infill: boolean) {
       const cells: Map<number, number[]> = new Map();
       for (let i = 0; i < faces.length; i += 3) {
-        const a = 3 * faces[i],
-          b = 3 * faces[i + 1],
-          c = 3 * faces[i + 2];
-        const x = Math.floor((xyz[a] + xyz[b] + xyz[c]) / 72);
-        const z = Math.floor((xyz[a + 2] + xyz[b + 2] + xyz[c + 2]) / 72);
+        const a = 3 * required(faces[i]),
+          b = 3 * required(faces[i + 1]),
+          c = 3 * required(faces[i + 2]);
+        const ax = required(xyz[a]),
+          bx = required(xyz[b]),
+          cx = required(xyz[c]);
+        const az = required(xyz[a + 2]),
+          bz = required(xyz[b + 2]),
+          cz = required(xyz[c + 2]);
+        const x = Math.floor((ax + bx + cx) / 72);
+        const z = Math.floor((az + bz + cz) / 72);
         const key = x * 4096 + z;
-        if (!cells.has(key)) cells.set(key, []);
-        const cell = cells.get(key) as number[];
-        for (let j = i; j < i + 3; j++) {
-          const k = 3 * faces[j];
-          cell.push(xyz[k], xyz[k + 1], xyz[k + 2]);
+        let cell = cells.get(key);
+        if (!cell) {
+          cell = [];
+          cells.set(key, cell);
         }
+        cell.push(ax, required(xyz[a + 1]), az, bx, required(xyz[b + 1]), bz, cx, required(xyz[c + 1]), cz);
       }
 
       for (const verts of cells.values()) {
@@ -407,8 +416,11 @@ export function dungeon(
 
     if (backing.length) {
       const slab = new Float32Array(backing.length * 1.5);
-      for (let i = 0; i < backing.length; i += 2)
-        slab.set([backing[i] / 100, -0.065, backing[i + 1] / 100], (3 * i) / 2);
+      for (let i = 0, j = 0; i < backing.length; i += 2) {
+        slab[j++] = entry(backing, i) / 100;
+        slab[j++] = -0.065;
+        slab[j++] = entry(backing, i + 1) / 100;
+      }
       addFloor(
         slab,
         Uint32Array.from({ length: slab.length / 3 }, (_, i) => i),
@@ -427,7 +439,7 @@ export function dungeon(
     for (const [v, k] of [
       [mound, 8],
       [core, 1],
-    ] as [number[], number][]) {
+    ] satisfies [number[], number][]) {
       if (!v.length) continue;
       const mesh = add(
         new Float32Array(v),
@@ -437,7 +449,7 @@ export function dungeon(
         null,
       );
       mesh.derived = mesh.infill = true;
-      solids.push([mesh.geometry.attributes.position, v]);
+      solids.push([mesh.geometry.getAttribute('position'), v]);
     }
   }
 
@@ -449,7 +461,10 @@ export function dungeon(
     if (lastTop === top) return;
     lastTop = top;
     for (const [pos, src] of solids) {
-      for (let i = 1; i < src.length; i += 3) pos.array[i] = top > 0 ? Math.min(top, src[i]) : src[i];
+      for (let i = 1; i < src.length; i += 3) {
+        const y = entry(src, i);
+        pos.array[i] = top > 0 ? Math.min(top, y) : y;
+      }
       pos.needsUpdate = true;
     }
   }
@@ -497,8 +512,8 @@ export function dungeon(
     const limit = active ? 16 : world ? 480 : 128;
     let count = 0;
     while (pendingUploads.length && count < limit) {
-      const entry = pendingUploads[0];
-      const { tile, batches } = entry;
+      const upload = entry(pendingUploads, 0);
+      const { tile, batches } = upload;
       if (!wanted.includes(tile)) {
         tile.staged = false;
         tile.meshes?.forEach(unload);
@@ -508,8 +523,8 @@ export function dungeon(
       }
 
       tile.meshes ??= [];
-      while (entry.index < batches.length && count < limit) {
-        const batch = batches[entry.index++];
+      while (upload.index < batches.length && count < limit) {
+        const batch = entry(batches, upload.index++);
         const { xyz, indices, kind, spatial } = batch;
         const mesh = add(xyz, indices, batch.st && kind === 11 ? 13 : kind, tile.meshes, spatial, batch.sphere);
         // worldRoom always supplies a complete material together with UVs.
@@ -523,7 +538,7 @@ export function dungeon(
         count++;
       }
 
-      if (entry.index === batches.length) {
+      if (upload.index === batches.length) {
         if (!precise && (beyondRooms(tile.x, tile.z) || beyondRooms(tile.x + 64, tile.z + 64))) fromPlan(tile, true);
         tile.staged = false;
         pendingUploads.shift();
@@ -797,7 +812,12 @@ export function dungeon(
     sectionKey = key;
   }
 
-  function closeWalls(cut: number, eye: number[]) {
+  function isSectionLayer(mesh: RoomMesh): mesh is RoomMesh & { sectionKind: 0 | 3 | 4 } {
+    const kind = mesh.sectionKind;
+    return kind === 0 || kind === 3 || kind === 4;
+  }
+
+  function closeWalls(cut: number, eye: Vec) {
     const layers = [];
     // Keep one neighbourhood while panning, rather than rebuilding on every
     // change in distance to a single batch at the edge of the view.
@@ -805,7 +825,7 @@ export function dungeon(
       cz = Math.round(eye[2] / 12) * 12;
     if (cut < 45 && eye[1] > cut) {
       for (const mesh of scene.children) {
-        if (!([0, 3, 4] as (number | undefined)[]).includes(mesh.sectionKind)) continue;
+        if (!isSectionLayer(mesh)) continue;
         const sphere = mesh.geometry.boundingSphere;
         if (
           Math.abs(sphere.center.y - cut) > sphere.radius ||
@@ -824,9 +844,9 @@ export function dungeon(
     // Only wall and door layers with known section kinds passed the filter.
     const parts = layers.map((m) => ({
       id: m.id,
-      xyz: m.geometry.attributes.position.array,
+      xyz: m.geometry.getAttribute('position').array,
       faces: m.scenery ? m.geometry.index.array.subarray(0, m.scenery.count) : m.geometry.index.array,
-      kind: m.sectionKind as number,
+      kind: m.sectionKind,
     }));
     // Always render the requested plane. A cap belongs to one height and
     // neighbourhood only. Coalesce edits while the worker is busy and let
@@ -841,8 +861,8 @@ export function dungeon(
     slicing = true;
     loader
       .section(parts, cut)
-      .then(([section]) => {
-        if (current()) replaceLid(section, cut, key);
+      .then((sections) => {
+        if (current()) replaceLid(entry(sections, 0), cut, key);
       })
       .catch(() => {
         if (current()) replaceLid(sectionCaps(parts, cut), cut, key);
@@ -859,7 +879,7 @@ export function dungeon(
   const pose = new T.Matrix4();
 
   function draw(
-    eye: number[],
+    eye: Vec,
     yaw: number,
     pitch: number,
     cut: number,
@@ -904,7 +924,7 @@ export function dungeon(
     camera.far = 120;
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
-    camera.position.set(...(eye as [number, number, number]));
+    camera.position.set(...eye);
     camera.rotation.set(pitch, -yaw, 0, 'YXZ');
     const reach = world
       ? orbit || aerial
@@ -930,7 +950,7 @@ export function dungeon(
     trimSolids(cut);
     const nearMeshes = spatialScene.select(scene.children, eye, cut, reach, aerial, !!(sourceOnly || world), lid);
     for (const m of nearMeshes) {
-      m.material = m.localSurface ?? (m.spatial && m.spatial.bounds[4] <= cut ? unclipped : material);
+      m.material = m.localSurface ?? (m.spatial && required(m.spatial.bounds[4]) <= cut ? unclipped : material);
     }
 
     if (torch) {
@@ -985,15 +1005,20 @@ export function dungeon(
     return hit;
   }
 
+  function coordinates({ x, y, z }: T.Vector3): Vec {
+    return [x, y, z];
+  }
+
   function pick(x: number, y: number) {
-    return hitAt(x, y)?.point.toArray();
+    const hit = hitAt(x, y);
+    return hit && coordinates(hit.point);
   }
 
   function inspect(x: number, y: number) {
     const hit = hitAt(x, y);
     if (!hit) return null;
 
-    return { point: hit.point.toArray(), id: hit.object.containerIds?.[hit.faceIndex] };
+    return { point: coordinates(hit.point), id: hit.object.containerIds?.[hit.faceIndex] };
   }
 
   function project(x: number, y: number, z: number): Pixel | null {
@@ -1039,7 +1064,7 @@ export function dungeon(
     return hit?.distance ?? max;
   }
 
-  function face(eye: number[], yaw: number) {
+  function face(eye: Vec, yaw: number) {
     const origin = new T.Vector3(...eye);
     const spaces = Array.from({ length: 20 }, (_, i) => {
       const a = yaw + (i * Math.PI) / 10;
@@ -1047,13 +1072,14 @@ export function dungeon(
       return openDistance(origin, new T.Vector3(Math.sin(a), -0.07, -Math.cos(a)).normalize(), 14);
     });
     const scores = spaces.map(
-      (v, i) => v + 0.46 * (spaces[(i + 1) % 20] + spaces[(i + 19) % 20]) + 1.7 * Math.cos((i * Math.PI) / 10),
+      (v, i) =>
+        v + 0.46 * (entry(spaces, (i + 1) % 20) + entry(spaces, (i + 19) % 20)) + 1.7 * Math.cos((i * Math.PI) / 10),
     );
 
     return yaw + (scores.indexOf(Math.max(...scores)) * Math.PI) / 10;
   }
 
-  function seesContainer(eye: number[], target: Point & { id: number }) {
+  function seesContainer(eye: Vec, target: Point & { id: number }) {
     const origin = new T.Vector3(...eye);
     const dir = new T.Vector3(target.x, target.y, target.z).sub(origin);
     const length = dir.length();
@@ -1065,7 +1091,7 @@ export function dungeon(
     return hit?.object.containerIds?.[hit.faceIndex] === target.id;
   }
 
-  function clear(eye: number[], p: Point) {
+  function clear(eye: Vec, p: Point) {
     const origin = new T.Vector3(...eye),
       dir = new T.Vector3(p.x, p.y + 0.48, p.z).sub(origin);
     const d = dir.length();
@@ -1073,7 +1099,7 @@ export function dungeon(
     return openDistance(origin, dir.normalize(), d, d - 0.68) >= d - 0.68;
   }
 
-  function step(from: number[], to: number[]) {
+  function step(from: Vec, to: Vec) {
     const origin = new T.Vector3(...from);
     origin.y += 0.92;
     const delta = new T.Vector3(to[0] - from[0], 0, to[2] - from[2]);

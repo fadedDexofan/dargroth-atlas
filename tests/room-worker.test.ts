@@ -37,7 +37,10 @@ test('early jobs wait for WASM and their replies may arrive in reverse order', a
   assert.equal(worker.postMessage.mock.calls.length, 0);
   worker.reply('ready');
   await Promise.resolve();
-  const [[a], [b]] = worker.postMessage.mock.calls;
+  const [firstCall, secondCall] = worker.postMessage.mock.calls;
+  assert.ok(firstCall && secondCall);
+  const [a] = firstCall;
+  const [b] = secondCall;
   worker.reply({ id: b.id, parts: [] });
   worker.reply({ id: a.id, error: true });
   await assert.rejects(first, /Invalid room/);

@@ -28,6 +28,7 @@ test('Unity instances retain UV transforms, housing and separate section owners'
   assert.deepEqual([...result.found], [13, 14]);
   assert.equal(result.batches.length, 1);
   const batch = result.batches[0];
+  assert.ok(batch);
   assert.deepEqual([...batch.owners], [0, 13, 14]);
   assert.deepEqual([...batch.indices], [0, 1, 2, 3, 4, 5, 6, 7, 8]);
   assert.deepEqual(Array.from(batch.xyz.subarray(0, 9)), [4, 5, 6, 5, 5, 6, 4, 6, 6]);

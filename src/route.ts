@@ -1,3 +1,5 @@
+import type { Rect } from './comparison.js';
+import { entry } from './entry.js';
 import { emphasize } from './terms.js';
 import { translate } from './language.js';
 import { key, atlasState, $, rr, info, panel, g, dist } from './ui.js';
@@ -48,8 +50,8 @@ function requirements() {
     row.textContent = translate('First') + ' ';
     for (const n of left) {
       const a = document.createElement('button'),
-        j = atlasState.plan ? atlasState.plan[atlasState.tier].indexOf(n) : n;
-      a.textContent = '№' + (j + 1) + (atlasState.veil ? '' : ' ' + routes[atlasState.tier][j][2]);
+        j = atlasState.plan?.[atlasState.tier]?.indexOf(n) ?? n;
+      a.textContent = '№' + (j + 1) + (atlasState.veil ? '' : ' ' + entry(entry(routes, atlasState.tier), j)[2]);
       a.onclick = () => go(j);
       row.append(a);
     }
@@ -80,17 +82,17 @@ const booksByRoute: Record<string, string> = {
 };
 
 function routeUI() {
+  const steps = entry(routes, atlasState.tier);
   if (atlasState.tier !== atlasState.oldTier) {
     rr.classList.remove('mobile');
     atlasState.oldTier = atlasState.tier;
     atlasState.step = Math.max(
       0,
-      routes[atlasState.tier].findIndex((_v, j) => !finished(key(j))),
+      steps.findIndex((_v, j) => !finished(key(j))),
     );
   }
 
-  let steps = routes[atlasState.tier],
-    q = steps[atlasState.step];
+  const q = entry(steps, atlasState.step);
   const complete = steps.filter((_, j) => finished(key(j))).length;
   $('bar').style.width = (100 * complete) / steps.length + '%';
   $('guide').setAttribute(
@@ -103,12 +105,7 @@ function routeUI() {
     ' · ' +
     q[2];
   $('progress').textContent =
-    translate('TIER ') +
-    (atlasState.tier + 1) +
-    '   /   ' +
-    steps.filter((_v, j) => finished(key(j))).length +
-    translate(' OF ') +
-    steps.length;
+    translate('TIER ') + (atlasState.tier + 1) + '   /   ' + complete + translate(' OF ') + steps.length;
   const category = document.createElement('small');
   category.textContent = q[3].toUpperCase() + ' · ' + (atlasState.step + 1);
   const heading = document.createElement('h2');
@@ -206,7 +203,7 @@ function go(j: number, zoomIn = true) {
   }
 
   if (zoomIn) {
-    const [u, v] = routes[atlasState.tier][atlasState.step];
+    const [u, v] = entry(entry(routes, atlasState.tier), atlasState.step);
     atlasState.beacon = $('mapPins').checked ? null : [atlasState.tier, u, v];
     $('heightFilter').selectedIndex = 0;
     build();
@@ -245,7 +242,7 @@ $('guide').onclick = () => {
 $('brief').onclick = $('guide').onclick;
 $('number').onchange = draw;
 
-function placeSteps(controls: number[][]) {
+function placeSteps(controls: Rect[]) {
   atlasState.spots = [];
   if (!$('mapPins').checked || !$('number').checked || $('heightFilter').selectedIndex) return;
   g.save();
@@ -254,10 +251,11 @@ function placeSteps(controls: number[][]) {
   if (!nav) throw Error('Missing map toolbar');
   const left = nav.offsetLeft - 18,
     top = nav.offsetTop - 18;
-  const steps = routes[atlasState.tier];
+  const steps = entry(routes, atlasState.tier);
   for (let j of steps.map((_v, j) => j).sort((a, b) => Number(b === atlasState.step) - Number(a === atlasState.step))) {
     if (atlasState.veil && j !== atlasState.step && !finished(key(j))) continue;
-    let [u, v] = project(steps[j][0], steps[j][1]),
+    const [x, z] = entry(steps, j);
+    let [u, v] = project(x, z),
       X = u,
       Y = v;
     if (X < 0 || X > atlasState.width || Y < 0 || Y > atlasState.height) continue;
