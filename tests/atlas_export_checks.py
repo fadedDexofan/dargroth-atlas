@@ -307,6 +307,111 @@ class ExportDestination(unittest.TestCase):
                 export.run(self.data, self.out, True, 1024)
 
 
+class TerrainExport(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name) / 'Spark in the Dark/sid_Data'
+        self.out = Path(tmp.name) / 'ground'
+        target = self.root / 'Managed/Assembly-CSharp.dll'
+        target.parent.mkdir(parents=True)
+        target.write_bytes(b'fixture')
+        self.enterContext(patch.object(export, 'ASSEMBLY', export.digest(target)))
+        for name in [*export.TIERS, 'globalgamemanagers.assets', 'sharedassets2.assets']:
+            (self.root / name).touch()
+        self.grid = dict(
+            m_Resolution=33,
+            m_Scale={'x': 1, 'y': 80, 'z': 1},
+            m_Heights=list(range(-1, 33**2 - 1)),
+            m_Holes=bytes(range(256)) * 4,
+            m_EnableHolesTextureCompression=False,
+            unknown='/private/test',
+        )
+
+        def asset(name, **fields):
+            return Obj(type=Obj(name=name), **fields)
+
+        self.scenes = {}
+        for name, tid in zip(export.TIERS, [179841, 238371, 250539, 297802], strict=True):
+            refs = [Obj(component=Obj(m_FileID=0, m_PathID=i)) for i in (tid, 3)]
+            self.scenes[name] = Obj(
+                name=name,
+                externals=[Obj(path='sharedassets2.assets')],
+                objects={
+                    1: asset('GameObject', parse_as_object=lambda r=refs: Obj(m_Component=r)),
+                    tid: asset('Transform', get_raw_data=lambda: struct.pack('<iq', 0, 1)),
+                    3: asset(
+                        'Terrain',
+                        parse_as_object=lambda: Obj(
+                            m_GameObject=Obj(m_FileID=0, m_PathID=1),
+                            m_TerrainData=Obj(m_FileID=1, m_PathID=4),
+                            m_DrawHeightmap=True,
+                            m_Enabled=1,
+                        ),
+                    ),
+                },
+            )
+        self.unused = Mock(side_effect=AssertionError('unrelated grid'))
+        self.scenes['sharedassets2.assets'] = Obj(
+            objects={
+                4: asset(
+                    'TerrainData', read_typetree=lambda: dict(m_Heightmap=self.grid, m_Name='private')
+                ),
+                5: asset('TerrainData', read_typetree=self.unused),
+            }
+        )
+        self.enterContext(patch.object(export, 'source', side_effect=lambda _, name: self.scenes[name]))
+
+    def collect(self):
+        export.run(self.root, self.out, False, 1024, terrain_only=True)
+        return self.out / 'Atlas-terrain.zip'
+
+    def test_shared_surface_stored_once(self):
+        with ZipFile(self.collect()) as archive:
+            self.assertEqual(set(archive.namelist()), {'index.json', '0.i16', '0.u8'})
+            data = archive.read('index.json')
+            self.assertNotIn(b'private', data)
+            grids = json.loads(data)
+            self.assertEqual(
+                [t[0]['transform'] for t in grids['tiers']], [179841, 238371, 250539, 297802]
+            )
+            grid = grids['grids']['sharedassets2.assets:4']
+            self.assertEqual(grid['scale'], [1, 80, 1])
+            self.assertEqual(
+                archive.read(grid['heights']), struct.pack('<1089h', *self.grid['m_Heights'])
+            )
+            self.assertEqual(archive.read(grid['holes']), self.grid['m_Holes'])
+        self.unused.assert_not_called()
+
+    def test_incomplete_export_never_replaces_the_report(self):
+        target = self.collect()
+        original = target.read_bytes()
+        for field, bad in [
+            ('m_Resolution', 31),
+            ('m_Heights', [40000] * 1089),
+            ('m_Heights', [0]),
+            ('m_Holes', [256]),
+            ('m_Scale', dict(x=1, y=float('nan'), z=1)),
+        ]:
+            with self.subTest(field=field), patch.dict(self.grid, {field: bad}):
+                with self.assertRaises(ValueError):
+                    self.collect()
+                self.assertEqual(target.read_bytes(), original)
+        del self.scenes['level4'].objects[3]
+        with self.assertRaisesRegex(ValueError, 'level4'):
+            self.collect()
+        self.assertEqual(target.read_bytes(), original)
+        self.assertEqual(list(self.out.iterdir()), [target])
+
+    def test_terrain_mode_respects_input_guards(self):
+        with patch.object(export, 'ASSEMBLY', 'wrong'), self.assertRaisesRegex(ValueError, '0.4.0.2'):
+            self.collect()
+        self.out = self.root / 'output'
+        with self.assertRaisesRegex(ValueError, 'outside the game'):
+            self.collect()
+        self.assertFalse(self.out.exists())
+
+
 class GuideExport(unittest.TestCase):
     def test_guide_catalog(self):
         data = Path(__file__).resolve().parents[1] / 'web/data/v0.4'

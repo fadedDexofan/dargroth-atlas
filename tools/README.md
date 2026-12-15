@@ -11,6 +11,7 @@ You can [use the map](../README.md) or [install Live](../companion/INSTALL.md) w
 | [Rebuild rest areas, secret floors and curse markers](#rest-areas-secret-floors-and-curse-markers) | Four 0.4.0.2 scene indices, `geometry-*.json` and `places.json` |
 | [Preview local container models](#local-container-models) | An audited installation and a private copy of the map |
 | [Check items and creature variants](#check-items-and-creature-variants) | Spark 0.4.0.2 and uv |
+| [Check terrain heights and holes](#check-terrain-heights-and-holes) | An installed copy of Spark 0.4.0.2 |
 | [Export models, textures and icons](#selective-map-and-icon-export) | An audited installation |
 | [Rebuild the Live environment](#build-a-private-live-environment-pack) | Full map and icon export, four scene indices and `Managed` |
 
@@ -382,6 +383,18 @@ npm test -- tests/import-guides.test.ts tests/guide-data.test.ts tests/catalog.t
 The [importer](import-guides.ts) checks the build, scene transforms, reference counts and SHA-256 of the generated lookup. A swap between two creatures or two item locations can leave all counts unchanged. If the fingerprint differs, compare the individual placements before accepting a new value. It keeps only the keys, dimensions and tier-specific links used by Atlas. Keep the raw report outside the repository.
 
 Before replacing [guides.json](../web/data/v0.4/guides.json), the importer compares the SHA-256 of the generated file with the reviewed result for 0.4.0.2. Swapping two items or two creature variants can leave every count unchanged. If the checksum differs, check the affected IDs and their tiers against the scene files. For a new game build, verify the changes and update the checks in the importer, [browser](../src/guide-data.ts) and tests together.
+
+## Check terrain heights and holes
+
+Use this when the 3D floor ends abruptly. The scene index records where each Unity terrain starts. The height grid and any holes in it live in separate assets.
+
+```sh
+uv run --python 3.12 tools/atlas_export.py --terrain-only --data "$game"
+```
+
+Omit `--data` for the default Steam installation on macOS. On Windows pass the game’s `*_Data` folder. The script writes `Desktop/Atlas-Terrain/Atlas-terrain.zip`. Use `--out` to choose a different folder outside the installation. Keep the archive private.
+
+In `index.json`, look up the transform in the matching scene index and follow its `grid` reference. Each grid stores its resolution, XYZ scale, signed little-endian 16-bit heights and the original hole mask bytes. Terrain components that use the same grid share one copy. The archive excludes textures, save data and game libraries. Compare the measured heights and holes with the [3D ground](../docs/DATA.md#distant-3d-scenery) before extending a path. The site does not load these private files.
 
 ## Selective map and icon export
 

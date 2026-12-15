@@ -18,7 +18,7 @@ import sys
 from contextlib import ExitStack
 from pathlib import Path
 from tempfile import NamedTemporaryFile
-from zipfile import ZIP_STORED, ZipFile
+from zipfile import ZIP_DEFLATED, ZIP_STORED, ZipFile
 
 import numpy as np
 import UnityPy
@@ -393,7 +393,7 @@ def guide_signature(pairs):
     return hashlib.sha256(dump(sorted(pairs))).hexdigest()
 
 
-def guide_transform(scene, go, *components):
+def local_transform(scene, go, *components):
     owner = scene.objects[go]
     if owner.type.name != 'GameObject':
         raise ValueError('Expected a local GameObject')
@@ -408,6 +408,96 @@ def guide_transform(scene, go, *components):
     if struct.unpack_from('<iq', obj.get_raw_data()) != (0, go):
         raise ValueError('Invalid transform owner')
     return tid
+
+
+# Main height fields in the four audited 0.4.0.2 scene indices. Smaller fields
+# (transitions, secret rooms and caves) share the same transform index.
+TERRAIN_ROOTS = (179841, 238371, 250539, 297802)
+
+
+def terrain_tiles(scene, expected):
+    tiles = []
+    for cid, obj in scene.objects.items():
+        if obj.type.name != 'Terrain':
+            continue
+        component = obj.parse_as_object()
+        owner = component.m_GameObject
+        if owner.m_FileID:
+            raise ValueError('Expected a local terrain owner')
+        key = ref(scene, component.m_TerrainData)
+        if not key:
+            continue
+        tiles.append(
+            dict(
+                transform=local_transform(scene, owner.m_PathID, cid),
+                grid=key,
+                enabled=bool(component.m_Enabled),
+                draw=bool(component.m_DrawHeightmap),
+            )
+        )
+    if sum(t['transform'] == expected for t in tiles) != 1:
+        raise ValueError(f'Missing or duplicate main terrain in {scene.name}')
+    return tiles
+
+
+def pack_grid(archive, number, obj):
+    """Preserve native heights and hole bytes. Do not resample or infer a floor."""
+    if obj.type.name != 'TerrainData':
+        raise ValueError('Expected a terrain data reference')
+    grid = obj.read_typetree()['m_Heightmap']
+    n = grid['m_Resolution']
+    scale = [grid['m_Scale'][axis] for axis in 'xyz']
+    heights = np.asarray(grid['m_Heights'])
+    if (
+        not 33 <= n <= 4097
+        or (n - 1) & (n - 2)
+        or not all(math.isfinite(v) and v > 0 for v in scale)
+        or heights.shape != (n * n,)
+        or heights.dtype.kind not in 'iu'
+        or heights.min() < -32768
+        or heights.max() > 32767
+    ):
+        raise ValueError('Invalid terrain grid')
+    holes = bytes(grid['m_Holes'])
+    metadata = dict(
+        resolution=n,
+        scale=scale,
+        compressed=bool(grid['m_EnableHolesTextureCompression']),
+        heights=f'{number}.i16',
+        holes=f'{number}.u8',
+    )
+    archive.writestr(metadata['heights'], heights.astype('<i2').tobytes())
+    archive.writestr(metadata['holes'], holes)
+    return metadata
+
+
+def export_terrain(root, out, files):
+    tiers = []
+    for name, expected in zip(TIERS, TERRAIN_ROOTS, strict=True):
+        print('Checking', name, flush=True)
+        tiers.append(terrain_tiles(source(root, name), expected))
+        gc.collect()
+    grids = {}
+    keys = {t['grid'] for tiles in tiers for t in tiles}
+    out.mkdir(parents=True, exist_ok=True)
+    with ExitStack() as pending:
+        stream = temporary_output(pending, out / 'Atlas-terrain.zip')
+        with ZipFile(stream, 'w', ZIP_DEFLATED) as archive:
+            for name, entries in groups(keys):
+                if name not in files:
+                    raise ValueError(f'Cannot locate terrain source {name}')
+                scene = source(root, name)
+                for key, index in entries:
+                    grids[key] = pack_grid(archive, len(grids), scene.objects[index])
+                del scene
+                gc.collect()
+            archive.writestr(
+                'index.json', dump(dict(format=1, assembly=ASSEMBLY, tiers=tiers, grids=grids))
+            )
+        stream.close()
+        path = out / 'Atlas-terrain.zip'
+        Path(stream.name).replace(path)
+    return path
 
 
 def guide_scene(name, scene, scripts, nodes):
@@ -445,13 +535,13 @@ def guide_scene(name, scene, scripts, nodes):
                 or weight < 0
             ):
                 raise ValueError('Unexpected item size or weight')
-            items.append((key, kind, size, weight, [name, guide_transform(scene, go, cid), go, cid]))
+            items.append((key, kind, size, weight, [name, local_transform(scene, go, cid), go, cid]))
     rows = []
     for go, (cid, kind) in actors.items():
         if go not in characters:
             raise ValueError('Missing CharacterBase on a mapped creature')
         base, key = characters[go]
-        tid = guide_transform(scene, go, cid, base)
+        tid = local_transform(scene, go, cid, base)
         if tid in GUIDE_EXCLUDED.get(name, ()):
             continue
         rows.append([tid, go, cid, kind, base, key])
@@ -1051,7 +1141,7 @@ def verify(folder):
     return report
 
 
-def run(root, out, icons_only, limit, boxes_only=False, guides_only=False):
+def run(root, out, icons_only, limit, boxes_only=False, guides_only=False, terrain_only=False):
     root, out = root.resolve(), out.resolve()
     if (root / 'Contents/Resources/Data').is_dir():
         root = root / 'Contents/Resources/Data'
@@ -1078,6 +1168,8 @@ def run(root, out, icons_only, limit, boxes_only=False, guides_only=False):
     )
     if not {*TIERS, 'globalgamemanagers.assets'}.issubset(files):
         raise ValueError('Missing tier files.')
+    if terrain_only:
+        return export_terrain(root, out, files)
     if guides_only:
         return export_guides(root, out, files)
     stamp = hashlib.sha256(
@@ -1160,8 +1252,18 @@ def main():
     scope.add_argument(
         '--guides-only', action='store_true', help='Write only the item and bestiary checks as JSON'
     )
+    scope.add_argument(
+        '--terrain-only',
+        action='store_true',
+        help='Export only terrain heights and hole masks for all four tiers',
+    )
     scope.add_argument('--verify', type=Path, help='Verify completed folder without opening the game')
     args = parser.parse_args()
+    if args.terrain_only:
+        out = (args.out or Path.home() / 'Desktop' / 'Atlas-Terrain').expanduser().resolve()
+        report = run(args.data.expanduser(), out, False, args.size, terrain_only=True)
+        print('Saved', report)
+        return
     if args.guides_only:
         out = (args.out or Path.home() / 'Desktop' / 'Atlas-Guides').expanduser().resolve()
         report = run(args.data.expanduser().resolve(), out, False, args.size, guides_only=True)
