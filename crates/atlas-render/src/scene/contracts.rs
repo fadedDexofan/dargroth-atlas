@@ -312,3 +312,43 @@ fn candidate_range_includes_the_same_roundoff_margin_as_tree_traversal() -> Resu
     }
     Ok(())
 }
+
+#[test]
+fn clipping_applies_the_plane_margin_to_the_cut_surface() -> Result<()> {
+    let mut scene = Scene::default();
+    *scene.prepare(1)?.first_mut().ok_or(Buffer)? = box_row([0.; 3], 1., SPATIAL);
+    scene.select(&VIEW)?;
+    scene.planes().fill(0.);
+    scene.planes()[1] = 1.;
+    let edge = -0.001_f64;
+    for (cut, visible) in [(edge.next_down(), 0.), (edge, 1.), (edge.next_up(), 1.)] {
+        scene.clip(cut);
+        assert_eq!([scene.rows.first().ok_or(Buffer)?[VISIBLE]], [visible]);
+    }
+    Ok(())
+}
+
+#[test]
+fn ray_hits_preserve_input_order_only_for_exact_ties() -> Result<()> {
+    let mut scene = Scene::default();
+    let ray = Ray {
+        origin: [0.; 3],
+        direction: [0., 0., 1.],
+        far: 8.,
+        cut: VIEW.cut,
+    };
+    // The range tolerance must not blur distinct entry distances.
+    let z = 4_f64;
+    let depths = [z.next_up(), z, z, z.next_down(), z, z.next_up()];
+    for (row, depth) in scene.prepare(depths.len())?.iter_mut().zip(depths) {
+        *row = box_row([0., 0., depth], 1., SPATIAL);
+        row[2] = depth;
+        row[5] = depth;
+    }
+    let count = scene.intersect(&ray)?;
+    assert_eq!(
+        scene.candidates().get(..count),
+        Some(&[3, 1, 2, 4, 0, 5][..])
+    );
+    Ok(())
+}

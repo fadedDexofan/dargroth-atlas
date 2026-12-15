@@ -260,3 +260,20 @@ fn single_axis_offscreen_anchors_never_join_a_visible_edge_group() -> Result<()>
     }
     Ok(())
 }
+
+#[test]
+fn marker_priority_crosses_cell_boundaries_only_inside_the_group_radius() -> Result<()> {
+    let mut layout = Layout::default();
+    // The grid visits the closer anchor first, but the other has higher priority.
+    for (edge, group) in [(89_f64.next_down(), 0.), (89., 1.), (89_f64.next_up(), 1.)] {
+        for anchors in [[edge, 64., 0., 44., 64., 0.], [64., edge, 0., 64., 44., 0.]] {
+            let mut input = markers(HEADER, &anchors);
+            input.extend([64., 64., 0.]);
+            let [_, _, marker] = layout.run(&input, 3, 0)? else {
+                return Err(Buffer);
+            };
+            assert_eq!(*marker, [2., group, 64., 64., 64., 64.]);
+        }
+    }
+    Ok(())
+}
