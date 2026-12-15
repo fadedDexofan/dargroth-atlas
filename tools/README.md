@@ -10,6 +10,7 @@ You can [use the map](../README.md) or [install Live](../companion/INSTALL.md) w
 | [Rebuild survey, rooms and interactions](#rebuild-layers) | Four pairs of scene indices and geometry archives, plus the existing `geometry-*.json` and `places.json` |
 | [Rebuild rest areas, secret floors and curse markers](#rest-areas-secret-floors-and-curse-markers) | Four 0.4.0.2 scene indices, `geometry-*.json` and `places.json` |
 | [Preview local container models](#local-container-models) | An audited installation and a private copy of the map |
+| [Check items and creature variants](#check-items-and-creature-variants) | Spark 0.4.0.2 and uv |
 | [Export models, textures and icons](#selective-map-and-icon-export) | An audited installation |
 | [Rebuild the Live environment](#build-a-private-live-environment-pack) | Full map and icon export, four scene indices and `Managed` |
 
@@ -205,7 +206,10 @@ To refresh rest sites and tap handles without rebuilding geometry, point `$expor
 
 ```sh
 uv run --python 3.12 tools/build_interactions.py --refresh-actions "$export_dir"
+uv run --python 3.12 tools/build_collider_room.py "$export_dir"
 ```
+
+Run the second command after regenerating the survey or interaction graph. It checks the nine playable markers under the tier I menu root against the scene, restores the warden’s record and links the switch to its gate. It stops if a marker has moved or conflicts with the existing data. Grate `189884` has no fixed entrance.
 
 The 0.4.0.2 scenes contain 63 interactive rest sites. At 36, close every listed door before resting. Two sites have two doors each. The other 27 have empty door lists and always carry a risk. The generator skips inactive beds and leaves a site unclassified if a door reference cannot be resolved.
 
@@ -345,6 +349,26 @@ The default path is the macOS Steam installation. The same tool accepts a Unity 
 The importer starts from all 745 group 7 transforms. It checks positions against the scene origins, includes active descendants and reads MeshFilter and MeshRenderer references, static batches, UV0, material scale and offset, and supported base-colour textures. Textures are converted to JPEG at up to 2048 pixels per side. It skips illustrative fill meshes, shares cabinet bodies across sections, and keeps owners for the individual doors. It does not reproduce animation, game lighting, normal maps, equipment state or shader-specific effects. A material without a recognised texture uses Atlas shading. A counted owner has at least one mesh. Check the messages for missing parts and texture failures.
 
 By default the map shows only 672 unflagged active locations. Opening 3D for a conditional point or with a matching Live inventory can add it to that view. Missing entries in an installed pack do not receive generated replacement chests. Remove or move the local pack and reopen 3D to return to the standalone fallback.
+
+## Check items and creature variants
+
+Start in the repository root. With [uv](https://docs.astral.sh/uv/) and the default macOS Steam installation, run
+
+```sh
+uv run --python 3.12 tools/atlas_export.py --guides-only
+```
+
+For a different Steam library on macOS, append `--data "/path/to/sid.app"`. On Windows, find the folder ending in `_Data` beside the game executable. Use its actual path in PowerShell, for example
+
+```powershell
+uv run --python 3.12 tools/atlas_export.py --guides-only --data "D:\SteamLibrary\steamapps\common\Spark in the Dark\sid_Data"
+```
+
+Only `Atlas-Guides/Atlas-guides.json` on your desktop is needed for review. You can choose a directory outside the game with `--out`. The script checks the game build and all 939 mapped creature placements. It reads no saves and uploads nothing. The report contains only the build hash, known catalog keys and types, numeric fields, object references and coverage checks. Unknown creature names become `null`.
+
+The check covers 183 item keys, including the 13 already checked against scene records. Each item reference lists the source asset, transform, GameObject and component IDs. The four creature lists follow tier order. Each row gives the transform, GameObject, controller ID and type, CharacterBase ID and journal key. A placement is a possible encounter.
+
+If you see **Incomplete coverage**, keep the JSON. It lists missing item keys and conflicting definitions and counts unresolved creature variants. Rats and prisoners have no journal entry. A different game build or a mismatch in the mapped controllers stops the export before it writes a report.
 
 ## Selective map and icon export
 

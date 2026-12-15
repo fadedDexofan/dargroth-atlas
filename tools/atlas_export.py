@@ -2,7 +2,7 @@
 # requires-python = ">=3.11,<3.14"
 # dependencies = ["UnityPy==1.25.4", "numpy>=1.26,<3", "Pillow>=10", "TypeTreeGeneratorAPI==0.0.10"]
 # ///
-"""Local map and icon export for Spark in the Dark 0.4.0.2 Mono. No network or game writes."""
+"""Local map, icon and guide export for Spark in the Dark 0.4.0.2 Mono. No network or game writes."""
 
 import argparse
 import collections
@@ -11,10 +11,13 @@ import gzip
 import hashlib
 import io
 import json
+import math
 import re
 import struct
 import sys
+from contextlib import ExitStack
 from pathlib import Path
+from tempfile import NamedTemporaryFile
 from zipfile import ZIP_STORED, ZipFile
 
 import numpy as np
@@ -39,6 +42,80 @@ ITEMS = set(
 Crossbow Crowbar Diary Grindstone Key KnowledgeBook Lamp Note Oiler Picklock Recipe RecipeArmor
 RecipeWeapon RepairKit Ring Rope Shield SurgicalKit Talisman Trap TrapDetail Weapon YargeeSkull""".split()
 )
+# Keep this script usable without a checkout. Tests compare the allowlists with the published guides.
+GUIDE_ITEMS = set(
+    """BagOfCoins Draghian_axe Draghian_dagger Old_Draghian_axe Old_Draghian_dagger Rusty_Draghian_axe
+Rusty_Draghian_dagger Sith_Knife02_564ATL Sith_Knife02_564ATL_old Sith_Knife02_564ATL_oldest
+Spear_536ATL alcohol_bottle alcohol_miruvor amulet_darkness_resistance ancient_axe_2hand
+ancient_axe_2hand_old ancient_axe_2hand_oldest ancient_crossbow ancient_crossbow_old
+ancient_crossbow_oldest ancient_hammer ancient_hammer_2hand ancient_hammer_2hand_old
+ancient_hammer_2hand_oldest ancient_hammer_old ancient_hammer_oldest ancient_shield_heavy
+ancient_shield_light ancient_shield_medium ancient_shield_old ancient_shield_oldest
+ancient_shield_rusty_oldest ancient_sword ancient_sword_old ancient_sword_oldest
+armor_improvement_scheme axe_ShadowCleaver axe_ShadowCleaver_old axe_ShadowCleaver_oldest
+bandage bolt_Stupefaction bolt_barbed bolt_usual bone_axe bone_sharpen book_ancient book_usual
+bottle_usual broken_sword crowbar_mini crowbar_mini_old crowbar_mini_oldest crowbar_power
+crowbar_power_old crowbar_power_oldest crowbar_usual diary_blood diary_usual eastern_dagger
+eastern_island_dagger eastern_island_sword_1hand eastern_island_sword_2hand flask_skin
+forest_scout_dagger ghost_lantern grindstone_usual hammer_northern_rocks handtool_pickaxe
+handtool_pickaxe_oldest handtool_shovel handtool_shovel_oldest item_coin justice_sword
+justice_sword_old justice_sword_oldest key_bronze key_gold key_mechanics key_metal key_steel
+key_usual lamp_blue lamp_green lamp_magic lamp_red lamp_usual lamp_vladiora lamp_white
+lamp_yellow legendary_axe legendary_axe_2 legendary_crossbow legendary_dagger legendary_dagger_2
+legendary_hammer legendary_hammer_2 legendary_sword legendary_sword_2 long_sword long_sword_old
+long_sword_oldest note_bloody note_diary_page note_usual oiler_tool old_axe old_dagger
+old_hammer old_knife old_sword old_twohand_axe old_twohand_hammer old_twohand_sword picklock
+powerful_bone repair_tool rope_usual rusty_axe rusty_dagger rusty_hammer rusty_knife rusty_sword
+rusty_twohand_axe rusty_twohand_hammer rusty_twohand_sword shield_emperor_guard sith_ancient_axe
+sith_ancient_axe_old sith_ancient_axe_oldest sith_dagger_bronze sith_dagger_steel
+sith_old_dagger sith_rusty_dagger skull_on_bone steel_axe steel_dagger steel_sword
+steel_sword_old surgical_kit trap_bear trap_bear_broken trap_bear_deactivated trap_detail
+trap_usual water weapon_Hammer_1hand_534ATL weapon_Tesak_540ATL weapon_axe_501ATL
+weapon_axe_527ATL weapon_crossbow_502ATL weapon_crossbow_502ATL_old
+weapon_crossbow_502ATL_oldest weapon_crossbow_544ATL weapon_crossbow_544ATL_old
+weapon_crossbow_544ATL_oldest weapon_crossbow_545ATL weapon_crossbow_545ATL_old
+weapon_crossbow_545ATL_oldest weapon_hammer_503ATL weapon_knife_504ATL weapon_knife_533ATL
+weapon_knife_533ATL_old weapon_knife_533ATL_oldest weapon_powerful_morroch_cleaver
+weapon_shield_505ATL weapon_shield_505ATL_old weapon_shield_505ATL_oldest weapon_shield_507ATL
+weapon_shield_507ATL_old weapon_shield_507ATL_oldest weapon_shield_531ATL
+weapon_shield_531ATL_old weapon_shield_531ATL_oldest weapon_shield_532ATL
+weapon_shield_532ATL_old weapon_shield_532ATL_oldest weapon_sword_508ATL weapon_sword_508ATL_old
+weapon_sword_508ATL_oldest weapon_sword_528ATL weapon_sword_528ATL_old
+weapon_sword_528ATL_oldest weapon_sword_537ATL""".split()
+)
+# These sets check existing group links. Never substitute a controller default for a missing key.
+CONTROLLERS = {
+    'CorpseController': {'creature_corpse_alive'},
+    'CortController': {'creature_cort'},
+    'CruelController': {'creature_crael'},
+    'GrueController': {'creature_grue'},
+    'MeatHtonikaController': {'krovoglot', 'krovoglot_rotten'},
+    'NissController': {'creature_niss', 'creature_niss_depth', 'creature_niss_lepro'},
+    'ObserverController': {'creature_observer', 'creature_observer_lepro'},
+    'PrisonerController': {None},
+    'RatController': {None},
+    'SpiderController': {
+        'creature_spider_blood',
+        'creature_spider_cave',
+        'creature_spider_corpse',
+        'creature_spider_rot',
+        'spider_Bile_Matriarch',
+        'spider_depth',
+    },
+}
+JOURNAL = set.union(*CONTROLLERS.values(), {'creature_skeleton'}) - {None}
+# Menu and background actors omitted by build_interactions. Each digest binds a tier's
+# sorted (transform, controller) pairs, so a missing or swapped placement fails the export.
+GUIDE_EXCLUDED = {
+    'level2': {187440, 187457, 187466, 187474, 187477, 187506},
+    'level4': {386090, 386091, 386092},
+}
+GUIDE_SIGNATURES = [
+    '9093ddfe853c3aa6e4b9007800f7a8b0a57522f3e985ed427f19fd2dc9196cde',
+    '37cdd11cde1801323f44b08a3fa9185e928d4badb2cb59e5e3fe9abe343ee42d',
+    '6f81886dc3559e4e2e2be9f9205bb82dcd505472f9e0b0f4fbb295a2a7309404',
+    '8777c6390f4a14875a2dcfa75ba4fb104ea323000ff1021e97ec8d0b6b7ab39b',
+]
 ICONS = {
     'CharacterBase': ('CharacterName', ['CharacterIcon']),
     'Buff': ('Name', ['Icon']),
@@ -71,14 +148,32 @@ def digest(path):
         return hashlib.file_digest(source, 'sha256').hexdigest()
 
 
+def temporary_output(stack, path):
+    # Keep the exclusive handle through the write. Close before replacing on Windows.
+    stream = NamedTemporaryFile(dir=path.parent, suffix='.partial', delete=False)
+    stack.callback(Path(stream.name).unlink, missing_ok=True)
+    return stack.enter_context(stream)
+
+
+def write_atomic(path, payload):
+    with ExitStack() as pending:
+        stream = temporary_output(pending, path)
+        stream.write(payload)
+        stream.close()
+        Path(stream.name).replace(path)
+
+
 def save(path, value):
-    work = path.with_suffix('.partial')
-    work.write_bytes(dump(value) + b'\n')
-    work.replace(path)
+    write_atomic(path, dump(value) + b'\n')
 
 
 def check(path, info, crc=False):
-    if not path.is_file() or path.stat().st_size != info['bytes'] or digest(path) != info['sha256']:
+    if (
+        path.is_symlink()
+        or not path.is_file()
+        or path.stat().st_size != info['bytes']
+        or digest(path) != info['sha256']
+    ):
         return False
     if crc:
         with ZipFile(path) as z:
@@ -92,6 +187,7 @@ class Parts:
     def __init__(self, folder, stage, limit=LIMIT):
         self.folder, self.stage, self.limit = folder, stage, limit
         self.files = []
+        self.pending = ExitStack()
         self.z = None
         self.counts = collections.Counter()
         self.issues = collections.Counter()
@@ -113,12 +209,17 @@ class Parts:
             cost = len(block) + 2 * len(member.encode()) + 128
             if self.z and self.used + cost > self.limit:
                 self.finish()
-            if not self.z:
-                self.path = self.folder / f'{self.stage}-{len(self.files) + 1:03}.zip'
-                self.tmp = self.path.with_suffix('.partial')
-                self.z = ZipFile(self.tmp, 'w', compression=ZIP_STORED)
-                self.used = 128
-            self.z.writestr(member, block)
+            try:
+                if not self.z:
+                    self.path = self.folder / f'{self.stage}-{len(self.files) + 1:03}.zip'
+                    self.tmp = temporary_output(self.pending, self.path)
+                    self.z = self.pending.enter_context(ZipFile(self.tmp, 'w', compression=ZIP_STORED))
+                    self.used = 128
+                self.z.writestr(member, block)
+            except BaseException:
+                self.z = None
+                self.pending.close()
+                raise
             self.used += cost
 
     def json(self, name, value):
@@ -127,14 +228,17 @@ class Parts:
     def finish(self):
         if not self.z:
             return
-        self.z.close()
-        self.z = None
-        if self.tmp.stat().st_size > self.limit:
-            raise ValueError('Part size overflow')
-        with ZipFile(self.tmp) as z:
-            if z.testzip():
-                raise ValueError('Bad ZIP checksum')
-        self.tmp.replace(self.path)
+        archive, self.z = self.z, None
+        with self.pending:
+            archive.close()
+            self.tmp.close()
+            work = Path(self.tmp.name)
+            if work.stat().st_size > self.limit:
+                raise ValueError('Part size overflow')
+            with ZipFile(work) as z:
+                if z.testzip():
+                    raise ValueError('Bad ZIP checksum')
+            work.replace(self.path)
         self.files.append(
             dict(name=self.path.name, bytes=self.path.stat().st_size, sha256=digest(self.path))
         )
@@ -143,7 +247,7 @@ class Parts:
 
 def run_stage(folder, stage, job, inputs=None):
     state = folder / '.state' / f'{stage}.json'
-    if state.is_file():
+    if not state.is_symlink() and state.is_file():
         old = json.loads(state.read_bytes())
         if (
             old['inputs'] == inputs
@@ -158,8 +262,7 @@ def run_stage(folder, stage, job, inputs=None):
         data = job(parts)
         parts.finish()
     finally:
-        if parts.z:
-            parts.z.close()
+        parts.pending.close()
     record = dict(
         inputs=inputs,
         files=parts.files,
@@ -268,18 +371,186 @@ def icon_node(generator, script, version):
     # The generated m_Enabled flag can lack the player header's 4-byte alignment.
     # Parse only the prefix up to the last field of interest.
     fullname = '.'.join(filter(None, (script.m_Namespace, script.m_ClassName)))
-    tree = generator.get_nodes_up(script.m_AssemblyName, fullname)
+    label, slots = (
+        ('ItemName', ['Image', 'Icon']) if script.m_ClassName in ITEMS else ICONS[script.m_ClassName]
+    )
+    return prefix_node(generator, script.m_AssemblyName, fullname, version, [label, *slots])
+
+
+def prefix_node(generator, assembly, fullname, version, required):
+    tree = generator.get_nodes_up(assembly, fullname)
     header = get_typetree_node(ClassIDType.MonoBehaviour, version).m_Children
     children = tree.m_Children
     if [c.m_Name for c in children[: len(header)]] != [c.m_Name for c in header]:
         raise ValueError('Unexpected component header')
-    label, slots = (
-        ('ItemName', ['Image', 'Icon']) if script.m_ClassName in ITEMS else ICONS[script.m_ClassName]
-    )
     names = [c.m_Name for c in children]
-    end = max(names.index(k) for k in [label, *slots] if k)
+    end = max(names.index(k) for k in required if k)
     tree.m_Children = [*header, *children[len(header) : end + 1]]
     return tree
+
+
+def guide_signature(pairs):
+    return hashlib.sha256(dump(sorted(pairs))).hexdigest()
+
+
+def guide_transform(scene, go, *components):
+    owner = scene.objects[go]
+    if owner.type.name != 'GameObject':
+        raise ValueError('Expected a local GameObject')
+    refs = [p.component for p in owner.parse_as_object().m_Component]
+    local = {p.m_PathID for p in refs if not p.m_FileID}
+    if not refs or refs[0].m_FileID or not local.issuperset(components):
+        raise ValueError('Invalid component owner')
+    tid = refs[0].m_PathID
+    obj = scene.objects[tid]
+    if obj.type.name not in ('Transform', 'RectTransform'):
+        raise ValueError('Expected a local transform')
+    if struct.unpack_from('<iq', obj.get_raw_data()) != (0, go):
+        raise ValueError('Invalid transform owner')
+    return tid
+
+
+def guide_scene(name, scene, scripts, nodes):
+    items = []
+    actors = {}
+    characters = {}
+    for cid, obj in scene.objects.items():
+        if obj.type.name != 'MonoBehaviour':
+            continue
+        script, go = script_header(obj, scene)
+        kind = scripts.get(script)
+        if not kind or (kind not in ITEMS and name not in TIERS):
+            continue
+        if kind in CONTROLLERS:
+            if go in actors:
+                raise ValueError('Multiple creature controllers on the same GameObject')
+            actors[go] = (cid, kind)
+            continue
+        schema = nodes['HandItem' if kind in ITEMS else 'CharacterBase']
+        fields = obj.read_typetree(nodes=schema, check_read=False)
+        ref = fields['m_GameObject']
+        if not go or ref['m_FileID'] or ref['m_PathID'] != go:
+            raise ValueError('Invalid component reference')
+        if kind == 'CharacterBase':
+            if go in characters:
+                raise ValueError('Multiple CharacterBase components on the same GameObject')
+            key = fields['CharacterName']
+            characters[go] = (cid, key if key in JOURNAL else None)
+        elif (key := fields['ItemName']) in GUIDE_ITEMS:
+            size, weight = fields['ItemSize'], fields['Weight']
+            if (
+                type(size) is not int
+                or size not in range(-1, 4)
+                or not math.isfinite(weight)
+                or weight < 0
+            ):
+                raise ValueError('Unexpected item size or weight')
+            items.append((key, kind, size, weight, [name, guide_transform(scene, go, cid), go, cid]))
+    rows = []
+    for go, (cid, kind) in actors.items():
+        if go not in characters:
+            raise ValueError('Missing CharacterBase on a mapped creature')
+        base, key = characters[go]
+        tid = guide_transform(scene, go, cid, base)
+        if tid in GUIDE_EXCLUDED.get(name, ()):
+            continue
+        rows.append([tid, go, cid, kind, base, key])
+    return items, sorted(rows)
+
+
+def guide_report(items, tiers):
+    signatures = [guide_signature((r[0], r[3]) for r in rows) for rows in tiers]
+    if signatures != GUIDE_SIGNATURES:
+        raise ValueError('Creature transforms or controllers differ from the 0.4.0.2 map')
+    grouped = collections.defaultdict(lambda: collections.defaultdict(list))
+    for key, kind, size, weight, ref in items:
+        grouped[key][kind, size, weight].append(ref)
+    data = {
+        key: [
+            dict(kind=k, size=s, weight=w, refs=sorted(refs))
+            for (k, s, w), refs in sorted(grouped[key].items())
+        ]
+        for key in sorted(grouped)
+    }
+    missing = sorted(GUIDE_ITEMS - data.keys())
+    conflicts = [key for key in data if len(data[key]) > 1]
+    unresolved = sum(r[-1] not in CONTROLLERS[r[3]] for rows in tiers for r in rows)
+    return dict(
+        assembly=ASSEMBLY,
+        complete=not (missing or conflicts or unresolved),
+        items=data,
+        missing=missing,
+        conflicts=conflicts,
+        creatures=tiers,
+        unresolved=unresolved,
+    )
+
+
+def export_guides(root, out, files):
+    required = {
+        'globalgamemanagers.assets',
+        'resources.assets',
+        *(f'level{i}' for i in range(6)),
+        *(f'sharedassets{i}.assets' for i in range(6)),
+    }
+    if not required.issubset(files):
+        raise ValueError('Missing Spark 0.4.0.2 scenes or shared assets')
+    managers = source(root, 'globalgamemanagers.assets')
+    scripts = {}
+    for cid, obj in managers.objects.items():
+        if obj.type.name != 'MonoScript':
+            continue
+        script = obj.parse_as_object()
+        if script.m_AssemblyName.removesuffix('.dll') != 'Assembly-CSharp':
+            continue
+        ns, kind = script.m_Namespace, script.m_ClassName
+        if (
+            (ns == 'HandItems' and kind in ITEMS)
+            or (ns == 'Creatures' and kind in CONTROLLERS)
+            or (not ns and kind == 'CharacterBase')
+        ):
+            scripts[cid] = kind
+    generator = TypeTreeGenerator(managers.unity_version)
+    generator.load_local_dll_folder(str(root / 'Managed'))
+    # Derived inventory types all begin with the same serialized HandItem fields.
+    version = next(iter(managers.objects.values())).version
+    nodes = {
+        'HandItem': prefix_node(
+            generator,
+            'Assembly-CSharp.dll',
+            'HandItems.HandItem',
+            version,
+            ['ItemName', 'ItemSize', 'Weight'],
+        ),
+        'CharacterBase': prefix_node(
+            generator, 'Assembly-CSharp.dll', 'CharacterBase', version, ['CharacterName']
+        ),
+    }
+    del managers
+    found = []
+    tiers = []
+    for name in sorted(required - {'globalgamemanagers.assets'}):
+        print('Checking', name, flush=True)
+        items, actors = guide_scene(name, source(root, name), scripts, nodes)
+        found.extend(items)
+        if name in TIERS:
+            tiers.append(actors)
+        gc.collect()
+    report = guide_report(found, tiers)
+    out.mkdir(parents=True, exist_ok=True)
+    path = out / 'Atlas-guides.json'
+    save(path, report)
+    print('Report', path)
+    print(
+        'Item keys',
+        len(report['items']),
+        'missing',
+        len(report['missing']),
+        'conflicts',
+        len(report['conflicts']),
+    )
+    print('Creature placements', sum(map(len, tiers)), 'unresolved journal keys', report['unresolved'])
+    return report
 
 
 def icon_refs(root, files, parts):
@@ -778,15 +1049,22 @@ def verify(folder):
     return report
 
 
-def run(root, out, icons_only, limit, boxes_only=False):
+def run(root, out, icons_only, limit, boxes_only=False, guides_only=False):
+    root, out = root.resolve(), out.resolve()
     if (root / 'Contents/Resources/Data').is_dir():
         root = root / 'Contents/Resources/Data'
     dll = root / 'Managed/Assembly-CSharp.dll'
     if not dll.is_file() or digest(dll) != ASSEMBLY:
         raise ValueError(
-            'Expected the audited Spark 0.4.0.2 Mono installation. Use --data "/path/to/sid.app".'
+            'Expected the audited Spark 0.4.0.2 Mono installation. '
+            'Use --data with sid.app on macOS or the game’s *_Data folder on Windows.'
         )
-    if any(out.is_relative_to(p) for p in (root, *root.parents) if p == root or p.suffix == '.app'):
+    game = root.parent if root.name.lower().endswith('_data') else root
+    if (
+        out.is_relative_to(game)
+        or out.is_relative_to(root.resolve())
+        or any(p.suffix.lower() == '.app' and out.is_relative_to(p) for p in root.parents)
+    ):
         raise ValueError('Choose an output directory outside the game.')
     files = sorted(
         p.name
@@ -798,6 +1076,8 @@ def run(root, out, icons_only, limit, boxes_only=False):
     )
     if not {*TIERS, 'globalgamemanagers.assets'}.issubset(files):
         raise ValueError('Missing tier files.')
+    if guides_only:
+        return export_guides(root, out, files)
     stamp = hashlib.sha256(
         dump(
             [
@@ -813,13 +1093,15 @@ def run(root, out, icons_only, limit, boxes_only=False):
         )
     ).hexdigest()
     state = out / '.state'
-    if out.exists() and any(out.iterdir()) and not (state / 'stamp').is_file():
+    marker = state / 'stamp'
+    if state.resolve() != state or marker.is_symlink():
+        raise ValueError('Choose an export folder without redirected state files.')
+    if out.exists() and any(out.iterdir()) and not marker.is_file():
         raise ValueError('Output directory is not an Atlas export. Choose another --out folder.')
     state.mkdir(exist_ok=True, parents=True)
-    marker = state / 'stamp'
     if marker.is_file() and marker.read_text() != stamp:
         raise ValueError('Source, script or settings changed. Use a fresh --out folder.')
-    marker.write_text(stamp)
+    write_atomic(marker, stamp.encode('ascii'))
     stages = {}
     mode = 'icons' if icons_only else ('containers+icons' if boxes_only else 'map+icons')
     print('Output', out, flush=True)
@@ -873,8 +1155,17 @@ def main():
     parser.add_argument(
         '--size', type=int, choices=(512, 1024, 2048), default=1024, help='Max texture edge'
     )
-    parser.add_argument('--verify', type=Path, help='Verify completed folder without opening the game')
+    scope.add_argument(
+        '--guides-only', action='store_true', help='Write only the item and bestiary checks as JSON'
+    )
+    scope.add_argument('--verify', type=Path, help='Verify completed folder without opening the game')
     args = parser.parse_args()
+    if args.guides_only:
+        out = (args.out or Path.home() / 'Desktop' / 'Atlas-Guides').expanduser().resolve()
+        report = run(args.data.expanduser().resolve(), out, False, args.size, guides_only=True)
+        if not report['complete']:
+            sys.exit('Incomplete coverage. Keep Atlas-guides.json for review.')
+        return
     if args.verify:
         report = verify(args.verify.expanduser().resolve())
     else:

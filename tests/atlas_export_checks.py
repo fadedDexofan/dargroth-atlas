@@ -5,6 +5,7 @@
 """Check selective export and recovery without a game installation."""
 
 import json
+import struct
 import sys
 import tempfile
 import unittest
@@ -190,6 +191,233 @@ class AtlasExport(unittest.TestCase):
             run()
             self.assertEqual(len(runs), 2)
             export.verify(folder)
+
+
+class ExportDestination(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.folder = Path(tmp.name)
+        self.game = self.folder / 'Spark in the Dark'
+        self.data = self.game / 'sid_Data'
+        self.out = self.folder / 'reports'
+        self.out.mkdir()
+        self.target = self.data / 'Managed/Assembly-CSharp.dll'
+        self.target.parent.mkdir(parents=True)
+        self.target.write_bytes(b'fixture')
+        for name in [*export.TIERS, 'globalgamemanagers.assets']:
+            (self.data / name).touch()
+        self.enterContext(patch.object(export, 'ASSEMBLY', export.digest(self.target)))
+
+    def symlink(self, path, target):
+        try:
+            path.symlink_to(target, target_is_directory=target.is_dir())
+        except NotImplementedError:
+            self.skipTest('Symlinks not supported')
+        except OSError as error:
+            if getattr(error, 'winerror', None) == 1314:
+                self.skipTest('Creating symlinks requires Windows developer mode')
+            raise
+
+    def test_named_partials_do_not_redirect_guides_or_archive(self):
+        for file in ['Atlas-guides', 'Atlas-report', 'sample-001']:
+            self.symlink(self.out / (file + '.partial'), self.target)
+        export.save(self.out / 'Atlas-guides.json', {'complete': True})
+        with self.subTest('guide JSON'):
+            self.assertEqual(self.target.read_bytes(), b'fixture')
+        export.summary(self.out, {}, 'icons', 1024, True)
+        with self.subTest('map JSON'):
+            self.assertEqual(self.target.read_bytes(), b'fixture')
+        parts = export.Parts(self.out, 'sample')
+        parts.add('test.png', b'sample')
+        parts.finish()
+        self.assertEqual(self.target.read_bytes(), b'fixture')
+        self.assertFalse((self.out / 'Atlas-guides.json').is_symlink())
+        self.assertTrue(export.check(self.out / 'sample-001.zip', parts.files[0], True))
+
+    def test_cleanup_on_failed_replace(self):
+        for name in ('Atlas-guides.json', 'sample-001.zip'):
+            with self.subTest(name=name):
+                dest = self.out / name
+                dest.mkdir()
+                with (
+                    patch.object(Path, 'replace', side_effect=OSError('write failed')),
+                    self.assertRaises(OSError),
+                ):
+                    if name.endswith('.zip'):
+                        parts = export.Parts(dest, 'sample')
+                        parts.add('x', b'x')
+                        parts.finish()
+                    else:
+                        export.save(dest / name, {})
+                self.assertEqual(list(dest.iterdir()), [])
+
+    def test_cleanup_on_archive_write_error(self):
+        parts = export.Parts(self.out, 'sample')
+        with (
+            patch.object(ZipFile, 'writestr', side_effect=OSError('I/O error')),
+            self.assertRaises(OSError),
+        ):
+            parts.add('item', b'data')
+        self.assertEqual(list(self.out.iterdir()), [])
+
+    def test_cleanup_on_interrupted_stage(self):
+        def interrupted(parts):
+            parts.add('x', b'x')
+            raise KeyboardInterrupt
+
+        with self.assertRaises(KeyboardInterrupt):
+            export.run_stage(self.out, 'interrupted', interrupted)
+        self.assertEqual(list(self.out.iterdir()), [])
+
+    def test_windows_installation_boundary(self):
+        with self.subTest('Windows help'), self.assertRaisesRegex(ValueError, r'\*_Data'):
+            export.run(self.game, self.out, True, 1024)
+        with patch.object(export, 'export_guides', return_value={}) as guides:
+            for target in [self.game, self.game / 'Mods', self.data / 'sub']:
+                with (
+                    self.subTest(target=target),
+                    self.assertRaisesRegex(ValueError, 'outside the game'),
+                ):
+                    export.run(self.data, target, False, 1024, guides_only=True)
+            guides.assert_not_called()
+            export.run(self.data, self.out, False, 1024, guides_only=True)
+            guides.assert_called_once()
+
+    def test_state_redirect_and_regular_resume(self):
+        def icons(root, files, parts):
+            parts.add('test.png', b'icon')
+
+        with patch.object(export, 'export_icons', side_effect=icons) as job:
+            export.run(self.data, self.out, True, 1024)
+            export.run(self.data, self.out, True, 1024)
+            job.assert_called_once()
+            export.verify(self.out)
+            state = self.out / '.state'
+            stamp = state / 'stamp'
+            stamp.rename(self.game / 'stamp')
+            self.symlink(stamp, self.game / 'stamp')
+            with self.subTest('stamp'), self.assertRaises(ValueError):
+                export.run(self.data, self.out, True, 1024)
+            stamp.unlink()
+            (self.game / 'stamp').rename(stamp)
+            state.rename(self.game / 'state')
+            self.symlink(state, self.game / 'state')
+            with self.assertRaises(ValueError):
+                export.run(self.data, self.out, True, 1024)
+
+
+class GuideExport(unittest.TestCase):
+    def test_guide_catalog(self):
+        data = Path(__file__).resolve().parents[1] / 'web/data/v0.4'
+        names = json.loads((data / 'item-names.json').read_bytes())['en']
+        items = json.loads((data / 'items.json').read_bytes())
+        known = {v for r in items['items'] + items['armor'] for v in (r['id'], r.get('key'))}
+        self.assertEqual(set(names) - known, export.GUIDE_ITEMS)
+        journal = json.loads((data / 'collections.json').read_bytes())['creatures']
+        self.assertEqual({c[0] for c in journal}, export.JOURNAL)
+        tiers = json.loads((data / 'interactions.json').read_bytes())
+        self.assertEqual(
+            [export.guide_signature([(r[9], r[7]) for r in t['points'] if r[0] == 22]) for t in tiers],
+            export.GUIDE_SIGNATURES,
+        )
+
+    def fixture(self, character='creature_niss', weight=0.6):
+        items = {}
+        scene = Obj(objects=items)
+        scripts = {1: 'Lamp', 2: 'CharacterBase', 3: 'NissController'}
+
+        def add(index, kind, **fields):
+            items[index] = Obj(type=Obj(name=kind), **fields)
+
+        def component(index, owner, code, **data):
+            add(
+                index,
+                'MonoBehaviour',
+                header=(code, owner),
+                read_typetree=Mock(
+                    return_value={'m_GameObject': dict(m_FileID=0, m_PathID=owner), **data}
+                ),
+            )
+
+        for owner, components in [(10, [1, 11]), (20, [2, 21, 22])]:
+            refs = [Obj(component=Obj(m_FileID=0, m_PathID=i)) for i in components]
+            add(owner, 'GameObject', parse_as_object=Mock(return_value=Obj(m_Component=refs)))
+            add(
+                components[0], 'Transform', get_raw_data=Mock(return_value=struct.pack('<iq', 0, owner))
+            )
+        component(
+            11, 10, 1, ItemName='lamp_white', ItemSize=0, Weight=weight, Description='/private/test'
+        )
+        component(21, 20, 2, CharacterName=character)
+        component(22, 20, 3)
+        component(33, 99, 1, ItemName='not_a_dictionary_key')
+        return scene, scripts
+
+    def extract(self, scene, scripts):
+        with patch.object(export, 'script_header', lambda obj, _: obj.header):
+            return export.guide_scene('level2', scene, scripts, {'HandItem': 1, 'CharacterBase': 2})
+
+    def test_read_only_approved_guide_fields(self):
+        scene, scripts = self.fixture()
+        items, actors = self.extract(scene, scripts)
+        self.assertEqual(items, [('lamp_white', 'Lamp', 0, 0.6, ['level2', 1, 10, 11])])
+        self.assertEqual(actors, [[2, 20, 22, 'NissController', 21, 'creature_niss']])
+        scene.objects[22].read_typetree.assert_not_called()
+        _, actors = self.extract(*self.fixture('/private/test'))
+        self.assertIsNone(actors[0][-1])
+        scene.objects[21].header = (2, 10)
+        with self.assertRaises(ValueError):
+            self.extract(scene, scripts)
+        with self.assertRaises(ValueError):
+            self.extract(*self.fixture(weight=float('nan')))
+
+    def test_guide_input_guards(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            data = Path(tmp) / 'sid.app/Contents/Resources/Data'
+            (data / 'Managed').mkdir(parents=True)
+            (data / 'Managed/Assembly-CSharp.dll').write_bytes(b'wrong build')
+            out = Path(tmp) / 'report'
+            with self.assertRaisesRegex(ValueError, '0.4.0.2'):
+                export.run(data, out, False, 1024, guides_only=True)
+            with patch.object(export, 'digest', return_value=export.ASSEMBLY):
+                with self.assertRaisesRegex(ValueError, 'outside the game'):
+                    export.run(data, data.parent, False, 1024, guides_only=True)
+                for name in [*export.TIERS, 'globalgamemanagers.assets']:
+                    (data / name).touch()
+                with self.assertRaisesRegex(ValueError, 'shared assets'):
+                    export.run(data, out, False, 1024, guides_only=True)
+            self.assertFalse(out.exists())
+
+    def test_coverage_and_conflicts(self):
+        items, actors = self.extract(*self.fixture())
+        tiers = [actors, [], [], []]
+        signatures = [export.guide_signature([(2, 'NissController')])] + [
+            export.guide_signature([])
+        ] * 3
+        with (
+            patch.object(export, 'GUIDE_SIGNATURES', signatures),
+            patch.object(export, 'GUIDE_ITEMS', {'lamp_white'}),
+        ):
+            report = export.guide_report(items, tiers)
+            self.assertTrue(report['complete'])
+            _, unknown = self.extract(*self.fixture('private string'))
+            report = export.guide_report(items, [unknown, [], [], []])
+            self.assertFalse(report['complete'])
+            self.assertNotIn(b'private', export.dump(report))
+            _, unexpected = self.extract(*self.fixture('creature_grue'))
+            report = export.guide_report(items, [unexpected, [], [], []])
+            self.assertEqual(report['unresolved'], 1)
+            self.assertEqual(report['creatures'][0][0][-1], 'creature_grue')
+            self.assertEqual(export.guide_report([], tiers)['missing'], ['lamp_white'])
+            report = export.guide_report(
+                items + [('lamp_white', 'Lamp', 1, 0.8, ['level3', 1, 10, 11])], tiers
+            )
+            self.assertFalse(report['complete'])
+            self.assertEqual(report['conflicts'], ['lamp_white'])
+            self.assertEqual(len(report['items']['lamp_white']), 2)
+            with self.assertRaises(ValueError):
+                export.guide_report(items, [[], [], [], []])
 
 
 if __name__ == '__main__':
