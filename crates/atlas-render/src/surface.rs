@@ -660,8 +660,13 @@ struct Gradient {
 
 impl Gradient {
     fn new(&[[ax, ay, _], [bx, by, _], [cx, cy, _]]: &[[f64; 3]; 3]) -> Option<Self> {
-        let det = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax);
-        (det.abs() >= 1e-6).then(|| Self {
+        let p = (bx - ax) * (cy - ay);
+        let q = (by - ay) * (cx - ax);
+        let det = p - q;
+        // At large projected scales one ulp of a cross product can exceed
+        // the absolute threshold. Skip the face if cancellation dominates.
+        let uncertainty = 4. * f64::EPSILON * (p.abs() + q.abs());
+        (det.abs() >= f64::max(1e-6, uncertainty)).then(|| Self {
             ux: (cy - ay) / det,
             uy: (ax - cx) / det,
             vx: (ay - by) / det,

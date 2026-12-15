@@ -68,7 +68,7 @@ Review survivors separately from compile failures and timeouts. Add a test for e
 
 ### Reading a mutation report
 
-The [0.30.1 audit](https://github.com/fadedDexofan/dargroth-atlas/actions/runs/49507464711) tested 1,239 changes. The tests caught 1,040, 156 failed to compile and 43 survived. Replaying the 43 changes with the new tests caught 28 more. The remaining 15 include one case where the numerical bound below depends on the projection.
+The [0.30.1 audit](https://github.com/fadedDexofan/dargroth-atlas/actions/runs/49507464711) tested 1,239 changes. The tests caught 1,040, 156 failed to compile and 43 survived. Replaying the 43 changes with the new tests caught 28 more. The table accounts for the 15 remaining changes under the stated caller bounds. The height calculation has a counterexample outside the range of the four shipped tiers.
 
 For a picking failure, start with a 2,048 × 1,024 frame. Multiplying the depth buffer length by the width instead of dividing by it wraps the row limit to zero on wasm32. Even a visible pixel fails the hit test. The [native regression](atlas-render/src/surface/contracts/picking.rs) also checks the opposite failure, where an invalid row could wrap onto a valid pixel.
 
@@ -85,6 +85,22 @@ The following arguments apply only under the stated bounds. Recheck them when ch
 | `layout`, `scene_ray` | 2 | Changing the sign of the fallback for a failed length conversion is unobservable on wasm32. Rust vectors hold at most 2,147,483,647 bytes. A 48-byte placement limits the length to 44,739,242. A successful scene query checks the output slice of four-byte IDs, limiting the count to 536,870,911. Both fit in an i32. This bound does not hold for 64-bit hosts. |
 | `Frame::triangle` palette thresholds | 3 | With finite coordinates and valid tone indices, looking up one of the nine precomputed shades gives the same result as shading a level face at each pixel. Even adding the top and bottom rows fits in a wasm32 index because the maximum frame area is i32::MAX / 4. |
 | `Frame::triangle` row shortcut | 1 | Skipping the shortcut preserves the depth comparisons and the order of the samples. The palette argument applies to level stone. Without joints, faces that bypass height sampling are already below the cut and use a constant colour. |
-| `Frame::triangle` height sampling | 1 | An extra height check on a flat face uses the same constant. On other solid faces it only applies when the cut exceeds the highest vertex by more than the full height range. This is sufficient for well-conditioned triangles, assuming each recomputed barycentric weight differs from the stepped weight by less than 0.1 and height rounding stays below 0.1 of the range. Extremely ill-conditioned projections remain unresolved. |
+| `Frame::triangle` height sampling | 1 | The extra check preserves the constant height of a flat face. On a sloping solid face it runs only when the cut clears the highest vertex by more than the full height range. The projection bounds below keep the recomputed height within this margin. |
 
 The adapter tests call the exported functions directly. They compare returned buffer addresses with the owners and inspect data through safe references. The browser tests independently read WASM memory. The frame size test checks the last legal pixel count and the next one without allocating a two-gigabyte buffer.
+
+### Limits of the height shortcut
+
+[The scanline regression](atlas-render/src/surface/contracts/scanlines.rs) places the first corner 131,072 pixels off screen. The origin lies beyond the opposite edge with exact weights (0, 3, −2). Rounding used to put the sample at the third corner and paint a pixel that picking rejected. This synthetic face is much longer than the game geometry.
+
+Drawing and picking now share a determinant check. For the two cross products `p` and `q`, require `abs(p − q) >= max(1e−6, 4 × f64::EPSILON × (abs(p) + abs(q)))`. Each product uses two coordinate differences and a multiplication. The relative term allows for rounding in those operations and the final subtraction. A large absolute determinant alone can still be the difference of almost equal numbers. The test also checks both windings at the inclusive limit.
+
+The following bounds apply to nonlevel solid faces that can skip height sampling. Use the Float32 vertices passed by [the rasterizer](../src/surface.ts), an effective scale up to 440 pixels per metre, stretch up to 5 and cut at most 10 m. Let R be the vertex height range. In all four tiers the largest absolute height is below 130,000 R. Stretched edges outside walls are shorter than 14.5 m. The eight side faces of the two lower shelf openings have uneven tops. Apply the short solid bound to them as well. Their stretched edges are under 5.51 m. The other wall sides have level top and bottom edges. Walls span at most 48.001 m horizontally and 1.101 m vertically.
+
+For a projected bounding box of width W and height H before clipping, put `E = 2⁻⁵³ × W × H / abs(p − q)`. The following estimates allow up to eight extra pixels per axis for projection rounding.
+
+* Other solids have W and H below 6,500 pixels, giving E below 0.005. The two directly evaluated weights each differ from the stepped ones by at most `25 E + 0.01`. Even if both errors increase height, the excess stays below 0.28 R.
+* Walls have W and H below 25,000 pixels and W × H below 280 million, giving E below 0.032. One pair of vertices shares the same screen x. Only one weight can raise the interpolated height above the top, by less than 0.82 R.
+* The edge calculation uses the longer coordinate of an edge. On a wall the sloped edge spans the full width and the vertical edge uses the low corner’s weight. On other solids the collinearity test contributes less than 0.03 to the edge parameter. These paths stay within the same margins.
+
+These estimates assume samples stay inside the bounding box and use the current outward rounding in `Gradient::span`. Recheck them for a larger scene, a higher pixel scale or a different clipping rule. The determinant check alone does not establish equivalence for arbitrary Rust inputs.

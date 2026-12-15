@@ -425,3 +425,58 @@ fn edge_coverage_does_not_extend_the_height_cut() -> Result<()> {
     assert_eq!(frame.color.get(23), Some(&COLOR));
     Ok(())
 }
+
+#[test]
+fn long_projections_agree_on_coverage_and_picking_at_the_origin() -> Result<()> {
+    let mut frame = Frame::default();
+    let a = -131_072_f64;
+    let step = a.abs().next_up() - a.abs();
+    for (bx, by, cx, cy, expected) in [
+        // C = 1.5 B. The exact weights (0, 3, -2) put the origin beyond B.
+        // Rounding the two determinant products one ulp apart used to
+        // paint the pixel as C even though picking rejected it.
+        (0.375, 0.625, 0.5625, 0.9375, false),
+        // B is the origin. Both windings meet the relative area limit
+        // exactly, so a blanket rejection of large triangles would fail.
+        (0., 0., -4., 4., true),
+        (0., 0., 4., -4., true),
+    ] {
+        frame.begin(&Camera {
+            width: 1,
+            height: 1,
+            cut: 2.5,
+            ..CAMERA
+        })?;
+        let face = Triangle {
+            top: 0,
+            bottom: 0,
+            left: 0,
+            right: 0,
+            ax: a,
+            ay: a,
+            bx: bx * step,
+            by: by * step,
+            cx: cx * step,
+            cy: cy * step,
+            za: 1.,
+            zb: 0.,
+            zc: -1.,
+            hc: 0.,
+            kind: 6,
+            ..FACE
+        };
+        frame.triangle(&face)?;
+        let visible = frame.depth().first().is_some_and(|x| x.is_finite());
+        let picked = frame.hits(
+            [0, 0],
+            [
+                [a, a, 1., 1.],
+                [face.bx, face.by, 1., 1.],
+                [face.cx, face.cy, 0., 0.],
+            ],
+        );
+        assert_eq!(visible, expected);
+        assert_eq!(picked, expected);
+    }
+    Ok(())
+}
