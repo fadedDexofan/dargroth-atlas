@@ -1,9 +1,11 @@
 """Exercise run selection, rename, delete and failed storage writes with the keyboard."""
 
+import json
 import os
 import threading
 
 from playwright.sync_api import expect, sync_playwright
+from probes import script
 from smoke import PREFIX, RU, ProjectHandler, ProjectServer
 
 
@@ -27,9 +29,7 @@ def check(page, url, lang):
         return RU[key] if lang == 'ru' else key
 
     def stored():
-        return page.evaluate(
-            '()=>Object.fromEntries(Object.entries(localStorage).filter(([k])=>k.includes("sid-live04.")||k.includes("atlas.active.")))'
-        )
+        return page.evaluate(script('tests/guide-probes.ts', 'runState'))
 
     page.goto(url + '?lang=' + lang)
     page.wait_for_selector('#steps button', state='attached')
@@ -47,6 +47,11 @@ def check(page, url, lang):
         expect(runs).to_be_visible()
 
     open_runs()
+    field.focus()
+    page.keyboard.press('Tab')
+    expect(page.locator('#copyBuild')).to_be_focused(timeout=1000)
+    page.keyboard.press('Tab')
+    expect(page.locator('#createRun button')).to_be_focused()
     create(' First ')
     expect(launcher).to_contain_text('First')
     if page.viewport_size['width'] < 850:
@@ -59,15 +64,16 @@ def check(page, url, lang):
     row = rows.nth(1)
     before = stored()
     assert any(k.endswith('.done') for k in before)
+    duplicate = 'A run with this name already exists for this class. Choose another name.'
+    for name in ('  FIRST ', tr('Default')):
+        create(name)
+        expect(runs).to_be_visible()
+        expect(field).to_be_focused()
+        assert not field.evaluate(script('tests/guide-probes.ts', 'validInput'))
+        assert stored() == before
+
     # Deny switching to a new profile, while other writes still work.
-    page.evaluate("""()=>{
-        const write=Storage.prototype.setItem;
-        Storage.prototype.setItem=function(k,v) {
-            if (k.includes('atlas.active.')) throw new DOMException('Test quota', 'QuotaExceededError');
-            write.call(this,k,v);
-        };
-        window.restoreStorage=()=>{Storage.prototype.setItem=write};
-    }""")
+    page.evaluate(script('tests/guide-probes.ts', 'denyWrites'), 'runs')
     remove = True
     row.locator('button').last.press('Enter')
     assert dialogs[-1] == ('alert', tr('Browser storage unavailable.'))
@@ -75,14 +81,25 @@ def check(page, url, lang):
     expect(runs).to_be_visible()
     create('Other')
     assert stored() == before, 'Failed switch created an orphan run'
-    page.evaluate('restoreStorage()')
+    page.evaluate(script('tests/guide-probes.ts', 'restoreStorage'))
     create('   ')
-    assert not field.evaluate('input=>input.validity.valid')
+    assert not field.evaluate(script('tests/guide-probes.ts', 'validInput'))
     expect(field).to_be_focused()
     create('Second')
     expect(launcher).to_contain_text('Second')
     open_runs()
     expect(rows).to_have_count(3)
+    # Reopen a scrolled dialog on a short viewport. The introduction should be visible.
+    viewport = page.viewport_size
+    page.set_viewport_size({'width': 320, 'height': 320})
+    body = page.locator('#runs .dialogBody')
+    field.scroll_into_view_if_needed()
+    assert body.evaluate(script('tests/guide-probes.ts', 'scrollTop')) > 0
+    page.keyboard.press('Escape')
+    open_runs()
+    assert body.evaluate(script('tests/guide-probes.ts', 'scrollTop')) == 0
+    expect(page.locator('#runHelp')).to_be_in_viewport()
+    page.set_viewport_size(viewport)
     expect(page.locator('#runList [aria-current="true"]')).to_contain_text('Second')
     current = rows.filter(has_text='Second')
     rename = 'W' * 42
@@ -90,13 +107,19 @@ def check(page, url, lang):
     active_edit.press('Enter')
     expect(launcher).to_have_accessible_name(tr('Runs') + ' · ' + rename)
     expect(page.locator('#runList [aria-current="true"]')).to_contain_text(rename)
-    assert page.locator('#runList').evaluate('list=>list.scrollWidth<=list.clientWidth+1')
+    assert page.locator('#runList').evaluate(script('tests/guide-probes.ts', 'fits'))
     rename = 'Second'
     page.keyboard.press('Enter')
     expect(active_edit).to_be_focused()
     first = rows.filter(has_text='First')
     run_id = first.locator('[data-run]').get_attribute('data-run')
     edit = rows.filter(has=page.locator(f'[data-run="{run_id}"]')).locator('button').nth(1)
+    before = stored()
+    rename = ' second '
+    edit.press('Enter')
+    assert dialogs[-1] == ('alert', tr(duplicate))
+    assert stored() == before
+    expect(edit).to_be_focused()
     for rename in ['  ', 'x' * 43, 'Renamed <slot>']:
         edit.press('Enter')
         expect(edit).to_be_focused()
@@ -126,8 +149,35 @@ def check(page, url, lang):
     expect(page.locator('#runList [aria-current="true"]')).to_contain_text(tr('Default'))
     page.keyboard.press('Escape')
     expect(launcher).to_be_focused()
+    # Backups can contain separate runs with the same name. Neither run
+    # should be lost or renamed merely by opening the dialog.
+    keys = ['sid-live04.plan-BlackSmith-' + digit * 24 + '.name' for digit in '12']
+    backup = {'format': 'dargroth-local-1', 'entries': [[key, 'Twin'] for key in keys]}
+    page.click('#labButton')
+    page.locator('#labTabs button').nth(1).click()
+    with page.expect_event('framenavigated'):
+        page.locator('#labBody input[type=file]').set_input_files(
+            {
+                'name': 'runs.json',
+                'mimeType': 'application/json',
+                'buffer': json.dumps(backup).encode(),
+            }
+        )
+    page.wait_for_selector('#steps button', state='attached')
+    before = stored()
+    open_runs()
+    expect(rows).to_have_count(3)
+    twins = rows.filter(has_text='Twin')
+    expect(twins.locator('[data-run]')).to_have_text(['Twin · 1', 'Twin · 2'])
+    assert stored() == before
+    rename = 'Different'
+    twins.last.locator('button').nth(1).press('Enter')
+    expect(twins.locator('[data-run]')).to_have_text('Twin')
+    expect(rows.filter(has_text=rename).locator('button').nth(1)).to_be_focused()
+    expect(rows).to_have_count(3)
+    page.keyboard.press('Escape')
     assert not errors, errors
-    print(lang, 'validated input, focus, storage failure, cancellation and deletion', flush=True)
+    print(lang, 'validated input, focus, storage failure, cancellation and duplicate names', flush=True)
 
 
 def main():

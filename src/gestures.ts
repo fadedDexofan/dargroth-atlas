@@ -32,6 +32,7 @@ function initGestures() {
   };
 
   $('marker').onclick = () => {
+    if (atlasState.profile === 'offline') return alert(translate('Load a hero first.'));
     atlasState.pin = !atlasState.pin;
     $('marker').classList.toggle('on', atlasState.pin);
     draw();
@@ -88,9 +89,20 @@ function initGestures() {
     fingers.delete(e.pointerId);
     const { pressPoint } = atlasState;
     if (!pressPoint || dist(pressPoint, [e.offsetX, e.offsetY]) > 6) return;
-    let idx = !$('mapPins').checked
-      ? -1
-      : atlasState.notes.findIndex(([j, u, v]) => atlasState.tier === j && dist(pressPoint, project(u, v)) < 13);
+    let idx = -1;
+    let nearest = 13;
+    if ($('mapPins').checked) {
+      // Prefer the closest visible pin. Later notes are drawn on top.
+      for (let i = atlasState.notes.length - 1; i >= 0; i--) {
+        const point = atlasState.notes[i];
+        if (!point || point[0] !== atlasState.tier) continue;
+        const distance = dist(pressPoint, project(point[1], point[2]));
+        if (distance < nearest) {
+          nearest = distance;
+          idx = i;
+        }
+      }
+    }
     if (idx < 0 && !atlasState.pin) {
       if ($('mapPins').checked && routeHit()) return;
       pick();
@@ -99,19 +111,22 @@ function initGestures() {
     }
 
     const note = atlasState.notes[idx];
-    let s = prompt(note ? translate('Edit marker or clear to delete') : translate('Marker name'), note?.[3] ?? '');
-    if (s === null) return;
-    const [u, v]: Pixel = note ? [note[1], note[2]] : world(...pressPoint);
-    if (note) atlasState.notes.splice(idx, 1);
-    if (s.trim()) {
-      if (!$('mapPins').checked) $('mapPins').click();
-      atlasState.notes.push([atlasState.tier, u, v, s.trim()]);
-    }
-
-    try {
-      save('notes', atlasState.notes);
-    } catch {
-      atlasState.storageAvailable = false;
+    const label = prompt(
+      note ? translate('Edit marker or clear to delete') : translate('Marker name'),
+      note?.[3] ?? '',
+    )?.trim();
+    if (label === undefined) return;
+    if (label !== (note?.[3] ?? '')) {
+      const next = atlasState.notes.slice();
+      if (!label) next.splice(idx, 1);
+      else if (note) next[idx] = [note[0], note[1], note[2], label];
+      else next.push([atlasState.tier, ...world(...pressPoint), label]);
+      if (!save('notes', next)) {
+        draw();
+        return alert(translate('Could not save this change. Check your browser storage settings or free up space.'));
+      }
+      atlasState.notes = next;
+      if (label && !$('mapPins').checked) $('mapPins').click();
     }
 
     if (atlasState.pin) $('marker').click();

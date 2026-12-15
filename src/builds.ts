@@ -56,8 +56,8 @@ export function profilePage(root: HTMLElement, { refresh }: LabActions) {
       translate('Delete'),
       () => {
         if (confirm(translate('Delete this build?'))) {
-          list.splice(i, 1);
-          if (!updateShelf(list)) return alert(translate('Browser storage unavailable.'));
+          const remainingBuilds = list.filter((_, index) => index !== i);
+          if (!updateShelf(remainingBuilds)) return alert(translate('Browser storage unavailable.'));
           refresh();
           const remaining = root.querySelectorAll<HTMLButtonElement>('.savedBuild .danger');
           (remaining[i] ?? remaining[i - 1] ?? root.querySelector<HTMLButtonElement>('button'))?.focus();

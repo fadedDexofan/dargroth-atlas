@@ -41,12 +41,16 @@ function switchHero(id: string) {
 function selectClass() {
   const cls = planClass();
   if (!cls) return;
-  atlasState.profile = activeRun(cls);
-  showRun();
   try {
     localStorage.setItem(prefix + 'atlas04class', cls);
   } catch {}
 
+  loadClass(cls, activeRun(cls));
+}
+
+export function loadClass(cls: string, id: string) {
+  atlasState.profile = id;
+  showRun();
   atlasState.manual = {
     ...guideData,
     ...classPreset(cls),

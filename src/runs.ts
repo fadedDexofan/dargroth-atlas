@@ -1,4 +1,3 @@
-import type { Plan } from './profiles.js';
 import { $, atlasState, planClass } from './ui.js';
 import { translate } from './language.js';
 import { prefix } from './storage.js';
@@ -14,6 +13,29 @@ export const namedRun = /^plan-(Warrior|Thief|BlackSmith|Hunter)-[a-f0-9]{24}$/;
 export const validName = (s: unknown): s is string => typeof s === 'string' && s.length <= 42 && !!s.trim();
 const error = () => alert(translate('Browser storage unavailable.'));
 const nameHint = () => translate('Enter a run name of up to 42 characters.');
+
+const duplicateHint = () => translate('A run with this name already exists for this class. Choose another name.');
+
+function nameKey(name: string) {
+  return name.trim().replace(/\s+/g, ' ').normalize('NFC').toLowerCase();
+}
+
+function classRuns(cls: string) {
+  const base = defaultId(cls);
+  const start = keyFor(base).slice(0, -1) + '-';
+  const runs = Object.keys(localStorage)
+    .filter((k) => k.startsWith(start) && k.endsWith('.name'))
+    .map((k) => k.slice((prefix + 'sid-live04.').length, -5))
+    .filter((id) => namedRun.test(id))
+    .map((id) => ({ id, name: runName(id) }))
+    .sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
+  return [{ id: base, name: translate('Default') }, ...runs];
+}
+
+function nameTaken(cls: string, name: string, except?: string) {
+  const key = nameKey(name);
+  return classRuns(cls).some((run) => run.id !== except && nameKey(run.name) === key);
+}
 
 export function activeRun(cls: string) {
   try {
@@ -55,61 +77,72 @@ function render(choose: (id: string) => boolean) {
   const base = defaultId(cls);
   const list = $('runList');
   list.replaceChildren();
-  const keys = Object.keys(localStorage);
-  const ids = keys
-    .filter((k) => k.startsWith(keyFor(base).slice(0, -1) + '-') && k.endsWith('.name'))
-    .map((k) => k.slice((prefix + 'sid-live04.').length, -5))
-    .filter((id) => namedRun.test(id))
-    .sort();
-  for (const id of [base, ...ids]) {
-    let name = id === base ? translate('Default') : runName(id);
+  // Imported runs can share a name. Keep every ID and distinguish these rows
+  // in the list and in the confirmation dialog, without changing stored names.
+  const runs = classRuns(cls);
+  const counts = new Map<string, number>();
+  const positions = new Map<string, number>();
+  for (const { name } of runs) {
+    const key = nameKey(name);
+    counts.set(key, (counts.get(key) ?? 0) + 1);
+  }
+  for (const { id, name } of runs) {
+    const key = nameKey(name);
+    const position = (positions.get(key) ?? 0) + 1;
+    positions.set(key, position);
+    const label = (counts.get(key) ?? 0) > 1 ? name + ' · ' + position : name;
     const row = document.createElement('div');
     row.className = 'line';
     const selected = atlasState.profile === id;
-    const btn = button(row, (selected ? '✓ ' : '') + name, () => choose(id));
+    const btn = button(row, (selected ? '✓ ' : '') + label, () => choose(id));
     if (selected) btn.ariaCurrent = 'true';
     btn.dataset.run = id;
     if (id !== base) {
       const rename = button(row, translate('Rename'), () => {
         const value = prompt(translate('Run name'), name)?.trim();
-        if (value === undefined) return;
+        if (value === undefined || value === name) return;
         if (!validName(value)) return alert(nameHint());
         try {
+          if (nameTaken(cls, value, id)) return alert(duplicateHint());
           localStorage.setItem(keyFor(id) + 'name', JSON.stringify(value));
-          name = value;
-          btn.textContent = (selected ? '✓ ' : '') + name;
-          labelActions();
           if (selected) showRun();
+          $('runName').setCustomValidity('');
+          render(choose);
+          list.querySelector<HTMLButtonElement>('[data-run="' + id + '"] + button')?.focus();
         } catch {
           error();
         }
       });
       const remove = button(row, translate('Delete'), () => {
-        if (!confirm(translate('Delete this run and all its progress?') + '\n' + name)) return;
+        if (!confirm(translate('Delete this run and all its progress?') + '\n' + label)) return;
         try {
           // Persist the fallback before removing any part of the active run.
           if (selected && !choose(base)) return;
           for (const k of Object.keys(localStorage)) if (k.startsWith(keyFor(id))) localStorage.removeItem(k);
-          const neighbor = row.nextElementSibling ?? row.previousElementSibling;
-          row.remove();
-          if (!selected) neighbor?.querySelector('button')?.focus();
+          if (!selected) {
+            const neighbor = (row.nextElementSibling ?? row.previousElementSibling)?.querySelector('button')?.dataset
+              .run;
+            $('runName').setCustomValidity('');
+            render(choose);
+            list.querySelector<HTMLButtonElement>('[data-run="' + neighbor + '"]')?.focus();
+          }
         } catch {
           error();
         }
       });
       remove.className = 'danger';
-      function labelActions() {
-        rename.ariaLabel = translate('Rename') + ' · ' + name;
-        remove.ariaLabel = translate('Delete') + ' · ' + name;
-      }
-      labelActions();
+      rename.ariaLabel = translate('Rename') + ' · ' + label;
+      remove.ariaLabel = translate('Delete') + ' · ' + label;
     }
 
     list.append(row);
   }
 }
 
-export function initRuns(selectClass: () => void, snapshot: () => Plan | null, writePlan: (plan: Plan) => void) {
+export function initRuns(
+  selectClass: () => void,
+  createRun: (cls: string, id: string, name: string, copy: boolean) => boolean,
+) {
   function choose(id: string) {
     const cls = planClass();
     if (!cls) return false;
@@ -134,8 +167,8 @@ export function initRuns(selectClass: () => void, snapshot: () => Plan | null, w
 
     $('createRun').reset();
     $('runName').setCustomValidity('');
-    $('copyBuild').checked = false;
     $('runs').showModal();
+    $('runs').querySelector('.dialogBody')?.scrollTo(0, 0);
   };
 
   $('closeRuns').onclick = () => $('runs').close();
@@ -150,26 +183,21 @@ export function initRuns(selectClass: () => void, snapshot: () => Plan | null, w
     }
     const cls = planClass();
     if (!cls) return;
+    try {
+      if (nameTaken(cls, name)) {
+        $('runName').setCustomValidity(duplicateHint());
+        $('runName').reportValidity();
+        return;
+      }
+    } catch {
+      return error();
+    }
     const id =
       defaultId(cls) +
       '-' +
       Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => b.toString(16).padStart(2, '0')).join('');
-    const template = $('copyBuild').checked ? snapshot() : null;
-    try {
-      localStorage.setItem(keyFor(id) + 'name', JSON.stringify(name));
-    } catch {
-      return error();
-    }
-
-    if (!choose(id)) {
-      // The name is the only key written before activation.
-      try {
-        localStorage.removeItem(keyFor(id) + 'name');
-      } catch {
-        error();
-      }
-      return;
-    }
-    if (template && atlasState.profile === id) writePlan(template);
+    if (!createRun(cls, id, name, $('copyBuild').checked)) return;
+    selectClass();
+    $('runs').close();
   };
 }

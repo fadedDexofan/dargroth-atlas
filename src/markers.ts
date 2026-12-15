@@ -14,11 +14,12 @@ import { layoutPoints, paintPoints } from './interiors.js';
 import { groups, poi, pointInfo, groupAvailable, poiRevision, linkedPoints, interactionIndex } from './catalog.js';
 
 panel.classList.add('hide');
-$('show').onclick = () => {
-  panel.classList.toggle('hide');
+$('show').onclick = (event) => {
+  const closed = panel.classList.toggle('hide');
   info.hidden = true;
   rr.classList.remove('mobile');
   routeUI();
+  if (event.detail === 0) $(closed ? 'show' : 'closeLayers').focus({ preventScroll: true });
 };
 
 $('clear').onclick = () => {

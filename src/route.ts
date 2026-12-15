@@ -161,7 +161,7 @@ function routeUI() {
     cb.setAttribute('aria-label', hidden ? String(j + 1) : r[2]);
     cb.onclick = (e) => {
       e.stopPropagation();
-      toggleStep(j);
+      if (!toggleStep(j)) e.preventDefault();
     };
 
     const row = document.createElement('div');
@@ -174,18 +174,23 @@ function routeUI() {
     b.onclick = () => go(j);
     list.append(row);
   });
-  const selected = list.children[atlasState.step];
+  // A player can check off a distant step without changing the map destination.
+  let visibleRow = list.children[atlasState.step];
   if (activeIndex >= 0 && focused) {
-    const replacement = list.children[activeIndex]?.querySelector(focused.tagName);
-    if (replacement instanceof HTMLElement) replacement.focus({ preventScroll: true });
+    const row = list.children[activeIndex];
+    const replacement = row?.querySelector(focused.tagName);
+    if (replacement instanceof HTMLElement && !replacement.matches(':disabled')) {
+      replacement.focus({ preventScroll: true });
+      visibleRow = row;
+    }
   }
 
   if (
-    selected instanceof HTMLElement &&
-    (selected.offsetTop < list.scrollTop ||
-      selected.offsetTop + selected.offsetHeight > list.scrollTop + list.clientHeight)
+    visibleRow instanceof HTMLElement &&
+    (visibleRow.offsetTop < list.scrollTop ||
+      visibleRow.offsetTop + visibleRow.offsetHeight > list.scrollTop + list.clientHeight)
   )
-    list.scrollTop = selected.offsetTop - 60;
+    list.scrollTop = visibleRow.offsetTop - Math.min(60, Math.max(0, list.clientHeight - visibleRow.offsetHeight));
   draw();
 }
 
@@ -200,6 +205,7 @@ function go(j: number, zoomIn = true) {
   if (innerWidth < 850) {
     rr.classList.remove('mobile');
     $('guide').setAttribute('aria-expanded', 'false');
+    $('brief').focus({ preventScroll: true });
   }
 
   if (zoomIn) {
@@ -213,29 +219,48 @@ function go(j: number, zoomIn = true) {
   }
 }
 
+const routeWarning = document.createElement('div');
+routeWarning.className = 'saveWarning';
+routeWarning.setAttribute('role', 'alert');
+$('controls').after(routeWarning);
+
+export function toggleDone(id: string) {
+  if (atlasState.automatic[id]) return true;
+  const done = { ...atlasState.done, [id]: !atlasState.done[id] };
+  if (!save('done', done)) return false;
+  atlasState.done = done;
+  routeWarning.textContent = '';
+  routeUI();
+  return true;
+}
+
 function toggleStep(j: number) {
-  if (!atlasState.automatic[key(j)]) {
-    atlasState.done[key(j)] = !atlasState.done[key(j)];
-    save('done', atlasState.done);
-    routeUI();
-  }
+  if (toggleDone(key(j))) return true;
+  routeWarning.textContent = translate(
+    'Could not save this change. Check your browser storage settings or free up space.',
+  );
+  return false;
 }
 
 $('complete').onclick = () => toggleStep(atlasState.step);
 $('prev').onclick = () => go(atlasState.step - 1);
 $('next').onclick = () => go(atlasState.step + 1);
 $('locate').onclick = () => go(atlasState.step);
-$('guide').onclick = () => {
+let routeOpener = $('guide');
+$('guide').onclick = (event) => {
   if (innerWidth < 850) {
-    rr.classList.toggle('mobile');
+    const opened = rr.classList.toggle('mobile');
+    if (opened) routeOpener = event.currentTarget === $('brief') ? $('brief') : $('guide');
     rr.scrollTop = 0;
     panel.classList.add('hide');
     info.hidden = true;
     routeUI();
+    if (event.detail === 0) (opened ? $('closeRoute') : routeOpener).focus({ preventScroll: true });
   } else {
-    rr.classList.toggle('collapsed');
+    const closed = rr.classList.toggle('collapsed');
     routeUI();
     resize();
+    if (closed) $('guide').focus({ preventScroll: true });
   }
 };
 
@@ -333,8 +358,10 @@ function routeHit() {
   atlasState.step = s[2];
   info.hidden = true;
   panel.classList.add('hide');
-  if (innerWidth < 850) rr.classList.add('mobile');
-  else if (rr.classList.contains('collapsed')) {
+  if (innerWidth < 850) {
+    routeOpener = $('guide');
+    rr.classList.add('mobile');
+  } else if (rr.classList.contains('collapsed')) {
     rr.classList.remove('collapsed');
     resize();
   }

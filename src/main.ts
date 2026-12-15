@@ -13,7 +13,7 @@ import { sync, dots, spotlight } from './markers.js';
 import { placeSteps, paintSteps } from './route.js';
 import { initRuns } from './runs.js';
 import { selectClass } from './planner.js';
-import { snapshot, writePlan } from './profiles.js';
+import { createRun } from './profiles.js';
 import { initSharing } from './sharing.js';
 
 // Older browsers ignore closedby. A drag or a tap on the dialog's padding must stay inside.
@@ -40,6 +40,35 @@ if (!('closedBy' in HTMLDialogElement.prototype)) {
 
 $('closeLayers').onclick = () => $('show').click();
 $('closeRoute').onclick = () => $('guide').click();
+
+// A panel can leave some tools exposed on desktop or in landscape. Skip only
+// covered controls in the tab order, without disabling clicks on the map.
+const mapControls = document.querySelectorAll<HTMLElement>(
+  'main .mapTools :is(button, select), main nav button, #brief',
+);
+function updatePanelFocus() {
+  const route = $('route');
+  const cover = !panel.classList.contains('hide')
+    ? panel
+    : innerWidth < 850 && route.classList.contains('mobile')
+      ? route
+      : null;
+  const area = cover?.getBoundingClientRect();
+  for (const control of mapControls) {
+    if (area) {
+      const { left, right, top, bottom } = control.getBoundingClientRect();
+      if (right > area.left && left < area.right && bottom > area.top && top < area.bottom) {
+        control.tabIndex = -1;
+        continue;
+      }
+    }
+    control.removeAttribute('tabindex');
+  }
+}
+const panels = new MutationObserver(updatePanelFocus);
+for (const element of [panel, $('route')]) panels.observe(element, { attributeFilter: ['class'] });
+window.addEventListener('resize', updatePanelFocus);
+
 document.addEventListener('keydown', (e) => {
   if (document.querySelector('dialog[open]') || e.ctrlKey || e.altKey || e.metaKey) return;
   if (e.key === 'Escape') {
@@ -107,7 +136,7 @@ $('names').onchange = draw;
 build();
 resize();
 window.onresize = resize;
-if (standalone) initRuns(selectClass, snapshot, writePlan);
+if (standalone) initRuns(selectClass, createRun);
 startLive();
 // Check for a shared plan before initSharing consumes its URL fragment.
 initChangelog($('showChanges'), $('changelog'), standalone);

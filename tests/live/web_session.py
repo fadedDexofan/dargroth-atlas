@@ -3,10 +3,14 @@
 import base64
 import json
 import os
+import sys
 from pathlib import Path
 from urllib.parse import parse_qs, quote, urlsplit
 
 from playwright.sync_api import BrowserContext, Route, expect, sync_playwright
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from probes import script
 
 ROOT = Path(__file__).resolve().parents[2] / 'web'
 SITE = 'https://fadeddexofan.github.io/dargroth-atlas/'
@@ -98,9 +102,14 @@ def exercise(context: BrowserContext) -> None:
     launcher = context.new_page()
     launcher.goto(SITE + '?lang=en')
     expect(launcher.locator('#status')).to_have_text('Planner')
+    launcher.click('#sendPlan')
+    expect(launcher.locator('#shareInfo')).to_contain_text('Anyone with this link')
+    expect(launcher.locator('#shareActions .primary')).to_have_id('copyLink')
+    expect(launcher.locator('#toLive')).to_have_text('Open in Live')
+    launcher.click('#closeShare')
     launcher.click('#show')
     connect = launcher.locator('#connectLive')
-    assert connect.evaluate('el => el.href') == CONNECT
+    assert connect.evaluate(script('tests/session-probes.ts', 'linkURL')) == CONNECT
     connect.click()
     expect(launcher).to_have_url(CONNECT)
     expect(launcher.locator('#launchWeb')).to_be_visible()
@@ -153,6 +162,13 @@ def exercise(context: BrowserContext) -> None:
         live.click('#sendPlan')
         link = live.input_value('#shareUrl')
         assert link.startswith(site + '#plan='), link
+        expect(live.locator('#toLive')).to_be_hidden()
+        if site == SITE:
+            expect(live.locator('#shareInfo')).to_contain_text('without connecting to your game')
+            expect(live.locator('#shareActions .primary')).to_have_id('copyLink')
+        else:
+            expect(live.locator('#shareInfo')).to_contain_text('only on this computer')
+            expect(live.locator('#shareActions .primary')).to_have_id('exportPlan')
         decoded = base64.urlsafe_b64decode(urlsplit(link).fragment.removeprefix('plan=') + '===')
         plan = json.loads(decoded)
         assert set(plan) == set('class config format gear goals order pins targets wishes'.split())
@@ -165,36 +181,42 @@ def exercise(context: BrowserContext) -> None:
             other.goto(paired)
         else:
             with launcher.expect_popup() as extra:
-                launcher.evaluate("url => { window.open(url, '_blank'); }", paired)
+                launcher.evaluate(script('tests/session-probes.ts', 'openTab'), paired)
             other = extra.value
-            assert other.evaluate('window.opener !== null')
+            assert other.evaluate(script('tests/session-probes.ts', 'hasOpener'))
         expect(other.locator('#status')).to_have_text('Game disconnected')
         state.update(tier=3, x=-17.25)
         expect(status).to_have_attribute('title', 'X -17.25   Y -1.75   Z 14.5')
-        assert live.locator('#tier').evaluate('el => el.selectedIndex') == 2
+        assert live.locator('#tier').evaluate(script('tests/session-probes.ts', 'selectedTier')) == 2
         expect(boxes.locator('button')).to_have_text('1')
         check_public(other.locator('body').inner_text())
-        assert other.evaluate("async () => (await import('./src/ui.js')).atlasState.live") is None
-        check_public(other.evaluate('JSON.stringify(sessionStorage)'))
-        check_public(other.evaluate('JSON.stringify(localStorage)'))
+        assert other.evaluate(script('tests/session-probes.ts', 'liveSnapshot')) is None
+        check_public(other.evaluate(script('tests/session-probes.ts', 'sessionValues')))
+        check_public(other.evaluate(script('tests/session-probes.ts', 'localValues')))
         other.close()
+        live.click('#sendPlan')
+        expect(live.locator('#shareUrl')).to_have_value(link)
         launcher.click('#stopWeb')
         expect(status).to_have_text('Game disconnected')
+        expect(live.locator('#shareUrl')).to_have_value('')
+        expect(live.locator('#shareActions')).to_be_hidden()
+        live.click('#closeShare')
         expect(status).to_have_attribute('title', '')
         expect(boxes.locator('button')).to_have_text('0')
+        live.click('#sendPlan')
+        expect(live.locator('#shareInfo')).to_be_visible()
+        expect(live.locator('#shareInfo')).to_contain_text('load a character')
+        expect(live.locator('#shareUrl')).to_be_hidden()
+        expect(live.locator('#shareUrl')).to_have_value('')
+        expect(live.locator('#shareActions')).to_be_hidden()
+        live.click('#closeShare')
         granted = False
         expect(address).to_be_editable()
-        trail = live.evaluate(
-            """async id => {
-              const {prefix} = await import('./src/ui.js');
-              return JSON.parse(sessionStorage.getItem(prefix + 'sid-live04.' + id + '.trail'));
-            }""",
-            HERO,
-        )
+        trail = live.evaluate(script('tests/session-probes.ts', 'sessionTrail'), HERO)
         assert [point[0] for point in trail] == [1, 3], trail
-        assert LOOT not in live.evaluate('JSON.stringify(sessionStorage)')
+        assert LOOT not in live.evaluate(script('tests/session-probes.ts', 'sessionValues'))
         for page in (launcher, live):
-            check_public(page.evaluate('JSON.stringify(localStorage)'))
+            check_public(page.evaluate(script('tests/session-probes.ts', 'localValues')))
         live.close()
         assert not errors, errors
 
@@ -206,9 +228,9 @@ def exercise(context: BrowserContext) -> None:
     live = popup.value
     expect(live.locator('#status')).to_contain_text(str(HERO))
     destination = NESTED + '?live=1&lang=en'
-    live.evaluate('url => location.assign(url)', destination)
+    live.evaluate(script('tests/session-probes.ts', 'visit'), destination)
     live.wait_for_url(destination)
-    assert live.evaluate('window.opener !== null')
+    assert live.evaluate(script('tests/session-probes.ts', 'hasOpener'))
     expect(live.locator('#status')).to_have_text('Game disconnected')
     check_public(live.locator('body').inner_text())
     live.close()

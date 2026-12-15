@@ -2,9 +2,9 @@ import type { Profile } from './storage.js';
 import { namedRun, validName, activeRun, runName } from './runs.js';
 import { validGear } from './gear.js';
 import { translate } from './language.js';
-import { read, save, validProfileValue, validTargets, validGoals, validOrder, validWishes } from './storage.js';
+import { read, validProfileValue, validTargets, validGoals, validOrder, validWishes } from './storage.js';
 import { $, profileStorage, prefix, atlasState, standalone, planClass, className } from './ui.js';
-import { applyPlan, selectClass } from './planner.js';
+import { applyPlan, loadClass } from './planner.js';
 import { presets } from './catalog.js';
 import { validConfig, emptyConfig } from './config.js';
 import { routeUI } from './route.js';
@@ -60,7 +60,7 @@ export function usePlan(a: unknown) {
   if (!validPlan(a)) throw Error('plan');
   if (!standalone && planClass() !== a.class)
     return alert(translate('Load a character of the class used in this plan (') + className(a.class) + ').');
-  const run = standalone ? activeRun(a.class) : '';
+  const run = standalone ? activeRun(a.class) : atlasState.profile;
   if (
     !confirm(
       translate('Replace the plan for ') +
@@ -70,29 +70,67 @@ export function usePlan(a: unknown) {
     )
   )
     return;
+  const entries = planEntries(run, a);
+  if (standalone) entries.push(['atlas04class', a.class]);
+  if (!saveChanges(entries)) return false;
+
   if (standalone) {
     $('classPick').value = a.class;
-    selectClass();
+    loadClass(a.class, run);
+  } else {
+    applyPlan();
+    atlasState.oldTier = -1;
+    routeUI();
+    atlasState.renderProgress(true);
   }
-
-  return writePlan(a);
+  return true;
 }
 
-export function writePlan(a: Plan) {
-  save('gear', a.gear);
-  save('order', a.order);
-  save('targets', a.targets);
-  save('goals', a.goals);
-  save('wishes', a.wishes);
-  save('pins', a.pins);
-  save('config', a.config);
-  applyPlan();
-  atlasState.oldTier = -1;
-  routeUI();
-  atlasState.renderProgress(true);
-  if (!atlasState.storageAvailable) alert(translate('Browser storage unavailable.'));
+function planEntries(id: string, plan: Plan): BackupEntry[] {
+  const fields = ['gear', 'order', 'targets', 'goals', 'wishes', 'pins', 'config'] as const;
+  return fields.map((key) => ['sid-live04.' + id + '.' + key, plan[key]]);
+}
 
-  return true;
+// A failed setItem leaves that key unchanged. Only undo writes that actually
+// succeeded, in reverse order so each rollback fits the previous quota.
+function commit(entries: BackupEntry[]) {
+  const storage = profileStorage();
+  const undo: [string, string | null][] = [];
+  try {
+    for (const [k, value] of entries) {
+      const key = prefix + k;
+      const old = storage.getItem(key);
+      const encoded = k === 'atlas04class' && typeof value === 'string' ? value : JSON.stringify(value);
+      if (old === encoded) continue;
+      storage.setItem(key, encoded);
+      undo.push([key, old]);
+    }
+  } catch (error) {
+    for (const [key, old] of undo.reverse()) {
+      if (old === null) storage.removeItem(key);
+      else storage.setItem(key, old);
+    }
+    throw error;
+  }
+}
+
+function saveChanges(entries: BackupEntry[]) {
+  try {
+    commit(entries);
+    return true;
+  } catch {
+    atlasState.storageAvailable = false;
+    alert(translate('Could not save this change. Check your browser storage settings or free up space.'));
+    return false;
+  }
+}
+
+export function createRun(cls: string, id: string, name: string, copy: boolean) {
+  const template = copy ? snapshot() : null;
+  const entries: BackupEntry[] = [['sid-live04.' + id + '.name', name]];
+  if (template) entries.push(...planEntries(id, template));
+  entries.push(['atlas.active.' + cls, id]);
+  return saveChanges(entries);
 }
 
 export const shelfKey = prefix + 'atlas.shelf';
@@ -159,9 +197,18 @@ function stored() {
 }
 
 export function backup() {
-  if (atlasState.live) save('trail', atlasState.track);
+  const entries = stored();
+  // Movement can be newer than the last autosave. A download should also
+  // work when there is room to read the profile but no space to write.
+  if (atlasState.live) {
+    const key = 'sid-live04.' + atlasState.profile + '.trail';
+    const snapshot = atlasState.track.map((point) => point.slice());
+    const previous = entries.find(([name]) => name === key);
+    if (previous) previous[1] = snapshot;
+    else entries.push([key, snapshot]);
+  }
 
-  return { format: 'dargroth-local-1', entries: stored() };
+  return { format: 'dargroth-local-1', entries };
 }
 
 function validEntries(entries: unknown): entries is BackupEntry[] {
@@ -196,19 +243,7 @@ export function restore(data: unknown) {
   ];
   if (!confirm(summary.join('\n'))) return;
 
-  const old: Map<string, string | null> = new Map();
-  try {
-    for (const [k, v] of data.entries) {
-      const key = prefix + k;
-      if (!old.has(key)) old.set(key, profileStorage().getItem(key));
-      profileStorage().setItem(key, k === 'atlas04class' && typeof v === 'string' ? v : JSON.stringify(v));
-    }
-  } catch (e) {
-    for (const [key] of old) profileStorage().removeItem(key);
-    for (const [key, value] of old) if (value !== null) profileStorage().setItem(key, value);
-    throw e;
-  }
-
+  commit(data.entries);
   atlasState.restoring = true;
   location.reload();
 }

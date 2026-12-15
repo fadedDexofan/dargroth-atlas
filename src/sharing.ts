@@ -4,9 +4,18 @@ import { snapshot, usePlan as apply } from './profiles.js';
 import { planClass, $, standalone } from './ui.js';
 
 export function initSharing() {
-  $('exportPlan').onclick = () => {
+  const dialog = $('share');
+  const fileFirst = ['127.0.0.1', 'localhost', '[::1]'].includes(location.hostname);
+  const copy = $('copyLink');
+  const download = $('exportPlan');
+  const link = $('shareUrl');
+  const status = $('shareInfo');
+  copy.classList.toggle('primary', !fileFirst);
+  download.classList.toggle('primary', fileFirst);
+
+  download.onclick = () => {
     const data = snapshot();
-    if (!data) return;
+    if (!data) return unavailable();
     const a = document.createElement('a');
     a.href = URL.createObjectURL(
       new Blob([JSON.stringify(data, null, 2)], {
@@ -36,38 +45,52 @@ export function initSharing() {
     alert(translate('Could not open this plan. Select a JSON file exported from Share. For a backup, open My builds.'));
   }
 
-  const dialog = $('share');
-  const shareHint = () =>
-    webLive
-      ? translate('This link opens the planner without connecting to your game.')
-      : standalone
-        ? translate(
-            'Running locally? Use Export plan to share the file with a friend. To import into Live, load a character of the same class.',
-          )
-        : translate(
-            'This link requires the mod. To share with someone who plays without it, export the plan and open it on the website.',
-          );
-  $('sendPlan').onclick = () => {
+  function shareHint() {
+    if (!standalone && !webLive)
+      return translate(
+        'This link needs the Live mod on this computer. To share the plan, export it and send the file.',
+      );
+    if (fileFirst)
+      return translate('This link works only on this computer. To share the plan, export it and send the file.');
+    if (webLive) return translate('This link opens the planner without connecting to your game.');
+    return translate('Anyone with this link can open the plan. To use it in Live, load a character of the same class.');
+  }
+  function unavailable() {
+    link.value = '';
+    $('toLive').href = connectUrl(document.documentElement.lang);
+    $('shareActions').hidden = link.hidden = true;
+    status.textContent = translate('To share a plan, connect Live and load a character.');
+    if (!dialog.open) dialog.showModal();
+  }
+
+  function showShare() {
     const plan = snapshot();
-    if (!plan) return;
+    if (!plan) return unavailable();
+    $('shareActions').hidden = link.hidden = false;
     const url = new URL(location.href);
     url.search = document.documentElement.lang === 'en' ? '' : '?lang=' + document.documentElement.lang;
     url.hash = 'plan=' + btoa(JSON.stringify(plan)).replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, '');
-    $('shareUrl').value = url.href;
+    link.value = url.href;
     $('toLive').hidden = !standalone;
     $('toLive').href = connectUrl(document.documentElement.lang) + url.hash;
-    $('shareInfo').textContent = shareHint();
-    dialog.showModal();
-    $('shareUrl').select();
-  };
+    status.textContent = shareHint();
+    if (!dialog.open) dialog.showModal();
+    if (fileFirst) download.focus();
+    else link.select();
+  }
 
-  $('copyLink').onclick = async () => {
+  $('sendPlan').onclick = showShare;
+
+  copy.onclick = async () => {
+    const value = link.value;
     try {
-      await navigator.clipboard.writeText($('shareUrl').value);
-      $('shareInfo').textContent = translate('Link copied.') + ' ' + shareHint();
+      await navigator.clipboard.writeText(value);
+      if (link.value !== value) return;
+      status.textContent = translate('Link copied.') + ' ' + shareHint();
     } catch {
-      $('shareUrl').select();
-      $('shareInfo').textContent = translate('Copy the selected link manually.') + ' ' + shareHint();
+      if (link.value !== value) return;
+      link.select();
+      status.textContent = translate('Copy the selected link manually.') + ' ' + shareHint();
     }
   };
 
@@ -88,5 +111,13 @@ export function initSharing() {
 
   loadLink();
   window.addEventListener('hashchange', loadLink);
-  if (!standalone) window.addEventListener('hero-ready', loadLink);
+  if (!standalone) {
+    window.addEventListener('hero-ready', () => {
+      loadLink();
+      if (dialog.open && link.hidden) showShare();
+    });
+    window.addEventListener('atlas-position', () => {
+      if (dialog.open && !planClass() && !link.hidden) unavailable();
+    });
+  }
 }
