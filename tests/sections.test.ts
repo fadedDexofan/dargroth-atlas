@@ -105,3 +105,26 @@ test('wall pairs crossing cell boundaries keep the same width limits on both axe
     }
   }
 });
+
+test('dense neighbouring wall faces bridge each overlap once in a large section', () => {
+  // Each face cuts into two 1 m segments. All pairs are within reach, so
+  // each half has 64 lips and (64 * 63) / 2 distinct bridges.
+  const walls = Array.from({ length: 64 }, (_, i) => face(-1, 1, i / 128, 0, 4));
+  const { xyz, indices } = sectionCaps(walls, 2);
+  assert.equal(xyz.length, 64 * 65 * 12);
+  assert.equal(indices.length, 64 * 65 * 6);
+  const bridges = new Set<string>();
+  for (let i = 0; i < indices.length; i += 6) {
+    const vertex = (i / 6) * 4;
+    assert.deepEqual([...indices.subarray(i, i + 6)], [vertex, vertex + 1, vertex + 2, vertex, vertex + 2, vertex + 3]);
+    const offset = vertex * 3;
+    const left = Math.min(entry(xyz, offset), entry(xyz, offset + 3));
+    const z = entry(xyz, offset + 2) * 128,
+      other = entry(xyz, offset + 8) * 128;
+    // The thin single-face lips are offset by 0.035 m, off the fixture grid.
+    if (Number.isInteger(z) && Number.isInteger(other)) bridges.add([left, z, other].join());
+  }
+  assert.equal(bridges.size, 64 * 63);
+  for (let i = 1; i < 64; i++)
+    for (let j = 0; j < i; j++) for (const left of [-1, 0]) assert.ok(bridges.has([left, i, j].join()));
+});

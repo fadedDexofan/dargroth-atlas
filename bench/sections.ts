@@ -11,21 +11,26 @@ import { sectionCaps } from '#atlas/sections';
 import { pairOrder, record, worldManifest } from '#tests/geometry-fixture';
 
 const site = process.argv[2];
+const dense = process.argv[3] === '--dense';
 assert.ok(site, 'Pass the previous release web directory');
 const baseline: unknown = await import(pathToFileURL(resolve(site, 'src/sections.js')).href);
 assert.ok(record(baseline) && typeof baseline.sectionCaps === 'function');
 const render = [baseline.sectionCaps as typeof sectionCaps, sectionCaps] as const;
 const root = new URL('../web/data/v0.4/world/', import.meta.url);
 const { tiers, contacts } = worldManifest(root);
-const rooms = entry(tiers, 2).flatMap(([key, x, z, , size = 16, margin = 0]) => {
+// Stress the tall library walls at the same cut as the camera probe.
+// Include the full set of batches in these cells, before frustum culling.
+const tier = dense ? 4 : 3;
+const rooms = entry(tiers, tier - 1).flatMap(([key, x, z, , size = 16, margin = 0]) => {
   const distance = (v: number) => Math.max(0, Math.abs(v + size / 2) - size / 2);
-  if (Math.hypot(distance(x - 94), distance(z - 139.7)) >= 41 + margin) return [];
+  if (dense ? Math.hypot(x - 192, z - 336) > 32 : Math.hypot(distance(x - 94), distance(z - 139.7)) >= 41 + margin)
+    return [];
   assert.match(key, /^[a-f0-9]{64}$/);
   const bytes = gunzipSync(readFileSync(new URL(key + '.bin', root)));
   const parts: Parameters<typeof sectionCaps>[0] = [];
   worldRoom(
     Uint8Array.from(bytes).buffer,
-    3,
+    tier,
     (xyz, indices, kind, material) => {
       if (kind === 0 || kind === 3 || kind === 4) parts.push({ xyz, faces: indices.subarray(0, material.count), kind });
     },
@@ -42,10 +47,12 @@ function digest(fn: typeof sectionCaps) {
     return createHash('sha256').update(xyz).update(indices).digest('hex');
   });
 }
-console.log('Release', digest(render[0]));
+const release = digest(render[0]);
+console.log('Release', release);
 const hashes = digest(render[1]);
 console.log('Current', hashes);
 assert.equal(hashes[0], hashes[1]);
+assert.deepEqual(hashes, release, 'Wall geometry changed relative to the release');
 const times: [number[], number[]] = [[], []];
 for (let i = 0; i < 36; i++) {
   const parts = entry(orders, Math.floor(i / 2) % 2);
