@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { execPath } from 'node:process';
 import { format } from 'oxfmt';
+import { options } from './format-options.ts';
 
 const stage = mkdtempSync(join(tmpdir(), 'atlas-web-'));
 
@@ -24,8 +25,6 @@ try {
   if (!names.includes('main.js') || !names.includes('connect.js')) throw Error('Missing entry module');
 
   // Use the same output style for every consumer, including browser probes.
-  const options: unknown = JSON.parse(readFileSync('.oxfmtrc.json', 'utf8'));
-  if (!options || typeof options !== 'object' || Array.isArray(options)) throw Error('Invalid Oxfmt configuration');
   const files = new Map<string, string>();
   for (const file of ['sw.js', ...names.map((name) => 'src/' + name)]) {
     const filePath = 'web/' + file;

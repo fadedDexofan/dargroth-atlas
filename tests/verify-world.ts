@@ -37,9 +37,7 @@ let spans = 0;
 function tiles(value: unknown): value is [string, unknown, unknown, number][] {
   return (
     Array.isArray(value) &&
-    value.every(
-      (row: unknown) => Array.isArray(row) && typeof row[0] === 'string' && Number.isSafeInteger(row[3]),
-    )
+    value.every((row: unknown) => Array.isArray(row) && typeof row[0] === 'string' && Number.isSafeInteger(row[3]))
   );
 }
 

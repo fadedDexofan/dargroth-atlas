@@ -22,12 +22,15 @@ const expected = new Map([
   ['atlas-render', ['num-traits']],
   ['atlas-wasm', ['atlas-render']],
 ]);
-const workspace = packages.filter((pkg) => members.includes(pkg.id));
+const workspace = members.map((id) => {
+  const pkg = packages.find((item) => item.id === id);
+  assert.ok(pkg && typeof pkg.name === 'string');
+  return { id, name: pkg.name, publish: pkg.publish, rust_version: pkg.rust_version };
+});
 assert.deepEqual(workspace.map((pkg) => pkg.name).sort(), [...expected.keys()]);
 const version = execFileSync('rustc', ['--version'], { encoding: 'utf8' }).split(' ')[1];
 assert.ok(version);
 for (const pkg of workspace) {
-  assert.ok(typeof pkg.name === 'string');
   const node = nodes.find((item) => item.id === pkg.id);
   assert.ok(node);
   const direct = objects(node.deps)

@@ -1,6 +1,7 @@
 // Derive the return type of the map's ID lookup from its HTML. No client-side registry.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { format } from 'oxfmt';
+import { options } from './format-options.ts';
 import { parse, type DefaultTreeAdapterMap } from 'parse5';
 
 const path = 'types/controls.d.ts';
@@ -29,8 +30,6 @@ const raw = [
   '',
 ].join('\n');
 
-const options: unknown = JSON.parse(readFileSync('.oxfmtrc.json', 'utf8'));
-if (!options || typeof options !== 'object' || Array.isArray(options)) throw Error('Invalid Oxfmt configuration');
 const { code: source, errors } = await format(path, raw, options);
 if (errors[0]) throw Error(errors[0].message);
 if (process.argv.includes('--write')) writeFileSync(path, source);

@@ -141,7 +141,9 @@ for (const name of files) {
 }
 
 const candidates = files.flatMap((name) =>
-  info(name).exports.map((id) => name + ':' + id).filter((key) => !imported.has(key) && !imported.has(name + ':*')),
+  info(name)
+    .exports.map((id) => name + ':' + id)
+    .filter((key) => !imported.has(key) && !imported.has(name + ':*')),
 );
 const duplicateBodies = [...bodies.values()].filter((group) => group.length > 1);
 const unreachable = files.filter((name) => !app.has(name));
@@ -172,7 +174,15 @@ const types = {
 };
 stdout.write(
   JSON.stringify(
-    { count: files.length, types, unreachable, cycles, candidates, duplicateBodies, modules: Object.fromEntries(modules) },
+    {
+      count: files.length,
+      types,
+      unreachable,
+      cycles,
+      candidates,
+      duplicateBodies,
+      modules: Object.fromEntries(modules),
+    },
     null,
     2,
   ) + '\n',
