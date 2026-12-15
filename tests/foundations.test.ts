@@ -1,8 +1,11 @@
+import { gunzipSync } from 'node:zlib';
+import { readFileSync } from 'node:fs';
+import { rooms } from '#atlas/rooms';
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import { entry } from '#atlas/entry';
 import { data, geometry, numbers, survey } from '#tests/geometry-fixture';
-import { foundations, nestSurface } from '#atlas/foundations';
+import { campRecesses, foundations, nestSurface, terrainBatches } from '#atlas/foundations';
 import { terrain } from '#atlas/surface';
 import { navigation } from '#atlas/walk';
 
@@ -104,3 +107,151 @@ test('structural backing covers both corner gaps and preserves the elevator shaf
   ] as const)
     assert.ok(!covers(support, x, z));
 });
+
+test('streamed terrain shows camp paths while preserving the elevator and the lower spawn pad', () => {
+  const g = geometry(1),
+    backing = data('backing-1');
+  assert.ok(numbers(backing));
+  const model = terrain(g.data, g.terrainMask, survey(1), [], backing);
+  const nav = navigation(model);
+  const patches = terrainBatches(1, model);
+  const shown = (x: number, z: number) => patches.some(({ xyz }) => covers(xyz, x, z));
+  for (const [x, z] of [
+    [109.36, 243.6],
+    [109.8, 242.3],
+    [109, 247],
+  ] as const) {
+    assert.ok(nav.ground(x, z, 0, 0.35) !== null);
+    assert.ok(shown(x, z), 'invisible path at ' + x + ',' + z);
+  }
+  for (const [x, z] of [
+    [101.5, 234.5],
+    [100, 236],
+    [101, 233],
+    [109, 241],
+    [114, 234],
+    [116, 238],
+    [111.15, 244.45],
+  ] as const)
+    assert.equal(shown(x, z), false, 'unexpected camp patch at ' + x + ',' + z);
+  assert.equal(nav.ground(111.15, 244.45, 0), null);
+});
+
+test.each([1, 2, 3, 4])('tier %i world patches reuse the masked surface without changing navigation', (tier) => {
+  const g = geometry(tier),
+    backing = data('backing-' + tier);
+  assert.ok(numbers(backing));
+  const model = terrain(g.data, g.terrainMask, survey(tier), [], backing);
+  const copy = structuredClone(model);
+  const patches = terrainBatches(tier, model);
+  assert.deepEqual(model, copy);
+  assert.equal(patches.length, tier === 1 ? 1 : 0);
+  for (const { xyz, indices, spatial } of patches) {
+    assert.equal(xyz.length, indices.length * 3);
+    for (let i = 0; i < xyz.length; i += 3) {
+      const x = entry(xyz, i),
+        z = entry(xyz, i + 2);
+      assert.ok(z >= 238.5 && z <= 258.5 && x <= 117.5 && x >= (z < 242.5 ? 109.5 : z < 246.5 ? 105.5 : 97.5));
+    }
+    assert.equal(spatial.faces.length * 3, indices.length);
+    assert.ok(indices.every((v, i) => v === i));
+    assert.ok(xyz.every((v, i) => Number.isFinite(v) && (i % 3 !== 1 || (v < 0 && v > -0.1))));
+  }
+});
+
+test('a tier I shaft, high platform or absent walk surface cannot generate a camp floor', () => {
+  const g = geometry(1);
+  const source = terrain(g.data, [137], survey(1));
+  assert.deepEqual(terrainBatches(1, source), []);
+  const above = terrain([[220, 1, 10900, 24300, 11000, 24300, 11000, 24400]], [0], {
+    slopes: {},
+    clip: {},
+    deck: [],
+    tiles: [],
+    walls: [],
+    caps: [],
+    stairs: [],
+  });
+  assert.deepEqual(terrainBatches(1, above), []);
+  assert.deepEqual(terrainBatches(1, { xyz: [], faces: [], floorCount: 0, wallStart: 0, propStart: 0 }), []);
+});
+
+test('the two tier I camp web recesses have rock behind them, without a new walking surface', () => {
+  const g = geometry(1);
+  const model = terrain(g.data, g.terrainMask, survey(1));
+  const original = structuredClone(model);
+  const [stone] = campRecesses(1, model);
+  assert.ok(stone);
+  assert.equal(stone.kind, 1);
+  for (const [x, z] of [
+    [111.15, 244.45],
+    [112.5, 244.5],
+    [111.5, 254],
+    [114.8, 246.6],
+    [108.6, 256.9],
+  ] as const)
+    assert.ok(covers(stone.xyz, x, z), 'missing rubble at ' + x + ',' + z);
+  for (const [x, z] of [
+    [101.5, 234.5],
+    [115.5, 238],
+    [109.3, 244.4],
+    [116.2, 257.2],
+  ] as const)
+    assert.ok(!covers(stone.xyz, x, z));
+  assert.deepEqual(model, original);
+  assert.deepEqual(campRecesses(2, model), []);
+  assert.deepEqual(campRecesses(1, terrain(g.data, [137], survey(1))), []);
+});
+
+test.each([
+  [1, 206.1667, 181.3, 101.5, 234.5],
+  [2, 163.1967, 204.5733, 38.0643, 180.4564],
+  [3, 298.5267, 222.85, 94.64, 121.74],
+  [4, 36.4933, 301.29, 192.63, 335.28],
+] as const)(
+  'tier %i terrain pack covers its missing path and leaves the opening clear',
+  (tier, x, z, shaftX, shaftZ) => {
+    const payload = gunzipSync(readFileSync(new URL('../web/data/v0.4/terrain-' + tier + '.bin', import.meta.url)));
+    const g = geometry(tier);
+    const nav = navigation(terrain(g.data, g.terrainMask, survey(tier)));
+    const v: number[] = [];
+    let batches = 0;
+    rooms(Uint8Array.from(payload).buffer, tier, (xyz, indices, kind) => {
+      batches++;
+      assert.equal(kind, 2);
+      for (const p of indices) {
+        assert.ok(p * 3 + 2 < xyz.length);
+        const h = entry(xyz, 3 * p + 1) + 0.145;
+        assert.ok(h >= (tier === 2 ? -0.63001 : -0.40001) && h <= (tier === 2 ? 0.47001 : 0.42001));
+        v.push(entry(xyz, 3 * p), entry(xyz, 3 * p + 1), entry(xyz, 3 * p + 2));
+      }
+    });
+    assert.ok(batches > 0 && batches <= 50);
+    // Check the original gradient even after splitting a triangle around
+    // an existing mesh. All three interior samples must match within 1 mm.
+    for (let i = 0; i < v.length; i += 9) {
+      for (const j of [0, 3, 6]) {
+        const sample = (axis: number) =>
+          (entry(v, i + axis) + entry(v, i + axis + 3) + entry(v, i + axis + 6) + entry(v, i + j + axis)) / 4;
+        const h = sample(1) + 0.145;
+        assert.notEqual(nav.ground(sample(0), sample(2), h, 0.001), null, 'outside masked nav at ' + i);
+      }
+    }
+    assert.ok(covers(v, x, z));
+    assert.equal(covers(v, shaftX, shaftZ), false);
+    if (tier === 4) {
+      assert.equal(covers(v, 197.875, 116.625), false);
+      assert.equal(covers(v, 209.125, 118.875), false);
+      assert.equal(covers(v, 158.125, 305.375), false);
+    }
+    if (tier === 2) {
+      assert.ok(covers(v, 108.65, 224.65));
+      assert.ok(covers(v, 138.75, 213.65));
+      assert.ok(covers(v, 54.05, 74.95));
+    }
+    if (tier === 3) {
+      assert.ok(covers(v, 186.84, 186.33));
+      assert.ok(covers(v, 170.19, 82.19));
+    }
+  },
+);

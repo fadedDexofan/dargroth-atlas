@@ -1,3 +1,5 @@
+import type { Batch } from './room-worker.js';
+import { buildIndex } from './scene-index.js';
 import { entry, required } from './entry.js';
 
 // Active pivot_Wall_Hole{1,2}_001ATL_SpiderEggs transforms in the 0.4 index.
@@ -225,4 +227,115 @@ function sealVoids({ xyz, faces, floorCount }: Terrain, ground: Ground, stone: n
       for (const [i, point] of ring.entries())
         stone.push(x, -0.012, z, ...point, ...entry(ring, (i + 1) % ring.length));
   }
+}
+
+// Unity Terrain is absent from ATW1. The tier I camp is bordered by 4 m
+// Floor4m_Atl002 tiles at the elevator, SecretWay and Hall_04toNextLevel.
+// Clip the existing walkable surface and reviewed backing to the gap between
+// those tiles. Leave the two nest cutouts and the elevator shaft alone.
+const campRows = [
+  [109.5, 238.5, 242.5],
+  [105.5, 242.5, 246.5],
+  [97.5, 246.5, 258.5],
+] as const;
+type Corner = [x: number, z: number];
+function clip(ring: Corner[], axis: 0 | 1, edge: number, lower: boolean) {
+  const result: Corner[] = [];
+  let a = ring.at(-1);
+  if (!a) return result;
+  for (const b of ring) {
+    const inside = lower ? b[axis] >= edge : b[axis] <= edge;
+    if ((lower ? a[axis] >= edge : a[axis] <= edge) !== inside) {
+      const t = (edge - a[axis]) / (b[axis] - a[axis]);
+      result.push(axis === 0 ? [edge, a[1] + t * (b[1] - a[1])] : [a[0] + t * (b[0] - a[0]), edge]);
+    }
+    if (inside) result.push(b);
+    a = b;
+  }
+  return result;
+}
+
+export function terrainBatches(tier: number, { xyz, faces, floorCount, wallStart }: Terrain): Batch[] {
+  if (tier !== 1) return [];
+  const points: number[] = [];
+  for (let i = 0; i < wallStart; i += 4) {
+    const a = 3 * required(faces[i]),
+      b = 3 * required(faces[i + 1]),
+      c = 3 * required(faces[i + 2]);
+    const ax = required(xyz[a]),
+      bx = required(xyz[b]),
+      cx = required(xyz[c]);
+    if (Math.max(ax, bx, cx) <= 97.5 || Math.min(ax, bx, cx) >= 117.5) continue;
+    const az = required(xyz[a + 1]),
+      bz = required(xyz[b + 1]),
+      cz = required(xyz[c + 1]);
+    const low = Math.min(az, bz, cz),
+      high = Math.max(az, bz, cz);
+    if (high <= 238.5 || low >= 258.5) continue;
+    const nav = a < floorCount;
+    const ay = required(xyz[a + 2]),
+      by = required(xyz[b + 2]),
+      cy = required(xyz[c + 2]);
+    if (nav) {
+      // Main-level bounds used by tools/build_foundations.py.
+      if (Math.min(ay, by, cy) < Math.fround(-0.1) || Math.max(ay, by, cy) > Math.fround(0.42)) continue;
+    } else if (required(faces[i + 3]) !== 4 || ay !== Math.fround(-0.065)) continue;
+    const y = nav ? -0.035 : ay;
+    const triangle: Corner[] = [
+      [ax, az],
+      [bx, bz],
+      [cx, cz],
+    ];
+    for (const [left, near, far] of campRows) {
+      if (high <= near || low >= far) continue;
+      const strip = clip(clip(triangle, 1, near, true), 1, far, false);
+      const ring = clip(clip(strip, 0, left, true), 0, 117.5, false);
+      for (let j = 2; j < ring.length; j++) {
+        const [x, z] = entry(ring, 0),
+          [u, v] = entry(ring, j - 1),
+          [r, s] = entry(ring, j);
+        if (Math.abs((u - x) * (s - z) - (r - x) * (v - z)) > 1e-7) points.push(x, y, z, u, y, v, r, y, s);
+      }
+    }
+  }
+  if (!points.length) return [];
+  const positions = new Float32Array(points);
+  const indices = Uint32Array.from({ length: positions.length / 3 }, (_, i) => i);
+  return [{ xyz: positions, indices, kind: 2, spatial: buildIndex(positions, indices) }];
+}
+
+// The camp nests have active Wall_HoleGroundBack_Part roots 219220 and
+// 322113. Their web navigation islands sit above rubble. Show a recessed
+// rock base behind the exposed edge, never a walkable face at web height.
+export function campRecesses(tier: number, terrain: Terrain): Batch[] {
+  if (tier !== 1) return [];
+  const { xyz, faces, floorCount } = terrain;
+  const points: number[] = [];
+  for (const [x, z, u, v] of nests.slice(1, 3)) {
+    // Require the neighbouring camp path. A lower spawn pad alone is
+    // insufficient when the nav mask contains only a subset of this area.
+    let path = false;
+    for (let i = 0; i < faces.length; i += 4) {
+      const a = 3 * required(faces[i]);
+      if (a >= floorCount) break;
+      const dx = x - required(xyz[a]),
+        dz = z - required(xyz[a + 1]);
+      const depth = dx * u + dz * v;
+      if (depth > 6 && depth < 9 && Math.abs(dx * v - dz * u) < 3.9 && Math.abs(required(xyz[a + 2])) < 0.3) {
+        path = true;
+        break;
+      }
+    }
+    if (!path) continue;
+    const at = (depth: number, side: number): Vertex => [x - depth * u + side * v, -0.085, z - depth * v - side * u];
+    const a = at(0, -3.9),
+      b = at(8.15, -3.9),
+      c = at(8.15, 3.9),
+      d = at(0, 3.9);
+    points.push(...a, ...b, ...c, ...a, ...c, ...d);
+  }
+  if (!points.length) return [];
+  const positions = new Float32Array(points);
+  const indices = Uint16Array.from({ length: positions.length / 3 }, (_, i) => i);
+  return [{ xyz: positions, indices, kind: 1, spatial: buildIndex(positions, indices) }];
 }
