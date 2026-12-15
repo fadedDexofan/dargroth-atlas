@@ -134,7 +134,8 @@ Open **3D** from the map or an object card. From the full plan, the camera start
 - Click the floor or the mini-map to move the camera. For a distant room, select it in **2D** or **2.5D** and switch to **3D**. Your character stays put.
 - Opening **?** in **View and controls** stops the camera. Close help and press a movement key again to continue.
 - In **Orbit**, drag to rotate and scroll or pinch to zoom. Pan with the right mouse button, two fingers or WASD. Zoom all the way out to frame the tier. Click a room and zoom in to inspect it. The first time you zoom out, the browser downloads about 1.9 MB for that tier. At a distance, the map simplifies walls and furniture and lights the whole floor. Move closer to see the original surfaces and lamp light.
-- In **View and controls → Height cutoff**, **Auto** cuts away the tops of rooms in Orbit and when looking down from above in Fly. The height shown is in metres. Choose **Manual** to hold the current cut and adjust it with the slider. **No cutoff** shows the full height of the scene, even when you change cameras.
+- Open **View and controls → Height cutoff** to see the current cut in metres. **Auto** opens up rooms in Orbit. In Fly, it cuts away the tops of rooms when you look down from above 4 m. At 16 m and higher the cut stays in place as you turn towards the horizon.
+- Choose **Manual** to keep the current cut and adjust it with the slider. Choose **No cutoff** to see the full height of the scene. Changing cameras keeps that setting until you leave 3D.
 - **Walk** starts on the nearest reachable surface and follows the navigation mesh.
 - Select a pin to open its card. The objective button takes you to the current step. **2D** returns to the plan. In Live, use the hero button in **View and controls** to find your character.
 
