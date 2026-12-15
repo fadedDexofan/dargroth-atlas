@@ -3,9 +3,10 @@ import { containers, data, geometry, interiors, numbers, places, rasterContext, 
 import { createHash } from 'node:crypto';
 import { pathToFileURL } from 'node:url';
 import process from 'node:process';
+import type * as surface from '#atlas/surface';
 
 // Keep the input catalog fixed while switching between checkouts of the renderer.
-type Renderer = Pick<typeof import('#atlas/surface'), 'schematic' | 'raster'>;
+type Renderer = Pick<typeof surface, 'schematic' | 'raster'>;
 function renderer(value: unknown): value is Renderer {
   return (
     !!value &&

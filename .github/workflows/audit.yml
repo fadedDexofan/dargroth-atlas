@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main, 'codex/atlas-0.27-tooling']
-    paths: ['crates/**', 'Cargo.*', 'rust-toolchain.toml', 'bench/run.py', 'bench/probe.js', 'bench/compare.py', 'bench/scene.ts', 'bench/relief-heights.ts', 'bench/raster.ts', 'bench/relief-parity.ts', 'bench/layout.ts', 'bench/marker-motion.ts', 'bench/projected-markers.ts', 'tools/compare-markers.sh', 'tools/latest-pages.sh', 'tests/explorer.py', '.github/workflows/audit.yml']
+    paths: ['crates/**', 'Cargo.*', 'rust-toolchain.toml', 'bench/run.py', 'bench/probe.ts', 'bench/load-probe.ts', 'bench/compare.py', 'bench/scene.ts', 'bench/relief-heights.ts', 'bench/raster.ts', 'bench/relief-parity.ts', 'bench/layout.ts', 'bench/marker-motion.ts', 'bench/projected-markers.ts', 'tools/compare-markers.sh', 'tools/latest-pages.sh', 'tests/explorer.py', '.github/workflows/audit.yml']
 permissions:
   contents: read
 
@@ -77,6 +77,7 @@ jobs:
           retention-days: 14
 
   geometry:
+    if: github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch'
     needs: release
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -147,7 +148,6 @@ jobs:
           retention-days: 14
 
   camera:
-    if: github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch'
     needs: release
     runs-on: ubuntu-24.04
     timeout-minutes: 15

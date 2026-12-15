@@ -12,6 +12,7 @@
       "node"
     ],
     "rootDir": ".",
+    "rootDirs": [".", "bench"],
     "noEmit": true,
     "strict": true,
     "esModuleInterop": true,

@@ -9,10 +9,13 @@ import assert from 'node:assert/strict';
 import { record } from '#tests/geometry-fixture';
 import type { Caster, RoomMesh } from '#atlas/scene-index';
 import type { Material } from '#atlas/rooms';
+import type * as sceneModule from '#atlas/scene-index';
+import type * as threeModule from '#atlas/three';
+import type * as roomsModule from '#atlas/rooms';
 
-type SceneIndex = typeof import('#atlas/scene-index');
-type Three = typeof import('#atlas/three');
-type Rooms = typeof import('#atlas/rooms');
+type SceneIndex = typeof sceneModule;
+type Three = typeof threeModule;
+type Rooms = typeof roomsModule;
 type Part = {
   xyz: Float32Array;
   indices: Uint16Array;
@@ -74,7 +77,7 @@ const tiers = world.tiers;
 const results = createHash('sha256');
 
 function time(fn: () => void, n = 21) {
-  const samples = [];
+  const samples: number[] = [];
   for (let run = 0; run < n + 3; run++) {
     const start = performance.now();
     fn();
@@ -171,17 +174,15 @@ function measure(tier: number, x: number, z: number) {
     };
   }
 
-  const rays = Array.from(
-    { length: 256 },
-    (_, i) =>
-      caster(
-        new T.Raycaster(
-          new T.Vector3(x + 8 + Math.sin(i) * 8, 1.6, z + 8 + Math.cos(i) * 8),
-          new T.Vector3(i % 7 ? Math.sin(i * 4) : 0, Math.cos(i) * 0.5 - 0.3, Math.cos(i * 4)).normalize(),
-          0,
-          i % 4 ? 20 : 80,
-        ),
+  const rays = Array.from({ length: 256 }, (_, i) =>
+    caster(
+      new T.Raycaster(
+        new T.Vector3(x + 8 + Math.sin(i) * 8, 1.6, z + 8 + Math.cos(i) * 8),
+        new T.Vector3(i % 7 ? Math.sin(i * 4) : 0, Math.cos(i) * 0.5 - 0.3, Math.cos(i * 4)).normalize(),
+        0,
+        i % 4 ? 20 : 80,
       ),
+    ),
   );
   for (const m of meshes) m.visible = true;
   let hits = 0;

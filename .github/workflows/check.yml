@@ -20,6 +20,8 @@ jobs:
           mise run format && git diff --exit-code || status=1
           npm run typecheck || status=1
           npm run lint || status=1
+          git ls-files '*.js' '*.mjs' '*.cjs'
+          git grep -nE 'Taskfile|requirements-dev|bench/.*\.mjs|tools/.*\.mjs|tests/.*\.mjs|git archive ' -- ':!web' ':!*.lock' ':!.github/workflows/check.yml' || test $? -eq 1
           exit "$status"
       - run: mise run check
       - run: mise run test:data

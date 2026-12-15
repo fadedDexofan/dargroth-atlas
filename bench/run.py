@@ -6,6 +6,7 @@ import argparse
 import functools
 import json
 import os
+import subprocess
 import threading
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -80,6 +81,7 @@ def main():
     width, height = map(int, args.size.split('x'))
     output = args.output
     output.mkdir(parents=True, exist_ok=True)
+    probe = subprocess.check_output(['node', HERE / 'load-probe.ts'], text=True)
     for name in STAGES:
         instrument((args.root / 'web/src' / name).read_text(), name)
     handler = functools.partial(Handler, directory=str(args.root / 'web'))
@@ -106,7 +108,7 @@ def main():
             page.set_default_timeout(180000)
             errors = []
             page.on('pageerror', lambda e, log=errors: log.append(str(e)))
-            page.add_init_script(path=HERE / 'probe.js')
+            page.add_init_script(script=probe)
             if args.trace:
                 browser.start_tracing(page=page, path=str(path) + '.trace.json', screenshots=False)
             page.goto(
