@@ -14,6 +14,13 @@ jobs:
         with:
           version: '2026.11.0'
       - run: mise run setup
+      - name: Measure remaining unchecked indexes
+        run: |
+          status=0
+          node_modules/.bin/tsc -p tsconfig.json --pretty false --noUncheckedIndexedAccess > "$RUNNER_TEMP/report" || status=$?
+          if [ "$status" -ne 0 ] && ! grep -q 'error TS' "$RUNNER_TEMP/report"; then cat "$RUNNER_TEMP/report"; exit "$status"; fi
+          grep '^bench/' "$RUNNER_TEMP/report" || test $? -eq 1
+          awk -F'[(]' '/error TS/ {count[$1]++; total++} END {for (f in count) print f, count[f]; print "Total diagnostics", total+0}' "$RUNNER_TEMP/report" | sort
       - name: Check formatter idempotence
         run: mise run format && git diff --exit-code
       - run: mise run check

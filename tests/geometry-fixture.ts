@@ -5,6 +5,17 @@ import type { Source } from '#atlas/floor';
 import type { Row } from '#atlas/map-layers';
 import type { Survey, Prop } from '#atlas/surface';
 
+// Alternate which build goes first, including warm-up runs.
+export function pairOrder(round: number): (0 | 1)[] {
+  return round % 2 ? [0, 1] : [1, 0];
+}
+
+export function entry<T>(values: ArrayLike<T>, index: number): T {
+  const value = values[index];
+  if (value === undefined) throw RangeError(`Missing entry ${index} in a sequence of length ${values.length}`);
+  return value;
+}
+
 export function data(name: string): unknown {
   return JSON.parse(readFileSync(new URL('../web/data/v0.4/' + name + '.json', import.meta.url), 'utf8'));
 }

@@ -1,4 +1,4 @@
-import { places } from '#tests/geometry-fixture';
+import { entry, pairOrder, places } from '#tests/geometry-fixture';
 import { scenes, lights, poi, loot } from '#tests/marker-fixture';
 import type { Pixel } from '#atlas/comparison';
 import { layoutScene } from '#atlas/interiors';
@@ -20,7 +20,7 @@ const stats = (times: number[]) => {
   times.sort((a, b) => a - b);
   return [
     times.length,
-    ...[0.5, 0.95, 0.99].map((p) => Math.round(times[Math.ceil(times.length * p) - 1])),
+    ...[0.5, 0.95, 0.99].map((p) => Math.round(entry(times, Math.ceil(times.length * p) - 1))),
     Math.round(times.reduce((sum, t) => sum + t, 0)),
   ];
 };
@@ -28,14 +28,15 @@ const { routes } = places();
 for (const [w, h] of [
   [390, 650],
   [1280, 650],
-]) {
-  const times: number[][] = [[], []];
+] as const) {
+  const times: [number[], number[]] = [[], []];
   for (let tier = 0; tier < 4; tier++) {
+    const route = entry(routes, tier);
     const rows = [
-      ...poi[tier],
-      ...loot[tier].items,
-      ...scenes[tier].points,
-      ...lights[tier].map((r) => lightPoint(r, (x) => x)),
+      ...entry(poi, tier),
+      ...entry(loot, tier).items,
+      ...entry(scenes, tier).points,
+      ...entry(lights, tier).map((r) => lightPoint(r, (x) => x)),
     ].sort((a, b) => b[0] - a[0]);
     const controls = [
       [-8, 245, 0, 76],
@@ -44,10 +45,10 @@ for (const [w, h] of [
     ];
     for (let round = -2; round < 18; round++) {
       for (let i = 0; i < 36; i++) {
-        const [ox, oy] = routes[tier][i % routes[tier].length];
+        const [ox, oy] = entry(route, i % route.length);
         const yaw = 0.7 * i,
           pitch = 0.22 + (i % 7) * 0.14,
-          scale = [2, 5, 8, 12, 20, 45][i % 6];
+          scale = entry([2, 5, 8, 12, 20, 45], i % 6);
         const cos = Math.cos(yaw),
           sin = Math.sin(yaw),
           tilt = Math.sin(pitch),
@@ -56,14 +57,14 @@ for (const [w, h] of [
           w / 2 + scale * ((u - ox) * cos - (v - oy) * sin),
           h / 2 + scale * (((u - ox) * sin + (v - oy) * cos) * tilt - y * 1.5 * rise),
         ];
-        const reserved = routes[tier]
+        const reserved = route
           .map(([u, v]) => project(u, v))
           .filter(([x, y]) => x >= 0 && x <= w && y >= 0 && y <= h);
         const args: Parameters<typeof layoutScene> = [rows, project, w, h, reserved, scale, controls];
         if (round === -2) assert.deepEqual(layoutScene(...args), previous.layoutScene(...args));
         const counts = [];
-        const fns: (typeof layoutScene)[] = [previous.layoutScene, layoutScene];
-        for (const q of (i + round) % 2 ? [0, 1] : [1, 0]) {
+        const fns: [typeof layoutScene, typeof layoutScene] = [previous.layoutScene, layoutScene];
+        for (const q of pairOrder(i + round)) {
           const start = timer();
           const bins = fns[q](...args);
           const dt = timer() - start;

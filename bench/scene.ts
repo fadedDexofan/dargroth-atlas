@@ -6,7 +6,7 @@ import { pathToFileURL } from 'node:url';
 import { createHash } from 'node:crypto';
 import assert from 'node:assert/strict';
 
-import { record } from '#tests/geometry-fixture';
+import { entry, record } from '#tests/geometry-fixture';
 import type { Caster, RoomMesh } from '#atlas/scene-index';
 import type { Material } from '#atlas/rooms';
 import type * as sceneModule from '#atlas/scene-index';
@@ -86,12 +86,12 @@ function time(fn: () => void, n = 21) {
 
   samples.sort((a, b) => a - b);
 
-  return [0.5, 0.95, 0.99].map((q) => +samples[Math.ceil(q * n) - 1].toFixed(3));
+  return [0.5, 0.95, 0.99].map((q) => +entry(samples, Math.ceil(q * n) - 1).toFixed(3));
 }
 
 function measure(tier: number, x: number, z: number) {
   const parts: Part[] = [];
-  for (const [id, u, v] of tiers[tier - 1]) {
+  for (const [id, u, v] of entry(tiers, tier - 1)) {
     if (Math.abs(u - x) > 16 || Math.abs(v - z) > 16) continue;
     const { buffer, byteOffset, byteLength } = gunzipSync(file(id + '.bin'));
     rooms.worldRoom(buffer.slice(byteOffset, byteOffset + byteLength), tier, (xyz, indices, _kind, extra) =>
@@ -205,11 +205,11 @@ function measure(tier: number, x: number, z: number) {
   console.log({ tier, meshes: meshes.length, hits, buildMs, selectMs, rayMs });
 }
 
-for (const [i, [x, z]] of [
+const centres = [
   [144, 208],
   [272, 112],
   [64, 128],
   [128, 96],
-].entries())
-  measure(i + 1, x, z);
+] as const;
+for (const [i, [x, z]] of centres.entries()) measure(i + 1, x, z);
 console.log('Index, culling, LOD and ray SHA-256', results.digest('hex'));

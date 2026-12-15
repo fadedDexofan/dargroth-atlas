@@ -1,5 +1,15 @@
 import assert from 'node:assert/strict';
-import { containers, data, geometry, interiors, numbers, places, rasterContext, survey } from '#tests/geometry-fixture';
+import {
+  entry,
+  containers,
+  data,
+  geometry,
+  interiors,
+  numbers,
+  places,
+  rasterContext,
+  survey,
+} from '#tests/geometry-fixture';
 import { createHash } from 'node:crypto';
 import { pathToFileURL } from 'node:url';
 import process from 'node:process';
@@ -27,17 +37,17 @@ for (let i = 1; i <= 4; i++) {
   const g = geometry(i);
   const backing = data('backing-' + i);
   assert.ok(numbers(backing));
-  const m = schematic(g.data, g.terrainMask, survey(i), rooms[i - 1].props, containers(i), backing);
+  const m = schematic(g.data, g.terrainMask, survey(i), entry(rooms, i - 1).props, containers(i), backing);
   const hash = createHash('sha256');
   const ctx = rasterContext(640, 360);
   ctx.putImageData = (image: ImageData) => {
     hash.update(image.data);
   };
-  const route = routes[i - 1];
+  const route = entry(routes, i - 1);
   // One warm-up sweep. Timings include hashing the rendered pixels, but exclude picking.
   for (let rep = 0; rep < 5; rep++)
     for (let j = 0; j < 16; j++) {
-      const [ox, oy] = route[j % route.length],
+      const [ox, oy] = entry(route, j % route.length),
         pitch = j % 3 === 0 ? Math.PI / 2 : 0.3 + j / 18,
         yaw = j * 0.76;
       const t = process.cpuUsage();
@@ -47,7 +57,7 @@ for (let i = 1; i <= 4; i++) {
         {
           X: 320,
           Y: 180,
-          scale: [2, 5, 18, 29, 80][j % 5],
+          scale: entry([2, 5, 18, 29, 80], j % 5),
           ox,
           oy,
           stretch: j % 2 ? 0.5 : 1.8,
@@ -71,8 +81,8 @@ for (let i = 1; i <= 4; i++) {
 times.sort((a, b) => a - b);
 console.log(
   'User CPU, microseconds (p50 / p95 / p99 / total)',
-  times[Math.floor(times.length * 0.5)],
-  times[Math.floor(times.length * 0.95)],
-  times[Math.ceil(times.length * 0.99) - 1],
+  entry(times, Math.floor(times.length * 0.5)),
+  entry(times, Math.floor(times.length * 0.95)),
+  entry(times, Math.ceil(times.length * 0.99) - 1),
   times.reduce((a, b) => a + b, 0),
 );

@@ -1,7 +1,7 @@
 // Compare terrain colour and depth picking against another checkout.
 // Both renderers receive the current geometry, camera and cut plane.
 import assert from 'node:assert/strict';
-import { geometry, interiors, places, rasterContext, survey } from '#tests/geometry-fixture';
+import { entry, geometry, interiors, places, rasterContext, survey } from '#tests/geometry-fixture';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { raster, terrain, type Surface, type View } from '#atlas/surface';
@@ -32,8 +32,8 @@ function draw(render: typeof raster, scene: Surface, view: View, k: number) {
 for (let i = 0; i < 4; i++) {
   const n = i + 1;
   const { data, terrainMask } = geometry(n);
-  const scene = terrain(data, terrainMask, survey(n), rooms[i].props);
-  const [ox, oy] = routes[i][0];
+  const scene = terrain(data, terrainMask, survey(n), entry(rooms, i).props);
+  const [ox, oy] = entry(entry(routes, i), 0);
 
   for (let k = 0; k < 100; k++) {
     const angle = -0.48 + 0.047 * k;

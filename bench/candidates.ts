@@ -3,7 +3,7 @@
 import { strict as assert } from 'node:assert';
 import { pathToFileURL } from 'node:url';
 import { lightPoint } from '#atlas/map-layers';
-import { places } from '#tests/geometry-fixture';
+import { entry, pairOrder, places } from '#tests/geometry-fixture';
 import { scenes, lights, poi, loot } from '#tests/marker-fixture';
 import type { Marker, Query, markerQuery as selectMarkers } from '#atlas/interactions';
 
@@ -31,17 +31,17 @@ const { routes } = places();
 
 export function cases(tier: number, select: typeof selectMarkers) {
   const rows = [
-    ...poi[tier],
-    ...loot[tier].items,
-    ...lights[tier].map((r) => lightPoint(r, (x) => x)),
-    ...scenes[tier].points,
+    ...entry(poi, tier),
+    ...entry(loot, tier).items,
+    ...entry(lights, tier).map((r) => lightPoint(r, (x) => x)),
+    ...entry(scenes, tier).points,
   ].sort((a, b) => b[0] - a[0]);
-  const steps = routes[tier].map(([x, z], step) => ({ x, y: 0, z, step }));
+  const steps = entry(routes, tier).map(([x, z], step) => ({ x, y: 0, z, step }));
   const points: Point[] = [...steps, ...rows.map(([group, x, z, y, , , , , , id]) => ({ group, x, z, y, id }))];
   const expected = scan(points);
   const actual = select(points, steps);
   const queries = Array.from({ length: 600 }, (_, i): Parameters<Query<Point>> => {
-    const pivot = points[(i * 67) % points.length];
+    const pivot = entry(points, (i * 67) % points.length);
     const p = { x: pivot.x + Math.sin(i) * 4, y: pivot.y, z: pivot.z + Math.cos(i) * 4 };
     const live = i % 3 ? null : { ...p, hero: true };
     const waypoint = i % 7 ? null : { ...p, group: 4, id: -1 };
@@ -51,7 +51,7 @@ export function cases(tier: number, select: typeof selectMarkers) {
       i % 4 === 0 ? 1.65 * (3 + (i % 41)) : 18,
       i % 2 ? 70 : p.y + 2.15,
       i % 11 === 0,
-      steps[0],
+      entry(steps, 0),
       waypoint || pivot,
       live,
       waypoint,
@@ -67,10 +67,10 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const reports = [];
   for (let tier = 0; tier < 4; tier++) {
     const { actual, expected, queries, count } = cases(tier, markerQuery);
-    const times: number[][] = [[], []];
-    const selectors = [expected, actual];
+    const times: [number[], number[]] = [[], []];
+    const selectors = [expected, actual] as const;
     for (let run = -2; run < 7; run++) {
-      for (const k of run % 2 ? [0, 1] : [1, 0]) {
+      for (const k of pairOrder(run)) {
         const fn = selectors[k];
         const start = performance.now();
         let sum = 0;

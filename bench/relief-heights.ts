@@ -1,7 +1,7 @@
 // Isolate marker-height lookup from canvas paint and browser scheduling.
 // Every timed run starts with a cold lookup, including building the grid.
 import assert from 'node:assert/strict';
-import { geometry, places, survey } from '#tests/geometry-fixture';
+import { entry, pairOrder, geometry, places, survey } from '#tests/geometry-fixture';
 import process from 'node:process';
 import { floorHeightLookup, terrain, type Surface } from '#atlas/surface';
 
@@ -13,10 +13,10 @@ function reference(model: Surface) {
     let best = Infinity,
       value = 0;
     for (let k = 0; k < model.floorCount; k += 3) {
-      const d = (model.xyz[k] - x) ** 2 + (model.xyz[k + 1] - z) ** 2;
+      const d = (entry(model.xyz, k) - x) ** 2 + (entry(model.xyz, k + 1) - z) ** 2;
       if (d < best) {
         best = d;
-        value = model.xyz[k + 2];
+        value = entry(model.xyz, k + 2);
       }
     }
     return value;
@@ -28,14 +28,14 @@ for (const [tier, rows] of poi.entries()) {
   const mesh = terrain(g.data, g.terrainMask, survey(tier + 1));
   for (const count of [0, 100, 500]) {
     const notes = Array.from({ length: count }, (_, i): [number, number] => {
-      const [, x, z] = rows[Math.floor((i * rows.length) / count)];
+      const [, x, z] = entry(rows, Math.floor((i * rows.length) / count));
       return [x, z];
     });
-    const points = [...routes[tier], ...notes];
-    const times: number[][] = [[], []];
+    const points = [...entry(routes, tier), ...notes];
+    const times: [number[], number[]] = [[], []];
     for (let run = -2; run < 10; run++) {
       const results = [];
-      for (const i of run % 2 ? [1, 0] : [0, 1]) {
+      for (const i of pairOrder(run + 1)) {
         const start = process.cpuUsage();
         const height = i ? floorHeightLookup(mesh) : reference(mesh);
         results[i] = points.map(([x, z]) => height(x, z));
@@ -43,7 +43,7 @@ for (const [tier, rows] of poi.entries()) {
       }
       assert.deepEqual(results[1], results[0]);
     }
-    const medians = times.map((t) => t.sort((a, b) => a - b)[4]);
+    const medians = times.map((t) => entry(t.sort((a, b) => a - b), 4));
     console.log(tier + 1, count, 'notes, p50 user CPU (µs), scan / candidate', ...medians);
   }
 }

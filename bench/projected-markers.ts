@@ -1,6 +1,6 @@
 // Fly/Walk: 96 poses per tier with every layer on. No DOM, GL or visibility rays.
 import assert from 'node:assert/strict';
-import { places, containers } from '#tests/geometry-fixture';
+import { entry, places, containers } from '#tests/geometry-fixture';
 import { scenes, lights, poi, loot } from '#tests/marker-fixture';
 import type { Pixel } from '#atlas/comparison';
 import type { Marker, Query } from '#atlas/interactions';
@@ -32,17 +32,17 @@ assert.ok(queries(reference));
 const { projectedMarkers: projectRelease } = reference;
 const { routes } = places();
 type Pin = Marker & { step?: number; anchor?: Marker; frame?: Marker | null | undefined };
-const digest = [createHash('sha256'), createHash('sha256')];
+const digest = [createHash('sha256'), createHash('sha256')] as const;
 
 for (const [tier, scene] of scenes.entries()) {
   const frames = new Map(containers(tier + 1).map((row) => [row[0], chamber(row)]));
   const rows = [
-    ...poi[tier],
-    ...loot[tier].items,
+    ...entry(poi, tier),
+    ...entry(loot, tier).items,
     ...scene.points,
-    ...lights[tier].map((r) => lightPoint(r, (x) => x)),
+    ...entry(lights, tier).map((r) => lightPoint(r, (x) => x)),
   ];
-  const steps: Pin[] = routes[tier].map(([x, z], step) => ({ x, z, y: 0, step }));
+  const steps: Pin[] = entry(routes, tier).map(([x, z], step) => ({ x, z, y: 0, step }));
   const index = indexInteractions(scene, rows);
   const points: Pin[] = [
     ...steps,
@@ -56,7 +56,7 @@ for (const [tier, scene] of scenes.entries()) {
   const old = reference.markerQuery(points);
   const query = markerQuery(points);
   const poses = Array.from({ length: 96 }, (_, i) => {
-    const origin = steps[i % steps.length];
+    const origin = entry(steps, i % steps.length);
     const width = i % 2 ? 390 : 1280,
       height = i % 2 ? 660 : 720;
     const camera = new PerspectiveCamera(fov, width / height, 0.045, 120);
@@ -84,7 +84,7 @@ for (const [tier, scene] of scenes.entries()) {
       120,
       fly ? 2.8 : 70,
       false,
-      steps[0],
+      entry(steps, 0),
       origin,
       null,
       null,
@@ -108,7 +108,7 @@ for (const [tier, scene] of scenes.entries()) {
       for (const a of use) {
         const q = projected.pixels.get(a);
         if (!q) continue;
-        if (record) digest[Number(candidate)].update(JSON.stringify([points.indexOf(a), ...q]));
+        if (record) digest[candidate ? 1 : 0].update(JSON.stringify([points.indexOf(a), ...q]));
         count++;
       }
 
@@ -124,14 +124,14 @@ for (const [tier, scene] of scenes.entries()) {
   const total = run(false, true);
   assert.equal(run(true, true), total);
   assert.ok(total > 0);
-  const times: number[][] = [[], []];
+  const times: [number[], number[]] = [[], []];
   for (let i = -3; i < 21; i++) {
     for (const candidate of i % 2 ? [true, false] : [false, true]) {
       const t = performance.now();
       const sum = run(candidate, false);
       const dt = performance.now() - t;
       assert.equal(sum, total);
-      if (i >= 0) times[Number(candidate)].push(dt);
+      if (i >= 0) times[candidate ? 1 : 0].push(dt);
     }
   }
 
@@ -140,11 +140,12 @@ for (const [tier, scene] of scenes.entries()) {
     tier: tier + 1,
     count: points.length,
     visible: total,
-    medianMs: times.map((t) => +t[10].toFixed(3)),
-    p95Ms: times.map((t) => +t[19].toFixed(3)),
+    medianMs: times.map((t) => +entry(t, 10).toFixed(3)),
+    p95Ms: times.map((t) => +entry(t, 19).toFixed(3)),
   });
 }
 
-const [before, after] = digest.map((d) => d.digest('hex'));
+const before = digest[0].digest('hex');
+const after = digest[1].digest('hex');
 assert.equal(before, after);
 console.log('Marker order and projected pixels SHA-256', after);

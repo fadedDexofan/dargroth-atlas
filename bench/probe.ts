@@ -49,9 +49,10 @@ for (const name of ['drawElements', 'drawArrays', 'bufferData', 'bufferSubData']
     const b = host.bench;
     if (b) {
       if (name.startsWith('draw')) {
-        b.calls++;
-        if (args[0] === this.TRIANGLES) b.triangles += Number(name === 'drawElements' ? args[1] : args[2]) / 3;
-      } else b.uploads++;
+        b.calls = (b.calls ?? 0) + 1;
+        if (args[0] === this.TRIANGLES)
+          b.triangles = (b.triangles ?? 0) + Number(name === 'drawElements' ? args[1] : args[2]) / 3;
+      } else b.uploads = (b.uploads ?? 0) + 1;
     }
 
     Reflect.apply(fn, this, args);
@@ -81,9 +82,14 @@ function stats(records: Sample[]) {
   for (const k of new Set(records.flatMap(Object.keys))) {
     const a = records
       .map((r) => r[k])
-      .filter(Number.isFinite)
+      .filter((value): value is number => Number.isFinite(value))
       .sort((x, y) => x - y);
-    if (a.length) result[k] = [0.5, 0.95, 0.99].map((p) => +a[Math.ceil(p * a.length) - 1].toFixed(3));
+    if (a.length)
+      result[k] = [0.5, 0.95, 0.99].map((p) => {
+        const value = a[Math.ceil(p * a.length) - 1];
+        if (value === undefined) throw Error('Missing sample for ' + k);
+        return +value.toFixed(3);
+      });
   }
 
   return result;
@@ -93,10 +99,14 @@ async function runBench(mode: string, tier: number, runs: number, frames: number
   const { atlasState: s, enabled } = await import('./src/ui.js');
   const { poi } = await import('./src/catalog.js');
   const map = await import('./src/map.js');
-  const rows = poi[tier].filter((r) => r[0] < 16);
+  const rows = poi[tier]?.filter((r) => r[0] < 16);
+  if (!rows?.length) throw Error('No points for tier ' + (tier + 1));
   const density = (p: Row) =>
     rows.reduce((n, r) => n + Number(Math.abs(r[1] - p[1]) < 30 && Math.abs(r[2] - p[2]) < 24), 0);
-  const [, cx, cz] = rows.map((row) => [density(row), row[1], row[2]]).sort((a, b) => b[0] - a[0])[0];
+  const ranked = rows.map((row) => ({ row, count: density(row) })).sort((a, b) => b.count - a.count);
+  const centre = ranked[0];
+  if (!centre) throw Error('Missing benchmark centre');
+  const [, cx, cz] = centre.row;
   const result: CameraReport = {
     cx,
     cz,
@@ -227,11 +237,14 @@ async function runBench(mode: string, tier: number, runs: number, frames: number
   const measured = result.samples.flat();
   result.summary = stats(measured);
   if (gl) {
-    const submitted = measured.filter((s) => s.calls > 0);
+    const submitted = measured.filter((s) => s.calls !== undefined && s.calls > 0);
     result.submitted = submitted.length;
     result.skipped = measured.length - submitted.length;
     result.submittedSummary = stats(submitted);
-    result.elapsed = measured.reduce((sum, r) => sum + r.interval, 0);
+    result.elapsed = measured.reduce((sum, r) => {
+      if (r.interval === undefined) throw Error('Missing frame interval');
+      return sum + r.interval;
+    }, 0);
   }
 
   result.rooms = performance
