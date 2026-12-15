@@ -7,18 +7,23 @@ const wood = 9,
 const frontPanel = new Set(['cupboard', 'wall', 'shelf']);
 
 type Box = [number, number, number, number, number, number];
-export type Container = [id: number, style: string, matrix: number[], parts: Box[]];
+type Matrix = [number, number, number, number, number, number, number, number, number, number, number, number];
+export type Container = [id: number, style: string, matrix: Matrix, parts: Box[]];
 export type Furniture = { shapes: [string, Box[]][]; instances: number[][] };
 
-function transform(m: number[], x: number, y: number, z: number) {
-  return [0, 4, 8].map((i) => (m[i] * x + m[i + 1] * y + m[i + 2] * z + m[i + 3]) / 1000);
+function transform(m: Matrix, x: number, y: number, z: number): [number, number, number] {
+  return [
+    (m[0] * x + m[1] * y + m[2] * z + m[3]) / 1000,
+    (m[4] * x + m[5] * y + m[6] * z + m[7]) / 1000,
+    (m[8] * x + m[9] * y + m[10] * z + m[11]) / 1000,
+  ];
 }
 
 export function chamber([id, style, m, parts]: Container) {
   if (!parts.length) return null;
   const panel = frontPanel.has(style);
-  const mids = [0, 1, 2].map((i) => parts.reduce((sum, p) => sum + p[i], 0) / parts.length / 1000);
-  const [x, y, z] = transform(m, mids[0], mids[1], mids[2]);
+  const mean = (axis: 0 | 1 | 2) => parts.reduce((sum, p) => sum + p[axis], 0) / parts.length / 1000;
+  const [x, y, z] = transform(m, mean(0), mean(1), mean(2));
   // Doors face local +Z. Standard chest hinges sit on the +X edge.
   const yaw = panel ? Math.atan2(-m[2], m[10]) : Math.atan2(m[0], -m[8]);
   const top = Math.max(...parts.map(([a, b, c, , h]) => transform(m, a / 1000, (b + h / 2) / 1000, c / 1000)[1]));
@@ -39,6 +44,25 @@ export function chamber([id, style, m, parts]: Container) {
 // interactions even for adjacent drawers in the same cabinet.
 type Batch = { xyz: number[]; indices: number[]; owners: number[]; material: number };
 
+const corners = [
+  [-1, -1],
+  [1, -1],
+  [1, 1],
+  [-1, 1],
+] as const;
+const faces = [
+  [0, 1, 2, 3],
+  [7, 6, 5, 4],
+  [0, 4, 5, 1],
+  [1, 5, 6, 2],
+  [2, 6, 7, 3],
+  [3, 7, 4, 0],
+] as const;
+
+function metres([a, b, c, l, h, r]: Box): Box {
+  return [a / 1000, b / 1000, c / 1000, l / 1000, h / 1000, r / 1000];
+}
+
 export function containerBatches(rows: Container[]): IterableIterator<Batch> {
   const cells = new Map<string, Batch>();
   for (const [id, style, m, parts] of rows) {
@@ -57,33 +81,20 @@ export function containerBatches(rows: Container[]): IterableIterator<Batch> {
       const { xyz, indices, owners } = batch;
       const offset = xyz.length / 3;
       for (const sy of [-1, 1])
-        for (const [sx, sz] of [
-          [-1, -1],
-          [1, -1],
-          [1, 1],
-          [-1, 1],
-        ]) {
+        for (const [sx, sz] of corners) {
           const u = x + (sx * w) / 2,
             v = z + (sz * (sy < 0 ? d : upperDepth)) / 2;
           xyz.push(...transform(m, panel ? u : -v, y + (sy * h) / 2, panel ? v : u));
         }
 
-      for (const face of [
-        [0, 1, 2, 3],
-        [7, 6, 5, 4],
-        [0, 4, 5, 1],
-        [1, 5, 6, 2],
-        [2, 6, 7, 3],
-        [3, 7, 4, 0],
-      ]) {
-        const [a, b, c, d] = face.map((i) => i + offset);
-        indices.push(a, b, c, a, c, d);
+      for (const [a, b, c, d] of faces) {
+        indices.push(offset + a, offset + b, offset + c, offset + a, offset + c, offset + d);
         owners.push(id, id);
       }
     }
 
     for (const box of parts) {
-      const [a, b, c, l, h, r] = box.map((v) => v / 1000);
+      const [a, b, c, l, h, r] = metres(box);
       if (panel) {
         const face = c + r / 2 + 0.013;
         const width = l * 0.97,
@@ -177,9 +188,11 @@ export function remainingFurniture(furniture: Furniture, rows: Container[]) {
   const replaced = new Set(
     rows.filter(([, kind]) => !frontPanel.has(kind) || kind === 'wall').map(([, , m]) => m.join()),
   );
-  const instances = furniture.instances.filter(
-    ([id, ...m]) => furniture.shapes[id][0] !== 'chest' || !replaced.has(m.join()),
-  );
+  const instances = furniture.instances.filter(([id, ...m]) => {
+    const shape = id === undefined ? undefined : furniture.shapes[id];
+    if (!shape) throw RangeError('Missing furniture shape');
+    return shape[0] !== 'chest' || !replaced.has(m.join());
+  });
 
   return { shapes: furniture.shapes, instances };
 }
@@ -187,33 +200,42 @@ export function remainingFurniture(furniture: Furniture, rows: Container[]) {
 export function floorPositions(terrain: { floorCount: number; xyz: ArrayLike<number> }, rows: Container[]) {
   // The navigation bake can climb onto a chest. Restrict visual repairs to
   // upright boxes resting on the main floor, inside the actual oriented body.
-  const columns = new Map<number, [number[], Box][]>();
+  const columns = new Map<number, [Matrix, Box][]>();
   for (const [, style, m, parts] of rows) {
     if (style !== 'chest' || m[5] !== 1000 || m[4] || m[6] || parts.length !== 1) continue;
-    const [a, b, c, w, h, d] = parts[0];
+    const [part] = parts;
+    if (!part) throw RangeError('Missing chest body');
+    const [a, b, c, w, h, d] = part;
     if (Math.abs(m[7] + b - h / 2) >= 10) continue;
     const center = m[3] / 1000 + (a * m[0] + c * m[2]) / 1e6;
     const radius = (w * Math.abs(m[0]) + d * Math.abs(m[2])) / 2e6;
     for (let k = Math.floor(center - radius); k <= Math.floor(center + radius); k++) {
       const column = columns.get(k);
-      if (column) column.push([m, parts[0]]);
-      else columns.set(k, [[m, parts[0]]]);
+      if (column) column.push([m, part]);
+      else columns.set(k, [[m, part]]);
     }
   }
 
+  if (terrain.floorCount % 3 || terrain.floorCount > terrain.xyz.length) throw RangeError('Invalid floor vertex count');
   const floor = new Float32Array(terrain.floorCount);
   for (let i = 0; i < floor.length; i += 3) {
-    floor[i] = terrain.xyz[i];
+    const px = terrain.xyz[i];
+    const pz = terrain.xyz[i + 1];
+    const py = terrain.xyz[i + 2];
+    if (px === undefined || py === undefined || pz === undefined) throw RangeError('Incomplete floor vertex');
+    const fx = Math.fround(px);
+    const fz = Math.fround(pz);
+    floor[i] = fx;
     // Avoid a visible lip between the navigation clearance and the room tiles.
-    const y = terrain.xyz[i + 2] - 0.11;
+    const y = py - 0.11;
     floor[i + 1] = Math.abs(y) < 0.18 ? -0.005 : y;
-    floor[i + 2] = terrain.xyz[i + 1];
+    floor[i + 2] = fz;
     if (y < 0.18 || y > 0.9) continue;
-    const nearby = columns.get(Math.floor(floor[i]));
+    const nearby = columns.get(Math.floor(fx));
     if (!nearby) continue;
     for (const [m, part] of nearby) {
-      const dx = floor[i] * 1000 - m[3],
-        dz = floor[i + 2] * 1000 - m[11];
+      const dx = fx * 1000 - m[3],
+        dz = fz * 1000 - m[11];
       const [a, b, c, w, h, d] = part;
       if (y * 1000 > m[7] + b + h / 2) continue;
       const det = m[0] * m[10] - m[2] * m[8];

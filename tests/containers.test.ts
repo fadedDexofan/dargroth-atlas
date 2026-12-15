@@ -1,7 +1,7 @@
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
-import { containers, furniture, geometry, pointTiers, survey } from '#tests/geometry-fixture';
-import { chamber, containerBatches, remainingFurniture } from '#atlas/containers';
+import { entry, containers, furniture, geometry, pointTiers, survey } from '#tests/geometry-fixture';
+import { chamber, containerBatches, floorPositions, remainingFurniture } from '#atlas/containers';
 
 const poi = pointTiers();
 
@@ -17,8 +17,10 @@ for (const [index, points] of poi.entries()) {
     const selectable = new Set<number>();
     for (const [i, row] of rows.entries()) {
       const [id, style, m, parts] = row;
-      const [, x, z, y] = eligible[i];
-      for (const [j, value] of [x, y, z].entries()) assert.ok(Math.abs(m[4 * j + 3] / 1000 - value) <= 0.016);
+      const [, x, z, y] = entry(eligible, i);
+      for (const [j, value] of [x, y, z].entries()) {
+        assert.ok(Math.abs(entry(m, 4 * j + 3) / 1000 - value) <= 0.016);
+      }
       const frame = chamber(row);
       if (style === 'mounted') {
         assert.equal(frame, null);
@@ -43,8 +45,10 @@ for (const [index, points] of poi.entries()) {
     assert.deepEqual(rendered, selectable);
     const proxies = remainingFurniture(furniture(tier), rows);
     const placements = new Set(rows.filter((r) => r[1] === 'chest').map((r) => r[2].join()));
-    for (const [shape, ...matrix] of proxies.instances)
-      if (proxies.shapes[shape][0] === 'chest') assert.ok(!placements.has(matrix.join()));
+    for (const [shape, ...matrix] of proxies.instances) {
+      assert.ok(shape !== undefined);
+      if (entry(proxies.shapes, shape)[0] === 'chest') assert.ok(!placements.has(matrix.join()));
+    }
   });
 }
 
@@ -65,7 +69,6 @@ test('the metal straps on chest 181008 stand proud of the wooden lid', () => {
 });
 
 test('chest 205877 sits on the rendered floor without changing navigation or a second storey', async () => {
-  const { floorPositions } = await import('#atlas/containers');
   const { terrain } = await import('#atlas/surface');
   const geo = geometry(1);
   const model = terrain(geo.data, geo.terrainMask, survey(1));
@@ -75,12 +78,13 @@ test('chest 205877 sits on the rendered floor without changing navigation or a s
   let hits = 0;
   for (let i = 0; i < model.floorCount; i += 3) {
     if (
-      Math.abs(model.xyz[i] - 172.3) < 0.001 &&
-      Math.abs(model.xyz[i + 1] - 202.3) < 0.001 &&
-      Math.abs(model.xyz[i + 2] - 0.35) < 0.001
+      Math.abs(entry(model.xyz, i) - 172.3) < 0.001 &&
+      Math.abs(entry(model.xyz, i + 1) - 202.3) < 0.001 &&
+      Math.abs(entry(model.xyz, i + 2) - 0.35) < 0.001
     ) {
       hits++;
-      assert.ok(positions[i + 1] <= 0 && positions[i + 1] > -0.01);
+      const height = entry(positions, i + 1);
+      assert.ok(height <= 0 && height > -0.01);
     }
   }
 
@@ -88,4 +92,11 @@ test('chest 205877 sits on the rendered floor without changing navigation or a s
   assert.deepEqual(model.xyz, original);
   const sample = { xyz: [172.3, 202.3, 3.35, 171.89, 203.2, 0.35, 172.3, 202.3, -0.3], floorCount: 9 };
   assert.deepEqual(floorPositions(sample, rows), floorPositions(sample, []));
+});
+
+test('invalid floor buffers and missing furniture shapes fail before rendering', () => {
+  assert.throws(() => floorPositions({ floorCount: 2, xyz: [1, 2] }, []), RangeError);
+  assert.throws(() => floorPositions({ floorCount: 3, xyz: [1, 2] }, []), RangeError);
+  assert.throws(() => floorPositions({ floorCount: 3, xyz: { length: 3 } }, []), RangeError);
+  assert.throws(() => remainingFurniture({ shapes: [], instances: [[0]] }, []), RangeError);
 });

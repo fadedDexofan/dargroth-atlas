@@ -43,7 +43,12 @@ for (const [tier, rows] of poi.entries()) {
       }
       assert.deepEqual(results[1], results[0]);
     }
-    const medians = times.map((t) => entry(t.sort((a, b) => a - b), 4));
+    const medians = times.map((t) =>
+      entry(
+        t.sort((a, b) => a - b),
+        4,
+      ),
+    );
     console.log(tier + 1, count, 'notes, p50 user CPU (µs), scan / candidate', ...medians);
   }
 }

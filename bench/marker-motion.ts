@@ -57,9 +57,7 @@ for (const [w, h] of [
           w / 2 + scale * ((u - ox) * cos - (v - oy) * sin),
           h / 2 + scale * (((u - ox) * sin + (v - oy) * cos) * tilt - y * 1.5 * rise),
         ];
-        const reserved = route
-          .map(([u, v]) => project(u, v))
-          .filter(([x, y]) => x >= 0 && x <= w && y >= 0 && y <= h);
+        const reserved = route.map(([u, v]) => project(u, v)).filter(([x, y]) => x >= 0 && x <= w && y >= 0 && y <= h);
         const args: Parameters<typeof layoutScene> = [rows, project, w, h, reserved, scale, controls];
         if (round === -2) assert.deepEqual(layoutScene(...args), previous.layoutScene(...args));
         const counts = [];
