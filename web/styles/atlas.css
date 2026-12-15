@@ -41,6 +41,47 @@ body {
     sans-serif;
   color: var(--warm);
 }
+#startup {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: grid;
+  justify-items: center;
+  align-content: safe center;
+  gap: 16px;
+  padding: 20px;
+  overflow: auto;
+  background: var(--ink);
+  text-align: center;
+}
+#startup p {
+  margin: 0;
+  max-width: 34ch;
+  text-wrap: balance;
+  font-size: 16px;
+}
+#startup button {
+  min-height: 44px;
+  padding-inline: 24px;
+}
+/* Only needed if the entry script itself fails to arrive. */
+#startup small {
+  max-width: 35ch;
+  color: var(--sub);
+  animation: startupHint 0s 12s backwards;
+}
+@keyframes startupHint {
+  from {
+    visibility: hidden;
+  }
+}
+@media (scripting: none) {
+  #startup {
+    display: none;
+  }
+}
+#startup.failed [role='status'],
+#startup:not(.failed) [role='alert'],
 [hidden],
 aside.hide,
 .planning #readout,
@@ -907,6 +948,14 @@ aside .line,
 }
 #close {
   float: right;
+}
+#info > #close + h3 {
+  margin-inline-end: calc(var(--control-height) + 8px);
+}
+#info h3:focus-visible {
+  outline: 2px solid var(--mint);
+  outline-offset: 2px;
+  border-radius: 3px;
 }
 footer {
   padding: 7px 20px;

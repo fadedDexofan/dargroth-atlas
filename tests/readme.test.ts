@@ -70,6 +70,24 @@ function links(path: string) {
   });
 }
 
+test('map previews use the public README screenshot without replacing shared URLs', () => {
+  const html = read('web/index.html');
+  const head = html.match(/<head>([\s\S]*?)<\/head>/)?.[1];
+  assert.ok(head);
+  const fields = new Map<string, string>();
+  for (const [, key, value] of head.matchAll(/<meta\s+property="og:([^"]+)"\s+content="([^"]+)"/g)) {
+    assert.ok(key && value && !fields.has(key));
+    fields.set(key, value);
+  }
+  const image = '.github/images/map-en.png';
+  assert.ok(links('README.md').includes(image));
+  assert.match(fields.get('title') ?? '', /Spark in the Dark/);
+  assert.ok(fields.get('description')?.trim());
+  assert.equal(fields.get('image'), 'https://raw.githubusercontent.com/fadedDexofan/dargroth-atlas/main/' + image);
+  assert.doesNotMatch(html, /(?:href|src)="https:\/\/raw\.githubusercontent\.com\//);
+  assert.doesNotMatch(head, /property="og:url"|rel="canonical"/);
+});
+
 test('Markdown links resolve in the checkout, including repository links and section headings', () => {
   const files = [...readmes, 'CONTRIBUTING.md', 'AGENTS.md', badgeRoot + '/NOTICES.md'];
   for (const dir of ['bench', 'companion', 'crates', 'docs', 'tests', 'tools']) {

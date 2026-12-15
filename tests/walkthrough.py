@@ -14,6 +14,8 @@ def check(page, url, mobile, lang, places):
     page.on('pageerror', lambda exc: errors.append(str(exc)))
     page.goto(url + '?lang=' + lang)
     page.set_default_timeout(8000)
+    # Press can dispatch Enter before async startup removes the inert state.
+    page.locator('#wrap:not([inert])').wait_for(state='attached')
 
     def label(text):
         return RU[text] if lang == 'ru' else text

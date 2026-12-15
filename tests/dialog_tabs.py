@@ -171,6 +171,7 @@ def check_pins(page):
     expect(step).to_have_attribute('data-location', before)
     page.keyboard.press('Escape')
     page.reload()
+    page.locator('#wrap:not([inert])').wait_for(state='attached')
     expect(pins).to_have_count(0)
 
 

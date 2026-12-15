@@ -3,19 +3,48 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Dargroth Atlas 0.30.1</title>
+    <title>Dargroth Atlas 0.30.2</title>
+    <meta
+      name="description"
+      content="An unofficial map for Spark in the Dark. Search four tiers for loot, creatures and passages, follow a 47-step walkthrough and plan your build."
+    />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="Dargroth Atlas · Unofficial map for Spark in the Dark" />
+    <meta
+      property="og:description"
+      content="Explore four tiers in 2D, 2.5D or 3D. Find loot, follow the walkthrough and plan a build in English or Russian."
+    />
+    <meta
+      property="og:image"
+      content="https://raw.githubusercontent.com/fadedDexofan/dargroth-atlas/main/.github/images/map-en.png"
+    />
+    <meta property="og:image:alt" content="Tier I floor plan with the route from the Crimson Swords camp" />
     <link rel="stylesheet" href="./styles/atlas.css" />
     <link rel="stylesheet" href="./styles/tracker.css" />
     <link rel="stylesheet" href="./styles/library.css" />
     <link rel="stylesheet" href="./styles/explore.css" />
     <link rel="icon" href="./icon.svg" />
     <meta name="theme-color" content="#10191d" />
+    <link rel="modulepreload" href="./src/app.js" />
+    <link rel="preload" as="fetch" crossorigin href="./src/layout.wasm" />
+    <link rel="modulepreload" href="./src/three.js" />
+    <link rel="preload" as="fetch" crossorigin href="./data/v0.4/geometry-2.json" />
+    <link rel="preload" as="fetch" crossorigin href="./data/v0.4/geometry-1.json" />
+    <link rel="preload" as="fetch" crossorigin href="./data/v0.4/geometry-4.json" />
+    <link rel="preload" as="fetch" crossorigin href="./data/v0.4/geometry-3.json" />
     <script type="module" src="./src/main.js"></script>
     <link rel="stylesheet" href="./styles/lab.css" />
   </head>
   <body>
     <noscript>Enable JavaScript to load the map.</noscript>
 
+    <div id="startup">
+      <img src="./icon.svg" alt="" width="56" height="56" />
+      <p role="status">Loading atlas…</p>
+      <small>If the map doesn't open, reload this page in your browser.</small>
+      <p role="alert">Could not load the map. Check your connection.</p>
+      <button type="button" class="primary" hidden>Reload</button>
+    </div>
     <header inert>
       <div class="brand">
         <svg viewBox="0 0 40 44" aria-hidden="true">
@@ -35,7 +64,7 @@
           aria-controls="changelog"
         >
           <span>Map</span>
-          <strong class="atlasVersion">0.30.1</strong>
+          <strong class="atlasVersion">0.30.2</strong>
           <span>Game</span>
           <strong class="gameVersion">0.4.0.2</strong>
         </button>
@@ -101,8 +130,8 @@
       <button id="language" aria-label="Switch language">RU</button>
     </header>
     <div id="readout">
-      <b id="status">Loading atlas…</b>
-      <button id="loc">Center hero</button>
+      <b id="status"></b>
+      <button id="loc" disabled>Center hero</button>
       <span id="metrics"></span>
     </div>
     <div id="pins"></div>
@@ -615,9 +644,14 @@
             tiers if you get no results.
           </p>
           <p>
-            A number with a dot groups nearby markers. Select the group and use the arrows on the card. To see hidden
-            loot, turn off Fewer spoilers in Layers.
+            To find a room or a route step, choose All types. Try Great hall on tier I. Selecting a step makes it your
+            current objective.
           </p>
+          <p>
+            With Fewer spoilers on, you can still search for chests. Turn it off in Layers to find rooms, route steps,
+            creatures and loot.
+          </p>
+          <p>A number with a dot groups nearby markers. Select the group and use the arrows on the card.</p>
           <p>
             The Scene items list comes from the level files. The contents can change during a run. A chest without a
             list may still have loot.
@@ -665,17 +699,21 @@
         <details data-topic="bestiary">
           <summary>Find a creature</summary>
           <p>
-            In Collections → Bestiary, search by name or immunity. Choose a group to see its possible locations on all
-            tiers. Several creatures can share these points.
+            In Collections → Bestiary, search by name or immunity. Choose Locations on a creature’s card, then a tier
+            and Show on map. Use the arrow to return to the same list. Creatures can move or be absent in your run.
           </p>
         </details>
         <details data-topic="items">
           <summary>Plan a build and save items</summary>
           <p>
-            In Guide → Items, choose All items to search across categories in any game language. Use Add to list, then
-            open the Item list tab to review your choices.
+            In Guide → Items, choose All items and search in any game language. Use Add to list to save an item on the
+            Item list tab.
           </p>
-          <p>On the container card, use the back arrow to return to the list of locations or to your item.</p>
+          <p>
+            For a single location, choose On map or Possible loot. If there are several, choose Locations and pick one.
+            The back arrow on the marker returns you to the item or the list of places.
+          </p>
+          <p>On a grimoire card, Go to route step makes finding the book your current objective.</p>
           <p>
             On an armor card, select Calculate to try it in the calculator. Set the tier where you found it and compare
             the stats. Use Save build to keep this setup in My builds.
@@ -684,8 +722,9 @@
         <details data-topic="runs">
           <summary>Keep progress or share a plan</summary>
           <p>
-            Use Runs to keep separate playthroughs in this browser. Share sends a plan without your progress. To move
-            your notes and progress to another device, use Guide → My builds → Download backup.
+            In the planner, use Runs to keep separate playthroughs. In Live, progress follows the hero you load. Share
+            sends a plan without your progress. To move your notes and progress to another device, use Guide → My builds
+            → Download backup.
           </p>
         </details>
         <details data-topic="live">
@@ -739,6 +778,40 @@
         <button id="closeChanges" class="dismiss" autofocus title="Close" aria-label="Close"></button>
       </form>
       <div class="dialogBody" tabindex="0" role="region" aria-labelledby="changesTitle">
+        <article>
+          <h3>Atlas 0.30.2</h3>
+          <time datetime="2026-12-15">15 December 2026</time>
+          <ul>
+            <li>
+              In the Bestiary, select Locations to see where a specific creature can appear. The Bile Matriarch has 11
+              possible locations across four tiers.
+            </li>
+            <li>
+              Search now finds rooms and route steps. If you’ve zoomed in, the compass turns the map north at the same
+              zoom level.
+            </li>
+            <li>The item guide now shows where to look for 83 kinds of loose items, 18 pouches and nine water taps.</li>
+            <li>
+              The guide and your item list show sizes for 171 items. If an item comes in two sizes, its map markers show
+              which size you might find. Check your in-game inventory for any missing weights.
+            </li>
+            <li>
+              The map shows the landing across the gap in the tier I barracks. In 2.5D, eight shelves and seven chests
+              now sit at the right height.
+            </li>
+            <li>Fixed a gap in the 3D floor behind the blocked descent on tier IV.</li>
+            <li>
+              3D now opens with a clearer view of the first objective on each tier. In Fly, you can see the floor plan
+              from above while the overview loads.
+            </li>
+            <li>Returning from the map to a long item list is faster.</li>
+            <li>If an update stops halfway through, you can still open the last complete map offline.</li>
+            <li>
+              Live no longer loses a restored trail when you disconnect. After a pause in 3D, Live refreshes the
+              contents of the container you’re inspecting. The calculator and item list update when your hero returns.
+            </li>
+          </ul>
+        </article>
         <article>
           <h3>Atlas 0.30.1</h3>
           <time datetime="2026-12-15">15 December 2026</time>

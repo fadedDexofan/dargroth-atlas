@@ -193,6 +193,7 @@ interface Tags {
   showChanges: 'button';
   showHelp: 'button';
   showTracker: 'button';
+  startup: 'div';
   status: 'b';
   steps: 'div';
   stretch: 'input';
