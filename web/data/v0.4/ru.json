@@ -1,4 +1,10 @@
 {
+  "In 3D, choose Auto, Manual or No cutoff. Switching from an automatic cut to Manual keeps the same height.": "В 3D можно выбрать автоматический срез, задать высоту вручную или убрать срез. При переходе с автоматического среза на ручной высота сохраняется.",
+  "The tier stays visible when you turn towards the horizon high above the map in Fly mode.": "В режиме «Полёт» ярус больше не исчезает при повороте камеры к горизонту на большой высоте.",
+  "In 2.5D, cabinets fit below the walls. Rock walls and the edges of shafts are easier to see. We also restored missing stretches of floor on all four tiers.": "В 2.5D шкафы теперь ниже стен, лучше видны скалы и края шахт. Восстановили недостающие участки пола на всех четырёх ярусах.",
+  "Layers that appear as you zoom in now have a check and an On zoom label. Uncheck one to hide its markers in every view.": "Слои, которые появляются при приближении, отмечены галочкой и пометкой «Вблизи». Сними галочку, чтобы скрыть метки во всех режимах.",
+  "Switching between 2D and 2.5D with route numbers hidden keeps the map centred on the same spot.": "Если скрыть номера шагов и переключиться между 2D и 2.5D, центр карты остаётся на месте.",
+  "Scrollbars now leave room for buttons and rounded corners.": "Между полосой прокрутки и кнопками появился отступ. Полоса больше не перекрывает скруглённые углы окон.",
   "Switch to 2.5D from the current route step to see its instructions without having to select it again.": "При переходе в 2.5D с текущего шага маршрута сразу видно его описание.",
   "On phones, the walkthrough leaves more room for links to earlier steps.": "На телефоне в прохождении стало больше места для кнопок перехода к предыдущим шагам.",
   "On tier I, step 10 now opens the Astral Collider room in 3D. The map shows the floor, walls and outlines of the capsule and its three consoles.": "На I ярусе шаг 10 теперь открывает зал Астрального Коллайдера в 3D. Видны пол, стены и контуры капсулы и трёх консолей.",
