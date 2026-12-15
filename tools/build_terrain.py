@@ -65,7 +65,7 @@ def walkable(tier):
     return np.asarray(polygons) / 100
 
 
-def world_faces(index, tier, kinds):
+def world_faces(index, tier, kinds, *, materials=None):
     for key, _, _, size, *_ in index['tiers'][tier - 1]:
         blob = (DATA / 'world' / (key + '.bin')).read_bytes()
         if len(blob) != size or hashlib.sha256(blob).hexdigest() != key:
@@ -81,7 +81,7 @@ def world_faces(index, tier, kinds):
             end = start + 10 * n
             previous = offset
             offset = end + 2 * (count + lod)
-            if small or (kinds and kind not in kinds):
+            if small or (kinds and kind not in kinds) or (materials and mat not in materials):
                 continue
             verts = np.ndarray((n, 5), '<i2', data, start)[:, :3] * np.float32(scale)
             verts += np.array([x, y, z], dtype='f4')

@@ -37,6 +37,9 @@ export type Survey = {
   altar?: number[][];
   shafts?: number[][];
   fallenDeck?: number[];
+  // Offsets and XZ signatures reference backing (cm). Replacement
+  // [corner, X, Z, Y] records and extra XZY triangles use deck units (mm).
+  backingEdges?: { offset: number; source: number[]; corners: number[][]; fill: number[] }[];
   outcrops?: { rings: number[][]; caps: number[] };
 };
 export type Surface = {
@@ -513,7 +516,17 @@ export function schematic(
   );
   const cabinets: CabinetCuts = new Map();
   const diagramFaces: number[] = [];
-  const model = terrain(data, mask, survey, furniture, backing, containers, cabinets, diagramFaces);
+  // A cached or absent backing must never redirect a cut to another face.
+  const plate = survey.fallenDeck;
+  const edges = plate
+    ? (survey.backingEdges ?? []).filter(
+        ({ offset, source }) =>
+          offset >= 0 && offset % 6 === 0 && source.length === 6 && source.every((v, i) => backing[offset + i] === v),
+      )
+    : [];
+  const fill = edges.flatMap((edge) => edge.fill);
+  const draw = plate && fill.length ? { ...survey, fallenDeck: [...plate, ...fill] } : survey;
+  const model = terrain(data, mask, draw, furniture, backing, containers, cabinets, diagramFaces);
   const floor = floorPositions(model, containers);
   const diagram = model.xyz.slice();
   for (let i = 0; i < model.floorCount; i += 3) if (Math.abs(required(floor[i + 1])) < 0.01) diagram[i + 2] = 0;
@@ -529,17 +542,18 @@ export function schematic(
   if (!extra) return { ...model, diagram, cabinets, scene: model };
 
   // Keep the walls toggle and container hit ranges aligned with both renderers.
-  const deckEnd = ((survey.fallenDeck?.length ?? 0) / 9) * 4;
+  const plateEnd = ((plate?.length ?? 0) / 9) * 4;
+  const deckEnd = plateEnd + (fill.length / 9) * 4;
   if (deckEnd) {
     // The navigation bake climbs over chest lids. Fit the relief and its
     // backing to the real floor only inside the measured upper triangles.
     const first = entry(diagramFaces, 0) * 3;
-    const deck = navigation({ xyz: model.xyz, faces: diagramFaces.slice(0, deckEnd), floorCount: model.xyz.length });
+    const deck = navigation({ xyz: model.xyz, faces: diagramFaces.slice(0, plateEnd), floorCount: model.xyz.length });
     let left = Infinity,
       right = -Infinity,
       near = Infinity,
       far = -Infinity;
-    for (let i = first; i < first + (survey.fallenDeck?.length ?? 0); i += 3) {
+    for (let i = first; i < first + (plate?.length ?? 0); i += 3) {
       const x = required(diagram[i]),
         z = required(diagram[i + 1]);
       left = Math.min(x, left);
@@ -554,11 +568,12 @@ export function schematic(
       if (x < left || x > right || z < near || z > far) continue;
       const h = deck.ground(x, z, y);
       if (h !== null) diagram[i + 2] = h;
-      else if (y === Math.fround(-0.065)) {
-        // Two backing corners extend past the broken eastern tile. Use
-        // the ATW1 rock (#546) below each, skipping the web (#83) above it.
-        if (x === Math.fround(210.17) && z === Math.fround(84.17)) diagram[i + 2] = -2.1923;
-        if (x === Math.fround(210.2) && z === Math.fround(84.08)) diagram[i + 2] = -2.6835;
+    }
+    for (const { offset, corners } of edges) {
+      const face = model.wallStart - ((backing.length - offset) / 6) * 4;
+      for (const corner of corners) {
+        const vertex = entry(model.faces, face + entry(corner, 0));
+        for (let j = 0; j < 3; j++) diagram[vertex * 3 + j] = entry(corner, j + 1) / 1000;
       }
     }
   }

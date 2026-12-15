@@ -66,6 +66,21 @@ function notes(value: unknown): value is Record<string, string> {
   return record(value) && Object.values(value).every((note) => typeof note === 'string');
 }
 
+function backingEdge(value: unknown): value is NonNullable<Survey['backingEdges']>[number] {
+  return (
+    record(value) &&
+    typeof value.offset === 'number' &&
+    value.offset >= 0 &&
+    value.offset % 6 === 0 &&
+    numbers(value.source) &&
+    value.source.length === 6 &&
+    rows(value.corners) &&
+    value.corners.every((c) => c.length === 4 && [0, 1, 2].includes(c[0] ?? -1)) &&
+    numbers(value.fill) &&
+    value.fill.length % 9 === 0
+  );
+}
+
 export function survey(tier: number): Survey & { notes: Record<string, string> } {
   const s = objectData('survey-' + tier);
   const { clip, slopes, stairs, tiles, deck, walls, caps } = s;
@@ -76,6 +91,8 @@ export function survey(tier: number): Survey & { notes: Record<string, string> }
   assert.ok(rows(altar));
   const fallenDeck = s.fallenDeck ?? [];
   assert.ok(numbers(fallenDeck) && fallenDeck.length % 9 === 0);
+  const backingEdges = s.backingEdges ?? [];
+  assert.ok(Array.isArray(backingEdges) && backingEdges.every(backingEdge));
   const shafts = s.shafts ?? [];
   assert.ok(rows(shafts));
   const outcrops = s.outcrops ?? { rings: [], caps: [] };
@@ -90,6 +107,7 @@ export function survey(tier: number): Survey & { notes: Record<string, string> }
     caps,
     altar,
     fallenDeck,
+    backingEdges,
     shafts,
     outcrops: { rings: outcrops.rings, caps: outcrops.caps },
     notes: s.notes,

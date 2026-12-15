@@ -54,6 +54,18 @@ for (const [tier, id, shelf] of [
   });
 }
 
+test('a different backing at the same offset cannot inherit a plate cut', () => {
+  const edge = readSurvey(2).backingEdges?.find(({ fill }) => fill.length);
+  assert.ok(edge);
+  const uncut = { ...survey, fallenDeck: [0, 0, 0, 1000, 0, 0, 0, 1000, 0] };
+  const revised = edge.source.slice();
+  revised[5] = entry(revised, 5) + 1;
+  const expected = schematic([], [], uncut, [], [], revised);
+  const actual = schematic([], [], { ...uncut, backingEdges: [{ ...edge, offset: 0 }] }, [], [], revised);
+  assert.deepEqual(actual.diagram, expected.diagram);
+  assert.deepEqual(actual.faces, expected.faces);
+});
+
 test('the broken barracks in tier II carry seven chests without changing the walk mesh', () => {
   const { data, terrainMask } = geometry(2);
   const section = readSurvey(2);
@@ -79,6 +91,23 @@ test('the broken barracks in tier II carry seven chests without changing the wal
       false,
     )(10, 10);
     assert.ok(corner && Math.abs(corner[2] - height) < 0.01, 'wrong deck edge height: ' + corner?.[2]);
+  }
+  // The western plate meets both a wall and a bronze grille.
+  // Check exposed stone and the protected side of the joint separately.
+  for (const [ox, oy, height] of [
+    [199.2625, 89.0875, -0.6758],
+    [198.7, 89.35, -0.22901],
+    [199.02, 89.25, -0.35525],
+  ] as const) {
+    const corner = raster(
+      ctx,
+      model,
+      { X: 10, Y: 10, cos: 1, sin: 0, tilt: 1, rise: 0, stretch: 1, scale: 144, ox, oy },
+      Infinity,
+      false,
+      false,
+    )(10, 10);
+    assert.ok(corner && Math.abs(corner[2] - height) < 0.001, 'wrong western support: ' + corner?.[2]);
   }
   // Upper faces sampled in ATW1. The last chest rests on its own
   // detached fragment, pitched more steeply than the room as a whole.

@@ -138,7 +138,83 @@ def fallen_deck():
             panels.extend(tri[aligned & (normal[:, 1] < -0.0001)])
     if len(panels) != 106:
         raise ValueError('Review the tilted tier II barracks floor')
-    return np.rint(np.array(panels)[:, :, [0, 2, 1]] * 1000).astype(int).ravel().tolist()
+    panels = np.array(panels)[:, :, [0, 2, 1]]
+    deck = np.rint(panels * 1000).astype(int).ravel().tolist()
+    return deck, backing_edges(index, panels)
+
+
+def backing_edges(index, panels):
+    """Fit the relief backing to two broken edges without changing 3D or navigation."""
+    backing = np.array(json.loads((ROOT / 'backing-2.json').read_bytes())).reshape(-1, 6)
+
+    def source(xz):
+        # Offset into the flat backing array. Keep the ordered XZ signature
+        # in centimetres so a different triangulation cannot move the cut.
+        (i,) = np.flatnonzero((backing == xz).all(axis=1))
+        return dict(offset=int(i) * 6, source=xz, corners=[], fill=[])
+
+    def geometry(materials, scope):
+        for vertices, ids in world_faces(index, 2, None, materials=materials):
+            tri = vertices[ids][:, :, [0, 2, 1]].astype(float)
+            near = (tri[:, :, 2].min(axis=1) < 0.1) & (tri[:, :, 2].max(axis=1) > -3)
+            tri = tri[near]
+            yield from tri[sh.intersects(sh.polygons(tri[:, :, :2]), scope)]
+
+    def top(tris, xz):
+        candidates = []
+        for tri in tris:
+            if sh.Polygon(tri[:, :2]).intersects(sh.Point(xz)):
+                matrix = np.column_stack([tri[:, :2], np.ones(3)])
+                if np.linalg.det(matrix):
+                    candidates.append(np.linalg.solve(matrix, tri[:, 2]) @ [*xz, 1])
+        return max(candidates)
+
+    # The eastern backing runs past the floor onto MAT_Rocks_NoCut.
+    # Ignore spider webs (#83) which are above the actual rock.
+    rock = list(geometry({546}, sh.box(210, 84, 211, 85)))
+    small = source([20966, 8404, 21017, 8417, 21020, 8408])
+    large = source([21017, 8417, 20966, 8404, 20903, 8473])
+    for face, corner in [(small, 1), (small, 2), (large, 0)]:
+        xz = np.array(face['source']).reshape(3, 2)[corner] / 100
+        face['corners'].append(
+            [corner, *np.rint(xz * 1000).astype(int).tolist(), round(float(top(rock, xz)) * 1000, 1)]
+        )
+
+    # Project the actual bronze grille (#71) and wall (#378) onto ABC.
+    # AD is the tangent keeping both inside ABD, on the original slope.
+    west = source([19914, 8892, 19836, 8983, 19948, 8915])
+    a, b, c = np.array(west['source']).reshape(3, 2) / 100
+    abc = sh.Polygon([a, b, c])
+    obstacles = np.array(list(geometry({71, 378}, abc)))
+    occupied = sh.union_all(sh.polygons(obstacles[:, :, :2])).intersection(abc)
+    coords = sh.get_coordinates(occupied)
+    u, v = np.linalg.solve(np.array([b - a, c - a]).T, (coords - a).T)
+    along = np.max(v / (u + v))
+    d = b + along * (c - b)
+    if not 0 < along < 1 or not np.isclose(d[0], coords[:, 0].max(), rtol=0, atol=1e-8):
+        raise ValueError('Review the wall and grille at the barracks edge')
+
+    # Meet the exact stone rim before quantising its vertices to mm.
+    # The unmodified plate already covers DHPC. ADH and AHP close
+    # the exposed edge without lowering the wall or the adjacent rock.
+    plate = sh.union_all(sh.polygons(panels[:, :, :2]))
+    _, h = sh.get_coordinates(sh.LineString([d, (d[0], a[1])]).intersection(plate))
+    p, _ = sh.get_coordinates(sh.LineString([a, c]).intersection(plate))
+    if not plate.buffer(1e-8).covers(sh.Polygon([d, h, p, c])):
+        raise ValueError('Review the broken edge of the barracks floor')
+    rounded = np.rint(panels * 1000) / 1000
+    height = (1 - along) * top(rounded, b) + along * top(rounded, c)
+
+    # Replacement corner = [index, X, Z, Y]. Extra faces = flat XZY triples.
+    # All relief coordinates use millimetres, including sub-mm edge contacts.
+    def point(xz, y):
+        return [round(float(value) * 1000, 3) for value in (*xz, y)]
+
+    A, D = point(a, 0), point(d, height)
+    H, P = point(h, top(panels, h)), point(p, top(panels, p))
+    west['corners'] = [[2, *D]]
+    west['fill'] = A + D + H + A + H + P
+    return [small, large, west]
 
 
 def outcrops(geo, survey, low):
@@ -201,7 +277,7 @@ if __name__ == '__main__':
             if geo != json.loads(geometry.read_text()):
                 geometry.write_text(json.dumps(geo, separators=(',', ':')) + '\n')
         if tier == 2:
-            survey['fallenDeck'] = fallen_deck()
+            survey['fallenDeck'], survey['backingEdges'] = fallen_deck()
         if folder:
             rows = build(folder, survey, geo, tier)
             contours.write_text(json.dumps(rows, separators=(',', ':')) + '\n')
