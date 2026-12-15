@@ -2,13 +2,34 @@ name: Renderer audit
 on:
   workflow_dispatch:
   push:
-    branches: [main]
-    paths: ['crates/**', 'Cargo.*', 'rust-toolchain.toml', 'bench/run.py', 'bench/probe.js', 'tests/explorer.py', '.github/workflows/audit.yml']
+    branches: [main, 'codex/atlas-0.27-tooling']
+    paths: ['crates/**', 'Cargo.*', 'rust-toolchain.toml', 'bench/run.py', 'bench/probe.js', 'bench/compare.py', 'bench/scene.mjs', 'tools/latest-pages.sh', 'tests/explorer.py', '.github/workflows/audit.yml']
 permissions:
   contents: read
 
 jobs:
+  release:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      deployments: read
+    outputs:
+      sha: ${{ steps.release.outputs.sha }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          sparse-checkout: tools
+      - id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sha=$(bash tools/latest-pages.sh)
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          echo "Compare $GITHUB_SHA against Pages $sha" >> "$GITHUB_STEP_SUMMARY"
+
   mutations:
+    if: github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     strategy:
@@ -56,36 +77,28 @@ jobs:
           retention-days: 14
 
   geometry:
+    needs: release
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - uses: jdx/mise-action@v3
         with:
-          node-version: '22.24.0'
-          cache: npm
-      - run: npm ci --ignore-scripts
-      - run: npm run build
+          version: '2026.11.0'
+      - run: npm ci --ignore-scripts && npm run build
       - uses: actions/checkout@v6
         with:
-          ref: b4b4a8df00737f61dabb8fdb07dc47e3cc75e36d
-          path: old
-          sparse-checkout: docs/src
-          persist-credentials: false
-      - uses: actions/checkout@v6
-        with:
-          ref: 27802f6e81c197e26611985a5db8f82d32a61964
+          ref: ${{ needs.release.outputs.sha }}
           path: base
-          sparse-checkout: web/src
           persist-credentials: false
-      - name: Compare the three renderers on the same catalog
+      - run: npm ci --ignore-scripts && npm run build
+        working-directory: base
+      - name: Compare the release and candidate
         run: |
-          ln -s docs old/web
-          ln -s "$PWD/web/data" old/docs/data
-          ln -s "$PWD/web/data" base/web/data
-          python3 bench/compare.py old base . --output measurements.jsonl | tee -a "$GITHUB_STEP_SUMMARY"
+          node bench/relief-parity.mjs base
+          python bench/compare.py base . --output measurements.jsonl | tee -a "$GITHUB_STEP_SUMMARY"
         shell: bash
       - uses: actions/upload-artifact@v6
         with:
@@ -94,6 +107,7 @@ jobs:
           retention-days: 14
 
   journey:
+    needs: release
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     strategy:
@@ -104,27 +118,24 @@ jobs:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - uses: jdx/mise-action@v3
         with:
-          node-version: '22'
-          cache: npm
+          version: '2026.11.0'
       - run: npm ci --ignore-scripts
       - run: npm run build
       - uses: actions/checkout@v6
         with:
-          ref: 27802f6e81c197e26611985a5db8f82d32a61964
+          ref: ${{ needs.release.outputs.sha }}
           path: base
-          sparse-checkout: web
           persist-credentials: false
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
-      - run: python -m pip install playwright==1.62.0
-      - run: python -m playwright install --with-deps chromium
+      - run: npm ci --ignore-scripts && npm run build
+        working-directory: base
+      - run: uv sync --locked
+      - run: uv run --locked python -m playwright install --with-deps chromium
       - name: Measure wheel inputs in each view
         run: |
-          python bench/journey.py base/web web --tiers ${{ matrix.tier }} > frames.jsonl
-          python bench/summarize.py frames.jsonl | tee -a "$GITHUB_STEP_SUMMARY"
+          uv run --locked python bench/journey.py base/web web --tiers ${{ matrix.tier }} > frames.jsonl
+          uv run --locked python bench/summarize.py frames.jsonl | tee -a "$GITHUB_STEP_SUMMARY"
         shell: bash
       - uses: actions/upload-artifact@v6
         with:
@@ -133,55 +144,43 @@ jobs:
           retention-days: 14
 
   camera:
+    needs: release
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
-        revision: [27802f6e81c197e26611985a5db8f82d32a61964, current]
+        revision: [release, current]
     steps:
-      - if: matrix.revision == 'current'
-        uses: actions/checkout@v6
+      - uses: actions/checkout@v6
         with:
           persist-credentials: false
-      # Use the same input handling and timing hooks on both sites. Only
-      # the prebuilt web/ directory comes from the historical revision.
-      - if: matrix.revision != 'current'
+      - uses: jdx/mise-action@v3
+        with:
+          version: '2026.11.0'
+      - if: matrix.revision == 'release'
         uses: actions/checkout@v6
         with:
+          ref: ${{ needs.release.outputs.sha }}
+          path: base
           persist-credentials: false
-          sparse-checkout: |
-            bench
-            tests
-      - if: matrix.revision != 'current'
-        uses: actions/checkout@v6
-        with:
-          ref: ${{ matrix.revision }}
-          path: historical
-          persist-credentials: false
-          sparse-checkout: web
-      - if: matrix.revision != 'current'
-        run: mv historical/web web
-      - if: matrix.revision == 'current'
-        uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-          cache: npm
+      - if: matrix.revision == 'release'
+        run: |
+          (cd base && npm ci --ignore-scripts && npm run build)
+          mv web "$RUNNER_TEMP/candidate-web"
+          mv base/web web
       - if: matrix.revision == 'current'
         run: npm ci --ignore-scripts && npm run build
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
-      - run: python -m pip install playwright==1.62.0
-      - run: python -m playwright install --with-deps chromium
-      - run: python tests/frame_stats.py
-      - run: python tests/explorer.py
+      - run: uv sync --locked
+      - run: uv run --locked python -m playwright install --with-deps chromium
+      - run: uv run --locked python tests/frame_stats.py
+      - run: uv run --locked python tests/explorer.py
         if: success() || failure()
       - name: Repeat plan and 3D camera paths on all tiers
         if: success() || failure()
         run: |
-          python bench/run.py 2d --size 390x844 --software --frames 24 --runs 5 --extra-layers
-          python bench/run.py 3d --size 390x844 --software --frames 24 --runs 5 --extra-layers
+          uv run --locked python bench/run.py 2d --size 390x844 --software --frames 24 --runs 5 --extra-layers
+          uv run --locked python bench/run.py 3d --size 390x844 --software --frames 24 --runs 5 --extra-layers
       - uses: actions/upload-artifact@v6
         if: always()
         with:

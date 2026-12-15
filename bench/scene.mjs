@@ -13,56 +13,6 @@ const { worldRoom } = await import(new URL('src/rooms.js', site));
 const file = (name) => readFileSync(new URL('data/v0.4/world/' + name, site));
 const { tiers } = JSON.parse(file('index.json'));
 
-// CPU reference from the 0.22.1 scene loop, without assignment of shaders.
-function reference() {
-  const planes = new Float64Array(24),
-    near = [];
-
-  return {
-    select(meshes, eye, cut, reach, aerial, sourceOnly, lid) {
-      const position = new T.Vector3(...eye);
-      near.length = 0;
-      for (const m of meshes) {
-        const s = m.geometry.boundingSphere;
-        m.visible =
-          m !== lid &&
-          !(sourceOnly && m.derived) &&
-          s.center.distanceTo(position) < s.radius + reach &&
-          s.center.y - s.radius < cut;
-        if (!m.visible) continue;
-        if (m.scenery) {
-          const { small, lod, count } = m.scenery;
-          const bounds = m.spatial.bounds;
-          const d = Math.hypot(
-            Math.max(0, bounds[0] - eye[0], eye[0] - bounds[3]),
-            Math.max(0, bounds[1] - eye[1], eye[1] - bounds[4]),
-            Math.max(0, bounds[2] - eye[2], eye[2] - bounds[5]),
-          );
-          if ((small && d > (aerial ? 22 : 15)) || d > reach) {
-            m.visible = false;
-            continue;
-          }
-
-          m.range = d;
-          if (lod) {
-            if (d > 5 && s.center.distanceTo(position) > Math.max(11, s.radius * 0.65 + 6))
-              m.geometry.setDrawRange(count, lod);
-            else m.geometry.setDrawRange(0, count);
-          }
-        }
-
-        near.push(m);
-      }
-
-      return near;
-    },
-    clip(matrix, cut) {
-      index.clipPlanes(planes, matrix);
-      for (const m of near) m.visible = !m.spatial || index.inView(planes, m.spatial.bounds, cut);
-    },
-  };
-}
-
 const results = createHash('sha256');
 
 function time(fn, n = 21) {
@@ -104,7 +54,7 @@ function measure(tier, x, z) {
 
     return mesh;
   });
-  const scene = index.createScene?.() ?? reference();
+  const scene = index.createScene();
   const trace = index.createTracer(scene);
   const camera = new T.PerspectiveCamera(68, 390 / 660, 0.045, 120),
     matrix = new T.Matrix4();

@@ -43,7 +43,7 @@ run = [
   "mise run build",
   "mise run lint",
   "mise run format:check",
-  "mise run rust:check",
+  "mise run rust:lint",
 ]
 
 [tasks.test]
@@ -59,7 +59,7 @@ run = ["mise run build", "npm run test:coverage"]
 run = "dotnet run --project tests/live -c Release"
 
 [tasks."test:browser"]
-run = ["mise run build", "uv run --locked python tests/smoke.py", "uv run --locked python tests/shared_points.py"]
+run = ["uv run --locked python tests/smoke.py", "uv run --locked python tests/shared_points.py"]
 
 [tasks."live:build"]
 run = "uv run --locked python tools/package_live.py"
@@ -71,6 +71,9 @@ run = "npm run wasm"
 run = "node tools/check-workspace.mjs"
 
 [tasks."rust:check"]
+run = ["cargo fmt --all --check", "mise run rust:lint"]
+
+[tasks."rust:lint"]
 run = [
   "cargo check --workspace --locked --all-targets --all-features",
   "cargo clippy --workspace --locked --all-targets --all-features -- -D warnings",
@@ -112,7 +115,6 @@ run = ["cargo shear", "cargo deny --all-features check"]
 
 [tasks."rust:all"]
 run = [
-  "cargo fmt --all --check",
   "mise run rust:check",
   "cargo build --workspace --locked --all-targets --all-features",
   "mise run rust:test",
@@ -139,3 +141,67 @@ run = "node bench/layout.mjs"
 
 [tasks.badges]
 run = "npm run badges"
+
+[tasks."test:data"]
+run = [
+  "uv run --locked python tests/prefills.py",
+  "uv run --locked python tests/package_notices.py",
+  "npm run badges -- --check",
+  "uv run --locked python tests/data_coverage.py",
+  "uv run --locked python tests/passages.py",
+]
+
+[tasks."test:chromium"]
+description = "Run the additional Chromium journeys on the built site"
+run = '''
+set -eu
+out=$(mktemp -d)
+trap 'rm -rf "$out"' EXIT
+uv run --locked python tests/materials.py
+uv run --locked python tests/compare_view.py
+uv run --locked python tests/view_switch.py
+uv run --locked python tests/scene_contents.py
+uv run --locked python tests/release_view.py
+uv run --locked python tests/visual_layout.py
+uv run --locked python tests/guide_terms.py
+uv run --locked python tests/walkthrough.py
+uv run --locked python tests/search_journey.py
+uv run --locked python tests/dialog_tabs.py
+uv run --locked python tests/item_journey.py
+uv run --locked python tests/item_layout.py
+uv run --locked python tests/markers_views.py
+uv run --locked python bench/relief_targets.py --output "$out/relief-targets"
+uv run --locked python bench/relief_pan.py --output "$out/relief-pan"
+uv run --locked python tests/calculator.py
+uv run --locked python tests/runs_journey.py
+uv run --locked python tests/changelog.py
+uv run --locked python tests/help.py
+uv run --locked python tests/camera_input.py
+uv run --locked python tests/relief_gpu.py
+uv run --locked python tests/room_worker.py
+uv run --locked python bench/models.py --runs 1 --verify
+uv run --locked python bench/relief.py --tiers 1 --frames 4
+uv run --locked python tests/frame_stats.py
+uv run --locked python tests/live/sessions.py
+uv run --locked python tests/live/web_session.py
+uv run --locked python tests/route_order.py
+uv run --locked python tests/navigation_empty.py
+uv run --locked python bench/live_view.py --check
+uv run --locked python bench/run.py 2d --tiers 1 --size 390x844 --software --frames 8 --runs 1 --extra-layers
+'''
+
+[tasks."release:check"]
+description = "Verify the release locally after installing the Playwright browsers"
+run = [
+  "mise run all",
+  "mise run format:check",
+  "uv run --locked ruff check .",
+  "mise run test:data",
+  "mise run test:live",
+  "mise run rust:mutants",
+  "npm run test:coverage",
+  "BROWSER=firefox mise run test:browser",
+  "BROWSER=webkit mise run test:browser",
+  "BROWSER=chromium mise run test:browser",
+  "mise run test:chromium",
+]

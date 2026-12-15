@@ -3,36 +3,6 @@ on: [push, pull_request, workflow_dispatch]
 permissions:
   contents: read
 jobs:
-  tooling:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 12
-    steps:
-      - uses: actions/checkout@v6
-        with:
-          persist-credentials: false
-      - uses: jdx/mise-action@v3
-        with:
-          version: '2026.11.0'
-      - name: Check the Python toolchain and produce the initial public lockfile
-        run: |
-          mise --version
-          mise ls --current
-          uv lock --default-index https://pypi.org/simple
-          echo LOCK-START
-          cat uv.lock
-          echo LOCK-END
-          uv sync --locked
-          uv run --locked ruff check .
-          uv run --locked clang-format --dry-run --Werror companion/*.cs
-          uv run --locked python -m playwright --version
-      - run: mise tasks
-      - run: mise run setup
-      - run: mise run typecheck
-      - run: mise run format
-      - run: mise run format:check
-      - run: git diff --stat && git diff --exit-code
-      - run: mise run test:coverage
-
   quality:
     runs-on: ubuntu-24.04
     timeout-minutes: 8
@@ -40,23 +10,13 @@ jobs:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - uses: jdx/mise-action@v3
         with:
-          node-version: '22'
-          cache: npm
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
-      - run: npm ci --ignore-scripts
-      - run: npm run check
-      - run: python -m pip install -r requirements-dev.txt
-      - run: python tests/prefills.py
-      - run: python tests/package_notices.py
-      - run: npm run badges -- --check
-      - run: python tests/data_coverage.py
-      - run: python tests/passages.py
-      - run: ruff check . && ruff format --check .
-      - run: clang-format --dry-run --Werror companion/*.cs
+          version: '2026.11.0'
+      - run: mise run setup
+      - run: mise run check
+      - run: mise run test:data
+      - run: mise run format && git diff --exit-code
 
   engines:
     runs-on: ubuntu-24.04
@@ -64,23 +24,17 @@ jobs:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - uses: jdx/mise-action@v3
         with:
-          node-version: '22'
-          cache: npm
-      - run: npm ci --ignore-scripts
-      - run: npm run build
-      - uses: go-task/setup-task@v2
-        with:
-          version: '3.55.0'
-          checksum: '82ed42072d958476ee5da1619366bcc6bff06cc567eb1403e83be3b03a21dd03'
+          version: '2026.11.0'
+      - run: mise run setup
       - run: bash .github/install-rust-tests.sh
-      - run: task rust:all
-      - run: task rust:mutants
-      - uses: actions/setup-dotnet@v4
+      - run: mise run all
+      - run: mise run rust:mutants
+      - uses: actions/setup-dotnet@v5
         with:
-          dotnet-version: '8.0.x'
-      - run: dotnet run --project tests/live -c Release
+          dotnet-version: '8.0.428'
+      - run: mise run test:live
 
   site:
     runs-on: ubuntu-24.04
@@ -93,61 +47,20 @@ jobs:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - uses: jdx/mise-action@v3
         with:
-          node-version: '22'
-          cache: npm
-      - run: npm ci --ignore-scripts
-      - run: npm run build
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
+          version: '2026.11.0'
+      - run: mise run setup
       - if: matrix.browser == 'chromium'
-        run: npm run test:coverage
+        run: mise run test:coverage
       - if: matrix.browser != 'chromium'
-        run: npm test
-      - run: python -m pip install playwright==1.62.0
-      - run: python -m playwright install --with-deps ${{ matrix.browser }}
-      - run: python tests/smoke.py
+        run: mise run test
+      - run: uv run --locked python -m playwright install --with-deps ${{ matrix.browser }}
+      - run: mise run test:browser
         env:
           BROWSER: ${{ matrix.browser }}
-      - run: python tests/shared_points.py
-        env:
-          BROWSER: ${{ matrix.browser }}
-
       - if: matrix.browser == 'chromium'
-        run: |
-          python tests/materials.py
-          python tests/compare_view.py
-          python tests/view_switch.py
-          python tests/scene_contents.py
-          python tests/release_view.py
-          python tests/visual_layout.py
-          python tests/guide_terms.py
-          python tests/walkthrough.py
-          python tests/search_journey.py
-          python tests/dialog_tabs.py
-          python tests/item_journey.py
-          python tests/item_layout.py
-          python tests/markers_views.py
-          python bench/relief_targets.py --output "$RUNNER_TEMP/relief-targets"
-          python bench/relief_pan.py --output "$RUNNER_TEMP/relief-pan"
-          python tests/calculator.py
-          python tests/runs_journey.py
-          python tests/changelog.py
-          python tests/help.py
-          python tests/camera_input.py
-          python tests/relief_gpu.py
-          python tests/room_worker.py
-          python bench/models.py --runs 1 --verify
-          python bench/relief.py --tiers 1 --frames 4
-          python tests/frame_stats.py
-          python tests/live/sessions.py
-          python tests/live/web_session.py
-          python tests/route_order.py
-          python tests/navigation_empty.py
-          python bench/live_view.py --check
-          python bench/run.py 2d --tiers 1 --size 390x844 --software --frames 8 --runs 1 --extra-layers
+        run: mise run test:chromium
 
   pages:
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
@@ -168,12 +81,11 @@ jobs:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - uses: jdx/mise-action@v3
         with:
-          node-version: '22'
-          cache: npm
+          version: '2026.11.0'
       - run: npm ci --ignore-scripts
-      - run: npm run build
+      - run: mise run build
       - uses: actions/upload-pages-artifact@v5
         id: upload
         with:

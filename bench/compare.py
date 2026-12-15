@@ -1,4 +1,4 @@
-"""Compare geometry and fallback raster timings with both published baselines."""
+"""Compare geometry and fallback raster timings against the latest release."""
 
 import argparse
 import json
@@ -25,10 +25,10 @@ def sample(root):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('roots', type=Path, nargs='+')
+    parser.add_argument('roots', type=Path, nargs=2)
     parser.add_argument('--output', type=Path, required=True)
     args = parser.parse_args()
-    assert len(set(args.roots)) == len(args.roots)
+    assert args.roots[0].resolve() != args.roots[1].resolve()
     runs = {root: [] for root in args.roots}
     expected = None
     with args.output.open('w') as out:
