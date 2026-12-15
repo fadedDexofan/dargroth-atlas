@@ -68,13 +68,16 @@ run = [
 [tasks."test:browser"]
 run = ["uv run --locked python tests/smoke.py", "uv run --locked python tests/shared_points.py", "uv run --locked python tests/rest_sites.py"]
 
+[tasks."live:assets"]
+run = "npm run build -- --live"
+
 [tasks."live:build"]
-depends = ["build"]
+depends = ["live:assets"]
 run = "uv run --locked python tools/package_live.py"
 
 [tasks."live:release"]
 description = "Preview Live or prepare a standalone draft with --draft, optionally packaged by --github"
-depends = ["build"]
+depends = ["live:assets"]
 run = "node tools/release-live.ts"
 
 [tasks.wasm]
@@ -172,6 +175,8 @@ run = "npm run badges"
 run = [
   "bash tests/latest-pages.sh",
   "uv run --locked python tests/export_message.py",
+  "uv run --python 3.12 --script tests/atlas_export_checks.py",
+  "uv run --python 3.12 --script tests/interaction_export.py",
   "uv run --locked python tests/prefills.py",
   "uv run --locked python tests/package_notices.py",
   "npm run badges -- --check",
@@ -181,24 +186,44 @@ run = [
 
 [tasks."test:chromium"]
 description = "Run the additional Chromium journeys on the built site"
+run = ["mise run test:chromium:guides", "mise run test:chromium:map"]
+
+[tasks."test:chromium:guides"]
+description = "Check view switching, guides, search, items and the bestiary"
 run = '''
 set -eu
-out=$(mktemp -d)
-trap 'rm -rf "$out"' EXIT
+export BROWSER=chromium
+uv run --locked python tests/startup.py
 uv run --locked python tests/materials.py
 uv run --locked python tests/compare_view.py
 uv run --locked python tests/view_switch.py
+uv run --locked python tests/selected_views.py web --input keyboard
+uv run --locked python tests/selected_views.py web --input keyboard --pending
+uv run --locked python tests/interaction_view.py
 uv run --locked python tests/scene_contents.py
 uv run --locked python tests/release_view.py
 uv run --locked python tests/visual_layout.py
 uv run --locked python tests/guide_terms.py
 uv run --locked python tests/walkthrough.py
 uv run --locked python tests/search_journey.py
+uv run --locked python tests/place_search.py
 uv run --locked python tests/dialog_tabs.py
 uv run --locked python tests/item_journey.py
 uv run --locked python tests/item_layout.py
 uv run --locked python tests/bestiary.py
+'''
+
+[tasks."test:chromium:map"]
+description = "Check map controls, rendering, runs and Live"
+run = '''
+set -eu
+export BROWSER=chromium
+out=$(mktemp -d)
+trap 'rm -rf "$out"' EXIT
 uv run --locked python tests/markers_views.py
+uv run --locked python tests/layers_view.py
+uv run --locked python tests/selected_views.py web --input touch
+uv run --locked python tests/selected_views.py web --input touch --pending
 uv run --locked python bench/relief_targets.py --output "$out/relief-targets"
 uv run --locked python bench/relief_pan.py --output "$out/relief-pan"
 uv run --locked python tests/calculator.py
@@ -210,6 +235,7 @@ uv run --locked python tests/personal_notes.py
 uv run --locked python tests/camera_input.py
 uv run --locked python tests/distant.py
 uv run --locked python tests/lamp.py --software
+uv run --locked python tests/motion.py --software
 uv run --locked python tests/relief_gpu.py
 uv run --locked python tests/room_worker.py
 uv run --locked python bench/models.py --runs 1 --verify

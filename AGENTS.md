@@ -7,8 +7,8 @@ Atlas is an unofficial map and run planner for Spark in the Dark 0.4. The public
 | Task | Entry points | What to check |
 | --- | --- | --- |
 | Run the site | `mise install`, `mise run setup`, then `mise run dev` | The default URL, `?lang=en` and `?lang=ru` |
-| Change the interface | [Player guide](docs/GUIDE.md), [UI checks](tests/README.md), [main.ts](src/main.ts) | English source strings, [Russian translations](web/data/v0.4/ru.json), touch and desktop layouts |
-| Edit map data | [Export instructions](tools/README.md), [catalog.ts](src/catalog.ts) | Source build, tier, object IDs and coordinates in all views |
+| Change the interface | [Player guide](docs/GUIDE.md), [UI checks](tests/README.md), [app.ts](src/app.ts) | English source strings, [Russian translations](web/data/v0.4/ru.json), touch and desktop layouts |
+| Edit map data | [Export instructions](tools/README.md), [guide import](tools/README.md#check-items-and-creature-variants), [catalog.ts](src/catalog.ts) | Source build, tier, object IDs and coordinates in all views |
 | Change calculations | [Formulas](docs/MECHANICS.md) and [calculator tests](tests/mechanics.test.ts) | Game version, evidence, assumptions and boundary cases |
 | Verify map coverage | [Scene data and lights](docs/DATA.md), [container lists](docs/LOOT.md) | Check each reference against its tier and game build. Keep unresolved items distinct from empty containers. |
 | Change TypeScript contracts | [Type checking](CONTRIBUTING.md#type-checking), [shared state](types/atlas.d.ts), [control types](types/controls.d.ts) | Regenerate control types when HTML IDs change. Run the strict checks and [relevant journeys](tests/README.md). |
@@ -17,8 +17,8 @@ Atlas is an unofficial map and run planner for Spark in the Dark 0.4. The public
 
 ## Contracts
 
-- Edit TypeScript in [src](src/) and [worker](worker/). Run `mise run build` before browser tests, local serving or packaging Live. Generated JavaScript stays out of Git. Keep runtime imports acyclic and use type-only imports for shared contracts.
-- GitHub Actions publishes `web/` under `/dargroth-atlas/`. Use relative URLs. Keep styles, modules and game data separate. Register new offline assets in [sw.ts](worker/sw.ts) and check the file types in [WebAssets.cs](companion/WebAssets.cs) and [package_live.py](tools/package_live.py).
+- Edit TypeScript in [src](src/) and [worker](worker/). Run `mise run build` after the last change to code, styles, data or WebAssembly and before browser tests or local serving. The Live tasks build their own assets. Generated JavaScript stays out of Git. Keep runtime imports acyclic and use type-only imports for shared contracts.
+- GitHub Actions publishes `web/` under `/dargroth-atlas/`. Use relative URLs. Keep styles, modules and game data separate. Register new static offline assets in [offline-assets.ts](tools/offline-assets.ts) and check the file types in [WebAssets.cs](companion/WebAssets.cs) and [package_live.py](tools/package_live.py).
 - [profiles.ts](src/profiles.ts) separates shareable plans from private backups. Test round trips for the current formats. Shared plans must exclude notes, hero IDs, trails, private progress and counters. Support only current plan, backup and Live formats. Do not add migrations or compatibility aliases.
 - Keep Live HTTP requests same-origin. Only the window launched from the mod’s connection page may exchange state and loot over its MessageChannel. Check both the window and its origin. Keep loot out of storage, share links and backups. Rebuild the mod and the private offline package after UI changes. Only the standalone mod and its SHA-256 belong in Releases. Keep [connection translations](web/data/v0.4/connect-ru.json) separate from the game dictionary. Follow [Package Live](tools/README.md#package-live).
 - Keep raw Unity exports, game DLLs, saves and logs outside the repository. Navigation polygons approximate the walkable area. They cannot establish exact wall or stair positions. Preserve the difference between missing data and a confirmed negative result, including story and loot checks.

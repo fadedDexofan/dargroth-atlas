@@ -12,21 +12,33 @@ export default defineConfig({
       // Count every first-party module, including UI exercised separately in
       // Playwright. Protect geometry and marker logic with stricter floors.
       thresholds: {
-        statements: 48,
-        branches: 44,
-        functions: 49,
-        lines: 49,
-        'web/src/{tabs,zones}.js': {
+        statements: 50,
+        branches: 45,
+        functions: 51,
+        lines: 51,
+        'web/src/{guide-data,places,storage,tabs,zones}.js': {
           statements: 100,
           branches: 100,
           functions: 100,
           lines: 100,
         },
+        'web/src/bridge.js': {
+          statements: 90,
+          branches: 86,
+          functions: 100,
+          lines: 96,
+        },
         'web/src/live.js': {
-          statements: 85,
-          branches: 74,
-          functions: 88,
-          lines: 87,
+          statements: 93,
+          branches: 82,
+          functions: 90,
+          lines: 96,
+        },
+        'web/src/overview.js': {
+          statements: 99,
+          branches: 91,
+          functions: 100,
+          lines: 100,
         },
         'web/src/{route,walkthrough}.js': {
           statements: 60,
@@ -41,10 +53,10 @@ export default defineConfig({
           lines: 100,
         },
         'web/src/profiles.js': {
-          statements: 92,
-          branches: 88,
+          statements: 95,
+          branches: 90,
           functions: 100,
-          lines: 94,
+          lines: 95,
         },
         'web/src/changelog.js': {
           statements: 92,

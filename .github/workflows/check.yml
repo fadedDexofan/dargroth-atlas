@@ -38,12 +38,23 @@ jobs:
       - run: mise run test:live
 
   site:
+    name: site (${{ matrix.suite == 'map' && 'chromium-map' || matrix.browser }})
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: ${{ matrix.browser == 'chromium' && 25 || 15 }}
     strategy:
       fail-fast: false
       matrix:
-        browser: [chromium, firefox, webkit]
+        include:
+          - browser: chromium
+            prepare: test:coverage
+            suite: guides
+          - browser: chromium
+            prepare: build
+            suite: map
+          - browser: firefox
+            prepare: test
+          - browser: webkit
+            prepare: test
     steps:
       - uses: actions/checkout@v6
         with:
@@ -52,16 +63,14 @@ jobs:
         with:
           version: '2026.11.0'
       - run: mise run setup
-      - if: matrix.browser == 'chromium'
-        run: mise run test:coverage
-      - if: matrix.browser != 'chromium'
-        run: mise run test
+      - run: mise run ${{ matrix.prepare }}
       - run: uv run --locked python -m playwright install --with-deps ${{ matrix.browser }}
-      - run: mise run test:browser
+      - if: matrix.suite != 'map'
+        run: mise run test:browser
         env:
           BROWSER: ${{ matrix.browser }}
       - if: matrix.browser == 'chromium'
-        run: mise run test:chromium
+        run: mise run test:chromium:${{ matrix.suite }}
 
   pages:
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'

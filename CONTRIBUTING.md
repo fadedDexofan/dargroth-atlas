@@ -24,7 +24,7 @@ Submit only code you can contribute under the [MIT license](LICENSE). Keep new g
 - Keep changes focused. Use [Conventional Commits](https://www.conventionalcommits.org/), for example `fix(ui): fit both versions on small screens`.
 - Update the affected guides. Keep [the roadmap](docs/ROADMAP.md) focused on open work. Remove completed tasks and record measurements with the relevant checks. Distinguish browser checks and simulated Live sessions from tests in the game.
 - Match the Atlas version in `package.json`, the page title and the map header. A website update can keep the current Live download. Set the game version to the build used to check the data. Refresh the README badge files with `mise run badges` and update the image descriptions in both languages. Run `npm run badges -- --check`.
-- Add the release at the top of **Map updates** in [index.html](web/index.html) with its date, version and changes players can see. Translate new strings in [ru.json](web/data/v0.4/ru.json). Increment the cache key in [sw.ts](worker/sw.ts) and run `uv run --locked python tests/changelog.py` to verify the upgrade.
+- Add the release at the top of **Map updates** in [index.html](web/index.html) with its date, version and changes players can see. Translate new strings in [ru.json](web/data/v0.4/ru.json). Run `mise run build` to refresh the offline revision and `uv run --locked python tests/changelog.py` to verify the upgrade.
 - When the mod or its embedded connection page changes, set the Live version in `companion/Dargroth.Live.csproj`, `companion/Atlas.cs` and the installation guide. Check the download and checksum links in both READMEs, the player guide and the map. Follow the [standalone release procedure](tools/README.md#release-the-mod). Verify the ZIP after downloading it from GitHub. Only the mod and its checksum go in Releases.
 - When the views change, check the six README screenshots in both languages. Start on tier I at the camp and search for chest `205877` in 2.5D and 3D. Check the contents and the version labels before replacing the captures.
 
@@ -43,15 +43,15 @@ mise run dev
 
 Check [Russian](http://127.0.0.1:8080/?lang=ru) and [English](http://127.0.0.1:8080/). After the checks pass on `main`, GitHub Actions publishes only `web/` under `/dargroth-atlas/`. Keep URLs relative.
 
-- Start at `src/main.ts`. Map rendering uses `map.ts`, `markers.ts`, `interiors.ts`, `relief.ts`, `relief-gpu.ts` and `surface.ts`.
+- [`main.ts`](src/main.ts) handles startup and recovery. [`app.ts`](src/app.ts) connects the map to the controls. Map rendering uses `map.ts`, `markers.ts`, `interiors.ts`, `relief.ts`, `relief-gpu.ts` and `surface.ts`.
 - The relief mesh comes from `crates/atlas-render/src/mesh.rs`. Rebuild with `mise run wasm`. Run `uv run --locked python tests/relief_gpu.py` to compare both renderers and exercise context loss under SwiftShader.
 - `catalog.ts` loads `web/data/v0.4/`. Write UI and catalog content in English and update `ru.json` for Russian. [Rebuild scene layers](tools/README.md) only when the underlying data changes.
 - `profiles.ts` separates shareable plans from private backups. Test the current plan and backup formats. Only the latest release is supported. Do not add compatibility shims or migrations.
-- Register new offline assets in `worker/sw.ts`. Check their content types in `companion/WebAssets.cs` and the packaging rules in `tools/package_live.py`. Rebuild Live after UI changes.
+- The build includes every compiled browser module in the offline cache. Register other required files in [offline-assets.ts](tools/offline-assets.ts). Check their content types in `companion/WebAssets.cs` and the packaging rules in `tools/package_live.py`. Rebuild Live after UI changes.
 
 ### Type checking
 
-Run `mise run typecheck` after `mise run setup`. The Go-based compiler in TypeScript 7 checks the browser sources and [shared state](types/atlas.d.ts) with [tsconfig.json](tsconfig.json). The same project checks tests and [benchmarks](bench/README.md). Separate projects check the [service worker](worker/tsconfig.json) and [Node tools](tools/tsconfig.json). Run `mise run typecheck` in a Git checkout to check the inventory of tracked sources. The type check writes no files. Run `mise run build` after editing TypeScript. The [browser build](tsconfig.build.json) and the worker must compile before the build replaces the generated files in `web/src/` and `web/sw.js`. Git ignores these outputs. The tests, Pages and the optional local map all use this build. Keep imports relative and ending in `.js`.
+Run `mise run typecheck` after `mise run setup`. The Go-based compiler in TypeScript 7 checks the browser sources and [shared state](types/atlas.d.ts) with [tsconfig.json](tsconfig.json). The same project checks tests and [benchmarks](bench/README.md). Separate projects check the [service worker](worker/tsconfig.json) and [Node tools](tools/tsconfig.json). Run `mise run typecheck` in a Git checkout to check the inventory of tracked sources. The type check writes no files. Run `mise run build` after the last change to TypeScript, HTML, CSS, map data or WebAssembly. The build records a checksum for each required offline file in `web/sw.js`. The [browser build](tsconfig.build.json) and the worker must compile before the build replaces the generated files in `web/src/` and `web/sw.js`. Git ignores these outputs. The tests, Pages and the optional local map all use this build. Keep imports relative and ending in `.js`.
 
 All three projects check `strict`, `exactOptionalPropertyTypes` and `noUncheckedIndexedAccess`. Keep fixed-size data as tuples after validating the input. Test the result when a lookup can miss.
 
@@ -59,7 +59,7 @@ Use `mise run format` to apply Oxfmt, rustfmt, Ruff and clang-format. Oxlint che
 
 After changing IDs or element types in [index.html](web/index.html), run `node tools/control-types.ts --write`. Review the [generated control types](types/controls.d.ts). The type check fails if they fall out of sync.
 
-Run `node tools/web-inventory.ts` to list the modules, exports, cycles and strict coverage. The map starts at `main.ts`, the Live prompt at `connect.ts`. The inventory follows static imports, literal dynamic imports and worker URLs. It cannot see every event handler or computed path. Inspect callers before removing an export. Keep runtime imports acyclic. Wire map overlays and the run picker in `src/main.ts`. The [module test](tests/module-graph.test.ts) checks the built graph. Test marker selection, hero changes and backups together when moving code between them.
+Run `node tools/web-inventory.ts` to list the modules, exports, cycles and strict coverage. The map starts at `main.ts`, the Live prompt at `connect.ts`. The inventory follows static imports, literal dynamic imports and worker URLs. It cannot see every event handler or computed path. Inspect callers before removing an export. Keep runtime imports acyclic. Wire map overlays and the run picker in `src/app.ts`. The [module test](tests/module-graph.test.ts) checks the built graph. Test marker selection, hero changes and backups together when moving code between them.
 
 ## Language and data
 
@@ -101,7 +101,7 @@ The browser suite starts its own server and checks offline reloads, plan transfe
 
 For a layout review, run `BROWSER=webkit uv run --locked python tests/ui_review.py > review.jsonl`. Repeat with Chromium and Firefox. Inspect `issues`, `clips` and any Russian text in English views across seven widths. The language picker retains the native language name. To compare marker order without a GPU, run `node bench/candidates.ts`.
 
-The local Three.js subset includes its MIT notice. To regenerate it, run `sh tools/build_three.sh` from the repository root with npm installed. Keep the generated module in Git so the site needs no CDN. When changing room packs, bump the cache version in `worker/sw.ts`.
+The local Three.js subset includes its MIT notice. To regenerate it, run `sh tools/build_three.sh` from the repository root with npm installed. Keep the generated module in Git so the site needs no CDN. The offline checksums exclude optional packs. When replacing a pack or world index at the same URL, bump the cache version in [sw.ts](worker/sw.ts) before rebuilding.
 
 ## Renderer and companion tests
 
@@ -119,7 +119,7 @@ After installing the browsers and Rust test tools, run `mise run release:check` 
 
 ## Build Live
 
-Build from the checkout you intend to release. Install the .NET SDK and use the Managed directory from your own Unity Mono installation of Spark in the Dark 0.4.
+Build from the checkout you intend to release. To build the standalone mod from a source archive, use `mise run live:build`. When the only data file is `connect-ru.json`, that task skips the service worker. Use a full checkout for `--world`. Install the .NET SDK and use the Managed directory from your own Unity Mono installation of Spark in the Dark 0.4.
 
 ```sh
 mise run live:build -- --managed "/path/to/sid.app/Contents/Resources/Data/Managed"
