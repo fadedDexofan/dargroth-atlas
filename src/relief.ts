@@ -48,6 +48,7 @@ export type Point = Pin & {
   note?: boolean;
 };
 type Badge = Point & { text: string; color: string };
+type Note = { pin: Badge; dx: number; dy: number; frame: number };
 type Target = { x: number; y: number; items: Point[]; anchor?: Pixel; radius?: number };
 
 // The spiral is identical for all labels and camera poses.
@@ -100,7 +101,13 @@ function initRelief() {
   let fullTier = false,
     fitPair = false;
 
-  let noteHeights: WeakMap<object, number> = new WeakMap();
+  // A note edit replaces its row. Only an uninterrupted pan can carry a
+  // displacement over to the next frame, including the final settled frame.
+  let noteFrame = 0;
+  let noteProjection = '';
+  let notePins = new WeakMap<object, Note>();
+  let clipped: { source: Row[]; cut: number; rows: Row[] } | undefined;
+  let rulerWidth = 0;
 
   let model: ReturnType<typeof schematic> | null = null;
 
@@ -137,7 +144,16 @@ function initRelief() {
 
   // Only the terrain preview changes resolution. DOM controls, the ruler and
   // all marker hit boxes stay in CSS coordinates throughout the gesture.
-  function motion() {
+  // During a pan the whole orthographic projection translates rigidly.
+  // Keep the depth texture with its colour buffer until the margin runs out.
+  let panning = false;
+  let preview = false;
+  let groundFrame: { key: string; x: number; y: number } | undefined;
+  let groundLeft = 0,
+    groundTop = 0;
+
+  function motion(translateOnly = false) {
+    panning = translateOnly;
     // A single wheel notch, key press or slider step is already the final
     // pose. Avoid an extra low-density frame followed by a visible redraw.
     continuous = !!settling || pointers.size > 0;
@@ -190,10 +206,12 @@ function initRelief() {
       sh = Math.round(h * density);
     const decor = $('decor3').checked && !atlasState.veil && scale >= 3;
     const length = [0.5, 1, 2, 5, 10, 20, 50, 100, 200].find((n) => n * scale >= 45) || 200;
-    const id = [sw, sh, density, ratio, w, h, ox, oy, pitch, yaw, scale, cut, stretch, $('walls3').checked, decor].join(
-      '/',
-    );
-    if (id !== viewKey || probeFrame(canvas)) {
+    const noteKey = [layer, w, h, pitch, yaw, scale, cut, stretch].join('/');
+    const projection = [noteKey, sw, sh, density, ratio, $('walls3').checked, decor].join('/');
+    const id = projection + '/' + ox + '/' + oy;
+    const probe = probeFrame(canvas);
+    let transform: string | undefined;
+    if (id !== viewKey || probe) {
       const view = {
         X: sw / 2,
         Y: sh / 2,
@@ -213,18 +231,43 @@ function initRelief() {
       try {
         if (gpu === undefined) gpu = createReliefGPU(lost);
         if (gpu) {
-          pick = gpu.draw(model, view, cut, walls, decor);
+          // 96 CSS pixels cover two arrow-key steps. Leave a texel for rounding.
+          const ground = gpu.canvas;
+          // Switching from rotation to pan inside one gesture must not
+          // reallocate the preview just to add a margin.
+          const canPad = !preview || !!groundFrame;
+          preview = continuous;
+          const pad = panning && continuous && canPad && !probe ? Math.ceil(96 * density) : 0;
+          const margin = pad / density;
+          const previous = groundFrame;
+          const dx = previous ? ox - previous.x : 0;
+          const dz = previous ? oy - previous.y : 0;
+          const shiftX = scale * (dz * sin - dx * cos);
+          const shiftY = -scale * tilt * (dx * sin + dz * cos);
+          if (
+            pad &&
+            previous?.key === projection &&
+            Math.max(Math.abs(shiftX), Math.abs(shiftY)) <= (pad - 1) / density
+          ) {
+            groundLeft = shiftX - margin;
+            groundTop = shiftY - margin;
+          } else {
+            pick = gpu.draw(model, pad ? { ...view, X: view.X + pad, Y: view.Y + pad } : view, cut, walls, decor);
+            groundFrame = pad ? { key: projection, x: ox, y: oy } : undefined;
+            groundLeft = groundTop = -margin;
+            ground.style.width = (sw + 2 * pad) / density + 'px';
+            ground.style.height = (sh + 2 * pad) / density + 'px';
+          }
           // Composite the terrain below markers. Live updates can refresh the
           // overlay without copying any WebGL pixels into a 2D canvas.
-          const ground = gpu.canvas;
           if (!ground.isConnected) {
             ground.id = 'reliefGround';
             ground.setAttribute('aria-hidden', 'true');
             canvas.before(ground);
           }
 
-          ground.style.width = sw / density + 'px';
-          ground.style.height = sh / density + 'px';
+          if (pad) transform = 'translate(' + groundLeft + 'px,' + groundTop + 'px)';
+          else if (ground.style.transform) transform = '';
         }
       } catch (error) {
         console.warn('Relief switched to WebAssembly', error);
@@ -232,6 +275,7 @@ function initRelief() {
       }
 
       if (!gpu) {
+        groundLeft = groundTop = 0;
         if (surface.width !== sw || surface.height !== sh) {
           surface.width = sw;
           surface.height = sh;
@@ -287,8 +331,10 @@ function initRelief() {
     const degrees = Math.round((pitch * 180) / Math.PI) + '°';
     if (ruler.textContent !== caption) ruler.textContent = caption;
     if (angle.textContent !== degrees) angle.textContent = degrees;
-    const width = length * scale + 'px';
-    if (ruler.style.width !== width) {
+    // CSS serializes fractional widths with less precision than JS.
+    if (rulerWidth !== length * scale) {
+      rulerWidth = length * scale;
+      const width = rulerWidth + 'px';
       ruler.style.width = width;
       $('sceneFrame').style.setProperty('--ruler', width);
     }
@@ -312,6 +358,8 @@ function initRelief() {
       el.offsetTop + el.offsetHeight + 14,
     ]);
     controls.push(...frameControls(canvas));
+    // Finish measuring controls before moving the layer underneath them.
+    if (gpu && transform !== undefined) gpu.canvas.style.transform = transform;
     const pairLabels =
       paired && selection && !atlasState.veil
         ? placePair(
@@ -339,7 +387,10 @@ function initRelief() {
       notes: Label[] = [];
     // Resolve all personal notes against their world anchors, not displaced
     // glyphs. Never let a route step or a game object absorb a note.
-    function badge(p: Badge, active: boolean) {
+    const keepOffset = panning && noteKey === noteProjection;
+    noteProjection = noteKey;
+    noteFrame++;
+    function badge(p: Badge, active: boolean, note?: Note) {
       const [x, y] = project(p.u, p.v, p.h);
       if (p.h > cut || x < 0 || x > w || y < 0 || y > h) return;
       const selected =
@@ -348,10 +399,18 @@ function initRelief() {
           (p.hero && selection.hero) ||
           (p.note && selection.note && p.u === selection.u && p.v === selection.v && p.title === selection.title));
       let group = p.note ? closestBadge(notes, x, y, 31) : undefined;
-      let a = x,
-        b = y;
-      for (let i = 0; !group; i++) {
+      // Try the previous displacement, then the anchor, then the spiral.
+      // Each candidate must clear this frame's controls and earlier markers.
+      const last = note && !group && keepOffset && note.frame === noteFrame - 1 ? note : null;
+      let a = last ? x + last.dx : x,
+        b = last ? y + last.dy : y;
+      for (let i = last ? -1 : 0; !group; i++) {
         if (a > 15 && b > 15 && a < w - 15 && b < h - 15 && !blocked(a, b) && !nearBadge(a, b, 31)) break;
+        if (i < 0) {
+          a = x;
+          b = y;
+          continue;
+        }
         if (p.note && i === 48) group = closestBadge(notes, x, y, 96);
         if (i === offsets.length) {
           // In a narrow view the spiral can miss a gap at the edge.
@@ -371,6 +430,11 @@ function initRelief() {
         return;
       }
       if (a !== x || b !== y) {
+        if (note) {
+          note.frame = noteFrame;
+          note.dx = a - x;
+          note.dy = b - y;
+        }
         const dist = Math.hypot(x - a, y - b);
         const span = nearBadge(x, y, 15) ? Math.max(0, 1 - 16 / dist) : 1;
         line([a, b], [a + (x - a) * span, b + (y - b) * span]);
@@ -450,11 +514,16 @@ function initRelief() {
       }
 
       const current: Row[] = visible(scale, layer);
-      const rows = current.filter((row) => row[3] <= cut);
+      // visible() returns a new list when the layers, tier or Live data change.
+      if (clipped?.source !== current || clipped.cut !== cut) {
+        clipped = { source: current, cut, rows: current.filter((row) => row[3] <= cut) };
+      }
+      const rows = clipped.rows;
 
       const anchor = (u: number, v: number, y: number, row: Row) => {
+        if (!decor || fullTier) return project(u, v, y);
         const id = containerId(row);
-        const frame = decor && !fullTier && typeof id === 'number' && model.frames.get(id);
+        const frame = typeof id === 'number' && model.frames.get(id);
 
         return frame && frame.y <= cut ? project(frame.x, frame.z, frame.y) : project(u, v, y);
       };
@@ -478,13 +547,14 @@ function initRelief() {
       for (const row of atlasState.notes) {
         const [n, u, v, title] = row;
         if (n !== layer) continue;
-        let h = noteHeights.get(row);
-        if (h === undefined) {
-          h = model.nearest(u, v);
-          noteHeights.set(row, h);
+        let note = notePins.get(row);
+        if (!note) {
+          const pin = { u, v, title, h: model.nearest(u, v), note: true, text: '✦', color: '#f39863' };
+          note = { pin, dx: 0, dy: 0, frame: -1 };
+          notePins.set(row, note);
         }
 
-        badge({ u, v, title, h, note: true, text: '✦', color: '#f39863' }, false);
+        badge(note.pin, false, note);
       }
     }
 
@@ -631,6 +701,7 @@ function initRelief() {
   $('more3').onclick = () => select(stack, (index + 1) % stack.length);
 
   function resetAngles() {
+    panning = false;
     yaw = -0.48;
     pitch = 0.87;
     $('cut').value = '10';
@@ -661,6 +732,7 @@ function initRelief() {
   }
 
   function focus(point: Point, zoom: number) {
+    panning = false;
     fullTier = false;
     scale = zoom;
     const offset = (point.h * +$('stretch').value) / Math.tan(pitch);
@@ -686,7 +758,7 @@ function initRelief() {
     layer = tier;
     $('reliefTitle').textContent = translate('Relief · Tier ') + (layer + 1);
     $('sceneName').textContent = $('tier').selectedOptions[0].textContent.split(' · ').pop() ?? '';
-    noteHeights = new WeakMap();
+    notePins = new WeakMap();
     model = schematic(
       data[layer],
       terrainMask[layer],
@@ -819,6 +891,10 @@ function initRelief() {
       renderedRows = null;
       pairs.replaceChildren();
       viewKey = '';
+      groundFrame = undefined;
+      clipped = undefined;
+      preview = false;
+      panning = false;
       surface.width = canvas.width = 1;
       if (gpu) {
         try {
@@ -894,7 +970,7 @@ function initRelief() {
     }
 
     pointers.set(e.pointerId, [e.offsetX, e.offsetY]);
-    motion();
+    motion(!other && (move || e.shiftKey || e.buttons === 2));
   };
 
   canvas.oncontextmenu = (e) => e.preventDefault();
@@ -917,8 +993,11 @@ function initRelief() {
     const x = (px * renderedWidth) / w,
       y = (py * renderedHeight) / h;
     const target = reliefHit(targets, x, y);
+    // Ground and markers have different origins while the texture is translated.
+    const gx = (x - groundLeft) * pickScale,
+      gy = (y - groundTop) * pickScale;
     if (!target && renderedRows && $('points3').checked) {
-      const id = pick.container(x * pickScale, y * pickScale);
+      const id = pick.container(gx, gy);
       const rows = id == null ? [] : renderedRows.filter((row) => containerId(row) === id);
       if (rows.length) {
         select(rows.map(fromRow));
@@ -927,7 +1006,7 @@ function initRelief() {
       }
     }
 
-    const pos = !target && pick(x * pickScale, y * pickScale);
+    const pos = !target && pick(gx, gy);
     select(target?.items || (pos ? [{ u: pos[0], v: pos[1], h: pos[2] }] : []));
   };
 
@@ -942,7 +1021,7 @@ function initRelief() {
     if (Object.hasOwn(keys, e.key)) {
       e.preventDefault();
       pan(...keys[e.key]);
-      motion();
+      motion(true);
     }
 
     if (e.key === '+' || e.key === '=') magnify(1.5);

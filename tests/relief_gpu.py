@@ -141,6 +141,52 @@ ZOOM_LIMITS = """async canvas => {
 }"""
 
 
+# The player can tap before the high-resolution frame arrives. Check the
+# texel sampled by the real depth shader against the visible canvas bounds.
+DRAG_PICK = """async canvas=>{
+  const terrain=document.querySelector('#reliefGround');
+  const gl=terrain.getContext('webgl2');
+  const frame=()=>new Promise(requestAnimationFrame);
+  const event=(offsetX,offsetY)=>({offsetX,offsetY,pointerId:1,button:0,buttons:1,shiftKey:true});
+  const original=gl.uniform2i.bind(gl);
+  let sample;
+  gl.uniform2i=(location,x,y)=>{sample=[x,y];original(location,x,y)};
+  try{
+    canvas.onpointerdown(event(120,240));
+    const move=async(x,y)=>{canvas.onpointermove(event(120+x,240+y));await frame()};
+    await move(10,10);
+    const before=ops.drawArrays;
+    await move(23,18);
+    if(ops.drawArrays!==before)throw Error('Redrew terrain inside the pan margin');
+    await move(140,40);
+    if(ops.drawArrays===before)throw Error('Did not refill the pan margin');
+    await move(27,12);
+    await move(18,6);
+    canvas.onpointerup(event(138,246));
+    const r=canvas.getBoundingClientRect(),g=terrain.getBoundingClientRect();
+    const x=r.width/2+36+18, y=r.height/2+6;
+    const wantX=Math.floor((r.left+x-g.left)*terrain.width/g.width);
+    const wantY=terrain.height-1-Math.floor((r.top+y-g.top)*terrain.height/g.height);
+    canvas.onpointerdown(event(x,y));
+    canvas.onpointerup(event(x,y));
+    if(!sample||sample[0]!==wantX||sample[1]!==wantY)
+      throw Error('Wrong terrain pick '+JSON.stringify({sample,wantX,wantY}));
+    await new Promise(r=>setTimeout(r,400));
+    await frame();
+    if(terrain.style.transform)throw Error('Translated terrain after settling');
+    canvas.onpointerdown(event(120,240));
+    canvas.onpointermove({...event(130,240),shiftKey:false});
+    await frame();
+    const w=terrain.width;
+    await move(23,18);
+    if(terrain.width!==w)throw Error('Reallocated terrain while switching from rotation to pan');
+    canvas.onpointercancel(event(143,258));
+    await new Promise(r=>setTimeout(r,400));
+    await frame();
+  }finally{delete gl.uniform2i;}
+}"""
+
+
 def main():
     with ProjectServer(('127.0.0.1', 0), ProjectHandler) as server, sync_playwright() as pw:
         threading.Thread(target=server.serve_forever, daemon=True).start()
@@ -205,6 +251,8 @@ def main():
             else:
                 expect(p.locator('#read3')).to_contain_text('×5')
         assert p.evaluate('ops.readPixels') == 2
+        surface.evaluate(DRAG_PICK)
+        expect(p.locator('#read3')).to_contain_text('×5')
         surface.evaluate(ZOOM_LIMITS)
         p.evaluate("""document.querySelector('#reliefGround').getContext('webgl2')
                     .getExtension('WEBGL_lose_context').loseContext()""")
