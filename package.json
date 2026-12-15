@@ -1,7 +1,7 @@
 {
   "name": "dargroth-atlas",
   "private": true,
-  "version": "0.27.0",
+  "version": "0.28.0",
   "type": "module",
   "imports": {
     "#tests/*": "./tests/*.ts",
@@ -22,7 +22,7 @@
     "format": "oxfmt --write src worker types vitest.config.ts tests tools/*.ts bench/*.ts web/styles web/index.html",
     "format:check": "oxfmt --check src worker types vitest.config.ts tests tools/*.ts bench/*.ts web/styles web/index.html",
     "check": "npm run typecheck && npm run build && npm run lint && npm run format:check",
-    "wasm": "cargo build -p atlas-wasm --locked --target wasm32-unknown-unknown --release && node -e \"const fs = require('node:fs'), output = 'web/src/layout.wasm'; fs.copyFileSync('target/wasm32-unknown-unknown/release/atlas_wasm.wasm', output); fs.chmodSync(output, 0o644)\"",
+    "wasm": "cargo build -p atlas-wasm --locked --target wasm32-unknown-unknown --release && node tools/install-wasm.ts",
     "typecheck": "tsc -p tools/tsconfig.json && node tools/control-types.ts && tsc -p tsconfig.json && tsc -p worker/tsconfig.json --noEmit",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage"

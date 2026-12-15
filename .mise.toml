@@ -17,6 +17,7 @@ run = ["mise run build", "uv run --locked python start.py"]
 run = [
   "npm run typecheck",
   "node tools/source-check.ts",
+  "uv run --locked python tests/browser_sources.py",
 ]
 
 [tasks.lint]
@@ -184,6 +185,7 @@ uv run --locked python tests/search_journey.py
 uv run --locked python tests/dialog_tabs.py
 uv run --locked python tests/item_journey.py
 uv run --locked python tests/item_layout.py
+uv run --locked python tests/bestiary.py
 uv run --locked python tests/markers_views.py
 uv run --locked python bench/relief_targets.py --output "$out/relief-targets"
 uv run --locked python bench/relief_pan.py --output "$out/relief-pan"
@@ -191,6 +193,8 @@ uv run --locked python tests/calculator.py
 uv run --locked python tests/runs_journey.py
 uv run --locked python tests/changelog.py
 uv run --locked python tests/help.py
+uv run --locked python tests/panel_focus.py
+uv run --locked python tests/personal_notes.py
 uv run --locked python tests/camera_input.py
 uv run --locked python tests/relief_gpu.py
 uv run --locked python tests/room_worker.py
