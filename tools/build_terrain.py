@@ -65,7 +65,7 @@ def walkable(tier):
     return np.asarray(polygons) / 100
 
 
-def ground(index, tier, *, floors_only=False):
+def world_faces(index, tier, kinds):
     for key, _, _, size, *_ in index['tiers'][tier - 1]:
         blob = (DATA / 'world' / (key + '.bin')).read_bytes()
         if len(blob) != size or hashlib.sha256(blob).hexdigest() != key:
@@ -81,7 +81,7 @@ def ground(index, tier, *, floors_only=False):
             end = start + 10 * n
             previous = offset
             offset = end + 2 * (count + lod)
-            if small or (floors_only and kind != 2):
+            if small or (kinds and kind not in kinds):
                 continue
             verts = np.ndarray((n, 5), '<i2', data, start)[:, :3] * np.float32(scale)
             verts += np.array([x, y, z], dtype='f4')
@@ -91,15 +91,20 @@ def ground(index, tier, *, floors_only=False):
                         raise ValueError('Invalid contact material')
                     verts[first : first + length, 1] -= mm / 1000
             ids = np.ndarray((count // 3, 3), '<u2', data, end)
-            # Do not treat the top of a loose item as the room floor.
-            ids = ids[(np.abs(verts[:, 1]) <= 0.08)[ids].all(axis=1)]
-            if len(ids):
-                tri = verts[:, [0, 2]][ids]
-                ab = tri[:, 1] - tri[:, 0]
-                ac = tri[:, 2] - tri[:, 0]
-                substantial = np.abs(ab[:, 0] * ac[:, 1] - ab[:, 1] * ac[:, 0]) > 0.01
-                if substantial.any():
-                    yield tri[substantial]
+            yield verts, ids
+
+
+def ground(index, tier, *, floors_only=False):
+    for verts, ids in world_faces(index, tier, {2} if floors_only else None):
+        # Do not treat the top of a loose item as the room floor.
+        ids = ids[(np.abs(verts[:, 1]) <= 0.08)[ids].all(axis=1)]
+        if len(ids):
+            tri = verts[:, [0, 2]][ids]
+            ab = tri[:, 1] - tri[:, 0]
+            ac = tri[:, 2] - tri[:, 0]
+            substantial = np.abs(ab[:, 0] * ac[:, 1] - ab[:, 1] * ac[:, 0]) > 0.01
+            if substantial.any():
+                yield tri[substantial]
 
 
 def encode(tier, tri):

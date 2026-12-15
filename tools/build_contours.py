@@ -12,6 +12,7 @@ import numpy as np
 import shapely as sh
 from build_foundations import area, wall_pockets
 from build_survey import ROOT, lid_indices, rings
+from build_terrain import ground, world_faces
 
 
 def cut(tris, h):
@@ -30,6 +31,81 @@ def silhouette(rocks, h):
     edges = sh.multilinestrings(np.round(segments, 2))
     loops = sh.get_parts(sh.polygonize(sh.get_parts(sh.node(edges))))
     return sh.union_all(loops[sh.area(loops) > 0.008])
+
+
+def barracks(geo, survey):
+    """Recover the landing across the break in the tier I barracks."""
+    # BrockenCorridor / Room1x3s (#295353). Floor4m_Atl002 transforms
+    # 221163, 221162 and 221159 abut on Z=340.5 and 344.5. The original
+    # outline excluded this detached patch before the survey was clipped.
+    room = sh.box(217.5, 336.5, 221.5, 348.5)
+    # Include the baked doorstep just north of the first floor panel.
+    scope = sh.box(217.5, 336, 221.5, 348.5)
+    faces = {
+        i: sh.Polygon(np.array(xy).reshape(-1, 2) / 100)
+        for i, (h, _, *xy) in enumerate(geo['data'])
+        if 0 <= h <= 120 and 21750 <= xy[0] <= 22150 and 33600 <= xy[1] <= 34850
+    }
+    nav = sh.union_all(list(faces.values()), grid_size=0.01)
+    if (
+        len(faces) != 18
+        or not scope.covers(nav)
+        or nav.geom_type != 'Polygon'
+        or faces.keys() & set(geo['serviceFaces'])
+        or any(str(i) in survey['clip'] for i in faces)
+        or not all(sh.contains_xy(nav, x, z) for x, z in [(218.92, 342.17), (220.51, 337.82)])
+    ):
+        raise ValueError('Review the tier I barracks navigation')
+    # The player correction cubes to the east are not a navigation mesh.
+    # Only use the 18 original faces. Never connect across the chasm.
+    geo['terrainMask'] = sorted(set(geo['terrainMask']) | faces.keys())
+    for sections, shape in [(geo['plans'][0], room), (geo['outlines'], nav)]:
+        loops = next(rs for level, rs in sections if level == 1)
+        present = area(loops)
+        if not present.covers(shape):
+            if present.intersects(shape):
+                raise ValueError('Partial barracks outline')
+            loops.extend(rings(shape))
+
+    tile = area(survey['tiles'])
+    walls = area(survey['walls'])
+    if tile.covers(room) and all(sh.contains_xy(walls, x, 339) for x in (217.65, 221.35)):
+        return
+    if tile.intersects(room) or walls.intersects(room):
+        raise ValueError('Partial barracks survey')
+
+    index = json.loads((ROOT / 'world/index.json').read_bytes())
+    index['tiers'][0] = [
+        tile
+        for tile in index['tiers'][0]
+        if scope.intersects(sh.box(tile[1], tile[2], tile[1] + tile[4], tile[2] + tile[4]))
+    ]
+    panels = np.concatenate(list(ground(index, 1, floors_only=True)))
+    floor = sh.union_all(sh.polygons(panels), grid_size=0.01)
+    if not floor.covers(nav) or not floor.covers(room):
+        raise ValueError('Missing ATW1 floor under barracks')
+
+    # Static batching can omit the back face of a wall. Close the room's
+    # measured 1.10 m section at the tile edges, keeping the doorway open.
+    edges = [room.boundary]
+    for vertices, ids in world_faces(index, 1, {0}):
+        segments = cut(vertices[ids], 1.1)
+        if len(segments):
+            portion = sh.multilinestrings(segments).intersection(room)
+            if not portion.is_empty:
+                edges.append(portion)
+    lines = sh.union_all(edges, grid_size=0.01)
+    cells = sh.get_parts(sh.polygonize(sh.get_parts(lines)))
+    sides = sh.union_all([cell for cell in cells if not cell.intersects(nav)])
+    # Ignore detached fragments inside the landslide, keeping only side walls.
+    sides = sh.union_all([s for s in sh.get_parts(sides) if s.intersects(room.boundary)])
+    if sides.intersects(nav) or len(sh.get_parts(sides)) != 2 or not 6 < sides.area < 8:
+        raise ValueError('Review the barracks wall section')
+    for name, key, shape in [('tiles', 'deck', room), ('walls', 'caps', sides.simplify(0.025))]:
+        offset = sum(map(len, survey[name])) // 2
+        loops = list(rings(shape))
+        survey[name].extend(loops)
+        survey[key].extend(offset + i for i in lid_indices(loops))
 
 
 def outcrops(geo, survey, low):
@@ -85,7 +161,12 @@ if __name__ == '__main__':
         path = ROOT / f'survey-{tier}.json'
         contours = ROOT / f'contours-{tier}.json'
         survey = json.loads(path.read_text())
-        geo = json.loads((ROOT / f'geometry-{tier}.json').read_text())
+        geometry = ROOT / f'geometry-{tier}.json'
+        geo = json.loads(geometry.read_text())
+        if tier == 1:
+            barracks(geo, survey)
+            if geo != json.loads(geometry.read_text()):
+                geometry.write_text(json.dumps(geo, separators=(',', ':')) + '\n')
         if folder:
             rows = build(folder, survey, geo, tier)
             contours.write_text(json.dumps(rows, separators=(',', ':')) + '\n')

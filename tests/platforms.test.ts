@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import type { Source } from '#atlas/floor';
 import { entry } from '#atlas/entry';
-import { geometry, survey as readSurvey, rasterContext } from '#tests/geometry-fixture';
+import { geometry, interiors, survey as readSurvey, rasterContext } from '#tests/geometry-fixture';
 import { test, vi } from 'vitest';
 import type { TestContext } from 'vitest';
 import { navigationPath } from '#atlas/floor';
@@ -77,7 +77,7 @@ for (const [layer, samples] of pads.entries()) {
 
     const omitted = new Set(serviceFaces);
     assert.equal(omitted.size, [158, 124, 182, 128][layer]);
-    assert.equal(terrainMask.length, [8277, 12642, 7355, 7240][layer]);
+    assert.equal(terrainMask.length, [8295, 12642, 7355, 7240][layer]);
     assert.ok(terrainMask.every((i) => !omitted.has(i) && data[i]));
     assert.ok(serviceFaces.every((i) => entry(entry(data, i), 0) < -160));
 
@@ -154,4 +154,37 @@ test('the Bell shaft and its supports stay closed to walking while the outer rin
       assert.ok(inside(247, 198));
     }
   }
+});
+
+test('the barracks landing supports both items but does not bridge the broken corridor', () => {
+  const { data, terrainMask, plans, outlines } = geometry(1);
+  const survey = readSurvey(1);
+  const nav = navigation(terrain(data, terrainMask, survey));
+  const relief = schematic(data, terrainMask, survey, [], [], []);
+  const items = entry(interiors(), 0).items;
+  for (const id of [185970, 310919]) {
+    const row = items.find((r) => r[9] === id);
+    assert.ok(row);
+    const [, x, z, height] = row;
+    const ground = nav.ground(x, z, height, 0.4);
+    assert.ok(ground !== null && Math.abs(ground) < 0.11, `missing floor at #${id}`);
+    const hit = raster(
+      ctx,
+      relief,
+      { X: 10, Y: 10, cos: 1, sin: 0, tilt: 1, rise: 0, stretch: 1, scale: 20, ox: x, oy: z },
+      2,
+      true,
+    )(10, 10);
+    assert.ok(hit && Math.abs(hit[2]) < 0.11);
+  }
+  for (const rows of [plans[0], outlines]) {
+    const main = rows.find(([kind]) => kind === 1);
+    assert.ok(main);
+    assert.ok(contains(main[1], 219.5, 340));
+    assert.ok(!contains(main[1], 219.5, 330.5));
+  }
+  for (const x of [217.65, 221.35]) assert.ok(contains(survey.walls, x, 339));
+  assert.ok(!contains(survey.walls, 219.5, 336.6));
+  assert.ok(!contains(survey.tiles, 219.5, 330.5));
+  assert.equal(nav.ground(219.5, 330.5, 0, 1), null);
 });
