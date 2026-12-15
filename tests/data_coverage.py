@@ -167,6 +167,18 @@ def verify_export(
     for row in lamps:
         check_position(row[3], row[:3])
 
+    # Read Note.Id independently of the survey. The accessible HolyRoom is
+    # under Room_StartMenu, so a blanket menu filter drops the warden’s record.
+    notes = {
+        str(tid): 'n' + str(struct.unpack_from('<i', payloads[key], -32)[0])
+        for key, tid in components['Note'].items()
+        if locate(tid)[1] and payloads[key][12]
+    }
+    assert notes == read(f'survey-{tier}')['notes'], (tier, notes)
+    assert Counter(notes.keys()) == Counter(
+        str(row[9]) for row in points if row[0] == 11 and row[7] == 'Note'
+    ), tier
+
     # Recount the components independently of the mapped rows.
     for tag in ('OpenHiddenDoor', 'CreatureCallTrigger', 'BoxAction', 'CreatureSpawnPoint'):
         eligible = {key for key in by_kind[tag] if not locate(key)[2]}

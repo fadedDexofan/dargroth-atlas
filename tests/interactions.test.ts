@@ -1,7 +1,7 @@
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import { entry } from '#atlas/entry';
-import { data, objectData, places, interiors, numbers, record, row } from '#tests/geometry-fixture';
+import { data, objectData, places, interiors, survey, numbers, record, row } from '#tests/geometry-fixture';
 import type { Interactions, Vec } from '#atlas/interactions';
 import type { Light, Row } from '#atlas/map-layers';
 import { indexInteractions, interactionHint, sceneLayers, silhouette } from '#atlas/interactions';
@@ -94,7 +94,7 @@ for (const [tier, scene] of scenes.entries()) {
     ];
     const { links, anchors, boxes, unsafeRest } = indexInteractions(scene, rows);
     const ids = new Set(rows.map((r) => r[9]));
-    assert.equal(scene.points.length, [294, 372, 317, 391][tier]);
+    assert.equal(scene.points.length, [298, 372, 317, 391][tier]);
     for (const [id, kind, to] of scene.links) {
       assert.notEqual(id, to);
       assert.ok(links.get(id)?.some((l) => l.row[9] === to && l.kind === kind && ru[l.label]));
@@ -129,18 +129,53 @@ for (const [tier, scene] of scenes.entries()) {
   });
 }
 
+const firstTierRows = [
+  ...entry(poi, 0),
+  ...entry(items, 0).items,
+  ...entry(scenes, 0).points,
+  ...entry(lights, 0).map((r) => lightPoint(r, (x) => x)),
+];
+
+test('the collider room has one record, three consoles and no fixed route through its secret grate', () => {
+  const scene = entry(scenes, 0);
+  const rows = firstTierRows;
+  assert.deepEqual(
+    rows.filter((r) => r[9] === 328895),
+    [[11, 31, 16.69, 1.26, 'Note', 1, 1, 'Note', 'Level1_Sith_ColliderWatcher_note', 328895]],
+  );
+  const notes = Object.entries(survey(1).notes);
+  assert.deepEqual(
+    notes.filter(([, key]) => key === 'n1016'),
+    [['328895', 'n1016']],
+  );
+  assert.deepEqual(
+    rows
+      .filter((r) => r[7] === 'AltarConsole')
+      .map((r) => r[9])
+      .sort((a, b) => Number(a) - Number(b)),
+    [211170, 310302, 323404],
+  );
+  const grates = rows.filter((r) => r[9] === 189884);
+  assert.equal(grates.length, 1);
+  const grate = entry(grates, 0);
+  assert.equal(grate[7], 'GrillTransition');
+  assert.equal(grate[5], 1);
+  const { links, anchors } = indexInteractions(scene, rows);
+  assert.ok(!links.has(189884));
+  assert.match(interactionHint(grate, []), /exit can change/);
+  assert.deepEqual(anchors[211408], [65.49, 39.94, 1.7]);
+  assert.deepEqual(anchors[196001], [47.5, 36.5, 1.22]);
+  assert.deepEqual(anchors[333375], [59.48, 36.84, 2]);
+});
+
 test('Fixture directions distinguish keys, linked switches and return passages', () => {
   const scene = entry(scenes, 0);
-  const rows = [
-    ...entry(poi, 0),
-    ...entry(items, 0).items,
-    ...scene.points,
-    ...entry(lights, 0).map((r) => lightPoint(r, (x) => x)),
-  ];
+  const rows = firstTierRows;
   const { links } = indexInteractions(scene, rows);
   for (const [a, b, forward, back] of [
     [194176, 198278, 'Requires', 'Used at'],
     [211397, 202932, 'Opens', 'Opened by'],
+    [211408, 202930, 'Opens', 'Opened by'],
     [181506, 182403, 'Opens together', 'Opens together'],
     [189877, 189881, 'Leads to', 'Leads to'],
   ] as const) {

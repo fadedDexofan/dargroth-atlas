@@ -17,7 +17,7 @@ MARKERS = {
     'NextLevelAction': (3, [1, 1, 1, 1]),
     'OpenHiddenDoor': (4, [10, 8, 7, 14]),
     'RopeTransition': (5, [2, 6, 13, 16]),
-    'GrillTransition': (5, [19, 20, 22, 10]),
+    'GrillTransition': (5, [20, 20, 22, 10]),
     'LadderTransition': (5, [0, 4, 6, 4]),
     'PortalWay': (5, [0, 13, 5, 8]),
     'LibraryTowerPortal': (5, [0, 0, 0, 21]),
@@ -91,7 +91,7 @@ def compare(folder, tier, faces, markers, links, mounted):
         if kind not in MARKERS:
             continue
         xyz, active, menu = placement(nodes, tid, origin)
-        if menu:
+        if menu and (tier, tid) != (1, 189884):
             continue
         row = markers[tid]
         assert (row[7], row[6]) == (kind, active), (tier, tid)

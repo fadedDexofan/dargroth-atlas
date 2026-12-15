@@ -71,14 +71,14 @@ The [item guide](../tests/item-guide.test.ts) covers all 283 keys in the Atlas d
 
 ## Passages and geometry
 
-Run `python tests/passages.py` to check the published marker pairs, route points and geometry. With `--exports /path/to/export`, the same script reads the four 0.4.0.2 scene indices. It compares all 38,306 navigation polygons vertex by vertex at centimetre precision, including height. It also checks the positions and active states of 217 scene markers and resolves 63 directed references. This check needs no game saves or item lists.
+Run `python tests/passages.py` to check the published marker pairs, route points and geometry. With `--exports /path/to/export`, the same script reads the four 0.4.0.2 scene indices. It compares all 38,306 navigation polygons vertex by vertex at centimetre precision, including height. It also checks the positions and active states of 218 scene markers and resolves 63 directed references. This check needs no game saves or item lists.
 
 | Scene feature | Markers | What the files connect |
 | --- | ---: | --- |
 | Hidden doors | 39 | Five pairs. The other 29 have empty link arrays. |
 | Ladders | 14 | Seven pairs, with one hatch reference per pair. |
 | Rope anchors | 37 | Nine pairs with fixed destinations. Six pairs have a rope attached at the start. |
-| Grates | 71 | Five pairs with fixed destinations. |
+| Grates | 72 | Five pairs with fixed destinations. |
 | Portals | 26 | Two pairs on tier IV. The other 22 destinations use separate transforms. |
 | Tower portals | 21 | No assigned remote portal in these scenes. |
 | Tier gates and lift | 4 | One `NextLevelAction` per tier. |
@@ -129,7 +129,9 @@ The [overview builder](../tools/build_overview.py) reads each verified ATW1 room
 
 The full-tier overview omits the detached `TransitionWay` on each tier. The game builds those passages separately from the fixed map. Their centres are more than 46 m from the nearest navigation polygon vertex. [Scene checks](../tests/scenery.test.ts) verify the excluded triangles against the 0.4.0.2 data. The Deep Tower, its shaft and the detached playable rooms remain visible.
 
-The Astral Collider on tier I belongs to `Room_StartMenu` (219839). The game also uses this room during play. Grate 189884 is a secret destination. The generator pairs it with an entrance for each run. The original mesh export skipped the whole group. Atlas replaces the 83 isolated overview fragments and 493 partial ground triangles with a single reconstruction from the 542 navigation polygons, floor panels and 14 wall contours in the area. The wall height of 3.85 m is illustrative. The reconstruction uses the same surfaces up close and in Orbit.
+The Astral Collider on tier I belongs to `Room_StartMenu` (219839). The game also uses this room during play. Grate 189884 is a secret destination. The generator pairs it with an entrance for each run. Atlas shows only its position. [Nine verified markers](../tools/build_collider_room.py) cover this grate, the warden’s record (328895), three consoles, an inscription, a door, a switch and the gate it opens.
+
+The original mesh export skipped the whole group. Atlas replaces the 83 isolated overview fragments and 493 partial ground triangles with a single reconstruction from the 542 navigation polygons, floor panels and 14 wall contours in the area. The wall height of 3.85 m is illustrative. The reconstruction uses the same surfaces up close and in Orbit.
 
 The [survey builder](../tools/build_survey.py) matches four gaps to the capsule (215185) and consoles (211170, 310302 and 323404). The insets in 2.5D and 3D show their approximate footprints. Their centres are at the exported base height of −0.05 m. All 43 edges follow the survey. These shapes add no walkable ground. The [surface tests](../tests/foundations.test.ts) check the contours, the adjacent paths and the support by jewelry box 306701. The [browser test](../tests/explorer.py) opens step 10, clicks the floor beside the capsule, then checks the height of the box and the floor.
 

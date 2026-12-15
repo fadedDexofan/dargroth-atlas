@@ -196,7 +196,12 @@ def test_site(page: Page, url: str, server: ProjectServer) -> str:
         page.locator('#libSections button').nth(tab).click()
         expect(page.locator('#libRows article')).to_have_count(n)
     page.locator('#libSections button').first.click()
-    expect(page.locator('.locateNote')).to_have_count(23)
+    expect(page.locator('.locateNote')).to_have_count(24)
+    page.fill('#term', 'n1016')
+    page.click('.locateNote')
+    expect(page.locator('#info')).to_contain_text(RU['Record of the Collider Warden'])
+    page.click('#close')
+    page.click('#journalBtn')
     page.fill('#term', 'n1017')
     page.click('.locateNote')
     expect(page.locator('#info')).to_contain_text(RU['Bell ringer’s note'].split()[-1])
@@ -206,11 +211,11 @@ def test_site(page: Page, url: str, server: ProjectServer) -> str:
     lights = json.loads((ROOT / 'data/v0.4/lights.json').read_text())
     interactions = json.loads((ROOT / 'data/v0.4/interactions.json').read_text())
     extra = sum(len(tier['points']) for tier in interactions)
-    assert extra == 1374
+    assert extra == 1378
     handles = {handle for tier in interactions for handle in tier['tapHandles'].values()}
     assert len(handles) == 9
     # A handle moves on game start. Search returns the reservoir for both IDs.
-    places = 3539 - len(handles)
+    places = 3544 - len(handles)
     expect(page.locator('#libRows article')).to_have_count(places + sum(map(len, lights)) + extra)
     expect(
         page.locator(

@@ -5141,6 +5141,66 @@
         "Artifact",
         "PedestalAverlon_Artifact",
         331518
+      ],
+      [
+        5,
+        61.5,
+        42.5,
+        0.0,
+        "Grate passage",
+        1,
+        1,
+        "GrillTransition",
+        "Start_GrillRoundHalfDestroyed_056ATLbronze_KitchenROOM",
+        189884
+      ],
+      [
+        12,
+        47.5,
+        36.5,
+        0.0,
+        "Door",
+        0,
+        1,
+        "DoorAction",
+        "Wall_WayDoors_007ATL",
+        196001
+      ],
+      [
+        12,
+        61.5,
+        38.5,
+        0.0,
+        "Grate",
+        0,
+        1,
+        "SteelGate",
+        "Wall_WayPinsVertical_007ATL",
+        202930
+      ],
+      [
+        6,
+        65.49,
+        40.14,
+        1.7,
+        "Switch",
+        0,
+        1,
+        "SwitchAction",
+        "Switch_02_025ATL",
+        211408
+      ],
+      [
+        11,
+        31.0,
+        16.69,
+        1.26,
+        "Note",
+        1,
+        1,
+        "Note",
+        "Level1_Sith_ColliderWatcher_note",
+        328895
       ]
     ],
     [
