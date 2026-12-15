@@ -27,7 +27,7 @@ import {
   linkedPoints,
 } from './catalog.js';
 import { markerFlag, isLiveGroup, containerLoot, liveCreatures } from './map-layers.js';
-import { attachGeometry, linkButtons, markerQuery, outline, projectedMarkers } from './interactions.js';
+import { walkTarget, attachGeometry, linkButtons, markerQuery, outline, projectedMarkers } from './interactions.js';
 import { layoutScene, paintPoints } from './interiors.js';
 import { visible, detailZoom } from './markers.js';
 import { finished } from './storage.js';
@@ -505,20 +505,35 @@ export async function explore(
     return surface ? position(surface) : goal;
   }
 
+  function staticSelection() {
+    return selected && !selected.hero && !isLiveGroup(selected.group) && profile === atlasState.profile
+      ? selected
+      : null;
+  }
+
+  function walkFloor(p: Focus) {
+    const at = walkTarget(p, p === origin ? start?.row : p.row, index);
+    return nav.snap(at.x, at.z, at.y);
+  }
+
   function setMode(next: Mode) {
     fitWhenLoaded = false;
     if (mode !== next) {
       reset();
+      // The open card may show a different member of a cluster than the last camera target.
+      const choice = card.hidden ? null : staticSelection();
       if (next === 'Walk') {
-        const p = focusPoint || position(foot);
-        const floor = nav.snap(p.x, p.z, p.y);
+        const p = choice || focusPoint || position(foot);
+        const floor = walkFloor(p);
         if (!floor) return;
+        if (choice) focusPoint = choice;
         foot = floor;
         pitch = -0.12;
         yaw = nav.heading(foot);
         autoFace = true;
       } else if (next === 'Orbit') {
         unlock();
+        if (choice) focusPoint = choice;
         const target = orbitTarget();
         const at = aim(target);
         foot = [at.x, at.y, at.z];
@@ -545,7 +560,7 @@ export async function explore(
 
   function visit(p: Focus) {
     fitWhenLoaded = false;
-    const floor = mode === 'Walk' ? nav.snap(p.x, p.z, p.y) : null;
+    const floor = mode === 'Walk' ? walkFloor(p) : null;
     if (mode === 'Walk' && !floor) return;
     focusPoint = p;
     findView = !!p.frame && mode !== 'Walk' && !$('exOriginal').checked;
@@ -1128,11 +1143,17 @@ export async function explore(
     (e) => {
       e.preventDefault();
       if (mode !== 'Walk') dolly(clamp((e.deltaY * (e.deltaMode ? 16 : 1)) / 520, -0.45, 0.45), e);
-      else if (world)
-        foot = world.step(
+      else if (world) {
+        const next = world.step(
           foot,
           nav.advance(foot, -Math.sign(e.deltaY) * 0.52 * Math.sin(yaw), Math.sign(e.deltaY) * 0.52 * Math.cos(yaw)),
         );
+        if (next !== foot) {
+          foot = next;
+          focusPoint = null;
+          card.hidden = true;
+        }
+      }
       autoFace = false;
       schedule(true);
     },
@@ -1302,8 +1323,11 @@ export async function explore(
     if (!$('relief').open) return;
     if (returnPoint?.group === 7 && profile !== atlasState.profile) returnPoint = null;
     if (returnPoint?.row && !allowWaypoint && !activeRows.has(returnPoint.row)) returnPoint = null;
+    // Changing camera modes closes the card. A focused static marker still
+    // carries its own identity and landing until the player moves away.
+    const focused = selected === focusPoint && staticSelection();
     if (
-      !card.hidden &&
+      (!card.hidden || (focused && $('exPins').checked)) &&
       selected &&
       ($('exPins').checked || view === 'plan') &&
       (!selected.row || activeRows.has(selected.row) || (allowWaypoint && !isLiveGroup(selected.group)))

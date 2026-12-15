@@ -1,10 +1,19 @@
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import { entry } from '#atlas/entry';
-import { data, objectData, places, interiors, survey, numbers, record, row } from '#tests/geometry-fixture';
+import { navigation } from '#atlas/walk';
+import { terrain } from '#atlas/surface';
+import { data, geometry, objectData, places, interiors, survey, numbers, record, row } from '#tests/geometry-fixture';
 import type { Interactions, Vec } from '#atlas/interactions';
 import type { Light, Row } from '#atlas/map-layers';
-import { indexInteractions, interactionHint, pouchPoints, sceneLayers, silhouette } from '#atlas/interactions';
+import {
+  walkTarget,
+  indexInteractions,
+  interactionHint,
+  pouchPoints,
+  sceneLayers,
+  silhouette,
+} from '#atlas/interactions';
 import { lightPoint, isLiveGroup, liveMask, refreshStack } from '#atlas/map-layers';
 
 function list<T>(value: unknown, valid: (item: unknown) => item is T): value is T[] {
@@ -43,6 +52,8 @@ function sceneData(value: unknown): value is Interactions & { points: Row[] } {
     list(value.points, row) &&
     list(value.links, link) &&
     numbers(value.unsafeRest) &&
+    record(value.arrivals) &&
+    Object.values(value.arrivals).every(vector) &&
     record(value.anchors) &&
     Object.values(value.anchors).every(vector) &&
     record(value.boxes) &&
@@ -107,6 +118,17 @@ test('pouches reject malformed data and duplicate IDs without changing the tier'
   assert.equal(tier.length, 1);
 });
 
+test('Walk rejects a missing, detached or malformed landing before moving the camera', () => {
+  const rows: Row[] = [[6, 10, 20, 3, '', 0, 1, 'RopeTransition', '', 17]];
+  const index = (arrivals: Interactions['arrivals']) =>
+    indexInteractions({ arrivals, unsafeRest: [], anchors: {}, boxes: {}, links: [] }, rows);
+  assert.throws(() => index({}), /landing/);
+  assert.throws(() => index({ 17: [1, 2, Infinity] }), /landing/);
+  assert.throws(() => index({ 17: [1, 2, 3], 18: [2, 3, 4] }), /landing/);
+  const pin = { x: 10, y: 3, z: 20 };
+  assert.deepEqual(walkTarget(pin, rows[0], index({ 17: [1, 2, 3] })), { x: 1, y: 3, z: 2 });
+});
+
 const scenes = data('interactions');
 const { poi, mountedRopes } = places();
 const items = interiors();
@@ -114,7 +136,63 @@ const lights = data('lights');
 const ru = objectData('ru');
 assert.ok(list(scenes, sceneData) && scenes.length === 4);
 assert.ok(list(lights, (tier): tier is Light[] => list(tier, light)) && lights.length === 4);
+// Surveyed support every 29 cm from the actual SpawnPoint. The first two
+// routes cross a stone deck. The rope descends from a small mound onto tile.
+test.each([
+  [2, 250772, 202.5, [0, -0.05, -0.05, -0.05, -0.05]],
+  [2, 250774, 292.5, [0, 0, 0, 0, 0]],
+  [4, 511150, 270, [0.072, 0.055, 0.015, 0, 0]],
+] as const)('tier %i passage %i follows the floor away from the rock', (tier, id, angle, floor) => {
+  const target = entry(scenes, tier - 1).arrivals?.[id];
+  assert.ok(target);
+  const [x, z, y] = target;
+  const g = geometry(tier);
+  const nav = navigation(terrain(g.data, g.terrainMask, survey(tier)));
+  const landing = nav.snap(x, z, y);
+  assert.ok(landing);
+  const yaw = (angle * Math.PI) / 180;
+  const dx = (Math.sin(yaw) * 2.9) / 60;
+  const dz = (-Math.cos(yaw) * 2.9) / 60;
+  let p = landing;
+  for (let i = 0; i <= 24; i++) {
+    if (i > 0) p = nav.advance(p, dx, dz);
+    assert.ok(Math.hypot(p[0] - x - i * dx, p[2] - z - i * dz) < 0.01);
+    if (i % 6 === 0) assert.ok(Math.abs(p[1] - entry(floor, i / 6)) < 0.12, 'foot height at step ' + i);
+  }
+});
+
 for (const [tier, scene] of scenes.entries()) {
+  test('Walk uses the local landing of each active passage on tier ' + (tier + 1), () => {
+    const markers = [...entry(poi, tier), ...scene.points];
+    const index = indexInteractions(scene, [
+      ...markers,
+      ...entry(items, tier).items,
+      ...entry(lights, tier).map((r) => lightPoint(r, (x) => x)),
+    ]);
+    const g = geometry(tier + 1);
+    const nav = navigation(terrain(g.data, g.terrainMask, survey(tier + 1)));
+    assert.ok(index.arrivals);
+    assert.equal(Object.keys(index.arrivals).length, [10, 17, 29, 24][tier]);
+    for (const row of markers) {
+      const [, x, z, y, , , active, kind, , id] = row;
+      const marker = { x, y, z };
+      const at = walkTarget(marker, row, index);
+      if (!active || !['LadderTransition', 'RopeTransition', 'GrillTransition'].includes(kind)) {
+        assert.equal(at, marker);
+        continue;
+      }
+      assert.deepEqual([at.x, at.z, at.y], index.arrivals[id]);
+      assert.deepEqual(marker, { x, y, z });
+      assert.equal(walkTarget(marker, undefined, index), marker);
+      const floor = nav.snap(at.x, at.z, at.y);
+      assert.ok(floor);
+      assert.ok(Math.hypot(floor[0] - at.x, floor[1] - at.y, floor[2] - at.z) < 0.61);
+      if (tier === 0 && id === 204583) assert.deepEqual([at.x, at.z, at.y], [53.11, 212.7, 0.02]);
+      if (tier === 3 && id === 308844) assert.deepEqual([at.x, at.z, at.y], [150.38, 313.52, 0.05]);
+      if (tier === 3 && id === 513013) assert.deepEqual([at.x, at.z, at.y], [143.44, 197.48, 0.05]);
+    }
+  });
+
   test('Interaction references resolve within tier ' + (tier + 1), () => {
     const rows = [
       ...entry(poi, tier),

@@ -195,6 +195,30 @@ def pouch_locations(tier, nodes, links, scripts, enabled, point, objects, rows) 
     return result
 
 
+def walk_arrivals(scripts, links, enabled, point, nodes, rows):
+    """Map local passage transforms to their own landing, never the remote exit."""
+    arrivals = {}
+    for kind, offset in [('RopeTransition', 40), ('LadderTransition', 44), ('GrillTransition', 36)]:
+        owners = {row[9] for row in rows if row[7] == kind and row[6]}
+        for component, key in scripts.get(kind, {}).items():
+            if key not in owners:
+                continue
+            data = links.get(component, b'')
+            spawn = pointer(data, offset) if len(data) >= offset + 12 else 0
+            if (
+                not spawn
+                or spawn not in nodes
+                or nodes[spawn][0] != key
+                or not enabled(spawn)
+                or key in arrivals
+            ):
+                raise ValueError(f'Unexpected {kind} landing at {key}')
+            arrivals[key] = point(spawn)[:3]
+        if not owners <= arrivals.keys():
+            raise ValueError(f'Missing {kind} landing')
+    return dict(sorted(arrivals.items()))
+
+
 def refresh_actions(folder: Path, tier: int, scene: dict) -> dict:
     # The hotfix exports contain new indices but no matching collider archives.
     nodes, links, scripts, enabled, point, _, world, objects = read_scene(
@@ -212,6 +236,7 @@ def refresh_actions(folder: Path, tier: int, scene: dict) -> dict:
     scene['pouches'] = pouch_locations(
         tier, nodes, links, scripts, enabled, point, objects, rows + items + scene['points']
     )
+    scene['arrivals'] = walk_arrivals(scripts, links, enabled, point, nodes, rows)
     print(tier, 'unsafe sites', len(unsafe), 'shelter links', len(doors))
     world.cache_clear()
     return scene
@@ -346,6 +371,7 @@ def build(folder: Path, tier: int) -> dict:
         'unsafeRest': unsafe,
         'tapHandles': tap_handles(scripts, links, enabled, extra, items),
         'pouches': pouches,
+        'arrivals': walk_arrivals(scripts, links, enabled, point, nodes, rows),
     }
 
 
@@ -355,7 +381,7 @@ if __name__ == '__main__':
     parser.add_argument(
         '--refresh-actions',
         action='store_true',
-        help='Refresh rest sites, tap handles and pouches from 0.4.0.2 indices',
+        help='Refresh rest sites, tap handles, pouches and passage landings from 0.4.0.2 indices',
     )
     args = parser.parse_args()
     if args.refresh_actions:

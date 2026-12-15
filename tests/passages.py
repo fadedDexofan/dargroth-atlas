@@ -33,7 +33,10 @@ def geometry(tier):
     assert not mask & hidden and mask | hidden <= set(range(len(faces)))
     stairs = survey['stairs']
     assert all(len(r) >= 7 and len(r) % 2 == 1 for r in stairs)
-    counts = len(faces), len(hidden), len(stairs)
+    above = {i for i in hidden if faces[i][0] > 160}
+    assert len(above) == [0, 95, 15, 23][tier - 1]
+    assert all(faces[i][0] < -160 for i in hidden - above)
+    counts = len(faces), len(hidden - above), len(stairs)
     assert counts == [(9031, 158, 171), (13181, 124, 454), (8150, 182, 153), (7944, 128, 759)][tier - 1]
     # Keep duplicate footprints on different floors distinct. Coordinates are in centimetres.
     result = Counter()
@@ -58,7 +61,7 @@ def navigation(stream, origin):
     return faces
 
 
-def compare(folder, tier, faces, markers, links, mounted):
+def compare(folder, tier, faces, markers, links, mounted, arrivals):
     nodes, parts, blobs = {}, {}, {}
     with ZipFile(folder / f'tier-{tier}-index.zip') as archive:
         report = json.loads(archive.read('report.json'))
@@ -100,6 +103,15 @@ def compare(folder, tier, faces, markers, links, mounted):
         if kind in ('NextLevelAction', 'HolyBeacon', 'CortStatueLibraryAction'):
             continue
         raw = blobs[key]
+        if kind in ('RopeTransition', 'GrillTransition', 'LadderTransition'):
+            # Local Transform immediately precedes the optional far endpoint.
+            offset = {'LadderTransition': 44, 'RopeTransition': 40, 'GrillTransition': 36}[kind]
+            local = pointer(raw, offset)
+            assert nodes[local][0] == tid
+            feet, on, _ = placement(nodes, local, origin)
+            assert on == active
+            if active:
+                assert all(abs(x - y) < 0.006 for x, y in zip(feet, arrivals[str(tid)], strict=True))
         if kind == 'PortalWay':
             # RemotePoint is the second Transform after the SteelGates array.
             count = struct.unpack_from('<I', raw, 32)[0]
@@ -148,6 +160,12 @@ def main():
         for kind, (group, counts) in MARKERS.items():
             selected = [r for r in rows if r[7] == kind]
             assert len(selected) == counts[i] and all(r[0] == group for r in selected), (i + 1, kind)
+        arrivals = scene['arrivals']
+        assert set(arrivals) == {
+            str(key)
+            for key, row in markers.items()
+            if row[6] and row[7] in ('RopeTransition', 'LadderTransition', 'GrillTransition')
+        }
         hatches = {r[9] for r in rows if r[7] == 'DoorAction'}
         links = [tuple(e) for e in scene['links'] if e[1] in ('leads', 'paired', 'hatch')]
         assert len(links) == len(set(links)) == [10, 14, 21, 18][i]
@@ -180,7 +198,7 @@ def main():
             assert [r[:3] for r in read('lights')[i] if r[3] == 494269] == [markers[494269][1:4]]
         faces = geometry(i + 1)
         if folder:
-            compare(folder, i + 1, faces, markers, set(links), mounted)
+            compare(folder, i + 1, faces, markers, set(links), mounted, arrivals)
         print(
             f'Tier {i + 1}: {faces.total()} faces, {len(markers)} markers, {len(links)} references',
             flush=True,

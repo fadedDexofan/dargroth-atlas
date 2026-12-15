@@ -3,7 +3,7 @@ import type { Row } from '#atlas/map-layers';
 import type { Bin } from '#atlas/interiors';
 
 type World = ReturnType<typeof dungeon>;
-type Flight = [angle: number, heading: number, height?: number, free?: boolean];
+type Flight = [angle: number, heading: number, height?: number, free?: boolean, x?: number, z?: number];
 type FlightHits = ReturnType<World['pick']>[];
 type Vec = [number, number, number];
 type Pin = { title: string; row?: Row; group?: number; note?: boolean };
@@ -21,6 +21,7 @@ declare const window: Window & {
   staleCap?: boolean;
   orbitProbe: Orbit;
   positionFly: (args: Flight) => Promise<number[]>;
+  inspectFlight: (points: Vec[]) => ReturnType<World['inspect']>[];
   flightState: (watch?: boolean) => {
     foot: Vec;
     focus: number[] | null;
@@ -531,6 +532,13 @@ export const readPins = () => window.readPins().pins;
 
 export const fontsReady = () => document.fonts.ready;
 
+export async function ringOffset() {
+  const { spotlight } = await import('./src/markers.js');
+  const { atlasState: state } = await import('./src/ui.js');
+  const point = spotlight();
+  return point ? Math.hypot(point[0] - state.width / 2, point[1] - state.height / 2) : null;
+}
+
 export async function planView() {
   const { atlasState: s } = await import('./src/ui.js');
   const { world } = await import('./src/map.js');
@@ -971,6 +979,14 @@ export function flyExposure() {
 // Set only the Fly pose. The normal frame, section, streaming and lighting
 // paths still run. The eye is 1.53 m above the stored camera foot.
 export function exposeFlight() {
+  window.inspectFlight = (points) => {
+    const canvas = document.getElementById('exScene');
+    if (!canvas) throw Error('Missing flight canvas');
+    return points.map((point) => {
+      const p = world.project(...point);
+      return p && world.inspect((2 * p[0]) / canvas.clientWidth - 1, 1 - (2 * p[1]) / canvas.clientHeight);
+    });
+  };
   const hits = () => [0, -0.4, -0.7, -0.9].map((y) => world.pick(0, y));
   let delivered: FlightHits | undefined;
   window.flightState = (watch) => {
@@ -987,10 +1003,10 @@ export function exposeFlight() {
     }
     return { foot, focus: focusPoint && [focusPoint.x, focusPoint.y, focusPoint.z], hits: hits(), delivered };
   };
-  window.positionFly = async ([angle, heading, height = 30, free]) => {
+  window.positionFly = async ([angle, heading, height = 30, free, x = 78.2, z = 222.4]) => {
     if (mode !== 'Fly') throw Error('Expected Fly camera');
     if (free) focusPoint = null;
-    foot = [78.2, height, 222.4];
+    foot = [x, height, z];
     pitch = angle;
     yaw = heading;
     schedule();
@@ -999,4 +1015,5 @@ export function exposeFlight() {
   };
 }
 export const setFlight = (pose: Flight) => window.positionFly(pose);
+export const inspectFlight = (points: Vec[]) => window.inspectFlight(points);
 export const flightState = (watch = false) => window.flightState(watch);

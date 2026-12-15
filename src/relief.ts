@@ -49,6 +49,7 @@ export type Point = Pin & {
   id?: number | string;
   title?: string;
   landmark?: true;
+  pickedFloor?: true;
   step?: number;
   hero?: boolean;
   note?: boolean;
@@ -126,6 +127,7 @@ function initRelief() {
   let targets: Target[] = [];
 
   let selection: Point | null | undefined;
+  let keepPlanRing = false;
 
   let routeY: number[];
 
@@ -639,6 +641,7 @@ function initRelief() {
   let index = 0;
 
   function select(points: Point[] = [], j = 0) {
+    keepPlanRing = false;
     stack = points;
     index = j;
     selection = stack[j];
@@ -861,6 +864,8 @@ function initRelief() {
       } else focus(centred ? goal : { u, v, h: nearest(u, v) }, atlasState.zoom);
     } else showTier();
 
+    // Opening and closing the same view alone must not clear an unnamed plan ring.
+    keepPlanRing = !selection && !atlasState.beacon?.[3];
     if (camera) openCamera('plan');
     else if (compareLinks && links.length) {
       pairs.value = '0';
@@ -938,7 +943,11 @@ function initRelief() {
     }
 
     info.hidden = true;
-    if (atlasState.beacon?.[3] && !point?.landmark) atlasState.beacon = null;
+    // Only a floor tap gets a new ring. A camera position isn't a selection,
+    // and a named place already has a ring and a caption on the plan.
+    const unchanged = !point && keepPlanRing && focusCentre !== null;
+    if (point?.pickedFloor) atlasState.beacon = [layer, point.u, point.v];
+    else if (!point?.landmark && !unchanged) atlasState.beacon = null;
     if (!point && fullTier) {
       fit(true);
 
@@ -1086,7 +1095,7 @@ function initRelief() {
     }
 
     const pos = !target && pick(gx, gy);
-    select(target?.items || (pos ? [{ u: pos[0], v: pos[1], h: pos[2] }] : []));
+    select(target?.items || (pos ? [{ u: pos[0], v: pos[1], h: pos[2], pickedFloor: true }] : []));
   };
 
   canvas.ondblclick = go;

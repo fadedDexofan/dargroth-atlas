@@ -22,6 +22,60 @@ def check_pair_text(page, target):
         assert caption.evaluate(fits), target
 
 
+def check_plan_ring(page):
+    def tap_beside(rope, dx, dy):
+        page.click('#directory')
+        page.fill('#term', rope)
+        page.locator('#libRows article button').first.click()
+        expect(page.locator('#info')).to_contain_text(rope)
+        page.click('#openRelief')
+        page.click('#top3')
+        page.evaluate(script('tests/item-probes.ts', 'settleFrame'))
+        canvas = page.locator('#terrain')
+        box = canvas.bounding_box()
+        canvas.click(position={'x': box['width'] / 2 + dx, 'y': box['height'] / 2 + dy})
+
+    # Pick the floor beside the rope. The plan must highlight the tap, not the old marker.
+    page.select_option('#tier', index=3)
+    tap_beside('#513013', 70, 20)
+    expect(page.locator('#object3')).to_have_text('Map point')
+    page.click('#locate3')
+    expect(page.locator('#info')).to_be_hidden()
+    ring = script('tests/map-probes.ts', 'ringOffset')
+    offset = page.evaluate(ring)
+    assert offset is not None and offset < 1, offset
+
+    # Simply switching back retains the ring. Full tier and an empty tap clear it.
+    page.click('#openRelief')
+    page.click('#reliefClose')
+    assert page.evaluate(ring) < 1
+    page.click('#openRelief')
+    page.click('#home3')
+    page.click('#reliefClose')
+    assert page.evaluate(ring) is None
+
+    tap_beside('#308844', 100, 0)
+    expect(page.locator('#locate3')).to_be_disabled()
+    page.click('#reliefClose')
+    assert page.evaluate(ring) is None
+
+    # A named search keeps its label. The objective has its own numbered marker.
+    page.click('#directory')
+    page.fill('#term', 'Beacon')
+    page.locator('.placeMatch[data-entry="landmark:3:Beacon"]').click()
+    page.click('#openRelief')
+    expect(page.locator('#object3')).to_have_text('Beacon')
+    page.click('#reliefClose')
+    assert page.evaluate(ring) < 1
+    page.click('#openRelief')
+    expect(page.locator('#object3')).to_have_text('Beacon')
+    page.click('#goal3')
+    expect(page.locator('#object3')).to_have_text('Blocked descent')
+    page.click('#reliefClose')
+    assert page.evaluate(ring) is None
+    page.select_option('#tier', index=0)
+
+
 def check_narrow_pairs(page):
     # Long names, a light ID and two identically named call zones.
     for source, target in [('224955', '215370'), ('260782', 'light-185885'), ('350676', '178790')]:
@@ -114,6 +168,8 @@ def main():
             page.click('#locate3')
             expect(page.locator('#info details')).to_contain_text('182403')
             page.click('#close')
+            if locale == 'en' and width == 480:
+                check_plan_ring(page)
             if locale == 'ru' and width in (320, 460):
                 check_narrow_pairs(page)
             page.click('#show')

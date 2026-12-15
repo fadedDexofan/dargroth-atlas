@@ -28,6 +28,7 @@ export type Interactions = {
   links: [Id, keyof typeof labels, Id][];
   unsafeRest: number[];
   anchors: Record<Id, Vec>;
+  arrivals: Record<Id, Vec>;
   boxes: Record<Id, Vec[][]>;
 };
 
@@ -78,10 +79,21 @@ const hints: Record<string, string> = {
 export function indexInteractions(data: Interactions, rows: Row[]) {
   // Some transforms have both a generic door and its quest action.
   const byId: Map<Id, Row> = new Map();
+  const { arrivals } = data;
+  if (!arrivals || typeof arrivals !== 'object' || Array.isArray(arrivals)) throw Error('Invalid landing table');
+  let landings = 0;
   for (const row of rows) {
+    const kind = row[7];
+    if (row[6] && (kind === 'RopeTransition' || kind === 'LadderTransition' || kind === 'GrillTransition')) {
+      const point = arrivals[row[9]];
+      if (!Array.isArray(point) || point.length !== 3 || !point.every(Number.isFinite))
+        throw Error('Invalid landing for ' + row[9]);
+      landings++;
+    }
     if (!byId.has(row[9]) || row[0] === 10) byId.set(row[9], row);
   }
 
+  if (landings !== Object.keys(arrivals).length) throw Error('Unmatched passage landing');
   const links: Map<Id, Link[]> = new Map();
 
   function connect(key: Id, target: Id, kind: keyof typeof labels, reverse: boolean) {
@@ -96,7 +108,13 @@ export function indexInteractions(data: Interactions, rows: Row[]) {
   for (const [a, kind, b] of data.links) connect(a, b, kind, false);
   for (const [a, kind, b] of data.links) connect(b, a, kind, true);
 
-  return { links, unsafeRest: new Set<Id>(data.unsafeRest), anchors: data.anchors, boxes: data.boxes };
+  return {
+    links,
+    unsafeRest: new Set<Id>(data.unsafeRest),
+    anchors: data.anchors,
+    boxes: data.boxes,
+    arrivals,
+  };
 }
 
 // A missing door reference is not evidence of an unsafe site.
@@ -127,8 +145,14 @@ export function interactionHint(row: Row, links: Link[], mountedRopes: Id[] = []
   return hints[row[7]] || '';
 }
 
-// Use the original transform for navigation. CheckPoint is a visibility
-// target on the object, and may be above the floor or recessed in a wall.
+// Wall-mounted transitions may have a pivot well above the room. Walk
+// starts at the local landing. Fly, Orbit and the pin keep the original pivot.
+export function walkTarget(p: Position, row: Row | undefined, index: ReturnType<typeof indexInteractions>): Position {
+  const feet = row && index.arrivals[row[9]];
+  return feet ? { x: feet[0], z: feet[1], y: feet[2] } : p;
+}
+
+// CheckPoint marks a visible part of an object, sometimes above the floor or inset in a wall.
 export function attachGeometry<T extends { id: Id; anchor?: Position; boxes?: Vec[][] }>(
   point: T,
   index: ReturnType<typeof indexInteractions>,

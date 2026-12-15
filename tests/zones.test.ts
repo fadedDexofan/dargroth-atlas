@@ -136,7 +136,7 @@ test('secret floor outlines exclude shared tile edges on every tier', ({ onTestF
   const zones = data('zones');
   assert.ok(validZones(zones));
   activeAreas.add('secrets');
-  const index = indexInteractions({ anchors: {}, unsafeRest: [], boxes: {}, links: [] }, []);
+  const index = indexInteractions({ anchors: {}, arrivals: {}, unsafeRest: [], boxes: {}, links: [] }, []);
   for (const [tier, zone] of zones.entries()) {
     const { ctx, strokes } = zoneCanvas();
     const layer = areas(zone, [], index);
@@ -170,6 +170,7 @@ test('only known rest sites get a symbol, and two beds share one room fill', ({ 
   const index = indexInteractions(
     {
       unsafeRest: [3, 5, 10],
+      arrivals: {},
       links: [
         [1, 'shelter', 6],
         [2, 'shelter', 6],

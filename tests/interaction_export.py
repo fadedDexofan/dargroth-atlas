@@ -4,6 +4,7 @@
 # ///
 """Exercise the game index importer without raw game files."""
 
+import json
 import struct
 import sys
 import unittest
@@ -12,6 +13,31 @@ from unittest.mock import Mock, patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'tools'))
 import build_interactions as interactions  # noqa: E402
+
+
+class PassageArrivals(unittest.TestCase):
+    def test_use_local_spawn_and_reject_inconsistent_links(self):
+        scripts = {'RopeTransition': {11: 1}, 'GrillTransition': {}, 'LadderTransition': {}}
+        nodes = {80: (1,), 81: (2,)}
+        links = {11: bytes(40) + struct.pack('<iqiq', 0, 80, 0, 81)}
+        rows = [[6, 1, 2, 3, '', 0, 1, 'RopeTransition', '', 1]]
+
+        def extract():
+            return interactions.walk_arrivals(scripts, links, bool, lambda k: [1, 2, 3, k], nodes, rows)
+
+        self.assertEqual(extract(), {1: [1, 2, 3]})
+        for bad in [
+            b'',
+            bytes(52),
+            bytes(40) + struct.pack('<iq', 0, 81),
+            bytes(40) + struct.pack('<iq', 0, 82),
+            bytes(40) + struct.pack('<iq', 1, 80),
+        ]:
+            with self.subTest(bad=bad), patch.dict(links, {11: bad}):
+                with self.assertRaisesRegex(ValueError, 'RopeTransition'):
+                    extract()
+        with patch.dict(scripts, {'RopeTransition': {}}), self.assertRaisesRegex(ValueError, 'Missing'):
+            extract()
 
 
 class Pouches(unittest.TestCase):
@@ -68,11 +94,26 @@ class Pouches(unittest.TestCase):
             'SleepingPlace': {},
             'ReservoirTapAction': {},
         }
-        source = ({}, {}, scripts, None, None, None, Mock(), {})
+        # Keep the real tier III markers. Supply a local child for every
+        # active passage, just as the exporter expects in the scene index.
+        nodes, data, expected = {}, {}, {}
+        offsets = {'RopeTransition': 40, 'GrillTransition': 36, 'LadderTransition': 44}
+        scripts.update({k: {} for k in offsets})
+        rows = json.loads((interactions.ROOT / 'places.json').read_bytes())['poi'][2]
+        for cid, row in enumerate(rows, 1):
+            kind, owner = row[7], row[9]
+            if row[6] and kind in offsets:
+                scripts[kind][cid] = owner
+                data[cid] = bytes(offsets[kind]) + struct.pack('<iq', 0, cid)
+                nodes[cid] = (owner,)
+                expected[owner] = [cid, 0, 1]
+        source = (nodes, data, scripts, bool, lambda i: [i, 0, 1, i], None, Mock(), {})
         with patch.object(interactions, 'read_scene', return_value=source):
             interactions.refresh_actions(Path(), 3, scene)
         self.assertEqual(scene['links'], links)
         self.assertEqual(scene['pouches'], [])
+        self.assertEqual(len(expected), 29)
+        self.assertEqual(scene['arrivals'], expected)
 
     def test_disabled_or_redirected_interaction(self):
         interaction = self.links[2337501]

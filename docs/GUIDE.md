@@ -150,7 +150,7 @@ Open **3D** from the map or an object card. From the full plan, the camera start
 - In **Orbit**, drag to rotate and scroll or pinch to zoom. Pan with the right mouse button, two fingers or WASD. Zoom all the way out to frame the tier. Click a room and zoom in to inspect it. The first time you zoom out, the browser downloads about 1.9 MB for that tier. At a distance, the map simplifies walls and furniture and lights the whole floor. Move closer to see the original surfaces and lamp light.
 - Open **View and controls → Height cutoff** to see the current cut in metres. **Auto** opens up rooms in Orbit. In Fly, it cuts away the tops of rooms when you look down from above 4 m. At 16 m and higher the cut stays in place as you turn towards the horizon.
 - Choose **Manual** to keep the current cut and adjust it with the slider. Choose **No cutoff** to see the full height of the scene. Changing cameras keeps that setting until you leave 3D.
-- **Walk** starts on the nearest reachable surface and follows the navigation mesh.
+- **Walk** follows the floor. If you select a rope, ladder or grate, the camera starts on the landing when the game specifies one. The pin stays on the object. Moving the camera leaves your character in place.
 - Select a pin to open its card. The objective button takes you to the current step. **2D** returns to the plan. In Live, use the hero button in **View and controls** to find your character.
 
 The viewer needs WebGL 2 and browser support for gzip. The browser loads 3D scenery as you explore. **Simplified geometry** means the map is using a reconstruction in that area. Cached rooms can disappear when the browser frees up space. For all four tiers without a network connection, use the optional offline package.
