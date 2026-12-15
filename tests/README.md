@@ -1,17 +1,16 @@
 # Testing Dargroth Atlas
 
-Run commands from the repository root. Use Node 22.15 or later in the 22.x series for the module hooks. Install Playwright in a Python virtual environment. The browser tests start their own HTTP servers.
+Run from the repository root after [setting up mise](../CONTRIBUTING.md#website). The browser tests start their own HTTP servers.
 
 ```sh
-npm ci --ignore-scripts
-npm run build
-npm test
-python -m pip install playwright==1.62.0
-python -m playwright install chromium
-BROWSER=chromium python tests/smoke.py
+mise run test
+uv run --locked python -m playwright install chromium
+BROWSER=chromium mise run test:browser
 ```
 
-Vitest imports the same JavaScript the browser loads. In TypeScript tests, import modules with a path such as `#atlas/rooms`. TypeScript resolves it to `src/rooms.ts` and Node loads `web/src/rooms.js`. Rebuild after editing TypeScript, including when using `npm run test:watch`. Test helpers under `#tests/` resolve directly to TypeScript. To run a single file, use `npm test -- tests/wasm.test.ts`. Run `npm run test:coverage` to see V8 coverage by module. The [thresholds](../vitest.config.ts) cover all first-party files in `web/src/`, including modules with no unit tests. Geometry and marker logic have higher thresholds. Browser journeys and the service worker run separately and do not contribute to this report.
+Use `uv run --locked python` for individual scripts or activate the project environment with `source .venv/bin/activate` in a POSIX shell.
+
+Vitest imports the same JavaScript the browser loads. In TypeScript tests, import modules with a path such as `#atlas/rooms`. TypeScript resolves it to `src/rooms.ts` and Node loads `web/src/rooms.js`. Rebuild after editing TypeScript, including when using `mise run test:watch`. Test helpers under `#tests/` resolve directly to TypeScript. To run a single file, use `npm test -- tests/wasm.test.ts`. Run `mise run test:coverage` to see V8 coverage by module. The [thresholds](../vitest.config.ts) cover all first-party files in `web/src/`, including modules with no unit tests. Geometry and marker logic have higher thresholds. Browser journeys and the service worker run separately and do not contribute to this report.
 
 The [smoke test](smoke.py) covers the project URL, offline reload, named runs, plan transfer and private backups. For storage changes, check these three cases.
 
@@ -94,29 +93,15 @@ For [README screenshots](../.github/images), use a fresh 1280 × 760 profile. Ca
 
 Canvas drawings need visual inspection even when DOM bounds pass. On tier III a marker can project over a nearer wall. Verify the room in the game. Check safe areas, text scaling, landscape controls and frame rate on a physical phone. Chromium touch emulation with SwiftShader cannot establish mobile GPU performance.
 
-## Replay a regression
+## Regression tests
 
-Run the current tests first. To check an old defect, keep the tests fixed and change only the production modules. Use a checkout with full Git history for the second command block.
+Run the current tests against a fresh build. These checks exercise the map, WebAssembly, floor cache and Live request cancellation.
 
 ```sh
+mise run build
 npm test -- tests/history.test.ts tests/wasm.test.ts tests/floor-cache.test.ts tests/live-timeout.test.ts
 ```
 
-For example, a timed-out Live request once left the local HTTP fetch running. The following replay should fail with `state remained in flight`. An import error or unrelated failure gives no evidence about cancellation.
+For each new fix, reproduce the failure before changing the implementation. Check that the failure identifies the defect, then repeat the same test on the fix. Keep the regression test in the suite.
 
-```sh
-out=$(mktemp -d)
-mkdir -p "$out/tests" "$out/web/src"
-cp tests/live-timeout.test.ts "$out/tests/"
-cp package.json vitest.config.ts "$out/"
-ln -s "$PWD/node_modules" "$out/node_modules"
-for file in connect bridge language
-do
-  git show "f97f2aa:web/src/$file.js" > "$out/web/src/$file.js" || exit 1
-done
-(cd "$out" && npm test -- tests/live-timeout.test.ts)
-```
-
-The test uses a real MessageChannel and substitutes the windows and HTTP listener. It checks that a retry can complete, other requests stay active and disconnecting releases pending requests. Verify timing in Unity separately.
-
-The [archived replay instructions and evidence](https://github.com/fadedDexofan/dargroth-atlas/blob/7a982506f2e6d598b08c2be195400d0f67d357c8/docs/REGRESSIONS.md) cover 20 checks across nine fixes and explain which earlier changes lack a replay. The [archived UI review](https://github.com/fadedDexofan/dargroth-atlas/blob/7a982506f2e6d598b08c2be195400d0f67d357c8/docs/UI.md) includes earlier captures, browser results and the limits of the camera probe.
+The Live timeout test uses a real MessageChannel and substitutes the windows and HTTP listener. It checks cancellation, retry, concurrent requests and disconnection. Verify timing in Unity separately.

@@ -28,16 +28,16 @@ Two builds carry the 0.4 label. The survey, local model and artwork tools requir
 
 ## Package Live
 
-Build the browser files first with Node.js 22. Run `npm ci --ignore-scripts` and `npm run build` at the repository root. Repeat the build after changing TypeScript. Use this same build before staging a private copy.
+[Set up mise](../CONTRIBUTING.md#website) in the repository root. The Live task builds the web files before packaging them. Run `mise run build` before staging a separate private copy.
 
-Install the .NET SDK and Python 3.10 or later. The first build restores NuGet packages. Use either command to build the same `Dargroth.Live.dll` from the same checkout. Both read `Assembly-CSharp.dll` and `UnityEngine.CoreModule.dll` from `Managed` without including them in the ZIP.
+Install the .NET SDK. The first build restores NuGet packages. Use either command to build the same `Dargroth.Live.dll` from the same checkout. Both read `Assembly-CSharp.dll` and `UnityEngine.CoreModule.dll` from `Managed` without including them in the ZIP.
 
 ```sh
 # Launcher for the public site
-python3 tools/package_live.py --managed "$managed"
+mise run live:build -- --managed "$managed"
 
 # Launcher plus the local map and scenery
-python3 tools/package_live.py --managed "$managed" --world web/data/v0.4/world
+mise run live:build -- --managed "$managed" --world web/data/v0.4/world
 ```
 
 Find the ZIP in `dist/`. The DLL embeds the launcher and the map manifest digest. The `-offline.zip` package also includes `Map/` and `World/` under `UserData/DargrothAtlas/`. Rebuild the DLL whenever you change the local map. To verify either archive after extracting it, run `shasum -a 256 -c SHA256.txt` at its root.

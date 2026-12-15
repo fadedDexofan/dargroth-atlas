@@ -114,8 +114,10 @@ cargo mutants --workspace --all-features --jobs 1 --output "$root" --re "$patter
 run = ["cargo shear", "cargo deny --all-features check"]
 
 [tasks."rust:all"]
+run = ["mise run rust:check", "mise run rust:verify"]
+
+[tasks."rust:verify"]
 run = [
-  "mise run rust:check",
   "cargo build --workspace --locked --all-targets --all-features",
   "mise run rust:test",
   "RUSTDOCFLAGS='-D warnings' cargo doc --workspace --locked --all-features --no-deps",
@@ -125,11 +127,15 @@ run = [
 
 [tasks.all]
 description = "Run all language checks and test against freshly built WebAssembly"
-run = ["npm run check", "uv run --locked ruff check .", "uv run --locked ruff format --check .",
-  "uv run --locked clang-format --dry-run --Werror companion/*.cs tests/live/*.cs", "mise run rust:all", "npm test"]
+run = [
+  "mise run check",
+  "mise run rust:verify",
+  "npm test",
+]
 
 [tasks.bench]
-run = ["mise run bench:2d", "mise run bench:3d"]
+depends = ["build"]
+run = ["uv run --locked python bench/run.py 2d", "uv run --locked python bench/run.py 3d"]
 
 [tasks."bench:2d"]
 depends = ["build"]
@@ -148,6 +154,7 @@ run = "npm run badges"
 
 [tasks."test:data"]
 run = [
+  "bash tests/latest-pages.sh",
   "uv run --locked python tests/export_message.py",
   "uv run --locked python tests/prefills.py",
   "uv run --locked python tests/package_notices.py",

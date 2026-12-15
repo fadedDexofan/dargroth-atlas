@@ -2,7 +2,7 @@
 
 The browser calls Rust to lay out markers, build the relief mesh, draw the software fallback and query 3D geometry. Start with the affected module, its JavaScript callers and the tests for that interface.
 
-The [Cargo workspace](../Cargo.toml) sets versions and lint rules. The [toolchain pin](../rust-toolchain.toml) doubles as the minimum supported Rust version. [Taskfile.yml](../Taskfile.yml) defines the commands below. See [development setup](../CONTRIBUTING.md) for dependencies.
+The [Cargo workspace](../Cargo.toml) sets versions and lint rules. The [toolchain pin](../rust-toolchain.toml) doubles as the minimum supported Rust version. [The mise configuration](../.mise.toml) defines the commands below. See [development setup](../CONTRIBUTING.md) for dependencies.
 
 ## Ownership
 
@@ -31,16 +31,16 @@ Rust owns the buffers. JavaScript requests space and fills the returned view syn
 2. Validate external sizes, ranges and conversions at the boundary. Prefer checked slices, fallible constructors and typed outcomes. Keep missing evidence distinct from an empty result. Preserve stable order and deterministic tie breaks.
 3. Keep operations synchronous and bounded. Add a dependency or cache only for a measured need. Separate logical stages and implementations with blank lines. Document public error contracts and safety requirements. Keep implementation history in commits.
 4. Test private invariants in child modules and observable ABI behavior through the built binary. Do not widen visibility for tests. For a changed guard, demonstrate a failing test with the guard broken and a passing one with it restored.
-5. Run `task check` and `task all`. Formatting, native and WASM Clippy, tests, doctests and warning-free rustdoc must all pass. Fix diagnostics at the source. Any lint suppression or new unsafe operation requires explicit review. Keep the lockfile current and review dependencies with `task rust:dependencies`. The third-party license check applies to published dependencies. Both local crates are private and unpublished.
+5. Run `mise run check` and `mise run all`. Formatting, native and WASM Clippy, tests, doctests and warning-free rustdoc must all pass. Fix diagnostics at the source. Any lint suppression or new unsafe operation requires explicit review. Keep the lockfile current and review dependencies with `mise run rust:dependencies`. The third-party license check applies to published dependencies. Both local crates are private and unpublished.
 6. Compare the same workloads in [the benchmark guide](../bench/README.md). Report changes to output, CPU cost and binary size separately. Check the Live connection with the matching site and offline package. Report simulations separately from real devices and game sessions.
 
 ## Testing boundaries
 
-Run `task rust:architecture` to verify the direct production and build dependencies of each crate against Cargo metadata. It also checks the compiler version and the publication settings. This catches a new crate dependency, but cannot detect a misplaced responsibility inside a module.
+Run `mise run rust:architecture` to verify the direct production and build dependencies of each crate against Cargo metadata. It also checks the compiler version and the publication settings. This catches a new crate dependency, but cannot detect a misplaced responsibility inside a module.
 
-`task rust:test` runs nextest 0.9.152 with no retries. An empty suite, a flaky success or a process leak fails the run. Cargo repeats the native tests and checks documentation examples in atlas-render separately. Cargo cannot run doctests on the cdylib adapter. Use `task all` for the compiled browser interface, including invalid buffers and repeated calls with a replacement scene.
+`mise run rust:test` runs nextest 0.9.152 with no retries. An empty suite, a flaky success or a process leak fails the run. Cargo repeats the native tests and checks documentation examples in atlas-render separately. Cargo cannot run doctests on the cdylib adapter. Use `mise run all` for the compiled browser interface, including invalid buffers and repeated calls with a replacement scene.
 
-Install cargo-mutants 27.1.0 and run `task rust:mutants` to exercise four native contracts in CI and locally.
+Install cargo-mutants 27.1.0 and run `mise run rust:mutants` to exercise four native contracts in CI and locally.
 
 - `near` groups markers strictly inside the radius.
 - `Scene::decode_flags` accepts only valid flag combinations from the scene table.

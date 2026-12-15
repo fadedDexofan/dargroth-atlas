@@ -8,25 +8,26 @@ The MIT license covers Atlas code only. The optional `Map` and `World` folders c
 
 ## Build from source
 
-Install Python 3.10 or later and the [.NET SDK](https://dotnet.microsoft.com/download). Open a terminal in the Atlas source folder containing `start.py`. Find the game’s `Managed` directory. It must contain both `Assembly-CSharp.dll` and `UnityEngine.CoreModule.dll`. Leave those files in the game directory.
+Install [mise](https://mise.jdx.dev/getting-started.html) and the [.NET SDK](https://dotnet.microsoft.com/download). Open a terminal in the Atlas source folder containing `start.py`. Find the game’s `Managed` directory. It must contain both `Assembly-CSharp.dll` and `UnityEngine.CoreModule.dll`. Leave those files in the game directory.
 
-Install Node.js 22 and build the browser files in that terminal. This step also builds the connection page embedded in the mod.
+Review `.mise.toml` and install the pinned tools and dependencies. The Live build compiles the map and the connection page embedded in the mod.
 
 ```sh
-npm ci --ignore-scripts
-npm run build
+mise trust
+mise install
+mise run setup
 ```
 
 On macOS, locate `sid.app` and use **Show Package Contents** to find the directory. Substitute the actual path.
 
 ```sh
-python3 tools/package_live.py --managed "/path/to/sid.app/Contents/Resources/Data/Managed"
+mise run live:build -- --managed "/path/to/sid.app/Contents/Resources/Data/Managed"
 ```
 
 On Windows, find the game folder whose name ends in `_Data`. Replace the example path with its `Managed` subfolder.
 
 ```powershell
-py -3 tools/package_live.py --managed "C:\Games\sid_Data\Managed"
+mise run live:build -- --managed "C:\Games\sid_Data\Managed"
 ```
 
 The first build needs access to NuGet. Extract `dist/Dargroth-Live-0.26.14-alpha.zip`. To include the map for offline play, append `--world web/data/v0.4/world` to the build command and extract the archive ending in `-offline.zip` instead. Both packages use the same DLL.
@@ -42,7 +43,7 @@ The first build needs access to NuGet. Extract `dist/Dargroth-Live-0.26.14-alpha
 
 On the [web map](https://fadeddexofan.github.io/dargroth-atlas/) or your local Atlas, choose **Layers → Connect to Live**. Check **Map address** on the mod page. Atlas fills it in for you. Select **Connect and open the map** and allow the new tab. Check your hero and tier, then move a few steps. Keep the mod page open and choose **Disconnect** there to stop updates.
 
-You can also open the [mod page](http://127.0.0.1:19747/connect.html?lang=en) directly. It defaults to the official website. To connect a local copy, start it first with `python3 start.py` and enter `http://127.0.0.1:8080/`. Custom addresses must use HTTP with `127.0.0.1` or `localhost` and a port from 1024 to 65535 except 19747. Include the path if you serve Atlas in a subdirectory. Leave out query strings and fragments such as `?lang=en` or `#plan=…`. Only connect a local site you trust with your game data.
+You can also open the [mod page](http://127.0.0.1:19747/connect.html?lang=en) directly. It defaults to the official website. To connect a local copy, start it first with `mise run dev` and enter `http://127.0.0.1:8080/`. Custom addresses must use HTTP with `127.0.0.1` or `localhost` and a port from 1024 to 65535 except 19747. Include the path if you serve Atlas in a subdirectory. Leave out query strings and fragments such as `?lang=en` or `#plan=…`. Only connect a local site you trust with your game data.
 
 The connected tab keeps manual progress, notes and trails for the session. Use **Guide → My builds → Download backup** before closing it to keep them.
 

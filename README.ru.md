@@ -75,15 +75,16 @@
 <details>
 <summary>Как собрать Live из исходников</summary>
 
-Установи Node.js 22, Python 3.10 или новее и [.NET SDK](https://dotnet.microsoft.com/download). Для первой сборки нужен доступ к NuGet. Распакуй [исходники](https://github.com/fadedDexofan/dargroth-atlas/archive/refs/heads/main.zip). Открой терминал в папке с файлом `start.py`. В команде укажи путь к папке игры, где лежат `Assembly-CSharp.dll` и `UnityEngine.CoreModule.dll`.
+Установи [mise](https://mise.jdx.dev/getting-started.html) и [.NET SDK](https://dotnet.microsoft.com/download). Для первой сборки нужен доступ к NuGet. Распакуй [исходники](https://github.com/fadedDexofan/dargroth-atlas/archive/refs/heads/main.zip). Открой терминал в папке с файлом `start.py`. Проверь `.mise.toml`, затем запусти команды ниже. Укажи путь к папке игры, где лежат `Assembly-CSharp.dll` и `UnityEngine.CoreModule.dll`.
 
 ```sh
-npm ci --ignore-scripts
-npm run build
-python3 tools/package_live.py --managed "/путь/к/sid.app/Contents/Resources/Data/Managed"
+mise trust
+mise install
+mise run setup
+mise run live:build -- --managed "/путь/к/sid.app/Contents/Resources/Data/Managed"
 ```
 
-В Windows замени `python3` на `py -3` и укажи путь к папке `Managed` внутри каталога игры с окончанием `_Data`. Распакуй архив из `dist` и переходи к шагу 2.
+В Windows укажи путь к папке `Managed` внутри каталога игры с окончанием `_Data`. Распакуй архив из `dist` и переходи к шагу 2.
 
 **Для игры без интернета** добавь к команде сборки `--world web/data/v0.4/world`. Вместе с DLL скопируй обе папки из `UserData/DargrothAtlas` в одноимённую папку игры. После загрузки героя открой [автономную карту](http://127.0.0.1:19747/?lang=ru). Она подключается сразу. После установки карты Python не нужен.
 
@@ -95,7 +96,7 @@ python3 tools/package_live.py --managed "/путь/к/sid.app/Contents/Resources
 
 План комнат взят из файлов уровня. Состояние дверей, обстановка и добыча могут меняться. Если списка предметов нет, содержимое неизвестно. Только успешная проверка Live может подтвердить, что контейнер пуст. Существа могут перемещаться между обновлениями. По метке нельзя определить, враждебно ли существо.
 
-Браузер хранит прогресс отдельно для каждого адреса. Чтобы открыть карту локально без мода, установи Node.js 22 и Python 3, выполни в папке проекта `npm ci --ignore-scripts`, `npm run build` и `python3 start.py` и перейди на [локальный сайт](http://127.0.0.1:8080/?lang=ru).
+Браузер хранит прогресс отдельно для каждого адреса. Чтобы открыть карту локально без мода, [подготовь окружение](CONTRIBUTING.md#website), выполни `mise run dev` и перейди на [локальный сайт](http://127.0.0.1:8080/?lang=ru).
 
 ## Разработка
 
