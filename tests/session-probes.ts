@@ -64,6 +64,14 @@ export function openTab(url: string) {
   window.open(url, '_blank');
 }
 
+export async function damageSecondBuild() {
+  const { shelfKey } = await import('./src/profiles.js');
+  const rows: unknown = JSON.parse(localStorage.getItem(shelfKey) ?? 'null');
+  if (!Array.isArray(rows) || rows.length !== 2) throw Error('Expected two saved builds');
+  rows[1] = null;
+  localStorage.setItem(shelfKey, JSON.stringify(rows));
+}
+
 export function damageRunName(key: string) {
   localStorage.setItem(key, '{');
 }

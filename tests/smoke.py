@@ -214,8 +214,10 @@ def test_site(page: Page, url: str, server: ProjectServer) -> str:
     assert extra == 1378
     handles = {handle for tier in interactions for handle in tier['tapHandles'].values()}
     assert len(handles) == 9
+    pouches = [len(tier['pouches']) for tier in interactions]
+    assert pouches == [17, 1, 0, 0]
     # A handle moves on game start. Search returns the reservoir for both IDs.
-    places = 3544 - len(handles)
+    places = 3544 + sum(pouches) - len(handles)
     expect(page.locator('#libRows article')).to_have_count(places + sum(map(len, lights)) + extra)
     expect(
         page.locator(
@@ -324,6 +326,8 @@ def test_backup(page: Page, url: str) -> None:
     page.locator('#labTabs button').nth(1).click()
     expect(page.locator('#labBody')).to_contain_text('Test build')
     expect(page.locator('#labBody .labRow .grow div').first).to_have_text('Thief')
+    expect(page.locator('.backups p')).to_contain_text('all profiles saved at this address')
+    expect(page.locator('.backups p')).to_contain_text('Each connected Live tab has its own backup')
     with page.expect_download() as event:
         page.get_by_text('Download backup', exact=True).click()
     content = event.value.path().read_bytes()
@@ -354,6 +358,35 @@ def test_backup(page: Page, url: str) -> None:
     expect(page.locator('#armorPick')).to_have_value(armor)
     page.locator('#labTabs button').nth(1).click()
     expect(page.locator('#labBody')).to_contain_text('Test build')
+
+    # A damaged neighbour must not prevent using or recovering the original build.
+    tabs = page.locator('#labTabs button')
+    save = page.get_by_role('button', name='Save current build', exact=True)
+    delete = page.get_by_role('button', name='Delete · Test build', exact=True)
+    save.click()
+    page.evaluate(script('tests/session-probes.ts', 'damageSecondBuild'))
+    tabs.nth(0).click()
+    tabs.nth(1).click()
+    notice = 'Some builds could not be read.'
+    expect(page.locator('#labBody')).to_contain_text(notice)
+    expect(page.get_by_role('button', name='Apply · Test build', exact=True)).to_be_enabled()
+    expect(save).to_have_count(0)
+    expect(delete).to_have_count(0)
+    with page.expect_download() as recovered, page.expect_event('dialog') as prompt:
+        page.get_by_text('Download backup', exact=True).click()
+    assert prompt.value.type == 'confirm'
+    assert prompt.value.message == 'Some entries could not be read. Download a backup of the rest?'
+    file = recovered.value.path()
+    entries = dict(json.loads(file.read_bytes())['entries'])
+    assert entries['atlas.shelf'] == dict(data['entries'])['atlas.shelf']
+    with page.expect_navigation(), page.expect_event('dialog') as restore:
+        page.locator('#labBody input[type=file]').set_input_files(file)
+    assert 'replace your entire list of saved builds' in restore.value.message
+    page.click('#labButton')
+    tabs.nth(1).click()
+    expect(page.locator('#labBody')).not_to_contain_text(notice)
+    expect(save).to_be_enabled()
+    expect(delete).to_be_enabled()
     for i in (2, 3):
         page.locator('#labTabs button').nth(i).click()
         expect(page.locator('#labBody')).not_to_be_empty()
