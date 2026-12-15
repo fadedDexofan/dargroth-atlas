@@ -386,6 +386,22 @@ def exercise(page: Page, root: Path) -> None:
     expect(status).to_have_text('Game disconnected')
     expect(page.locator('#exCard')).to_be_hidden()
     expect(boxes.locator('button')).to_have_text('0')
+
+    # Reconnecting as another hero on the same tier must not reuse the
+    # old profile's note pins or the route captured when the scene opened.
+    expect(page.locator('#explorer')).to_be_visible()
+    note_state = script('tests/session-probes.ts', 'noteState')
+    private = page.evaluate(note_state)
+    assert private['visible'] == private['saved'] and private['visible'][0][3] == NOTE
+    state.update(id=HERO + 1)
+    online = True
+    expect(status).to_contain_text(str(HERO + 1))
+    expect(page.locator('#explorer')).to_be_hidden()
+    expect(page.locator('#relief')).to_be_hidden()
+    assert page.evaluate(note_state) == {'visible': [], 'saved': []}
+    state.update(id=HERO)
+    expect(status).to_contain_text(str(HERO))
+    assert page.evaluate(note_state) == private
     assert not errors, errors
 
 

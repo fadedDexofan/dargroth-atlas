@@ -183,7 +183,8 @@ function update(s: State) {
   const newHero = atlasState.profile !== String(s.id);
   if (newHero && previous) save('trail', atlasState.track);
   if (newHero) {
-    for (const id of ['itemPlaces', 'lab', 'tracker', 'library', 'share'] as const) $(id).close();
+    // The camera keeps the old hero's notes and route, even on the same tier.
+    for (const id of ['explorer', 'relief', 'itemPlaces', 'lab', 'tracker', 'library', 'share'] as const) $(id).close();
     atlasState.beacon = null;
     $('info').hidden = true;
     atlasState.lastSave = 0;
