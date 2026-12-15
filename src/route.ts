@@ -2,7 +2,7 @@ import type { Rect } from './comparison.js';
 import { entry } from './entry.js';
 import { emphasize } from './terms.js';
 import { translate } from './language.js';
-import { key, atlasState, $, rr, info, panel, g, dist } from './ui.js';
+import { key, atlasState, $, rr, info, panel, g, dist, standalone } from './ui.js';
 import { finished, save } from './storage.js';
 import { textChecks } from './story.js';
 import { routes } from './catalog.js';
@@ -135,11 +135,13 @@ function routeUI() {
     $('detail').append(check);
   }
 
-  $('complete').classList.toggle('done', finished(key(atlasState.step)));
-  $('complete').disabled = !!atlasState.automatic[key(atlasState.step)];
-  $('complete').textContent = atlasState.automatic[key(atlasState.step)]
+  // Until Live identifies the active hero, a mark would go to the wrong profile.
+  const waiting = !standalone && !atlasState.live;
+  $('complete').classList.toggle('done', finished(currentId));
+  $('complete').disabled = waiting || !!atlasState.automatic[currentId];
+  $('complete').textContent = atlasState.automatic[currentId]
     ? translate('✓ Game')
-    : finished(key(atlasState.step))
+    : finished(currentId)
       ? translate('✓ Done')
       : translate('Mark');
   $('prev').disabled = !atlasState.step;
@@ -157,7 +159,8 @@ function routeUI() {
     let cb = document.createElement('input');
     cb.type = 'checkbox';
     cb.checked = finished(key(j));
-    cb.disabled = !!atlasState.automatic[key(j)];
+    const automatic = !!atlasState.automatic[key(j)];
+    cb.disabled = waiting || automatic;
     cb.setAttribute('aria-label', hidden ? String(j + 1) : r[2]);
     cb.onclick = (e) => {
       e.stopPropagation();
@@ -169,7 +172,7 @@ function routeUI() {
     hitArea.append(cb);
     row.append(hitArea, b);
     if (j === atlasState.step) b.setAttribute('aria-current', 'step');
-    if (cb.disabled) b.insertAdjacentHTML('beforeend', translate('<b class=via>game</b>'));
+    if (automatic) b.insertAdjacentHTML('beforeend', translate('<b class=via>game</b>'));
     row.className = j === atlasState.step ? 'step sel' : 'step';
     b.onclick = () => go(j);
     list.append(row);
