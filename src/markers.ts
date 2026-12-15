@@ -1,6 +1,6 @@
 import { activeAreas } from './zones.js';
 import { entry, required } from './entry.js';
-import type { Rect } from './comparison.js';
+import type { Pixel, Rect } from './comparison.js';
 import type { Projection, LayerName } from './interactions.js';
 import type { Row } from './map-layers.js';
 import { decorate, pointKeys, describe } from './art.js';
@@ -562,23 +562,16 @@ function pick(preferred?: Row[9], group?: number, action?: PointAction) {
   }
 }
 
-function spotlight() {
+function spotlight(): Pixel | null {
   const coords =
     !info.hidden && atlasState.inspected
       ? atlasState.inspected
       : atlasState.beacon?.[0] === atlasState.tier
         ? atlasState.beacon
         : null;
-  if (!coords) return;
+  if (!coords) return null;
   const area = areaHits.find((hit) => hit.row === coords);
-  const [X, Y] = area ? [area.x, area.y] : project(coords[1], coords[2]);
-  g.save();
-  g.strokeStyle = '#fff5b4';
-  g.lineWidth = 2;
-  g.beginPath();
-  g.arc(X, Y, 18, 0, 2 * Math.PI);
-  g.stroke();
-  g.restore();
+  return area ? [area.x, area.y] : project(coords[1], coords[2]);
 }
 
 function jumpTo(

@@ -24,7 +24,7 @@ type Layers = {
   sync: () => void;
   behind: () => void;
   avatar: () => void;
-  spotlight: () => void;
+  spotlight: () => Pixel | null;
   placeSteps: (controls: Rect[]) => void;
   dots: (controls: Rect[], overlays: Rect[]) => void;
   paintSteps: () => void;
@@ -172,7 +172,9 @@ const captions: [number, number, string][][] = [
   ],
 ];
 
-function printNames(controls: Rect[], nav: HTMLElement | null) {
+const ringRadius = 18;
+
+function printNames(controls: Rect[], nav: HTMLElement | null, selection: Pixel | null) {
   if (atlasState.veil || !$('names').checked || $('heightFilter').selectedIndex) return;
   const navLeft = nav?.offsetLeft ?? Infinity,
     navTop = nav?.offsetTop ?? Infinity;
@@ -185,6 +187,8 @@ function printNames(controls: Rect[], nav: HTMLElement | null) {
     ...atlasState.bins.map((o): Pixel => [o.u, o.v]),
     ...atlasState.notes.filter((v) => v[0] === atlasState.tier).map((v) => project(v[1], v[2])),
   ].map(([X, Y]) => [X, Y, 15, 15]);
+  // A selected point may be offset from its badge or have no badge at all.
+  if (selection) taken.push([selection[0], selection[1], ringRadius + 1, ringRadius + 1]);
   for (const [left, right, top, bottom] of controls)
     taken.push([(left + right) / 2, (top + bottom) / 2, (right - left) / 2, (bottom - top) / 2]);
   let count = 0;
@@ -201,6 +205,12 @@ function printNames(controls: Rect[], nav: HTMLElement | null) {
       [W + 16, -25],
       [-W - 16, 25],
     ];
+    // When the ring displaces a nearby landmark, try longer leaders
+    // before dropping its name. Leave the usual positions first.
+    if (selection && Math.abs(X - selection[0]) < W + ringRadius && Math.abs(Y - selection[1]) < 58) {
+      positions.push([0, -58], [0, 58]);
+      for (const dx of [W + 23, -W - 23]) positions.push([dx, -36], [dx, 36]);
+    }
     // In a crowded corner, try a longer leader above the zoom controls.
     if (Y > navTop && X + W + 3 > navLeft) positions.push([0, -3 * 29]);
     for (const [dx, dy] of positions) {
@@ -375,7 +385,8 @@ function paint(exact = true) {
   const controls = exact ? [] : frameControls(c);
   layers.placeSteps(controls);
   layers.dots(controls, overlays);
-  printNames([...controls, ...overlays], exact ? null : $('plus').parentElement);
+  const selection = layers.spotlight();
+  printNames([...controls, ...overlays], exact ? null : $('plus').parentElement, selection);
   layers.paintSteps();
   g.font = 'bold 14px system-ui';
   g.lineWidth = 4;
@@ -393,7 +404,19 @@ function paint(exact = true) {
     }
 
   layers.avatar();
-  layers.spotlight();
+  if (selection) {
+    g.save();
+    g.beginPath();
+    g.arc(selection[0], selection[1], ringRadius, 0, 2 * Math.PI);
+    // A dark edge keeps the selection visible against the light floor.
+    g.strokeStyle = '#10191d';
+    g.lineWidth = 4;
+    g.stroke();
+    g.strokeStyle = '#fff5b4';
+    g.lineWidth = 2;
+    g.stroke();
+    g.restore();
+  }
   // Keep layout reads in dots() ahead of DOM writes.
   const label = meters + translate(' m');
   if ($('scale').textContent !== label) $('scale').textContent = label;

@@ -386,6 +386,12 @@ export async function captions(canvas: HTMLCanvasElement) {
   const ctx = canvas.getContext('2d');
   if (!ctx) throw Error('Missing canvas');
   const boxes: [number, number, number, number][] = [];
+  const rings: [number, number, number][] = [];
+  const arc = ctx.arc.bind(ctx);
+  ctx.arc = function (x, y, radius, ...rest) {
+    if (radius === 18 && Math.abs(rest[1] - Math.PI * 2) < 1e-8) rings.push([x, y, radius]);
+    return arc(x, y, radius, ...rest);
+  };
   const original = ctx.roundRect.bind(ctx);
   ctx.roundRect = function (x, y, w, h, ...rest) {
     boxes.push([x, y, x + w, y + h]);
@@ -395,6 +401,7 @@ export async function captions(canvas: HTMLCanvasElement) {
     paint(false);
   } finally {
     Reflect.deleteProperty(ctx, 'roundRect');
+    Reflect.deleteProperty(ctx, 'arc');
   }
   const nav = document.querySelector('nav')?.getBoundingClientRect();
   if (!nav) throw Error('Missing navigation');
@@ -403,7 +410,37 @@ export async function captions(canvas: HTMLCanvasElement) {
     ([x, y, r, b]) =>
       x + map.left < nav.right && r + map.left > nav.left && y + map.top < nav.bottom && b + map.top > nav.top,
   );
-  return { count: boxes.length, covered };
+  const overlaps = boxes.filter(([l, t, r, b]) =>
+    rings.some(([x, y, radius]) => Math.hypot(Math.max(0, l - x, x - r), Math.max(0, t - y, y - b)) < radius + 2),
+  );
+  return { count: boxes.length, covered, rings, overlaps };
+}
+
+// Sample across the left edge of the selection on a pale floor. Include
+// the outline and antialiasing at the actual backing-store resolution.
+export function ringContrast(canvas: HTMLCanvasElement, [x, y, radius]: [number, number, number]) {
+  const ctx = canvas.getContext('2d');
+  if (!ctx) throw Error('Missing canvas');
+  const rect = canvas.getBoundingClientRect();
+  const scale = canvas.width / rect.width;
+  const line = ctx.getImageData(
+    Math.floor((x - radius - 3) * scale),
+    Math.floor((y * canvas.height) / rect.height),
+    Math.ceil(6 * scale),
+    1,
+  );
+  const levels: number[] = [];
+  for (let i = 0; i < line.data.length; i += 4) {
+    const values = Array.from(line.data.slice(i, i + 3));
+    levels.push(
+      values.reduce((sum, value, channel) => {
+        const f = value / 255;
+        const linear = f <= 0.04045 ? f / 12.92 : ((f + 0.055) / 1.055) ** 2.4;
+        return sum + linear * (channel === 0 ? 0.2126 : channel === 1 ? 0.7152 : 0.0722);
+      }, 0.05),
+    );
+  }
+  return Math.max(...levels) / Math.min(...levels);
 }
 
 export function contrast(el: Element, pseudo?: '::placeholder') {

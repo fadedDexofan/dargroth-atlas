@@ -99,6 +99,22 @@ def review(page, url, lang, errors):
 
     check_fallback(page, lang, errors)
 
+    # The Collider name and its first console must remain distinguishable.
+    page.set_viewport_size({'width': 320, 'height': 800})
+    page.click('#directory')
+    page.fill('#term', '#211170')
+    page.locator('#libRows article button').first.click()
+    page.wait_for_selector('#info h3')
+    result = page.locator('#map').evaluate(CAPTIONS)
+    if not result['count'] or len(result['rings']) != 1 or result['overlaps']:
+        errors.append((lang, 'Collider console', result))
+    else:
+        ratio = page.locator('#map').evaluate(
+            script('tests/guide-probes.ts', 'ringContrast'), result['rings'][0]
+        )
+        if ratio < 3:
+            errors.append((lang, 'selection ring contrast', ratio))
+
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
