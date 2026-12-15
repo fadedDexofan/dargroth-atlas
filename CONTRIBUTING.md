@@ -25,11 +25,12 @@ Submit only code you can contribute under the [MIT license](LICENSE). Keep new g
 - Update the affected guides. Keep [the roadmap](docs/ROADMAP.md) focused on open work. Remove completed tasks and record measurements with the relevant checks. Distinguish browser checks and simulated Live sessions from tests in the game.
 - Match the Atlas version in the package, page title, header and Live project. Set the game version to the build used to check the data. Refresh the README badge files with `mise run badges` and update the image descriptions in both languages. Run `npm run badges -- --check`.
 - Add the release at the top of **Map updates** in [index.html](web/index.html) with its date, version and changes players can see. Translate new strings in [ru.json](web/data/v0.4/ru.json). Increment the cache key in [sw.ts](worker/sw.ts) and run `uv run --locked python tests/changelog.py` to verify the upgrade.
+- For Live, follow the [standalone release procedure](tools/README.md#release-the-mod). Verify the ZIP after downloading it from GitHub. Only the mod and its checksum go in Releases.
 - When the views change, check the six README screenshots in both languages. Start on tier I at the camp and search for chest `205877` in 2.5D and 3D. Check the contents and the version labels before replacing the captures.
 
 ## Website
 
-Install [mise](https://mise.jdx.dev/getting-started.html) and activate it in your shell. Review [the project configuration](.mise.toml) before trusting it. It pins Node, Python and uv. Visitors to GitHub Pages need only a browser.
+Install [mise](https://mise.jdx.dev/getting-started.html) and activate it in your shell. Review [the project configuration](.mise.toml) before trusting it. It pins Node, Python and uv. Visitors to GitHub Pages need only a browser. Clone the repository for map development. Source archives omit level data and screenshots.
 
 ```sh
 git clone https://github.com/fadedDexofan/dargroth-atlas.git
@@ -124,6 +125,6 @@ Build from the checkout you intend to release. Install the .NET SDK and use the 
 mise run live:build -- --managed "/path/to/sid.app/Contents/Resources/Data/Managed"
 ```
 
-The ZIP in `dist/` contains the DLL, instructions and checksums. Use `--dll` in place of `--managed` only for a prebuilt DLL from the same checkout. The mod checks the map manifest against a digest embedded during the build. Append `--world web/data/v0.4/world` to bundle the offline map and scenery with the same DLL. Keep game binaries, scene exports, logs and saves out of Git.
+The ZIP in `dist/` contains the DLL, instructions and checksums. Use `--dll` in place of `--managed` only for a prebuilt DLL from the same checkout. The mod checks the map manifest against a digest embedded during the build. Append `--world web/data/v0.4/world` to bundle the offline map and scenery with the same DLL. Keep game binaries, scene exports, logs and saves out of Git. The [packaging guide](tools/README.md#package-live) covers checksums, resource checks and publication.
 
 Run `uv run --locked python tests/live/web_session.py` for the simulated browser flow. Check that both Pages and a trusted local site can connect, that only the confirmed tab receives updates and that the HTTP endpoints enforce same-origin access. Test the offline package separately with the game running. See the [installation guide](companion/INSTALL.md).

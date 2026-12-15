@@ -3,10 +3,11 @@
 These tests simulate a game session. They need no game installation or saves. Run them from the repository root with .NET SDK 8, Node 22, Python and [Playwright with Chromium](../CONTRIBUTING.md#checks).
 
 ```sh
-dotnet run --project tests/live -c Release
+mise run test:live
 npm test -- tests/live-session.test.ts tests/map-layers.test.ts
 python tests/live/sessions.py
 python tests/live/web_session.py
+python tests/live/map_recovery.py
 ```
 
 Set `CHROMIUM` to use a specific browser executable. To test the offline map from another checkout, run `python tests/live/sessions.py --web /path/to/checkout/web`.
@@ -19,7 +20,11 @@ The same command checks that the DLL can serve the connection page on its own. T
 
 **Node** delays and drops responses to check that a late reply cannot restore loot from a previous tier or session. It covers the eight combinations of ground items, containers and creatures, along with negative heights and the spoiler switch.
 
-**Chromium** intercepts requests in two separate tests.
+The [DLL checks](https://github.com/fadedDexofan/dargroth-atlas/tree/main/tests/live-package) read synthetic assembly metadata and reject extra resources, wrong versions, debug data and timing builds. Packaging runs the same checks on the compiled DLL.
+
+**Chromium** intercepts requests in three separate tests.
+
+- `map_recovery.py` checks recovery from an orphaned tab, a temporary server error and a closed connection. Reconnecting requires a new confirmation on the mod page.
 
 - `sessions.py` follows two heroes across four tiers, interrupts the connection, reconnects and returns to the menu. Each hero keeps a separate trail. The 2D card updates the distance when the hero or a creature moves. Coordinate details stay open and retain keyboard focus. The distance disappears on a different tier or after a disconnect. Private notes belong in backups. Shared plans exclude notes and hero IDs. Live container contents must stay out of plans, backups and browser storage.
 - `web_session.py` connects the same simulated mod to GitHub Pages and two local maps, including one in a subdirectory. It checks the address before launch, requires a click to connect and verifies that only the selected tab and origin can receive updates. It checks loot, tier changes, disconnecting and closing the tab. Connected maps keep trails in session storage.
@@ -85,7 +90,7 @@ While loot is requested, the scanner normally copies the save registry once a se
 With .NET SDK 8 installed, run
 
 ```sh
-dotnet run --project tests/live -c Release -- --bench
+mise run bench:live
 ```
 
 The test warms up the real sampler and runs five groups of 100 scans. Each scan covers 5,000 simulated objects, including 800 loose items and 200 containers. Each timing sample covers one slice of a scan. The test cannot measure Unity component access, Mono execution, hero statistics or game frame times.

@@ -149,6 +149,10 @@ run = [
 depends = ["build"]
 run = ["uv run --locked python bench/run.py 2d", "uv run --locked python bench/run.py 3d"]
 
+[tasks."bench:live"]
+description = "Measure the Live sampler with simulated game objects"
+run = "dotnet run --project tests/live -c Release -- --bench"
+
 [tasks."bench:2d"]
 depends = ["build"]
 run = "uv run --locked python bench/run.py 2d"
