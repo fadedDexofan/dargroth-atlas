@@ -252,6 +252,46 @@ def storage_failures(page, url, lang, mobile):
     expect(stage('2_1').locator('[data-entry=n3007]')).to_have_text(found)
 
 
+def mobile_brief_spoilers(page, url, lang):
+    guide, title = 'Guide', 'Crimson Swords camp'
+    if lang == 'ru':
+        guide, title = RU[guide], RU[title]
+    brief = page.locator('#brief')
+    route = page.locator('#route')
+    page.goto(url + '?lang=' + lang)
+    expect(brief).to_be_visible()
+    expect(brief).to_have_text(f'1 · {title}')
+    expect(route).to_be_hidden()
+    expect(page.locator('#veil')).not_to_be_checked()
+
+    page.locator('#show').tap()
+    page.locator('#veil').check()
+    page.locator('#closeLayers').tap()
+    expect(route).to_be_hidden()
+    expect(brief).to_be_visible()
+    expect(brief).to_have_text(guide)
+
+    page.reload()
+    expect(page.locator('#veil')).to_be_checked()
+    expect(route).to_be_hidden()
+    expect(brief).to_be_visible()
+    expect(brief).to_have_text(guide)
+    brief.press('Enter')
+    close = page.locator('#closeRoute')
+    expect(route).to_be_visible()
+    expect(page.locator('#detail h2')).to_have_text(title)
+    expect(close).to_be_focused()
+    close.press('Enter')
+    expect(route).to_be_hidden()
+    expect(brief).to_have_text(guide)
+    expect(brief).to_be_focused()
+
+    page.locator('#show').tap()
+    page.locator('#veil').uncheck()
+    page.locator('#closeLayers').tap()
+    expect(brief).to_have_text(f'1 · {title}')
+
+
 def main():
     places = json.loads((ROOT / 'data/v0.4/places.json').read_text())
     with ProjectServer(('127.0.0.1', 0), ProjectHandler) as server, sync_playwright() as pw:
@@ -268,6 +308,15 @@ def main():
             check(page, url, mobile, lang, places)
             route_focus(page, url, lang, mobile)
             storage_failures(page, url, lang, mobile)
+            page.close()
+        for lang in ('en', 'ru'):
+            page = browser.new_page(
+                viewport={'width': 320, 'height': 568},
+                has_touch=True,
+                is_mobile=True,
+                service_workers='block',
+            )
+            mobile_brief_spoilers(page, url, lang)
             page.close()
         browser.close()
 

@@ -99,11 +99,12 @@ function routeUI() {
     'aria-expanded',
     String(innerWidth < 850 ? rr.classList.contains('mobile') : !rr.classList.contains('collapsed')),
   );
-  $('brief').textContent =
-    (complete === steps.length ? translate('Tier complete') + ' · ' : finished(key(atlasState.step)) ? '✓ ' : '') +
-    (atlasState.step + 1) +
-    ' · ' +
-    q[2];
+  $('brief').textContent = atlasState.veil
+    ? translate('Guide')
+    : (complete === steps.length ? translate('Tier complete') + ' · ' : finished(key(atlasState.step)) ? '✓ ' : '') +
+      (atlasState.step + 1) +
+      ' · ' +
+      q[2];
   $('progress').textContent =
     translate('TIER ') + (atlasState.tier + 1) + '   /   ' + complete + translate(' OF ') + steps.length;
   const category = document.createElement('small');
