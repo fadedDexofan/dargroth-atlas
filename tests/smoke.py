@@ -20,6 +20,29 @@ PREFIX = '/spark-atlas/'
 # The pouch at X36.59 / Z56.28 is the only Tier II BagOfCoins scene marker.
 TIER_II_POUCH = 337517
 
+# Pin Tier I search recall for the shipped catalog, not to the search implementation.
+TIER_I_SEARCH_COUNTS = {'2': 724, '20': 280, '205877': 1}
+TIER_I_LIBRARY_ROWS = 997
+
+
+def library_record_counts() -> tuple[int, int]:
+    data = ROOT / 'data/v0.4'
+    rows = json.loads((data / 'places.json').read_text())['poi']
+    assert all(row[0] != 9 and row[7] != 'CreatureSpawnPoint' for tier in rows for row in tier)
+    interiors = json.loads((data / 'interiors.json').read_text())
+    lights = json.loads((data / 'lights.json').read_text())
+    interactions = json.loads((data / 'interactions.json').read_text())
+    extra = sum(len(tier['points']) for tier in interactions)
+    assert extra == 1378
+    handles = {handle for tier in interactions for handle in tier['tapHandles'].values()}
+    assert len(handles) == 9
+    pouches = [len(tier['pouches']) for tier in interactions]
+    assert pouches == [17, 1, 0, 0]
+    # A handle moves on game start. Search returns the reservoir for both IDs.
+    places = sum(map(len, rows)) + sum(len(tier['items']) for tier in interiors)
+    places += sum(pouches) - len(handles)
+    return places, places + sum(map(len, lights)) + extra
+
 
 # Disconnect the origin itself so the service worker keeps running in all engines.
 class ProjectServer(ThreadingHTTPServer):
@@ -222,17 +245,10 @@ def test_site(page: Page, url: str, server: ProjectServer) -> str:
     page.click('#close')
     page.click('#directory')
     page.select_option('#which', '')
-    lights = json.loads((ROOT / 'data/v0.4/lights.json').read_text())
-    interactions = json.loads((ROOT / 'data/v0.4/interactions.json').read_text())
-    extra = sum(len(tier['points']) for tier in interactions)
-    assert extra == 1378
-    handles = {handle for tier in interactions for handle in tier['tapHandles'].values()}
-    assert len(handles) == 9
-    pouches = [len(tier['pouches']) for tier in interactions]
-    assert pouches == [17, 1, 0, 0]
-    # A handle moves on game start. Search returns the reservoir for both IDs.
-    places = 3544 + sum(pouches) - len(handles)
-    expect(page.locator('#libRows article')).to_have_count(places + sum(map(len, lights)) + extra)
+    places, total = library_record_counts()
+    expect(page.locator('#kind option[value="9"]')).to_have_count(0)
+    expect(page.locator('#libRows article[data-group="9"]')).to_have_count(0)
+    expect(page.locator('#libRows article')).to_have_count(total)
     expect(
         page.locator(
             '#libRows article:not([data-group="16"],[data-group="17"],[data-group="18"],[data-group="21"],[data-group="22"],[data-group="23"])'

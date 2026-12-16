@@ -6,7 +6,7 @@ import threading
 from collections import Counter
 
 from playwright.sync_api import expect, sync_playwright
-from smoke import PREFIX, ROOT, ProjectHandler, ProjectServer
+from smoke import PREFIX, ROOT, ProjectHandler, ProjectServer, library_record_counts
 
 
 def main():
@@ -45,10 +45,15 @@ def main():
                 page.click('#close')
         page.click('#directory')
         page.select_option('#which', '')
+        expect(page.locator('#kind option[value="9"]')).to_have_count(0)
+        for identifier in (244817, 323033, 281865, 364373):
+            page.fill('#term', str(identifier))
+            expect(page.locator('#libRows article[data-group="9"]')).to_have_count(0)
+        page.fill('#term', '')
         entries = page.locator('#libRows article')
-        # The 18 pouches have their own entries. Nine reservoir handles are aliases for taps.
-        expect(entries).to_have_count(5274 - 9)
-        expect(page.locator('#libInfo')).to_contain_text('5265')
+        _, total = library_record_counts()
+        expect(entries).to_have_count(total)
+        expect(page.locator('#libInfo')).to_contain_text(str(total))
         last = entries.last
         expected = last.locator('b').text_content()
         last.locator('button').click()

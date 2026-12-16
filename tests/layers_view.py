@@ -130,6 +130,7 @@ def main():
         expect(p.locator('#exCard b')).to_have_text(pile['items'][1]['name'])
         p.click('#exDismiss')
         p.click('#exOptions')
+        expect(p.locator('.sceneLayers [data-layer="9"]')).to_have_count(0)
         p.uncheck('#exEnemies')
         p.uncheck('#exPins')
         p.click('#exHide')
@@ -137,7 +138,8 @@ def main():
         expect(p.locator('#points3')).not_to_be_checked()
         p.click('#reliefClose')
         expect(p.locator('#mapPins')).not_to_be_checked()
-        for layer in (9, 22, 23):
+        expect(p.locator('#groups [data-group="9"]')).to_have_count(0)
+        for layer in (22, 23):
             expect(p.locator(f'#groups [data-group="{layer}"] input')).not_to_be_checked()
         p.click('#show')
         p.check('#mapPins')

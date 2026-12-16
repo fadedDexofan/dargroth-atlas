@@ -7,7 +7,7 @@ from collections import Counter
 
 from playwright.sync_api import expect, sync_playwright
 from probes import script
-from smoke import NAMES, PREFIX, ROOT, RU, ProjectHandler, ProjectServer
+from smoke import NAMES, PREFIX, ROOT, RU, TIER_I_SEARCH_COUNTS, ProjectHandler, ProjectServer
 
 
 def check_contents(page, lang):
@@ -130,10 +130,11 @@ def main():
             p.goto(f'http://127.0.0.1:{server.server_port}{PREFIX}?lang={lang}')
             p.click('#directory')
             check_contents(p, lang)
-            for term, count in [('2', 734), ('20', 280), ('205877', 1), ('20', 280), ('205877', 1)]:
+            for term in ('2', '20', '205877', '20', '205877'):
                 p.fill('#term', term)
-                expect(p.locator('#libRows article')).to_have_count(count)
+                expect(p.locator('#libRows article')).to_have_count(TIER_I_SEARCH_COUNTS[term])
             result = p.locator('#libRows article').first
+            expect(result.locator('small')).to_contain_text('#205877')
             expect(result.locator('[role=listitem]')).to_have_count(2)
             result.locator('button').click()
             for selector, button in [

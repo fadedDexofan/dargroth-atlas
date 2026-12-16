@@ -23,7 +23,6 @@ Run `python tests/data_coverage.py` with Node.js 22 to check these counts agains
 | Fully identified lists | 30 | 28 | 18 | 0 | 76 |
 | Hidden doors | 10 | 8 | 7 | 14 | 39 |
 | Doors with a reciprocal link | 6 | 0 | 2 | 2 | 10 |
-| Spawn points | 10 | 12 | 12 | 14 | 48 |
 | Creature placements | 190 | 249 | 232 | 268 | 939 |
 | Call zones | 63 | 68 | 55 | 45 | 231 |
 | Route steps | 14 | 9 | 8 | 16 | 47 |
@@ -33,7 +32,7 @@ Pickup positions count raw scene records. Atlas shows 742 static item markers (2
 
 The four indices contain 3,263 `Container` components and 755 box actions. The ten extra box actions, one extra hidden door and seven extra call zones on tier I belong to the start menu. The 3D packs include game models for all 745 mapped boxes. The default view selects 672 of them before spoiler filters. The fallback geometry supplies bodies or panels for 658 and keeps existing housings for the 14 mounted compartments. A cabinet can contain several points.
 
-The private check compares 4,913 catalog rows with their scene components, active state and coordinates. It also checks 334 light positions and 47 route locations. At eight tier II and III points, one coordinate differs by more than 5.01 mm from the transformed scene origin. The largest difference is 5.061 mm. All differences are at most 5 mm after rounding both positions to millimetres. These checks cover transform origins. A player's interaction target can be elsewhere on the same object.
+The private check compares 4,865 catalog rows with their scene components, active state and coordinates. It also checks 334 light positions and 47 route locations. At eight tier II and III points, one coordinate differs by more than 5.01 mm from the transformed scene origin. The largest difference is 5.061 mm. All differences are at most 5 mm after rounding both positions to millimetres. These checks cover transform origins. A player's interaction target can be elsewhere on the same object.
 
 ## Rest, water and hazards
 

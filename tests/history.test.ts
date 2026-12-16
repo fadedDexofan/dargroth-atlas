@@ -165,7 +165,7 @@ test('eeead8d visible targets stay on the canvas and outside toolbar exclusions'
 
 test('7ffbe6b toggling one layer category preserves every other partial selection', async () => {
   const { sceneLayers } = await import('#atlas/interactions');
-  const categories = [[1, 2, 3, 5, 6, 11, 12, 13, 14, 21], [4], [9, 22, 23], [8], [7, 15]];
+  const categories = [[1, 2, 3, 5, 6, 11, 12, 13, 14, 21], [4], [22, 23], [8], [7, 15]];
   for (const [index, ids] of categories.entries()) {
     for (const group of categories.flat()) {
       for (const show of [true, false]) {

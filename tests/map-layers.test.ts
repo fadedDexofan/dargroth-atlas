@@ -175,7 +175,7 @@ test('a revision preserves selected identity and removes all stale grouped rows'
   assert.equal(refreshStack(hits, 1, []), null);
 });
 
-test('layer controls cover every group and each light action has a translation', () => {
+test('layer controls cover every public group and each light action has a translation', () => {
   const dictionary = objectData('ru');
   const data = lights().flat();
   const localize = (text: string) => {
@@ -187,7 +187,7 @@ test('layer controls cover every group and each light action has a translation',
 
   assert.deepEqual(
     [...layerOrder].sort((a, b) => a - b),
-    Array.from({ length: 16 + layerGroups.length }, (_, i) => i),
+    Array.from({ length: 16 + layerGroups.length }, (_, i) => i).filter((group) => group !== 9),
   );
   for (const [label] of layerGroups) {
     assert.ok(label);

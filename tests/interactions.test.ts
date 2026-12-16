@@ -322,7 +322,8 @@ test('Scene layer toggles are independent of Live and keep the planner selection
   assert.deepEqual([...hidden], [0, 19]);
   assert.deepEqual([...enabled], [0, 4, 19, 23]);
   const all = sceneLayers(enabled, true, true, true, true);
-  for (const k of [4, 5, 6, 8, 9, 12, 21, 22, 23]) assert.ok(all.has(k) && !isLiveGroup(k));
+  for (const k of [4, 5, 6, 8, 12, 21, 22, 23]) assert.ok(all.has(k) && !isLiveGroup(k));
+  assert.equal(all.has(9), false, 'retired spawn group');
   assert.equal(liveMask(all, false), 1);
   const row = entry(entry(scenes, 0).points, 0);
   const stack = refreshStack([row], 0, []);

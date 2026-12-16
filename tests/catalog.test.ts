@@ -40,6 +40,22 @@ const catalog = await import('#atlas/catalog');
 const labels: Record<string, string> = names.ru;
 const guide = itemGuide(catalog.equipment, catalog.extraItems);
 
+test('withheld spawn records cannot open a map card or become a selectable layer', () => {
+  assert.equal(catalog.groupAvailable(9, false), false);
+  for (const [tier, id] of [244817, 323033, 281865, 364373].entries()) {
+    assert.equal(
+      entry(catalog.poi, tier).some((row) => row[9] === id),
+      false,
+    );
+    assert.equal(
+      entry(catalog.poi, tier).some((row) => row[0] === 9 || row[7] === 'CreatureSpawnPoint'),
+      false,
+    );
+  }
+  assert.equal(catalog.groupAvailable(22, false), true);
+  assert.equal(catalog.groupAvailable(23, false), true);
+});
+
 test('the Russian catalog adds each missing game key once and keeps other language searches', () => {
   assert.ok(catalog.standalone);
   const missing = new Set(Object.keys(names.en));

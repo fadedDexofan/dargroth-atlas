@@ -122,7 +122,7 @@ and press the counter in the card to browse the other objects. In Walk mode,
 walls can obscure nearby objects.
 
 **Creatures and call zones** is off by default. On the flat map, **Creature
-locations**, **Creature call zones** and **Spawn points** are separate layers.
+locations** and **Creature call zones** are separate layers.
 A call zone can draw creatures from several starting positions. Follow the links
 in its card to see which ones. Locations are taken from the level before a run.
 They cannot tell you which creatures survived generation or where they moved.

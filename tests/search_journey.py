@@ -5,7 +5,16 @@ import threading
 
 from playwright.sync_api import expect, sync_playwright
 from probes import script
-from smoke import NAMES, PREFIX, RU, TIER_II_POUCH, ProjectHandler, ProjectServer
+from smoke import (
+    NAMES,
+    PREFIX,
+    RU,
+    TIER_I_LIBRARY_ROWS,
+    TIER_I_SEARCH_COUNTS,
+    TIER_II_POUCH,
+    ProjectHandler,
+    ProjectServer,
+)
 
 
 def check_collections(page):
@@ -240,14 +249,14 @@ def check(page, url, mobile):
     term.fill('205877')
     page.evaluate(script('tests/guide-probes.ts', 'dispatchLoot'))
     expect(page.locator('#libInfo')).to_contain_text(
-        '1 ' + (RU[' of '].strip() if mobile else 'of') + ' 1007'
+        '1 ' + (RU[' of '].strip() if mobile else 'of') + f' {TIER_I_LIBRARY_ROWS}'
     )
     term.fill('')
     assert first.evaluate(script('tests/guide-probes.ts', 'firstResult'))
     term.fill('2')
-    expect(rows).to_have_count(734)
+    expect(rows).to_have_count(TIER_I_SEARCH_COUNTS['2'])
     term.fill('20')
-    expect(rows).to_have_count(280)
+    expect(rows).to_have_count(TIER_I_SEARCH_COUNTS['20'])
     term.press('Enter')
     expect(term).to_be_focused()
     term.fill('205877')

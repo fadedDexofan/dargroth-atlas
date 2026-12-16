@@ -15,6 +15,8 @@ You can [use the map](../README.md) or [install Live](../companion/INSTALL.md) w
 | [Export models, textures and icons](#selective-map-and-icon-export) | An audited installation |
 | [Rebuild the Live environment](#build-a-private-live-environment-pack) | Full map and icon export, four scene indices and `Managed` |
 
+Keep raw `CreatureSpawnPoint` records in private indices for comparison only. The 0.4.0.3 component does not establish creature placement; do not add its transforms to the public place catalog. Group 9 stays reserved. Creature placements and call zones are separate records.
+
 ## Check the game build
 
 Replace the first path with your copy of **Spark in the Dark**. Install [uv](https://docs.astral.sh/uv/) for the scripts with Python dependencies.

@@ -180,7 +180,7 @@ def verify_export(
     ), tier
 
     # Recount the components independently of the mapped rows.
-    for tag in ('OpenHiddenDoor', 'CreatureCallTrigger', 'BoxAction', 'CreatureSpawnPoint'):
+    for tag in ('OpenHiddenDoor', 'CreatureCallTrigger', 'BoxAction'):
         eligible = {key for key in by_kind[tag] if not locate(key)[2]}
         assert Counter(eligible) == Counter(row[9] for row in points if row[7] == tag), (tier, tag)
     mapped = {str(key): refs for key, refs in boxes.items() if not locate(key)[2]}
@@ -295,6 +295,10 @@ def main():
         doors = {row[9] for row in poi if row[0] == 4}
         pairs = {(a, b) for a, kind, b in edges if kind == 'paired'}
         assert all(a != b and a in doors and b in doors and (b, a) in pairs for a, b in pairs)
+        assert not any(row[0] == 9 or row[7] == 'CreatureSpawnPoint' for row in points), (
+            tier,
+            'unverified spawn record in public map',
+        )
         groups = Counter(row[0] for row in points)
         totals.append(
             {
@@ -307,7 +311,6 @@ def main():
                 'Fully identified lists': sum(all(keys) for keys in lists.values()),
                 'Hidden doors': len(doors),
                 'Doors with a reciprocal link': len({a for a, b in pairs}),
-                'Spawn points': groups[9],
                 'Creature placements': groups[22],
                 'Call zones': groups[23],
                 'Route steps': len(routes),

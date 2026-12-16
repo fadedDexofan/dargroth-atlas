@@ -245,6 +245,7 @@ export const suspended = interiors.map(({ props }) => suspendedAnchors(props));
 export const standalone = location.origin !== local && !webLive;
 
 export function groupAvailable(group: number, veil: boolean) {
+  if (group === 9) return false; // Retired group; keep subsequent IDs stable.
   if (isLiveGroup(group)) return !standalone && !veil;
 
   return !veil || ![4, 10, 11, 13, 15, 21, 22, 23].includes(group);

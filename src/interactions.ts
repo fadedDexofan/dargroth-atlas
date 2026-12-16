@@ -69,7 +69,6 @@ const hints: Record<string, string> = {
   GrillTransition:
     'The exit can change between runs. Check the crossing odds and watch for creatures on your first trip.',
   StonePressurePlate: 'Stepping on the plate can trigger traps. Look for a switch before crossing.',
-  CreatureSpawnPoint: 'Possible spawn point. A creature may appear here during a run.',
   CreatureCallTrigger:
     'Entering this area can draw nearby creatures here. The linked markers show their starting positions.',
   BatteryBoxAction: 'Insert a charged battery into the socket.',
@@ -192,7 +191,7 @@ export type LayerName = (typeof layerNames)[number];
 export const layerSets: Record<LayerName, number[]> = {
   Interact: [1, 2, 3, 5, 6, 11, 12, 13, 14, 21],
   Secrets: [4],
-  Enemies: [9, 22, 23],
+  Enemies: [22, 23],
   Traps: [8],
   Loot: [7, 15],
 };

@@ -31,7 +31,6 @@ export const layerOrder = [
   12,
   22,
   23,
-  9,
   8,
   16,
   17,
