@@ -359,7 +359,7 @@ def test_backup(page: Page, url: str) -> None:
     expect(page.locator('.backups p')).to_contain_text('all profiles saved at this address')
     expect(page.locator('.backups p')).to_contain_text('Each connected Live tab has its own backup')
     with page.expect_download() as event:
-        page.get_by_text('Download backup', exact=True).click()
+        page.locator('.backups').get_by_role('button', name='Download backup', exact=True).click()
     content = event.value.path().read_bytes()
     data = json.loads(content)
     assert data['format'] == 'dargroth-local-1'
@@ -403,7 +403,7 @@ def test_backup(page: Page, url: str) -> None:
     expect(save).to_have_count(0)
     expect(delete).to_have_count(0)
     with page.expect_download() as recovered, page.expect_event('dialog') as prompt:
-        page.get_by_text('Download backup', exact=True).click()
+        page.locator('.backups').get_by_role('button', name='Download backup', exact=True).click()
     assert prompt.value.type == 'confirm'
     assert prompt.value.message == 'Some entries could not be read. Download a backup of the rest?'
     file = recovered.value.path()

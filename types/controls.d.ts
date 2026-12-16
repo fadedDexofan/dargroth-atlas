@@ -3,6 +3,7 @@ interface Tags {
   all: 'button';
   autoLoot: 'input';
   autoTier: 'input';
+  backupLive: 'button';
   bar: 'div';
   boundary: 'input';
   brief: 'button';

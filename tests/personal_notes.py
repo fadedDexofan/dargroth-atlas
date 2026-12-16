@@ -67,7 +67,7 @@ def check_notes(page, url):
     page.click('#labButton')
     page.locator('#labTabs button').nth(1).click()
     with page.expect_download() as event:
-        page.get_by_text('Download backup', exact=True).click()
+        page.locator('.backups').get_by_role('button', name='Download backup', exact=True).click()
     data = event.value.path().read_bytes()
     assert dict(json.loads(data)['entries'])['sid-live04.plan-BlackSmith.notes'] == edited
     page.click('#labClose')
