@@ -406,17 +406,33 @@ test('tier II Walk follows the west cave slope without changing its footprint', 
   assert.equal(nav.ground(103.965, 221.07, -0.05, 0.34), null, 'Walk crosses the adjacent drop');
 
   // Use the published rock mesh as the reference over the entire face,
-  // not only the reported coordinate. Skip samples without rock coverage.
+  // not only the reported coordinate. Retain every triangle that can hit
+  // the scan in faceHeight, including its barycentric tolerance at edges.
+  const [minX, maxX, minZ, maxZ] = [96.75, 126.6, 221.25, 226.47];
+  const scanRocks: number[] = [];
+  for (let i = 0; i < rocks.length; i += 9) {
+    const x = [entry(rocks, i), entry(rocks, i + 3), entry(rocks, i + 6)];
+    const z = [entry(rocks, i + 2), entry(rocks, i + 5), entry(rocks, i + 8)];
+    const left = Math.min(...x),
+      right = Math.max(...x),
+      top = Math.min(...z),
+      bottom = Math.max(...z);
+    const padX = (right - left) * 2e-6,
+      padZ = (bottom - top) * 2e-6;
+    if (right + padX >= minX && left - padX <= maxX && bottom + padZ >= minZ && top - padZ <= maxZ) {
+      scanRocks.push(...rocks.slice(i, i + 9));
+    }
+  }
   let count = 0,
     before = 0,
     after = 0;
-  for (let px = 96.75; px < 126.6; px += 0.5) {
-    for (let pz = 221.25; pz < 226.47; pz += 0.5) {
+  for (let px = minX; px < maxX; px += 0.5) {
+    for (let pz = minZ; pz < maxZ; pz += 0.5) {
       const stock = faceHeight(stockFace, px, pz);
       if (stock === null) continue;
       const h = nav.ground(px, pz, stock, 0.65);
       assert.ok(h !== null, 'gap inside the cave slope');
-      const r = faceHeight(rocks, px, pz);
+      const r = faceHeight(scanRocks, px, pz);
       if (r === null) continue;
       count++;
       before += Math.abs(r - stock);
