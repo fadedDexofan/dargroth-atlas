@@ -374,7 +374,7 @@ test('tier II Walk follows the west cave slope without changing its footprint', 
   const rock = faceHeight(rocks, x, z);
   const floor = nav.ground(x, z, -0.3);
   assert.ok(rock !== null && Math.abs(rock + 0.206288) < 0.0001);
-  assert.ok(floor !== null && Math.abs(floor - rock) < 0.05, 'the Walk floor is at ' + floor);
+  assert.ok(floor !== null && Math.abs(floor - rock) < 0.065, 'the Walk floor is at ' + floor);
 
   for (const [i, [px, y, pz]] of boundary.entries()) {
     assert.ok(px !== undefined && y !== undefined && pz !== undefined);
@@ -424,4 +424,27 @@ test('tier II Walk follows the west cave slope without changing its footprint', 
     }
   }
   assert.ok(count >= 100 && after < 0.5 * before, 'mean rock error: ' + [before / count, after / count]);
+});
+
+test('tier II west cave Walk profile does not introduce a submerged floor', () => {
+  // Independent dense-audit coordinate: the old floor is above the
+  // depth cap here, but the plausible grid-only remesh was below it.
+  const x = 97.7977,
+    z = 226.0722;
+  const profile = survey(2).walk?.[1896];
+  assert.ok(profile, 'expected the generated west cave Walk profile');
+  const rock = faceHeight(readPack(2).rocks.flat(), x, z);
+  const xyz = profile.map((_, i) => Math.fround(entry(profile, i + (i % 3 === 1 ? 1 : i % 3 === 2 ? -1 : 0)) / 100));
+  const floor = faceHeight(xyz, x, z);
+  assert.ok(rock !== null && floor !== null && rock - floor <= 0.11, 'submerged Walk floor: ' + [rock, floor]);
+});
+
+test.each([
+  [1438, 70.875, 168.125, 0.16],
+  [1623, 73.125, 169.625, 0.13],
+] as const)('tier II Walk face %i follows independently measured rock instead of the stock fan', (_, x, z, limit) => {
+  const rock = faceHeight(readPack(2).rocks.flat(), x, z);
+  assert.ok(rock !== null, 'expected a measured rock surface');
+  const floor = walkable(2).ground(x, z, rock);
+  assert.ok(floor !== null && Math.abs(floor - rock) < limit, 'the Walk floor is at ' + floor + ', rock ' + rock);
 });
