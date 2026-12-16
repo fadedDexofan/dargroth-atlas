@@ -11,7 +11,7 @@ from urllib.parse import parse_qs, urlsplit
 from playwright.sync_api import Page, Route, expect, sync_playwright
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from probes import script
+from probes import expect_live_hero, script
 
 ORIGIN = 'http://127.0.0.1:19747/'
 HERO = 739382
@@ -91,7 +91,7 @@ def exercise(page: Page, root: Path) -> None:
     )
     page.goto(ORIGIN + '?lang=en')
     status = page.locator('#status')
-    expect(status).to_contain_text(str(HERO))
+    expect_live_hero(page, HERO)
     page.click('#showHelp')
     topic = page.locator('[data-topic=live]')
     topic.locator('summary').click()
@@ -147,7 +147,7 @@ def exercise(page: Page, root: Path) -> None:
     page.click('[data-item=item_coin] .itemMap')
     expect(page.locator('#itemPlaces')).to_be_visible()
     state.update(id=HERO + 1, tier=4, x=12.25, y=2.5)
-    expect(status).to_contain_text(str(HERO + 1))
+    expect_live_hero(page, HERO + 1)
     expect(page.locator('#lab')).to_be_hidden()
     expect(page.locator('#itemPlaces')).to_be_hidden(timeout=1200)
     expect(boxes.locator('button')).to_have_text('1')
@@ -183,7 +183,7 @@ def exercise(page: Page, root: Path) -> None:
     revision += 1
     observations = [[74, -7, -2, 21, 'SpiderController'], [75, -4, 0, 22, 'SpiderController']]
     state.update(id=HERO, tier=2)
-    expect(status).to_contain_text(str(HERO))
+    expect_live_hero(page, HERO)
     expect(boxes.locator('button')).to_have_text('1')
     expect(floor.locator('button')).to_have_text('1')
     expect(actors.locator('button')).to_have_text('2')
@@ -237,6 +237,7 @@ def exercise(page: Page, root: Path) -> None:
     ring.locator('.itemMap').click()
     state.update(live=False)
     expect(status).to_have_text('Waiting for hero')
+    expect(page.locator('#liveDot')).to_be_hidden()
     expect(actors.locator('button')).to_have_text('0')
     expect(floor.locator('button')).to_have_text('0')
     expect(boxes.locator('button')).to_have_text('0')
@@ -244,7 +245,7 @@ def exercise(page: Page, root: Path) -> None:
     info.locator('.itemReturn').click()
     expect(body).to_contain_text('Load a hero first.')
     state.update(live=True, quest={'items': ['ring_teralixor']})
-    expect(status).to_contain_text(str(HERO))
+    expect_live_hero(page, HERO)
     expect(missing).to_be_checked()
     expect(ring).to_have_count(0)
     # Losing the hero while the list is open must not turn an automatically
@@ -256,7 +257,7 @@ def exercise(page: Page, root: Path) -> None:
     expect(body.locator('[data-gear], [data-remove]')).to_have_count(0)
     expect(tabs.nth(4)).to_be_focused()
     state.update(live=True)
-    expect(status).to_contain_text(str(HERO))
+    expect_live_hero(page, HERO)
     expect(missing).to_be_checked()
     expect(missing).to_be_focused()
     expect(ring).to_have_count(0)
@@ -275,7 +276,7 @@ def exercise(page: Page, root: Path) -> None:
 
     # A different hero, even of the same class, must not inherit the list or filters.
     state.update(id=HERO + 1)
-    expect(status).to_contain_text(str(HERO + 1))
+    expect_live_hero(page, HERO + 1)
     expect(page.locator('#lab')).to_be_hidden()
     page.click('#labButton')
     tabs.nth(2).click()
@@ -293,7 +294,7 @@ def exercise(page: Page, root: Path) -> None:
     tabs.nth(0).click()
     expect(body).to_contain_text('Load a hero first.')
     state.update(live=True)
-    expect(status).to_contain_text(str(HERO + 1))
+    expect_live_hero(page, HERO + 1)
     cargo = body.get_by_label('Other weight')
     cargo.fill('13')
     state.update(y=1)
@@ -314,7 +315,7 @@ def exercise(page: Page, root: Path) -> None:
     tabs.nth(0).click()
     expect(body).to_contain_text('Load a hero first.')
     state.update(live=True, id=HERO)
-    expect(status).to_contain_text(str(HERO))
+    expect_live_hero(page, HERO)
     expect(page.locator('#lab')).to_be_hidden()
     page.click('#labButton')
     expect(cargo).to_have_value('0')
@@ -331,7 +332,7 @@ def exercise(page: Page, root: Path) -> None:
     containers = [[850124, -57.61, 0, -177.75, False, [SECRET]]]
     revision += 1
     page.reload()
-    expect(status).to_contain_text(str(HERO))
+    expect_live_hero(page, HERO)
     page.click('#show')
     boxes.locator('input').check()
     expect(boxes.locator('button')).to_have_text('1')
@@ -395,12 +396,12 @@ def exercise(page: Page, root: Path) -> None:
     assert private['visible'] == private['saved'] and private['visible'][0][3] == NOTE
     state.update(id=HERO + 1)
     online = True
-    expect(status).to_contain_text(str(HERO + 1))
+    expect_live_hero(page, HERO + 1)
     expect(page.locator('#explorer')).to_be_hidden()
     expect(page.locator('#relief')).to_be_hidden()
     assert page.evaluate(note_state) == {'visible': [], 'saved': []}
     state.update(id=HERO)
-    expect(status).to_contain_text(str(HERO))
+    expect_live_hero(page, HERO)
     assert page.evaluate(note_state) == private
     assert not errors, errors
 

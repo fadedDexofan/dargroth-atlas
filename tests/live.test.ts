@@ -14,6 +14,7 @@ import {
   pendingTrails,
   replaceLoot,
   resize,
+  resetLiveDialogs,
   save,
 } from '#tests/fixtures/live';
 
@@ -51,6 +52,7 @@ afterEach(() => {
 });
 
 async function start(state: unknown) {
+  resetLiveDialogs();
   vi.useFakeTimers();
   Object.assign(atlasState, {
     live: null,
@@ -82,10 +84,15 @@ async function start(state: unknown) {
   $('follow').checked = false;
   const http = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => Response.json(state));
   const live = import.meta.resolve('#atlas/live');
+  const hud = import.meta.resolve('#atlas/live-hud');
   const mock = import.meta.resolve('#tests/fixtures/live');
   const language = import.meta.resolve('#tests/fixtures/language');
   const hooks = registerHooks({
     resolve(name, context, next) {
+      if (context.parentURL === hud) {
+        if (name === './ui.js') return { shortCircuit: true, url: mock };
+        if (name === './language.js') return { shortCircuit: true, url: language };
+      }
       if (context.parentURL === live) {
         if (name === './language.js') return { shortCircuit: true, url: language };
         if (
@@ -121,7 +128,10 @@ test('polling follows the hero, draws separated trail segments and only clears a
   assert.equal(resize.mock.calls.length, 1);
   assert.deepEqual(atlasState.live?.point, [2, 6]);
   assert.deepEqual(atlasState.automatic, { '0_1': true });
-  assert.match($('metrics').textContent, /Health 2\/3.*Artifacts 2/);
+  assert.equal($('liveHp').textContent, '2 / 3');
+  assert.equal($('liveSp').textContent, '5 / 6');
+  assert.equal($('liveArtifacts').textContent, '2');
+  assert.equal($('liveDetails').disabled, false);
   assert.equal($('status').title, 'X 12   Y 2   Z 14');
   assert.equal($('linkCount').textContent, '1');
   $('follow').checked = true;
@@ -289,7 +299,8 @@ test('an idle hero pauses, then a new frame recovers without another request for
   assert.equal($('autoTier').disabled, false);
   http.mockResolvedValueOnce(Response.json({ ...current, frame: 2 }));
   await vi.advanceTimersByTimeAsync(950);
-  assert.match($('status').textContent, /Hero 7/);
+  assert.equal($('status').textContent, 'LIVE · Tier 1');
+  assert.equal(atlasState.profile, '7');
   assert.equal($('loc').disabled, false);
   assert.equal($('resetTrack').disabled, false);
   http.mockResolvedValueOnce(Response.json({ live: false }));
@@ -299,9 +310,14 @@ test('an idle hero pauses, then a new frame recovers without another request for
 });
 
 test('partial telemetry cannot render undefined stats or leave invalid links for the next draw', async () => {
-  const { http } = await start({ ...current, hp: undefined, maxHp: undefined });
-  assert.doesNotMatch($('metrics').textContent, /undefined|NaN|null/);
-  http.mockResolvedValueOnce(Response.json({ ...current, frame: 2, links: [null] }));
+  const { http } = await start(current);
+  http.mockResolvedValueOnce(Response.json({ ...current, frame: 2, hp: undefined, maxHp: undefined }));
+  await vi.advanceTimersByTimeAsync(110);
+  assert.equal($('status').textContent, 'LIVE · Tier 1');
+  assert.equal($('liveDetails').disabled, true);
+  for (const id of ['liveHp', 'liveSp', 'liveKills', 'liveSecrets', 'liveLocks', 'liveArtifacts'])
+    assert.equal($(id).textContent, '');
+  http.mockResolvedValueOnce(Response.json({ ...current, frame: 3, links: [null] }));
   await vi.advanceTimersByTimeAsync(110);
   assert.equal($('status').textContent, 'Game disconnected');
   assert.equal(atlasState.live, null);

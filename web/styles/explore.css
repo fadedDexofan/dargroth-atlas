@@ -149,7 +149,7 @@
 }
 /* Classic scrollbars can paint straight across rounded corners. Keep the
    native track inside the frame by moving 5px / 3px of padding to the border. */
-:is(#mapLayers, #info, #scenePanel, #exTools, #exCard) {
+:is(#mapLayers, #info, #metrics, #scenePanel, #exTools, #exCard) {
   border: 6px solid transparent;
   border-inline-width: 4px;
   outline: 1px solid var(--control-edge);
@@ -608,6 +608,7 @@ footer.exBar {
   .sceneTop .reliefTools {
     flex: 1 0 100%;
     justify-content: space-between;
+    flex-wrap: wrap;
   }
   .sceneTop .sceneHead b {
     font-size: 16px;

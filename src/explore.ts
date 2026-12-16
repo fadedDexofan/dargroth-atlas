@@ -8,6 +8,7 @@ import type { Terrain } from './foundations.js';
 import type { Position, Marker, Vec, Query } from './interactions.js';
 import type { Row } from './map-layers.js';
 import type { Point as MapPoint } from './relief.js';
+import { mountLiveHud } from './live-hud.js';
 import { probeFrame, recordFrame } from './frame-stats.js';
 import { closestBadge, markerSummary, placeLabel, selectionRing } from './comparison.js';
 import { decorate, pointKeys, describe } from './art.js';
@@ -419,7 +420,7 @@ export async function explore(
     if (!pending) pending = requestAnimationFrame(frame);
   }
 
-  function options(open: boolean) {
+  function options(open: boolean, keepFocus = false) {
     if (!card.hidden || tools.hidden === open) schedule();
     const fromPanel = tools.contains(document.activeElement);
     tools.hidden = !open;
@@ -432,7 +433,7 @@ export async function explore(
       $('exHide').focus({ preventScroll: true });
     } else if (failed) $('exExit').focus();
     else if (fromPanel) $('exOptions').focus({ preventScroll: true });
-    else canvas.focus();
+    else if (!keepFocus) canvas.focus();
   }
 
   function unlock() {
@@ -558,7 +559,7 @@ export async function explore(
     schedule();
   }
 
-  function visit(p: Focus) {
+  function visit(p: Focus, keepFocus = false) {
     fitWhenLoaded = false;
     const floor = mode === 'Walk' ? walkFloor(p) : null;
     if (mode === 'Walk' && !floor) return;
@@ -584,7 +585,7 @@ export async function explore(
     }
 
     autoFace = mode === 'Walk';
-    options(false);
+    options(false, keepFocus);
     schedule();
   }
 
@@ -871,7 +872,6 @@ export async function explore(
 
     const live = hero(),
       p = position(foot);
-    if ($('exHero').hidden !== !live) $('exHero').hidden = !live;
     const landmark = start?.landmark && focusPoint === origin && card.hidden && !atlasState.veil;
     const name = world.simplified(x, z)
       ? tier + 1 + ' · ' + tr('Simplified geometry')
@@ -1313,7 +1313,6 @@ export async function explore(
   click('exDismiss', () => options(false));
   click('exGoal', () => visit(goal));
   click('exHome', () => visit(origin));
-  click('exHero', () => visit(hero() || goal));
   for (const m of ['Walk', 'Fly', 'Orbit'] satisfies Mode[]) click('ex' + m, () => setMode(m));
 
   function exit(view?: View) {
@@ -1430,6 +1429,14 @@ export async function explore(
   $('exGoal').setAttribute('aria-label', $('exGoal').title);
   showStatus('loading');
   d.showModal();
+  mountLiveHud(
+    'explorer',
+    () => {
+      const target = hero();
+      if (target) visit(target, true);
+    },
+    schedule,
+  );
   speedLabel.textContent = '1×';
   $('exWalk').disabled = !nav.walkable;
   setMode('Fly');

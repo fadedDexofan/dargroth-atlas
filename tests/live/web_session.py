@@ -10,7 +10,7 @@ from urllib.parse import parse_qs, quote, urlsplit
 from playwright.sync_api import BrowserContext, Page, Route, expect, sync_playwright
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from probes import script
+from probes import expect_live_hero, script
 
 ROOT = Path(__file__).resolve().parents[2] / 'web'
 SITE = 'https://fadeddexofan.github.io/dargroth-atlas/'
@@ -172,8 +172,8 @@ def exercise(context: BrowserContext) -> None:
         expect(address).not_to_be_editable()
         expect(live).to_have_url(paired)
         status = live.locator('#status')
-        expect(status).to_contain_text(str(HERO))
-        assert 'state' in calls and 'loot' not in calls
+        expect_live_hero(live, HERO)
+        assert 'state' in calls and 'loot' not in calls, (site, calls, errors)
         live.click('#show')
         boxes = live.locator('#groups [data-group="20"]')
         boxes.locator('input').check()
@@ -255,7 +255,7 @@ def exercise(context: BrowserContext) -> None:
         granted = True
         launch.click()
     live = popup.value
-    expect(live.locator('#status')).to_contain_text(str(HERO))
+    expect_live_hero(live, HERO)
     destination = NESTED + '?live=1&lang=en'
     live.evaluate(script('tests/session-probes.ts', 'visit'), destination)
     live.wait_for_url(destination)

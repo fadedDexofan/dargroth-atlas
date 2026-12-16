@@ -46,6 +46,8 @@ export async function panelTrack(panel: HTMLElement, png: string) {
 }
 
 export const fitsWidth = (el: Element) => el.scrollWidth <= el.clientWidth;
+export const tabIndex = (el: HTMLElement) => el.tabIndex;
+export const panelScrolled = (selector: string) => (document.querySelector(selector)?.scrollTop ?? 0) > 0;
 export const selectedTier = (el: HTMLSelectElement) => el.selectedIndex;
 export const isOpen = (el: HTMLDetailsElement) => el.open;
 export const linkURL = (el: HTMLAnchorElement) => el.href;
@@ -56,6 +58,15 @@ export const hasOpener = () => window.opener !== null;
 export const visit = (url: string) => location.assign(url);
 export const sendLoot = () => window.dispatchEvent(new Event('atlas-loot'));
 export const liveSnapshot = async () => (await import('./src/ui.js')).atlasState.live;
+export async function waitForLiveHero(id: number) {
+  const { atlasState } = await import('./src/ui.js');
+  const until = performance.now() + 15_000;
+  while (atlasState.live?.id !== id || atlasState.profile !== String(id)) {
+    if (performance.now() >= until) throw Error('Live hero did not match ' + id);
+    await new Promise<void>((resolve) => setTimeout(resolve, 25));
+  }
+}
+
 export const backup = async () => (await import('./src/profiles.js')).backup();
 export const settle = () =>
   new Promise<number>((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));

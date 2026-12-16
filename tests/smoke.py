@@ -11,7 +11,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 from playwright.sync_api import Page, expect, sync_playwright
-from probes import script
+from probes import expect_live_hero, script
 
 ROOT = Path(__file__).resolve().parents[1] / 'web'
 RU = json.loads((ROOT / 'data/v0.4/ru.json').read_text())
@@ -135,15 +135,15 @@ def test_control_layout(browser, engine: str, url: str) -> None:
             page.set_viewport_size({'width': width, 'height': height})
             controls('#classPick, #runButton, #language', 3)
             stacked = width < 460 or (width <= 540 and height > 560)
-            controls('#tier, .toolset', 2, same_row=not stacked)
+            controls('#tier, .mapTools .toolset', 2, same_row=not stacked)
             if stacked:
                 tier = page.locator('#tier').bounding_box()
-                tools = page.locator('.toolset').bounding_box()
+                tools = page.locator('.mapTools .toolset').bounding_box()
                 assert tools['y'] >= tier['y'] + tier['height']
             header = page.locator('header').first.bounding_box()
             assert header['height'] <= (54 if width >= 850 else 50)
             map_top = page.locator('#map').bounding_box()['y']
-            for selector in ('#tier', '.toolset'):
+            for selector in ('#tier', '.mapTools .toolset'):
                 box = page.locator(selector).bounding_box()
                 assert map_top - box['y'] - box['height'] >= (8 if width >= 850 else 5)
             if width >= 850:
@@ -601,7 +601,7 @@ def test_live(page: Page) -> None:
 
     page.route(origin + '**', serve)
     page.goto(origin + '?lang=en')
-    expect(page.locator('#status')).to_contain_text('72')
+    expect_live_hero(page, 72)
     assert not calls
     page.click('#show')
     loose = page.locator('#groups [data-group="19"]')
@@ -754,7 +754,7 @@ def test_live(page: Page) -> None:
     frame.update(x=4, z=5)
     expect(page.locator('#status')).to_have_attribute('title', 'X 4   Y 0   Z 5')
     frame.update(id=73, events=[], x=1, z=1, quest=None, journal=None)
-    expect(page.locator('#status')).to_contain_text('73')
+    expect_live_hero(page, 73)
     expect(containers.locator('button')).to_have_text('0')
     assert 'container-55' not in page.evaluate(script('tests/session-probes.ts', 'localValues'))
     expect(page.locator('#tracker')).not_to_be_visible()

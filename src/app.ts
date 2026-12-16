@@ -45,7 +45,7 @@ $('closeRoute').onclick = () => $('guide').click();
 // A panel can leave some tools exposed on desktop or in landscape. Skip only
 // covered controls in the tab order, without disabling clicks on the map.
 const mapControls = document.querySelectorAll<HTMLElement>(
-  'main .mapTools :is(button, select), main nav button, #brief',
+  'main .mapTools :is(button, select), main nav button, #loc, #liveDetails, #brief',
 );
 function updatePanelFocus() {
   const route = $('route');
@@ -54,6 +54,10 @@ function updatePanelFocus() {
   const cover = layersOpen ? panel : innerWidth < 850 && route.classList.contains('mobile') ? route : null;
   const area = cover?.getBoundingClientRect();
   for (const control of mapControls) {
+    if (control.closest('dialog')) {
+      control.removeAttribute('tabindex');
+      continue;
+    }
     if (area) {
       const { left, right, top, bottom } = control.getBoundingClientRect();
       if (right > area.left && left < area.right && bottom > area.top && top < area.bottom) {

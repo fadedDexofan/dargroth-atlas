@@ -3,6 +3,7 @@ import type { Source } from './floor.js';
 import { entry, required } from './entry.js';
 import type { Pixel, Rect } from './comparison.js';
 import { frameControls, recordFrame } from './frame-stats.js';
+import { liveHudControls } from './live-hud.js';
 import { createFloorCache } from './floor-cache.js';
 import { translate } from './language.js';
 import { atlasState, $, g, enabled, c, info } from './ui.js';
@@ -342,7 +343,7 @@ function planControls(meters: number) {
     controls.push([x - 18, x + meters * atlasState.zoom + 18, y - 18, y + scale.offsetHeight + 18]);
   }
   if (hint) {
-    // The hint is centred with a CSS transform.
+    // The hint sits below the changing HUD height.
     const map = c.getBoundingClientRect();
     const box = $('hint').getBoundingClientRect();
     controls.push([
@@ -377,7 +378,7 @@ function paint(exact = true) {
         atlasState.zoom,
       );
   layers.behind();
-  const overlays = exact ? [] : planControls(meters);
+  const overlays = exact ? [] : [...planControls(meters), ...liveHudControls(c)];
   const controls = exact ? [] : frameControls(c);
   layers.placeSteps(controls);
   const selection = layers.spotlight();
