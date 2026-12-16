@@ -60,7 +60,7 @@ def heights(archive, geo, origin):
 
 
 def refine_landings(tier, geo, slopes, clip):
-    """Split the long deck-to-rock edges on both faces, retaining every original corner."""
+    """Refine landings and the cave slope without changing their footprints."""
     # GRILL02 and GRILL05 on II, ROPE02 on IV. Each pair shares a >3 m edge
     # across at least 40 cm of rise. A single plane projects the distant rock
     # onto the landing. These are surveyed breaks (X, Z, surface Y in cm)
@@ -92,6 +92,19 @@ def refine_landings(tier, geo, slopes, clip):
         deck = max(min(slopes[i]) for i in pair)
         for i in pair:
             extra[i].extend((x, z, max(deck, y)) for x, z, y in samples)
+
+    def walk_profile(i, outline, triangles, height):
+        if sum(tri.area for tri in triangles) != outline.area or not sh.union_all(triangles).equals(
+            outline
+        ):
+            raise ValueError(f'Walk footprint changed on {i}')
+        return [
+            int(value)
+            for tri in triangles
+            for x, z in list(tri.exterior.coords)[:3]
+            for value in (x, z, height[x, z])
+        ]
+
     walk = {}
     for i, samples in extra.items():
         if i not in geo['terrainMask'] or i in clip:
@@ -103,15 +116,21 @@ def refine_landings(tier, geo, slopes, clip):
             if not outline.boundary.covers(sh.Point(x, z)):
                 raise ValueError(f'Landing profile left its shared edge on {i}')
             height[x, z] = y
-        triangles = sh.delaunay_triangles(sh.MultiPoint(list(height)))
-        if not sh.union_all(sh.get_parts(triangles)).equals(outline):
-            raise ValueError(f'Landing footprint changed on {i}')
-        walk[i] = [
-            int(value)
-            for tri in triangles.geoms
-            for x, z in list(tri.exterior.coords)[:3]
-            for value in (x, z, height[x, z])
-        ]
+        triangles = list(sh.delaunay_triangles(sh.MultiPoint(list(height))).geoms)
+        walk[i] = walk_profile(i, outline, triangles, height)
+    if tier == 2:
+        # The fan from the low western corner of face 1896 projects that
+        # corner across the cave slope. Fit the interior diagonals to the
+        # terrain-2 rock surface; shared edges keep their original heights.
+        i = 1896
+        points = np.array(geo['data'][i][2:]).reshape(-1, 2)
+        if i not in geo['terrainMask'] or i in clip or i in walk or len(points) != 6:
+            raise ValueError(f'Unexpected cave slope face {i}')
+        indices = [(1, 2, 3), (1, 3, 4), (1, 4, 5), (0, 1, 5)]
+        outline = sh.Polygon(points)
+        triangles = [sh.Polygon(points[list(tri)]) for tri in indices]
+        height = dict(zip(map(tuple, points), slopes[i], strict=True))
+        walk[i] = walk_profile(i, outline, triangles, height)
     return walk
 
 
