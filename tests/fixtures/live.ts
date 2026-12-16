@@ -72,6 +72,17 @@ export function switchHero(profile: string) {
 
 function element() {
   return Object.assign(new EventTarget(), {
+    setAttribute: vi.fn(),
+    parentElement: undefined as object | undefined,
+    lastElementChild: null,
+    children: [],
+    tabIndex: -1,
+    append(child: { parentElement?: object }) {
+      child.parentElement = this;
+    },
+    prepend(...children: { parentElement?: object }[]) {
+      for (const child of children) child.parentElement = this;
+    },
     querySelector: (selector: string) => (selector === 'span' ? hint : null),
     textContent: '',
     title: '',
@@ -87,6 +98,11 @@ function element() {
   });
 }
 const controls: Record<string, ReturnType<typeof element>> = {};
+export function resetLiveDialogs() {
+  delete controls.relief;
+  delete controls.explorer;
+}
+
 export function $(id: string) {
   return (controls[id] ??= element());
 }

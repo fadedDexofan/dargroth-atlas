@@ -743,7 +743,11 @@ export const headerBounds = () => {
     if (!el) throw Error('Missing ' + q);
     return el.getBoundingClientRect();
   };
-  return [box('header').height, box('#map').top - box('#tier').bottom, box('#map').top - box('.toolset').bottom];
+  return [
+    box('header').height,
+    box('#map').top - box('#tier').bottom,
+    box('#map').top - box('.mapTools .toolset').bottom,
+  ];
 };
 
 export const sectionVisible = () => {

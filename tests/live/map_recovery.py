@@ -4,15 +4,180 @@ import argparse
 import json
 import os
 import re
+import sys
+from collections.abc import Callable
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
 from playwright.sync_api import BrowserContext, Route, expect, sync_playwright
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from probes import expect_live_hero, script
+
 MOD = 'http://127.0.0.1:19747/'
 SITE = 'https://fadeddexofan.github.io/dargroth-atlas/'
 LOCAL = 'http://localhost:8080/maps/atlas/'
 RELEASE = 'https://github.com/fadedDexofan/dargroth-atlas/releases/tag/'
+
+
+def separate(page, *selectors):
+    boxes = [page.locator(selector).bounding_box() for selector in selectors]
+    for i, a in enumerate(boxes):
+        assert a, selectors[i]
+        assert a['x'] >= 0 and a['y'] >= 0
+        size = page.viewport_size
+        assert a['x'] + a['width'] <= size['width'] and a['y'] + a['height'] <= size['height']
+        for b in boxes[:i]:
+            assert (
+                a['x'] + a['width'] <= b['x']
+                or b['x'] + b['width'] <= a['x']
+                or a['y'] + a['height'] <= b['y']
+                or b['y'] + b['height'] <= a['y']
+            ), (selectors, boxes)
+
+
+def check_hud(page, set_live_tier: Callable[[int], None], set_hp: Callable[[int | None], None]):
+    page.set_viewport_size({'width': 390, 'height': 844})
+    stats = page.locator('#liveDetails')
+    metrics = page.locator('#metrics')
+    center = page.locator('#loc')
+    expect(page.locator('#mapHud #status')).to_contain_text('LIVE · Tier 1')
+    expect(page.locator('#readout')).to_have_count(0)
+    status = page.locator('#status')
+    expect(status).to_have_attribute('title', 'X -57.61   Y 0   Z -177.75')
+    status.hover()
+    expect(stats).to_have_accessible_name('LIVE · Tier 1')
+    expect(stats).to_have_text('LIVE · Tier 1')
+    expect(page.get_by_role('button', name='Stats', exact=True)).to_have_count(0)
+    expect(page.locator('#liveDot')).to_be_visible()
+    expect(page.locator('#liveDot')).to_have_css('background-color', 'rgb(255, 119, 103)')
+    box = stats.bounding_box()
+    assert box and box['height'] >= 44, box
+    expect(stats).to_have_attribute('aria-controls', 'metrics')
+    expect(stats).to_have_attribute('aria-expanded', 'false')
+    expect(metrics).to_be_hidden()
+    expect(center).to_have_accessible_name('Center hero')
+    expect(page.locator('#mapNav #loc')).to_be_visible()
+    separate(page, '#liveHud', '#mapNav', '#scale')
+    stats.press('Space')
+    expect(stats).to_be_focused()
+    expect(stats).to_have_attribute('aria-expanded', 'true')
+    expect(metrics).to_be_visible()
+    for value in ('HP 9 / 12', 'SP 4 / 8', 'Kills 3', 'Secrets 1 / 5', 'Locks 2', 'Artifacts 6'):
+        expect(metrics).to_contain_text(value)
+    separate(page, '#liveHud', '#mapNav', '#scale')
+    assert metrics.evaluate(script('tests/session-probes.ts', 'tabIndex')) == -1
+    page.set_viewport_size({'width': 390, 'height': 660})
+    page.locator('#show').tap()
+    page.locator('#mapLayers [data-frame-stats]').check()
+    page.locator('#closeLayers').tap()
+    page.locator('#directory').tap()
+    page.locator('#term').fill('205877')
+    page.locator('#libRows article').filter(has_text='#205877').get_by_role('button').tap()
+    expect(page.locator('#info')).to_be_visible()
+    page.locator('#marker').tap()
+    expect(page.locator('#hint')).to_contain_text('Tap the map to add a marker')
+    separate(page, '#liveHud', '#hint', '.surface .frameStats', '#mapNav', '#info')
+    page.locator('#marker').tap()
+    page.set_viewport_size({'width': 390, 'height': 460})
+    expect(page.locator('#info')).to_be_visible()
+    expect(page.locator('#mapNav #loc')).to_be_visible()
+    separate(page, '#liveHud', '#mapNav', '#info')
+    center.click(trial=True)
+    page.locator('#info #close').click(trial=True)
+    expect(metrics).to_have_attribute('tabindex', '0')
+    stats.press('Tab')
+    expect(metrics).to_be_focused()
+    metrics.press('End')
+    page.wait_for_function(script('tests/session-probes.ts', 'panelScrolled'), arg='#metrics')
+    stats.tap()
+    expect(metrics).to_be_hidden()
+    separate(page, '#liveHud', '#mapNav', '#info')
+    stats.tap()
+    expect(metrics).to_have_attribute('tabindex', '0')
+    stats.press('Tab')
+    expect(metrics).to_be_focused()
+    set_hp(None)
+    expect(metrics).to_be_hidden()
+    expect(status).to_be_focused()
+    set_hp(9)
+    expect(metrics).to_be_visible()
+    page.set_viewport_size({'width': 390, 'height': 844})
+    expect(metrics).to_have_attribute('tabindex', '-1')
+    page.set_viewport_size({'width': 390, 'height': 660})
+    page.locator('#show').tap()
+    page.locator('#mapLayers [data-frame-stats]').uncheck()
+    page.locator('#closeLayers').tap()
+
+    page.locator('#tier').select_option(index=1)
+    page.locator('#show').tap()
+    page.locator('#heightFilter').select_option(index=2)
+    expect(page.locator('#follow')).not_to_be_checked()
+    page.locator('#closeLayers').tap()
+    expect(page.locator('#hint')).to_contain_text('Below')
+    page.locator('#all').tap()
+    fitted = page.locator('#scale').inner_text()
+    center.press('Enter')
+    expect(center).to_be_focused()
+    expect(page.locator('#tier option:checked')).to_contain_text('Gates of Dargroth')
+    expect(page.locator('#heightFilter option:checked')).to_have_text('All heights')
+    expect(page.locator('#scale')).not_to_have_text(fitted)
+    expect(page.locator('#follow')).not_to_be_checked()
+
+    page.set_viewport_size({'width': 390, 'height': 844})
+    page.locator('#openRelief').press('Enter')
+    page.wait_for_selector('#relief[open]')
+    expect(page.locator('#reliefHud #liveHud')).to_be_visible()
+    expect(page.locator('#sceneRail #loc')).to_be_visible()
+    expect(stats).to_have_attribute('aria-expanded', 'true')
+    separate(page, '#liveHud', '#sceneRail')
+    center.press('Enter')
+    expect(page.locator('#object3')).to_have_text('Hero')
+    page.locator('#explore3').press('Enter')
+    expect(page.locator('#exploreHud #liveHud')).to_be_visible()
+    expect(page.locator('#exploreCenter #loc')).to_be_visible()
+    page.wait_for_selector('#explorer[data-state=ready]', timeout=45000)
+    separate(page, '#liveHud', '#exploreCenter', '#exMini')
+    coords = page.locator('#exCoords')
+    expect(coords).not_to_have_text('')
+    hero_pose = coords.inner_text()
+    page.locator('#exGoal').press('Enter')
+    expect(coords).not_to_have_text(hero_pose)
+    center.press('Enter')
+    expect(coords).to_have_text(hero_pose)
+    expect(center).to_be_focused()
+    # An authentic snapshot changes only the tier; the old nested maps must close.
+    set_live_tier(2)
+    expect(page.locator('#explorer')).to_be_hidden()
+    expect(page.locator('#relief')).to_be_hidden()
+    expect(page.locator('#mapHud #status')).to_contain_text('LIVE · Tier 2')
+    expect(page.locator('#mapNav #loc')).to_be_visible()
+    set_live_tier(1)
+    expect(page.locator('#mapHud #status')).to_contain_text('LIVE · Tier 1')
+    expect(page.locator('#mapHud #liveHud')).to_be_visible()
+    expect(page.locator('#mapNav #loc')).to_be_visible()
+    expect(stats).to_have_attribute('aria-expanded', 'true')
+    page.set_viewport_size({'width': 1280, 'height': 800})
+    separate(page, '#liveHud', '#mapNav', '#scale')
+    stats.press('Enter')
+    expect(stats).to_be_focused()
+    expect(stats).to_have_attribute('aria-expanded', 'false')
+    expect(metrics).to_be_hidden()
+    stats.press('Space')
+    expect(metrics).to_be_visible()
+    expect(stats).to_be_focused()
+    set_hp(None)
+    expect(stats).to_be_hidden()
+    expect(status).to_be_focused()
+    expect(status).to_have_text('LIVE · Tier 1')
+    expect(page.locator('#liveDot')).to_be_visible()
+    expect(metrics).to_be_hidden()
+    expect(metrics.locator('b')).to_have_text([''] * 6)
+    set_hp(9)
+    expect(stats).to_be_visible()
+    expect(stats).to_have_attribute('aria-expanded', 'true')
+    expect(metrics).to_contain_text('HP 9 / 12')
+    page.set_viewport_size({'width': 390, 'height': 744})
 
 
 def recovery(context: BrowserContext, root: Path) -> None:
@@ -130,7 +295,9 @@ def recovery(context: BrowserContext, root: Path) -> None:
     assert len(context.pages) == 1 and not calls and not errors, errors
     launcher.go_back()
     expect(launcher.locator('#map')).to_be_visible()
-    expect(launcher.locator('#status')).to_have_text('Planner')
+    expect(launcher.locator('#mapHud #status')).to_have_text('Planner')
+    expect(launcher.locator('#liveDetails')).to_be_hidden()
+    expect(launcher.locator('#liveDot')).to_be_hidden()
     launcher.click('#show')
     expect(launcher.locator('#connectLive')).to_have_attribute('href', target)
     missing = False
@@ -140,20 +307,48 @@ def recovery(context: BrowserContext, root: Path) -> None:
     with launcher.expect_popup() as launched:
         launcher.click('#launchWeb')
     live = launched.value
+    live.locator('#wrap:not([inert])').wait_for(state='attached', timeout=60000)
     status = live.locator('#status')
     expect(status).to_have_text('Game disconnected')
     expect(live.locator('#loc')).to_be_disabled()
+    expect(live.locator('#liveDetails')).to_be_hidden()
+    expect(live.locator('#liveDot')).to_be_hidden()
     live.click('#show')
     expect(live.locator('#liveHelp')).to_be_visible()
     expect(live.locator('#connectLive')).to_have_text('Return to planner')
     assert calls and not errors, errors
     online = True
-    expect(status).to_contain_text('706')
+    expect_live_hero(live, 706)
+    expect(status).to_have_text('LIVE · Tier 1')
     expect(live.locator('#loc')).to_be_enabled()
     expect(live.locator('#resetTrack')).to_be_enabled()
     expect(live.locator('#liveHelp')).to_be_hidden()
-    expect(live.locator('#metrics')).to_have_text('')
+    expect(live.locator('#metrics b')).to_have_text([''] * 6)
+    expect(live.locator('#liveDetails')).to_be_disabled()
     live.click('#closeLayers')
+    state.update(
+        x=-57.61,
+        y=0,
+        z=-177.75,
+        hp=9,
+        maxHp=12,
+        sp=4,
+        maxSp=8,
+        kills=3,
+        secrets=1,
+        total=5,
+        locks=2,
+        artifacts=6,
+    )
+    expect(live.locator('#liveDetails')).to_be_visible()
+
+    def set_live_tier(tier):
+        state['tier'] = tier
+
+    def set_hp(hp):
+        state['hp'] = hp
+
+    check_hud(live, set_live_tier, set_hp)
     note = 'private-note-706'
     live.once('dialog', lambda prompt: prompt.accept(note))
     live.click('#marker')
@@ -162,11 +357,23 @@ def recovery(context: BrowserContext, root: Path) -> None:
     live.locator('#groups [data-group="20"] input').check()
     expect(live.locator('#lootStatus')).to_be_visible()
     # The player can also follow Reconnect while the mod returns 503.
+    live.click('#closeLayers')
+    live.locator('#loc').focus()
     online = False
     expect(status).to_have_text('Game disconnected')
+    expect(status).to_be_focused()
+    expect(live.locator('#liveDetails')).to_be_hidden()
+    expect(live.locator('#liveDot')).to_be_hidden()
+    expect(live.locator('#metrics b')).to_have_text([''] * 6)
+    expect(live.locator('#mapHud #status')).to_be_visible()
+    expect(status).to_have_attribute('title', '')
+    expect(live.locator('#loc')).to_be_hidden()
+    live.click('#show')
     expect(live.locator('#backupLive')).to_be_visible()
     online = True
-    expect(status).to_contain_text('706')
+    expect_live_hero(live, 706)
+    expect(live.locator('#liveDetails')).to_have_attribute('aria-expanded', 'true')
+    expect(live.locator('#metrics')).to_contain_text('HP 9 / 12')
     expect(live.locator('#liveHelp')).to_be_hidden()
     launcher.click('#stopWeb')
     expect(status).to_have_text('Game disconnected')
@@ -185,8 +392,17 @@ def recovery(context: BrowserContext, root: Path) -> None:
     entries = dict(json.loads(downloaded.value.path().read_bytes())['entries'])
     assert entries['sid-live04.706.notes'][0][3] == note
     assert entries['sid-live04.706.trail'][0][0] == 1
-    assert note not in live.locator('#retryLive').get_attribute('href')
-    live.locator('#retryLive').press('Enter')
+    retry = live.locator('#retryLive')
+    target = MOD + 'connect.html?lang=en'
+    expect(retry).to_have_attribute('href', target)
+    assert note not in target
+    expect(retry).to_be_visible()
+    retry.focus()
+    expect(retry).to_be_focused()
+    # Verify the keyboard gesture and the navigation separately; no new consent is implied.
+    retry.press('Enter', no_wait_after=True)
+    live.wait_for_url(target, wait_until='commit')
+    assert len(context.pages) == 2
     expect(live.locator('#mapAddress')).to_have_value(SITE)
     expect(live.locator('#launchWeb')).to_be_enabled()
     assert len(calls) == count and not errors, errors
@@ -203,7 +419,7 @@ def recovery(context: BrowserContext, root: Path) -> None:
     with launcher.expect_popup() as launched:
         launcher.click('#launchWeb')
     restored = launched.value
-    expect(restored.locator('#status')).to_contain_text('706')
+    expect_live_hero(restored, 706)
     restored.click('#labButton')
     restored.get_by_role('tab', name='My builds').click()
     with restored.expect_download() as empty:
@@ -235,7 +451,7 @@ def recovery(context: BrowserContext, root: Path) -> None:
     assert len(held) == 1
     held[0].abort()  # Release the intercepted request after the old document is gone.
     assert len(prompts) == 1 and 'Restore backup?' in prompts[0], prompts
-    expect(restored.locator('#status')).to_contain_text('706')
+    expect_live_hero(restored, 706)
     expect(restored.locator('#loc')).to_be_enabled()
     expect(launcher.locator('#stopWeb')).to_have_text('Disconnect')
     restored.click('#labButton')
@@ -253,7 +469,7 @@ def recovery(context: BrowserContext, root: Path) -> None:
     restored.click('#labClose')
     restored.set_viewport_size({'width': 1280, 'height': 800})
     state.update(id=707)
-    expect(restored.locator('#status')).to_contain_text('707')
+    expect_live_hero(restored, 707)
     restored.click('#complete')
     restored.click('#show')
     held.clear()
@@ -292,7 +508,13 @@ if __name__ == '__main__':
     parser.add_argument('--web', type=Path, default=Path(__file__).resolve().parents[2] / 'web')
     expect.set_options(timeout=15000)
     with sync_playwright() as pw:
-        browser = pw.chromium.launch(executable_path=os.getenv('CHROMIUM'))
-        recovery(browser.new_context(service_workers='block'), parser.parse_args().web.resolve())
+        browser = pw.chromium.launch(
+            executable_path=os.getenv('CHROMIUM'),
+            args=['--enable-unsafe-swiftshader', '--use-angle=swiftshader'],
+        )
+        recovery(
+            browser.new_context(service_workers='block', has_touch=True),
+            parser.parse_args().web.resolve(),
+        )
         browser.close()
     print('Map recovery, explicit consent, automatic retry and stale status cleanup passed.')

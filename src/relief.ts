@@ -6,6 +6,7 @@ import { frameControls, probeFrame, recordFrame } from './frame-stats.js';
 import { markerFlag, isLiveGroup, refreshStack } from './map-layers.js';
 import { describe } from './art.js';
 import { explore } from './explore.js';
+import { liveHudControls, mountLiveHud } from './live-hud.js';
 import {
   closestBadge,
   badgeProximity,
@@ -375,7 +376,7 @@ function initRelief() {
       el.offsetTop - 14,
       el.offsetTop + el.offsetHeight + 14,
     ]);
-    controls.push(...frameControls(canvas));
+    controls.push(...frameControls(canvas), ...liveHudControls(canvas));
     // Finish measuring controls before moving the layer underneath them.
     if (gpu && transform !== undefined) gpu.canvas.style.transform = transform;
     const pairLabels =
@@ -841,6 +842,17 @@ function initRelief() {
     $('decor3').checked = $('furniture').checked;
     $('decor3').disabled = atlasState.veil;
     d.showModal();
+    mountLiveHud(
+      'relief',
+      () => {
+        const live = atlasState.live;
+        if (live?.tier !== layer + 1) return;
+        const [u, v] = live.point;
+        focus({ u, v, h: live.y, hero: true, title: translate('Hero') }, Math.max(scale, 8));
+        motion();
+      },
+      schedule,
+    );
     resetAngles();
     if (!info.hidden && atlasState.inspected) focus(fromRow(atlasState.inspected), Math.max(21, atlasState.zoom));
     else if (!atlasState.fitMode) {

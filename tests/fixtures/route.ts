@@ -13,6 +13,7 @@ export const emphasize = <T>(value: T) => value;
 
 export class Control extends EventTarget {
   children: Control[] = [];
+  parentElement: Control | null = null;
   type = '';
   className = '';
   textContent = '';
@@ -37,11 +38,23 @@ export class Control extends EventTarget {
   add() {}
   close() {}
   insertAdjacentHTML() {}
+  private attach(child: Control) {
+    const previous = child.parentElement?.children;
+    const index = previous?.indexOf(child) ?? -1;
+    if (previous && index !== -1) previous.splice(index, 1);
+    child.parentElement = this;
+    return child;
+  }
   append(...children: (Control | string)[]) {
-    for (const child of children) if (typeof child !== 'string') this.children.push(child);
+    for (const child of children) if (typeof child !== 'string') this.children.push(this.attach(child));
+  }
+  prepend(...children: Control[]) {
+    this.children.unshift(...children.map((child) => this.attach(child)));
   }
   replaceChildren(...children: Control[]) {
-    this.children = children;
+    for (const child of this.children) child.parentElement = null;
+    this.children = [];
+    this.append(...children);
   }
   all(): Control[] {
     return [this, ...this.children.flatMap((node) => node.all())];

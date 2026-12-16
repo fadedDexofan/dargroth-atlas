@@ -129,11 +129,6 @@
       </button>
       <button id="language" aria-label="Switch language">RU</button>
     </header>
-    <div id="readout">
-      <b id="status"></b>
-      <button id="loc" disabled>Center hero</button>
-      <span id="metrics"></span>
-    </div>
     <div id="pins"></div>
     <div id="wrap" inert>
       <section id="route">
@@ -203,8 +198,7 @@
         </div>
         <div class="surface">
           <canvas id="map" aria-label="Map"></canvas>
-          <div id="hint" role="status"></div>
-          <nav>
+          <nav id="mapNav">
             <button id="plus" title="Zoom in" aria-label="Zoom in">
               <svg aria-hidden="true" viewBox="0 0 24 24">
                 <path d="M5 12h14M12 5v14" />
@@ -231,7 +225,70 @@
             </button>
           </nav>
           <div id="scale"></div>
-          <div id="info" hidden></div>
+          <div id="mapOverlay">
+            <div id="mapHud" class="liveHudSlot">
+              <div id="liveHud">
+                <div id="liveSummary">
+                  <i id="liveDot" aria-hidden="true" hidden></i>
+                  <b id="status" role="status" tabindex="-1"></b>
+                </div>
+                <div id="liveToolbar" class="toolset" hidden>
+                  <button
+                    id="liveDetails"
+                    type="button"
+                    aria-labelledby="status"
+                    aria-controls="metrics"
+                    aria-expanded="false"
+                  >
+                    <svg class="liveChevron" aria-hidden="true" viewBox="0 0 16 16">
+                      <path d="m4.5 6.5 3.5 3.5 3.5-3.5" />
+                    </svg>
+                  </button>
+                </div>
+                <button id="loc" type="button" title="Center hero" aria-label="Center hero" hidden disabled>
+                  <svg aria-hidden="true" viewBox="0 0 24 24">
+                    <circle cx="12" cy="12" r="7" />
+                    <circle cx="12" cy="12" r="2" />
+                    <path d="M12 2v3m0 14v3M2 12h3m14 0h3" />
+                  </svg>
+                </button>
+                <div id="metrics" hidden>
+                  <div>
+                    <span>
+                      HP
+                      <b id="liveHp"></b>
+                    </span>
+                    <span>
+                      SP
+                      <b id="liveSp"></b>
+                    </span>
+                  </div>
+                  <div>
+                    <span>
+                      Kills
+                      <b id="liveKills"></b>
+                    </span>
+                    <span>
+                      Secrets
+                      <b id="liveSecrets"></b>
+                    </span>
+                  </div>
+                  <div>
+                    <span>
+                      Locks
+                      <b id="liveLocks"></b>
+                    </span>
+                    <span>
+                      Artifacts
+                      <b id="liveArtifacts"></b>
+                    </span>
+                  </div>
+                </div>
+              </div>
+              <div id="hint" role="status"></div>
+            </div>
+            <div id="info" hidden></div>
+          </div>
         </div>
         <button id="brief"></button>
         <aside id="mapLayers" class="hide">
@@ -432,7 +489,7 @@
             <button id="iso3" aria-pressed="true">Angled</button>
             <button id="top3" aria-pressed="false">Top</button>
           </div>
-          <div class="sceneRail">
+          <div id="sceneRail" class="sceneRail">
             <button id="north3" aria-label="Reset rotation" title="Reset rotation">
               <svg aria-hidden="true" viewBox="0 0 24 24">
                 <path d="M12 2 4 21l8-5 8 5zM12 2v14" />
@@ -459,6 +516,7 @@
       </div>
       <div id="sceneFrame">
         <canvas id="terrain" tabindex="0" aria-label="Relief"></canvas>
+        <div id="reliefHud" class="liveHudSlot"></div>
         <div id="scenePanel" hidden>
           <div class="line">
             <b>Terrain settings</b>
@@ -1308,6 +1366,8 @@
       <div class="exView">
         <canvas id="exScene" tabindex="0" aria-label="Free camera in 3D"></canvas>
         <canvas id="exLabels" aria-hidden="true"></canvas>
+        <div id="exploreHud" class="liveHudSlot"></div>
+        <div id="exploreCenter"></div>
         <div id="exStatus" role="status"></div>
         <div id="exPad" aria-label="Movement"><i></i></div>
         <div id="exLift" hidden>
@@ -1421,7 +1481,6 @@
           <p>Moving the camera leaves your character in place.</p>
           <div class="exLine">
             <button id="exHome">Back to start</button>
-            <button id="exHero" hidden>Center hero</button>
           </div>
         </div>
         <div id="exCard" hidden>

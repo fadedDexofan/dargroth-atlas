@@ -89,9 +89,7 @@
   }
 }
 .planning #tele > label,
-.planning #resetTrack,
-.planning #loc,
-.planning #metrics {
+.planning #resetTrack {
   display: none;
 }
 #cards .pick {

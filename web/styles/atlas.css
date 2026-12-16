@@ -6,6 +6,7 @@
 :root {
   color-scheme: dark;
   --control-height: 40px;
+  --center-control-size: 44px;
   --control-radius: 8px;
   --control-gap: 8px;
   --control-fill: #203035;
@@ -84,7 +85,6 @@ body {
 #startup:not(.failed) [role='alert'],
 [hidden],
 aside.hide,
-.planning #readout,
 .planning #tele,
 body:not(.planning) .hero {
   display: none !important;
@@ -160,7 +160,8 @@ button:focus-visible,
 #toLive:focus-visible,
 select:focus-visible,
 input:focus-visible,
-summary:focus-visible {
+summary:focus-visible,
+#liveSummary #status:focus-visible {
   outline: 2px solid var(--gold);
   outline-offset: -2px;
 }
@@ -339,15 +340,13 @@ header,
 footer,
 #controls,
 .toolset,
-#readout,
 .mapTools {
   display: flex;
   align-items: center;
   gap: var(--control-gap);
 }
 header,
-footer,
-#readout {
+footer {
   padding: 0 22px;
   background: #121f23;
   border-bottom: 1px solid var(--hair);
@@ -467,7 +466,6 @@ header {
   overflow: hidden;
   text-overflow: ellipsis;
 }
-#readout,
 #pins:not(:empty) {
   min-height: 42px;
   padding: 3px 15px;
@@ -683,6 +681,8 @@ canvas {
 .toolset,
 nav,
 #info,
+#metrics,
+#liveDetails,
 aside {
   background-color: #16262bfa;
   box-shadow: var(--shadow);
@@ -722,25 +722,175 @@ nav button:nth-child(2) {
 #center svg {
   color: var(--gold);
 }
-#hint,
 #scale {
   position: absolute;
   color: var(--sub);
   font-size: 12px;
   pointer-events: none;
 }
-#hint {
+#mapOverlay {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+#mapOverlay #info {
+  pointer-events: auto;
+}
+.liveHudSlot {
+  position: absolute;
   top: 8px;
-  left: 50%;
-  transform: translateX(-50%);
-  text-align: center;
+  left: max(8px, env(safe-area-inset-left));
+  display: grid;
+  justify-items: start;
+  gap: 4px;
+  max-width: min(250px, calc(100% - 72px));
+  pointer-events: none;
+}
+.liveHudSlot:empty {
+  display: none;
+}
+#liveHud {
+  display: grid;
+  justify-items: start;
+  gap: 4px;
+  max-width: 100%;
+}
+#liveSummary {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  pointer-events: auto;
+  padding: 4px 8px;
+  color: var(--sub);
+  background: var(--pane);
+  border: 1px solid var(--control-edge);
+  border-radius: var(--control-radius);
+  font-size: 13px;
+  font-weight: 500;
+}
+#liveSummary #status {
+  font-weight: inherit;
+}
+#liveSummary:has(#status:empty) {
+  display: none;
+}
+#loc {
+  min-width: var(--center-control-size);
+  min-height: var(--center-control-size);
+}
+#liveToolbar {
+  pointer-events: auto;
+  border: 0;
+  background: none;
+  box-shadow: none;
+}
+#liveToolbar #liveDetails {
+  min-height: var(--control-height);
+  gap: 5px;
+  padding: 5px 10px;
+}
+#liveDetails #status {
+  color: inherit;
+  font-weight: inherit;
+}
+#liveDot {
+  width: 6px;
+  height: 6px;
+  margin-inline-end: 3px;
+  border-radius: 50%;
+  background: #ff7767;
+}
+#liveDetails .liveChevron {
+  width: 13px;
+  height: 13px;
+}
+#liveDetails[aria-expanded='true'] .liveChevron {
+  transform: rotate(180deg);
+}
+#liveHud #metrics {
+  pointer-events: auto;
+  width: 218px;
+  max-width: 100%;
+  /* Keep the POI outline without reserving a second, transparent border. */
+  border: 0;
+  padding: 5px 8px;
+  color: var(--sub);
+  font-size: 13px;
+  line-height: 1.45;
+  font-variant-numeric: tabular-nums;
+}
+#metrics > div {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  padding: 5px 0;
+}
+#metrics > div + div {
+  border-top: 1px solid var(--hair);
+}
+#metrics b {
+  color: var(--warm);
+  font-weight: 600;
+}
+#hint {
+  color: var(--sub);
   background: #14262af0;
   border-radius: 7px;
-  padding: 6px 12px;
-  max-width: 85%;
+  padding: 6px 10px;
+  font-size: 12px;
 }
 #hint:empty {
   display: none;
+}
+:has(> .frameStats:not([hidden])) > .liveHudSlot,
+.surface:has(> .frameStats:not([hidden])) #mapHud {
+  top: 42px;
+}
+#exploreCenter {
+  position: absolute;
+  top: 8px;
+  right: max(8px, env(safe-area-inset-right));
+}
+@media (max-width: 600px) and (max-height: 700px) {
+  /* On a short map, the Live control and the selected object card share the available room. */
+  #mapOverlay:has(#liveToolbar:not([hidden])):has(#info:not([hidden])) {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 8px;
+    padding-top: 8px;
+  }
+  .surface:has(> .frameStats:not([hidden])) > #mapOverlay:has(#liveToolbar:not([hidden])):has(#info:not([hidden])) {
+    padding-top: 42px;
+  }
+  #mapOverlay:has(#liveToolbar:not([hidden])):has(#info:not([hidden])) #mapHud {
+    position: static;
+    margin-left: max(8px, env(safe-area-inset-left));
+    flex: 0 1 auto;
+    min-height: 0;
+    grid-template-rows: minmax(0, 1fr) auto;
+  }
+  #mapOverlay:has(#liveToolbar:not([hidden])):has(#info:not([hidden])) #liveHud {
+    min-height: 0;
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+  #mapOverlay:has(#liveToolbar:not([hidden])):has(#info:not([hidden])) #metrics {
+    overflow: auto;
+  }
+  #mapOverlay:has(#liveToolbar:not([hidden])) #info {
+    position: static;
+    flex: 0 3 auto;
+    min-height: var(--control-height);
+    margin: 0 0 var(--object-card-bottom) 4px;
+  }
+}
+.exView:has(#exStatus.preview:not([hidden])) #exploreHud {
+  top: 80px;
+}
+#wrap:has(#mapLayers:not(.hide)) #mapHud,
+#sceneFrame:has(#scenePanel:not([hidden])) #reliefHud,
+.exView:has(:is(#exTools, #exCard):not([hidden])) :is(#exploreHud, #exploreCenter) {
+  visibility: hidden;
 }
 #scale {
   left: 18px;
@@ -920,7 +1070,9 @@ aside .line,
   text-underline-offset: 3px;
 }
 #info {
-  bottom: 14px;
+  --object-card-bottom: 14px;
+
+  bottom: var(--object-card-bottom);
   left: 14px;
   width: 310px;
 }
@@ -1208,7 +1360,7 @@ dialog p {
     font-size: 12px;
     padding: 0 7px;
   }
-  .toolset span {
+  .mapTools .toolset span {
     display: none;
   }
 }
@@ -1269,7 +1421,7 @@ dialog p {
   }
   footer,
   #route,
-  .toolset span {
+  .mapTools .toolset span {
     display: none;
   }
   #classPick {
@@ -1310,7 +1462,7 @@ dialog p {
     min-width: 0;
     padding-left: 8px;
   }
-  .toolset button {
+  .mapTools .toolset button {
     padding: 3px;
   }
   nav {
@@ -1354,13 +1506,12 @@ dialog p {
     min-height: 42px;
   }
   #info {
-    bottom: 4px;
+    --object-card-bottom: 4px;
     left: 4px;
     max-height: min(57%, 260px);
     width: calc(100% - 58px);
     padding: 4px 6px;
   }
-  #readout,
   #pins:not(:empty) {
     min-height: 0;
     max-height: calc(var(--control-height) + 5px);
@@ -1408,7 +1559,7 @@ dialog p {
     padding-inline: 5px;
     font-size: 12px;
   }
-  .toolset button {
+  .mapTools .toolset button {
     min-width: 36px;
   }
 }
@@ -1503,13 +1654,19 @@ dialog p {
   }
 
   #info {
-    bottom: 50px;
+    --object-card-bottom: 50px;
     max-height: calc(100% - 54px);
+  }
+  /* Center hero makes the horizontal Live rail six pixels taller. */
+  @media (max-width: 459px) {
+    .surface:has(#mapNav #loc) #info {
+      --object-card-bottom: calc(var(--center-control-size) + 12px);
+    }
   }
   /* The zoom controls sit alongside the card on landscape phones. */
   @media (min-width: 460px) and (max-width: 849px) {
     #info {
-      bottom: 4px;
+      --object-card-bottom: 4px;
       max-height: calc(100% - 8px);
     }
   }
@@ -1577,21 +1734,6 @@ dialog p {
 #exCard p,
 #libRows article small {
   overflow-wrap: anywhere;
-}
-
-@media (max-width: 840px) {
-  #readout:has(#metrics:not(:empty)) {
-    display: grid;
-    grid-template-columns: 1fr auto;
-    max-height: none;
-    row-gap: 1px;
-  }
-  #metrics {
-    grid-column: 1 / -1;
-    white-space: normal;
-    line-height: 1.4;
-    font-variant-numeric: tabular-nums;
-  }
 }
 
 .pointLinks {
@@ -1779,10 +1921,6 @@ strong.gameTerm[data-term='book'],
   color: var(--gold);
   min-width: 6.5ch;
   text-align: right;
-}
-.surface:has(#hint:not(:empty)) .frameStats {
-  top: auto;
-  bottom: 56px;
 }
 #explorer[data-state='unsupported'] .frameStats {
   display: none;

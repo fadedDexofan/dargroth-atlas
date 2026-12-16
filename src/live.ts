@@ -1,5 +1,6 @@
 import { backup } from './profiles.js';
 import { downloadBackup } from './builds.js';
+import { initLiveHud, updateLiveHud } from './live-hud.js';
 import { entry } from './entry.js';
 import type { Hero } from './ui.js';
 import { ended, endSession, hosted, connectUrl, readLive, mapRoot, webLive } from './bridge.js';
@@ -220,7 +221,7 @@ function update(s: State) {
 
   const previous = atlasState.live;
   const first = !previous || previous.id !== s.id || previous.tier !== s.tier;
-  if (!previous) $('loc').disabled = $('resetTrack').disabled = false;
+  if (!previous) $('resetTrack').disabled = false;
   const newHero = atlasState.profile !== String(s.id);
   if (newHero && previous) save('trail', atlasState.track);
   if (newHero) {
@@ -262,38 +263,15 @@ function update(s: State) {
   else if (first && $('autoTier').checked) here(false);
   if (first || previous.x !== s.x || previous.z !== s.z || previous.y !== s.y)
     window.dispatchEvent(new Event('atlas-position'));
-  $('status').textContent = translate('● Hero ') + s.id + ' · ' + translate('Tier ') + s.tier;
-  $('metrics').textContent = [s.hp, s.maxHp, s.sp, s.maxSp, s.kills, s.secrets, s.total, s.locks, s.artifacts].every(
-    Number.isFinite,
-  )
-    ? translate('Health ') +
-      s.hp +
-      '/' +
-      s.maxHp +
-      translate('   · Stamina ') +
-      s.sp +
-      '/' +
-      s.maxSp +
-      translate('   · Kills ') +
-      s.kills +
-      translate('   · Secrets ') +
-      s.secrets +
-      '/' +
-      s.total +
-      translate('   · Locks ') +
-      s.locks +
-      translate('   · Artifacts ') +
-      s.artifacts
-    : '';
+  updateLiveHud();
   atlasState.renderProgress();
   if ($('lab').open) window.dispatchEvent(new Event('live-update'));
-  $('status').title = 'X ' + s.x + '   Y ' + s.y + '   Z ' + s.z;
   $('linkCount').textContent = String(s.links?.length ?? '—');
   draw();
 }
 
 function offline(msg: string) {
-  $('loc').disabled = $('resetTrack').disabled = true;
+  $('resetTrack').disabled = true;
   if (atlasState.live) {
     save('trail', atlasState.track);
     atlasState.live = null;
@@ -301,14 +279,12 @@ function offline(msg: string) {
     window.dispatchEvent(new Event('atlas-position'));
     atlasState.automatic = {};
     atlasState.lastEvent = '';
-    $('status').title = '';
     routeUI();
   }
 
   atlasState.renderProgress();
   if ($('lab').open) window.dispatchEvent(new Event('live-update'));
-  $('status').textContent = msg;
-  $('metrics').textContent = '';
+  updateLiveHud(msg);
   $('linkCount').textContent = '—';
   draw();
 }
@@ -367,8 +343,8 @@ async function poll() {
 }
 
 function startLive() {
-  $('loc').disabled = $('resetTrack').disabled = true;
-  $('loc').onclick = () => here(true);
+  $('resetTrack').disabled = true;
+  initLiveHud(() => here(true), draw);
   $('follow').onchange = () => {
     if ($('follow').checked) here(true);
   };
