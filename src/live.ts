@@ -1,4 +1,5 @@
 import { backup } from './profiles.js';
+import { downloadBackup } from './builds.js';
 import { entry } from './entry.js';
 import type { Hero } from './ui.js';
 import { ended, endSession, hosted, connectUrl, readLive, mapRoot, webLive } from './bridge.js';
@@ -330,12 +331,16 @@ function disconnected() {
     // when the hint opens, instead of reading storage on every failed poll.
     if (ended || help.hidden) {
       const hint = help.querySelector('span');
-      if (hint && hasTabProgress()) {
+      const progress = hasTabProgress();
+      $('backupLive').hidden = !progress;
+      if (hint) {
         hint.textContent = translate(
-          'To keep your progress, choose Guide → My builds → Download backup before reconnecting.',
+          progress
+            ? 'Download a backup before reconnecting to keep this tab’s progress.'
+            : ended
+              ? 'Confirm the connection again on the mod page.'
+              : 'Keep both tabs open. Live will retry automatically.',
         );
-      } else if (hint && ended) {
-        hint.textContent = translate('Confirm the connection again on the mod page.');
       }
     }
     help.hidden = false;
@@ -397,6 +402,7 @@ function startLive() {
       retry.href = connectUrl(document.documentElement.lang);
       retry.onclick = endSession;
       retry.hidden = false;
+      $('backupLive').onclick = downloadBackup;
       window.addEventListener('atlas-disconnected', disconnected);
     } else $('liveHelp').hidden = false;
   }

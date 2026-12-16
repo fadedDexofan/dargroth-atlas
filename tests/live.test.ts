@@ -92,6 +92,7 @@ async function start(state: unknown) {
           [
             './bridge.js',
             './profiles.js',
+            './builds.js',
             './map.js',
             './ui.js',
             './storage.js',
@@ -352,7 +353,7 @@ test('a reloaded Live tab with saved progress offers a backup even before a hero
   const { browser } = await start(null);
   backup.mockReturnValueOnce({ entries: [['sid-live04.7.done', { '0_1': true }]] });
   browser.dispatchEvent(new Event('atlas-disconnected'));
-  assert.match(hint.textContent, /Guide → My builds → Download backup/);
+  assert.match(hint.textContent, /Download a backup/);
 });
 
 test('clearing the trail never suppresses the backup hint on connection failure or disconnect', async () => {
@@ -363,14 +364,14 @@ test('clearing the trail never suppresses the backup hint on connection failure 
   http.mockResolvedValueOnce(new Response(null, { status: 503 }));
   await vi.advanceTimersByTimeAsync(110);
   assert.equal($('liveHelp').hidden, false);
-  assert.match(hint.textContent, /Download backup/);
+  assert.match(hint.textContent, /Download a backup/);
   await vi.advanceTimersByTimeAsync(950);
   assert.equal($('liveHelp').hidden, true);
   atlasState.track = [];
   hostedTab(true, true);
   hint.textContent = '';
   browser.dispatchEvent(new Event('atlas-disconnected'));
-  assert.match(hint.textContent, /Download backup/);
+  assert.match(hint.textContent, /Download a backup/);
   assert.equal(backup.mock.calls.length, 0);
 });
 

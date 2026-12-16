@@ -21,6 +21,7 @@ def recovery(context: BrowserContext, root: Path) -> None:
     held: list[Route] = []
     hold = False
     online = False
+    missing = False
     state = dict(live=True, id=706, tier=1, frame=0, x=1, y=2, z=3, dx=0, dz=1)
 
     def serve(route: Route) -> None:
@@ -31,6 +32,9 @@ def recovery(context: BrowserContext, root: Path) -> None:
             route.abort()
             return
         name = urlsplit(request.url[len(prefix) :]).path or 'index.html'
+        if missing and prefix == MOD and name == 'connect.html':
+            route.abort('connectionrefused')
+            return
         if name in ('state', 'loot'):
             if prefix != MOD or request.frame != launcher.main_frame or name != 'state':
                 errors.append(request.url)
@@ -105,12 +109,31 @@ def recovery(context: BrowserContext, root: Path) -> None:
     expect(launcher.locator('#retryLive')).to_be_hidden()
     install = launcher.locator('#liveHelp a[target="_blank"]')
     expect(install).to_be_visible()
+    expect(launcher.locator('#liveHelp span')).to_contain_text('Keep both tabs open')
+    expect(launcher.locator('#liveHelp span')).to_contain_text('go back to the planner')
+    expect(launcher.locator('#backupLive')).to_be_hidden()
     layer_link = install.bounding_box()
     assert layer_link and layer_link['height'] >= 44, layer_link
     expect(install).to_have_attribute('rel', 'noreferrer')
     version = re.fullmatch(r'Live (\d+\.\d+\.\d+) · Download and setup', install.inner_text())
     assert version, f'Unexpected Live setup label: {install.inner_text()!r}'
     expect(install).to_have_attribute('href', RELEASE + 'live-v' + version[1])
+    target = MOD + 'connect.html?lang=en'
+    connect = launcher.locator('#connectLive')
+    expect(connect).to_have_attribute('href', target)
+    missing = True
+    with launcher.expect_event(
+        'requestfailed', predicate=lambda request: request.url == target
+    ) as refused:
+        connect.click()
+    assert refused.value.failure == 'net::ERR_CONNECTION_REFUSED', refused.value.failure
+    assert len(context.pages) == 1 and not calls and not errors, errors
+    launcher.go_back()
+    expect(launcher.locator('#map')).to_be_visible()
+    expect(launcher.locator('#status')).to_have_text('Planner')
+    launcher.click('#show')
+    expect(launcher.locator('#connectLive')).to_have_attribute('href', target)
+    missing = False
     launcher.click('#connectLive')
     expect(launcher.locator('#launchWeb')).to_be_enabled()
     assert not calls and not errors, errors
@@ -141,7 +164,7 @@ def recovery(context: BrowserContext, root: Path) -> None:
     # The player can also follow Reconnect while the mod returns 503.
     online = False
     expect(status).to_have_text('Game disconnected')
-    expect(live.locator('#liveHelp span')).to_contain_text('Guide → My builds → Download backup')
+    expect(live.locator('#backupLive')).to_be_visible()
     online = True
     expect(status).to_contain_text('706')
     expect(live.locator('#liveHelp')).to_be_hidden()
@@ -152,21 +175,16 @@ def recovery(context: BrowserContext, root: Path) -> None:
     expect(live.locator('#resetTrack')).to_be_disabled()
     expect(live.locator('#lootStatus')).to_be_hidden()
     expect(live.locator('#retryLive')).to_be_visible()
-    expect(live.locator('#liveHelp span')).to_contain_text('Guide → My builds → Download backup')
+    expect(live.locator('#backupLive')).to_be_visible()
     count = len(calls)
     # The browser may not clone this tab's session when the player reconnects.
     # The private export must remain useful even with no hero loaded.
-    live.click('#closeLayers')
-    live.click('#labButton')
-    live.get_by_role('tab', name='My builds').click()
-    expect(live.locator('.backups p')).to_contain_text('only this Live tab')
     with live.expect_download() as downloaded:
-        live.get_by_text('Download backup', exact=True).click()
+        live.locator('#backupLive').click()
+    expect(live.locator('#liveHelp')).to_be_visible()
     entries = dict(json.loads(downloaded.value.path().read_bytes())['entries'])
     assert entries['sid-live04.706.notes'][0][3] == note
     assert entries['sid-live04.706.trail'][0][0] == 1
-    live.click('#labClose')
-    live.click('#show')
     assert note not in live.locator('#retryLive').get_attribute('href')
     live.locator('#retryLive').press('Enter')
     expect(live.locator('#mapAddress')).to_have_value(SITE)
@@ -189,7 +207,7 @@ def recovery(context: BrowserContext, root: Path) -> None:
     restored.click('#labButton')
     restored.get_by_role('tab', name='My builds').click()
     with restored.expect_download() as empty:
-        restored.get_by_text('Download backup', exact=True).click()
+        restored.locator('.backups').get_by_role('button', name='Download backup', exact=True).click()
     fresh = dict(json.loads(empty.value.path().read_bytes())['entries'])
     assert 'sid-live04.706.notes' not in fresh
     assert fresh['sid-live04.706.trail'][0] != entries['sid-live04.706.trail'][0]
@@ -223,7 +241,7 @@ def recovery(context: BrowserContext, root: Path) -> None:
     restored.click('#labButton')
     restored.get_by_role('tab', name='My builds').click()
     with restored.expect_download() as exported:
-        restored.get_by_text('Download backup', exact=True).click()
+        restored.locator('.backups').get_by_role('button', name='Download backup', exact=True).click()
     result = dict(json.loads(exported.value.path().read_bytes())['entries'])
     assert result['sid-live04.706.notes'] == entries['sid-live04.706.notes']
     assert result['sid-live04.706.trail'][0] == entries['sid-live04.706.trail'][0]
@@ -244,14 +262,14 @@ def recovery(context: BrowserContext, root: Path) -> None:
     expect(restored.locator('#resetTrack')).to_be_enabled()
     launcher.click('#stopWeb')
     expect(restored.locator('#status')).to_have_text('Game disconnected')
-    expect(restored.locator('#liveHelp span')).to_contain_text('Guide → My builds → Download backup')
+    expect(restored.locator('#backupLive')).to_be_visible()
     assert len(held) == 1
     held[0].abort()
     restored.click('#closeLayers')
     restored.click('#labButton')
     restored.get_by_role('tab', name='My builds').click()
     with restored.expect_download() as progress:
-        restored.get_by_text('Download backup', exact=True).click()
+        restored.locator('.backups').get_by_role('button', name='Download backup', exact=True).click()
     saved = dict(json.loads(progress.value.path().read_bytes())['entries'])
     assert saved['sid-live04.707.trail'] == []
     assert any(saved['sid-live04.707.done'].values())
@@ -261,12 +279,10 @@ def recovery(context: BrowserContext, root: Path) -> None:
     launcher.close()
     restored.goto(SITE + '?lang=ru&live=1')
     restored.click('#show')
-    expect(restored.locator('#liveHelp span')).to_contain_text(ru['Download backup'])
-    restored.click('#closeLayers')
-    restored.click('#labButton')
-    restored.get_by_role('tab', name=ru['My builds']).click()
+    expect(restored.locator('#backupLive')).to_have_text(ru['Download backup'])
     with restored.expect_download() as again:
-        restored.get_by_text(ru['Download backup'], exact=True).click()
+        restored.locator('#backupLive').click()
+    expect(restored.locator('#liveHelp')).to_be_visible()
     assert dict(json.loads(again.value.path().read_bytes())['entries']) == saved
     assert not errors, errors
 

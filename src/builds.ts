@@ -53,6 +53,17 @@ export function backupForDownload() {
   }
 }
 
+export function downloadBackup() {
+  const fileData = backupForDownload();
+  if (!fileData) return;
+
+  const link = document.createElement('a');
+  link.download = 'Dargroth-private.json';
+  link.href = URL.createObjectURL(new Blob([JSON.stringify(fileData)], { type: 'application/json' }));
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 2000);
+}
+
 export function profilePage(root: HTMLElement, { openPage, refresh }: LabActions) {
   const top = element(root, 'div', '', 'labRow');
   const { list, complete } = shelfState();
@@ -143,16 +154,7 @@ export function profilePage(root: HTMLElement, { openPage, refresh }: LabActions
   file.type = 'file';
   file.hidden = true;
   file.accept = '.json';
-  click(actions, translate('Download backup'), () => {
-    const fileData = backupForDownload();
-    if (!fileData) return;
-
-    const link = document.createElement('a');
-    link.download = 'Dargroth-private.json';
-    link.href = URL.createObjectURL(new Blob([JSON.stringify(fileData)], { type: 'application/json' }));
-    link.click();
-    setTimeout(() => URL.revokeObjectURL(link.href), 2000);
-  });
+  click(actions, translate('Download backup'), downloadBackup);
   click(actions, translate('Restore backup'), () => file.click());
   file.onchange = async () => {
     const f = file.files?.[0];

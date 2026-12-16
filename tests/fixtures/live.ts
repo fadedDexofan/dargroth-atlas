@@ -11,6 +11,7 @@ export function hostedTab(active: boolean, done = false) {
 }
 
 export const backup = vi.fn(() => ({ entries: [] as unknown[] }));
+export const downloadBackup = vi.fn();
 export const hint = { textContent: '' };
 export const standalone = false;
 export const enabled = new Set<number>();
