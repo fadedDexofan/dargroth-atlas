@@ -178,6 +178,7 @@ run = [
   "uv run --python 3.12 --script tests/atlas_export_checks.py",
   "uv run --python 3.12 --script tests/interaction_export.py",
   "uv run --python 3.12 --script tests/ground_grid.py",
+  "uv run --python 3.12 --script tools/build_walk.py --check",
   "uv run --locked python tests/prefills.py",
   "uv run --locked python tests/package_notices.py",
   "npm run badges -- --check",

@@ -1,4 +1,4 @@
-"""Read the active navigation survey and the original ATW1 mesh batches."""
+"""Read the active navigation survey and the original mesh batches."""
 
 import gzip
 import hashlib
@@ -69,3 +69,28 @@ def ground(index, tier, *, floors_only=False):
             substantial = np.abs(ab[:, 0] * ac[:, 1] - ab[:, 1] * ac[:, 0]) > 0.01
             if substantial.any():
                 yield tri[substantial]
+
+
+def read_terrain(folder, tier, *, measured_only=False):
+    """Read shipped ATX2 triangles; kind 1 is measured rock, kind 2 is path backing."""
+    data = gzip.decompress((folder / f'terrain-{tier}.bin').read_bytes())
+    if data[:8] != struct.pack('<4sI', b'ATX2', tier):
+        raise ValueError(f'Unexpected terrain header on tier {tier}')
+    offset = 8
+    groups = []
+    while offset < len(data):
+        owner, kind, n, count = struct.unpack_from('<ihHI', data, offset)
+        if owner or kind not in (1, 2) or not n or not count:
+            raise ValueError('Unexpected ATX2 batch')
+        offset += 12
+        vertices = np.frombuffer(data, '<f4', n * 3, offset).reshape(-1, 3)
+        offset += n * 12
+        indices = np.frombuffer(data, '<u2', count * 3, offset).reshape(-1, 3)
+        offset += count * 6 + 2 * (count % 2)
+        if not np.isfinite(vertices).all() or indices.max() >= n:
+            raise ValueError('Invalid ATX2 mesh')
+        if not measured_only or kind == 1:
+            groups.append(vertices[indices])
+    if offset != len(data) or not groups:
+        raise ValueError('Incomplete ATX2 terrain')
+    return np.concatenate(groups).astype(float)

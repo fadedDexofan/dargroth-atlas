@@ -104,7 +104,7 @@ uv run --python 3.12 tools/build_survey.py "$export_dir"
 uv run --python 3.12 tools/build_interiors.py "$export_dir"
 ```
 
-`survey-N.json` stores heights and outlines in centimetres. Flat faces use the geometry height. New boundaries use interpolated heights. The collider section at 1.1 m is simplified. Notes use `Note.Id` for journal links. Pass `--tier 1` to the survey script to rebuild a single tier.
+`survey-N.json` stores heights and outlines in centimetres. Flat faces use the geometry height. New boundaries use interpolated heights. The collider section at 1.1 m is simplified. Notes use `Note.Id` for journal links. Pass `--tier 1` to the survey script to rebuild a single tier. This writes the base survey and authored seams; follow the [terrain and Walk steps](#rebuild-distant-3d-scenery) on the same tiers to regenerate measured-rock Walk profiles before committing.
 
 In `interiors.json`, each `props` row describes the largest suitable collider per Transform. Fields are type, right, down, bottom Y, width, depth, height, angle in degrees and ID. Lengths are in centimetres. Details and shadows are illustrative.
 
@@ -168,7 +168,7 @@ The activity and object filters in `build_explorer.py` still apply. Runtime spaw
 
 After changing the survey or ATW1 tiles, run `uv run --python 3.12 tools/build_foundations.py`. Keep the matching world index and tiles in `web/data/v0.4/world`. The builder uses near-level floor triangles to restore broken edges missing from the survey. It writes these edges and the existing wall supports to `backing-N.json`, then derives the two open storage shafts in `survey-1.json` from the remaining gaps. Neither layer changes navigation.
 
-On tier IV the builder also removes 24 faces from the player mask in `geometry-4.json`. These faces sit behind the lift and museum stair walls or beneath the upper flights. The scene contains no floor at that height. The two flights at each portal and all source rows stay intact. Regenerate `terrain-4.bin` with `tools/build_terrain.py 4` after this step.
+On tier IV the builder also removes 24 faces from the player mask in `geometry-4.json`. These faces sit behind the lift and museum stair walls or beneath the upper flights. The scene contains no floor at that height. The two flights at each portal and all source rows stay intact. Regenerate `terrain-4.bin` with `tools/build_terrain.py 4`, then run `tools/build_walk.py 4` against the updated mask and terrain.
 
 ## Floor plan and item names
 
@@ -466,6 +466,7 @@ Use the [height export](#check-terrain-heights-and-holes), the four matching sce
 ```sh
 terrain="$HOME/Desktop/Atlas-Terrain/Atlas-terrain.zip"
 uv run --python 3.12 tools/build_terrain.py --terrain "$terrain" --exports "$export_dir"
+uv run --python 3.12 tools/build_walk.py
 uv run --python 3.12 tools/build_contacts.py "$pack" "$export_dir" web/data/v0.4/world --terrain web/data/v0.4
 uv run --python 3.12 tools/build_overview.py
 mise run build
@@ -474,7 +475,9 @@ uv run --locked python tests/terrain_views.py
 DISTANT_TIERS=1234 uv run --locked python tests/distant.py
 ```
 
-The terrain and overview builders accept tier numbers to update a subset. The terrain files contain just the visible patches used by the viewer. Run `uv run --python 3.12 tests/world_contacts.py` after rebuilding contacts. The overview builder needs a C++ compiler if uv has to build meshoptimizer from source. It checks tile hashes and writes one compressed ATX1 file per tier. Keep each overview file under 3.5 MB and 400,000 triangles. See [geometry and lighting](../docs/DATA.md#distant-3d-scenery) for simplification limits.
+The terrain, Walk and overview builders accept tier numbers to update a subset. The terrain files contain just the visible patches used by the viewer.
+
+Run `tools/build_walk.py` **after** the matching survey and measured terrain are both built. It fits only the Walk floor inside convex, unclipped navigation faces. It tries alternate diagonals first, then at most one interior rock sample when necessary, keeping original edges, heights, and visible terrain unchanged. Authored deck/rock seams retain precedence. The fit uses measured rock, never projected path backing, and skips ambiguous, sparsely supported, or marginal fits. Staggered screening and dense validation grids enforce at least 5 cm and 30% mean improvement without increasing the largest error, any sample worsening by more than 11 cm, or more than 5% of samples worsening by over 5 cm. The 11 cm is a conservative heuristic borrowed from the visual-path recess, not a runtime Walk invariant. An affine overlap check also rejects any newly more than 11 cm submerged floor in the matching rock layer. These are export admission margins, not guarantees of real-game alignment. If no remesh meets them, keep the stock fan until better terrain or a boundary correction is available. To check the committed output without Unity exports or writing files, run `uv run --python 3.12 --script tools/build_walk.py --check`. Run `uv run --python 3.12 tests/world_contacts.py` after rebuilding contacts. The overview builder needs a C++ compiler if uv has to build meshoptimizer from source. It checks tile hashes and writes one compressed ATX1 file per tier. Keep each overview file under 3.5 MB and 400,000 triangles. See [geometry and lighting](../docs/DATA.md#distant-3d-scenery) for simplification limits.
 
 ## Hidden navigation platforms
 
@@ -494,6 +497,7 @@ uv run --python 3.12 tools/build_contours.py
 terrain="$HOME/Desktop/Atlas-Terrain/Atlas-terrain.zip"
 uv run --python 3.12 tools/build_relief_ground.py --terrain "$terrain" --exports "$export_dir"
 uv run --python 3.12 tools/build_terrain.py --terrain "$terrain" --exports "$export_dir"
+uv run --python 3.12 tools/build_walk.py
 mise run build
 npm test -- tests/platforms.test.ts tests/foundations.test.ts tests/terrain.test.ts
 ```

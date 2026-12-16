@@ -19,6 +19,7 @@ from typing import NamedTuple
 import numpy as np
 from build_art import Export, coordinates, encoded
 from build_world import PASS, RIG_ROOTS, SKIP
+from terrain_source import read_terrain
 
 EQUIPMENT = {'Shield', 'Weapon', 'Armor', 'Book', 'Note', 'Bottle', 'Item', 'Consumable'}
 # Tier III prefixes some DeadHuman and Corpse groups with a group number.
@@ -319,30 +320,6 @@ def solve(src, indices, folder, tiles, tier, materials):
     for root, drop in settle(gaps).items():
         if drop:
             yield root, objects[root][0], drop
-
-
-def read_terrain(folder, tier):
-    """Read every shipped ATX2 triangle, including stone and path sections."""
-    data = gzip.decompress((folder / f'terrain-{tier}.bin').read_bytes())
-    if data[:8] != struct.pack('<4sI', b'ATX2', tier):
-        raise ValueError(f'Unexpected terrain header on tier {tier}')
-    offset = 8
-    groups = []
-    while offset < len(data):
-        owner, kind, n, count = struct.unpack_from('<ihHI', data, offset)
-        if owner or kind not in (1, 2) or not n or not count:
-            raise ValueError('Unexpected ATX2 batch')
-        offset += 12
-        vertices = np.frombuffer(data, '<f4', n * 3, offset).reshape(-1, 3)
-        offset += n * 12
-        indices = np.frombuffer(data, '<u2', count * 3, offset).reshape(-1, 3)
-        offset += count * 6 + 2 * (count % 2)
-        if not np.isfinite(vertices).all() or indices.max() >= n:
-            raise ValueError('Invalid ATX2 mesh')
-        groups.append(vertices[indices])
-    if offset != len(data) or not groups:
-        raise ValueError('Incomplete ATX2 terrain')
-    return np.concatenate(groups).astype(float)
 
 
 def on_terrain(folder, tier, placements, terrain):

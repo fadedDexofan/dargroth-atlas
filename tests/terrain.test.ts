@@ -356,3 +356,95 @@ test('the three floor tiles at the blocked descent meet the sloping terrain from
   }
   assert.equal(covers(seam, -0.1, 153.95), false);
 });
+
+test('tier II Walk follows the west cave slope without changing its footprint', () => {
+  const geo = geometry(2);
+  const scan = survey(2);
+  const face = 1896;
+  const [, , ...outline] = entry(geo.data, face);
+  const heights = scan.slopes[face];
+  assert.ok(heights && heights.length === outline.length / 2);
+  const boundary = heights.map((h, i) => [entry(outline, i * 2) / 100, h / 100, entry(outline, i * 2 + 1) / 100]);
+  const stockFace = boundary.slice(2).flatMap((end, i) => [...entry(boundary, 0), ...entry(boundary, i + 1), ...end]);
+
+  const nav = walkable(2);
+  const rocks = readPack(2).rocks.flat();
+  const x = 99.125,
+    z = 224.625;
+  const rock = faceHeight(rocks, x, z);
+  const floor = nav.ground(x, z, -0.3);
+  assert.ok(rock !== null && Math.abs(rock + 0.206288) < 0.0001);
+  assert.ok(floor !== null && Math.abs(floor - rock) < 0.065, 'the Walk floor is at ' + floor);
+
+  for (const [i, [px, y, pz]] of boundary.entries()) {
+    assert.ok(px !== undefined && y !== undefined && pz !== undefined);
+    const [qx, qy, qz] = entry(boundary, (i + 1) % boundary.length);
+    assert.ok(qx !== undefined && qy !== undefined && qz !== undefined);
+    for (const t of [0, 0.25, 0.5, 0.75, 1]) {
+      const h = y + (qy - y) * t;
+      assert.notEqual(nav.ground(px + (qx - px) * t, pz + (qz - pz) * t, h, 0.0001), null, 'a boundary moved');
+    }
+  }
+
+  // Cross the joins into adjacent faces in both directions. The short
+  // north edge between those faces must not turn into Walk floor.
+  const route = [
+    [98.8, 223.3],
+    [99.2, 224.7],
+    [123.1, 226.1],
+    [126.5, 225.9],
+  ] as const;
+  for (const [[startX, startZ], ...rest] of [route, [...route].reverse()] as const) {
+    const h = nav.ground(startX, startZ, -0.3, 0.65);
+    assert.ok(h !== null);
+    let p: Parameters<typeof nav.advance>[0] = [startX, h, startZ];
+    for (const [endX, endZ] of rest) {
+      p = nav.advance(p, endX - p[0], endZ - p[2]);
+      assert.ok(Math.hypot(p[0] - endX, p[2] - endZ) < 0.01, 'Walk stops on the cave slope at ' + p.join());
+    }
+  }
+  assert.equal(nav.ground(103.965, 221.07, -0.05, 0.34), null, 'Walk crosses the adjacent drop');
+
+  // Use the published rock mesh as the reference over the entire face,
+  // not only the reported coordinate. Skip samples without rock coverage.
+  let count = 0,
+    before = 0,
+    after = 0;
+  for (let px = 96.75; px < 126.6; px += 0.5) {
+    for (let pz = 221.25; pz < 226.47; pz += 0.5) {
+      const stock = faceHeight(stockFace, px, pz);
+      if (stock === null) continue;
+      const h = nav.ground(px, pz, stock, 0.65);
+      assert.ok(h !== null, 'gap inside the cave slope');
+      const r = faceHeight(rocks, px, pz);
+      if (r === null) continue;
+      count++;
+      before += Math.abs(r - stock);
+      after += Math.abs(r - h);
+    }
+  }
+  assert.ok(count >= 100 && after < 0.5 * before, 'mean rock error: ' + [before / count, after / count]);
+});
+
+test('tier II west cave Walk profile does not introduce a submerged floor', () => {
+  // Independent dense-audit coordinate: the old floor is above the
+  // depth cap here, but the plausible grid-only remesh was below it.
+  const x = 97.7977,
+    z = 226.0722;
+  const profile = survey(2).walk?.[1896];
+  assert.ok(profile, 'expected the generated west cave Walk profile');
+  const rock = faceHeight(readPack(2).rocks.flat(), x, z);
+  const xyz = profile.map((_, i) => Math.fround(entry(profile, i + (i % 3 === 1 ? 1 : i % 3 === 2 ? -1 : 0)) / 100));
+  const floor = faceHeight(xyz, x, z);
+  assert.ok(rock !== null && floor !== null && rock - floor <= 0.11, 'submerged Walk floor: ' + [rock, floor]);
+});
+
+test.each([
+  [1438, 70.875, 168.125, 0.16],
+  [1623, 73.125, 169.625, 0.13],
+] as const)('tier II Walk face %i follows independently measured rock instead of the stock fan', (_, x, z, limit) => {
+  const rock = faceHeight(readPack(2).rocks.flat(), x, z);
+  assert.ok(rock !== null, 'expected a measured rock surface');
+  const floor = walkable(2).ground(x, z, rock);
+  assert.ok(floor !== null && Math.abs(floor - rock) < limit, 'the Walk floor is at ' + floor + ', rock ' + rock);
+});
