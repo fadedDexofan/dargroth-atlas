@@ -142,13 +142,13 @@ test('the project guide points to each maintained reference and technical guide'
 
 test('players can reach the matching Live release from the map and both installation guides', () => {
   const release = 'https://github.com/fadedDexofan/dargroth-atlas/releases/';
-  const zip = release + 'download/v' + version + '/Dargroth-Live-' + version + '.zip';
+  const zip = release + 'download/live-v' + version + '/Dargroth-Live-' + version + '.zip';
   for (const path of [...readmes, 'companion/INSTALL.md']) {
     assert.ok(links(path).includes(zip), path);
     assert.ok(links(path).includes(zip + '.sha256'), path);
     assert.ok(!links(path).some((link) => link.includes('-offline.zip')), path);
   }
-  const href = 'href="' + release + 'tag/v' + version + '"';
+  const href = 'href="' + release + 'tag/live-v' + version + '"';
   const html = read('web/index.html');
   for (const block of [
     html.match(/<small[^>]+id="liveHelp"[^>]*>([\s\S]*?)<\/small>/)?.[1],

@@ -3,6 +3,7 @@
 import argparse
 import json
 import os
+import re
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
@@ -107,9 +108,9 @@ def recovery(context: BrowserContext, root: Path) -> None:
     layer_link = install.bounding_box()
     assert layer_link and layer_link['height'] >= 44, layer_link
     expect(install).to_have_attribute('rel', 'noreferrer')
-    url = install.get_attribute('href')
-    assert url.startswith(RELEASE)
-    assert 'Live ' + url.removeprefix(RELEASE + 'v') in install.inner_text()
+    version = re.fullmatch(r'Live (\d+\.\d+\.\d+) · Download and setup', install.inner_text())
+    assert version, f'Unexpected Live setup label: {install.inner_text()!r}'
+    expect(install).to_have_attribute('href', RELEASE + 'live-v' + version[1])
     launcher.click('#connectLive')
     expect(launcher.locator('#launchWeb')).to_be_enabled()
     assert not calls and not errors, errors

@@ -1,6 +1,11 @@
 import assert from 'node:assert/strict';
 import { gzipSync } from 'node:zlib';
 
+export function liveTag(version: string) {
+  assert.match(version, /^\d+\.\d+\.\d+$/u);
+  return 'live-v' + version;
+}
+
 // An interrupted upload can leave an empty draft. Never replace an asset or
 // send a build for a different commit, version or checksum to that draft.
 export function draftInput(remote: unknown, tag: string, head: string, notes: string, dll: Buffer) {

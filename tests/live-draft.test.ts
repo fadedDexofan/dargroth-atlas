@@ -2,19 +2,24 @@ import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import { gunzipSync } from 'node:zlib';
 import { randomBytes } from 'node:crypto';
-import { draftInput } from '#tools/live-draft';
+import { draftInput, liveTag } from '#tools/live-draft';
 
-const tag = 'v1.2.3';
+const tag = 'live-v1.2.3';
 const sha = '1b'.repeat(20);
 const body = 'The release notes and exact package digest';
 const draft = { tagName: tag, targetCommitish: sha, body, isDraft: true, isPrerelease: false, assets: [] };
 const bytes = Buffer.from('standalone assembly fixture');
 
+test('Live publication uses its own release tag namespace', () => {
+  assert.equal(liveTag('1.0.0'), 'live-v1.0.0');
+  assert.throws(() => liveTag('v1.0.0'), /match/);
+});
+
 test('only an empty unpublished draft at the verified commit can receive a new package', () => {
   for (const other of [
     { ...draft, isDraft: false },
     { ...draft, isPrerelease: true },
-    { ...draft, tagName: 'v2.3.4' },
+    { ...draft, tagName: 'v1.2.3' },
     { ...draft, targetCommitish: 'main' },
     { ...draft, body: 'A different package' },
     { ...draft, assets: [{ name: 'old.zip' }] },

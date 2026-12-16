@@ -69,9 +69,9 @@ Select the **map version** in the header or in **Guide** to see what changed. Th
 
 ## Install Live
 
-[**Download Live 0.30.1**](https://github.com/fadedDexofan/dargroth-atlas/releases/download/v0.30.1/Dargroth-Live-0.30.1.zip) · [SHA-256](https://github.com/fadedDexofan/dargroth-atlas/releases/download/v0.30.1/Dargroth-Live-0.30.1.zip.sha256) · [Release notes](https://github.com/fadedDexofan/dargroth-atlas/releases/tag/v0.30.1)
+[**Download Live 1.0.0**](https://github.com/fadedDexofan/dargroth-atlas/releases/download/live-v1.0.0/Dargroth-Live-1.0.0.zip) · [SHA-256](https://github.com/fadedDexofan/dargroth-atlas/releases/download/live-v1.0.0/Dargroth-Live-1.0.0.zip.sha256) · [Release notes](https://github.com/fadedDexofan/dargroth-atlas/releases/tag/live-v1.0.0)
 
-For **Spark in the Dark 0.4.0.3** (Unity Mono). The web map only needs the mod DLL. The Atlas site and Live mod have separate version numbers. In-game testing on Apple silicon used a diagnostic build and an ARM64 MelonLoader nightly. Windows, Intel Mac and CrossOver have not been verified for this game build.
+Live is an optional companion mod for **Dargroth Atlas 0.31.0** and **Spark in the Dark 0.4.0.3** (Unity Mono). The Atlas works without the mod. To add live tracking to the web map, install only the mod DLL. In-game testing on Apple silicon used a diagnostic build and an ARM64 MelonLoader nightly. Windows, Intel Mac and CrossOver have not been verified for this game build.
 
 1. Close the game and install [MelonLoader for the architecture of the game process](companion/INSTALL.md#install-the-mod).
 2. Extract the Live ZIP. Copy `Mods/Dargroth.Live.dll` into the game’s `Mods` folder.

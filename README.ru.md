@@ -69,9 +69,9 @@
 
 ## Как установить Live
 
-[**Скачать Live 0.30.1**](https://github.com/fadedDexofan/dargroth-atlas/releases/download/v0.30.1/Dargroth-Live-0.30.1.zip) · [SHA-256](https://github.com/fadedDexofan/dargroth-atlas/releases/download/v0.30.1/Dargroth-Live-0.30.1.zip.sha256) · [Описание релиза](https://github.com/fadedDexofan/dargroth-atlas/releases/tag/v0.30.1)
+[**Скачать Live 1.0.0**](https://github.com/fadedDexofan/dargroth-atlas/releases/download/live-v1.0.0/Dargroth-Live-1.0.0.zip) · [SHA-256](https://github.com/fadedDexofan/dargroth-atlas/releases/download/live-v1.0.0/Dargroth-Live-1.0.0.zip.sha256) · [Описание релиза](https://github.com/fadedDexofan/dargroth-atlas/releases/tag/live-v1.0.0)
 
-Для **Spark in the Dark 0.4.0.3** (Unity Mono). Для веб-карты нужна только DLL мода. У карты и мода независимые версии. В самой игре на Apple silicon мы проверили диагностическую сборку мода с ночной ARM64-сборкой MelonLoader. Windows, Intel Mac и CrossOver для этой версии игры не проверяли.
+Live — необязательный мод для **Dargroth Atlas 0.31.0** и **Spark in the Dark 0.4.0.3** (Unity Mono). Карта работает без мода. Чтобы добавить отслеживание в веб-карту, установи только DLL мода. В самой игре на Apple silicon мы проверили диагностическую сборку мода с ночной ARM64-сборкой MelonLoader. Windows, Intel Mac и CrossOver для этой версии игры не проверяли.
 
 1. Закрой игру и установи [MelonLoader под архитектуру запущенной игры](companion/INSTALL.md#install-the-mod).
 2. Распакуй архив Live. Скопируй файл `Mods/Dargroth.Live.dll` в папку `Mods` игры.

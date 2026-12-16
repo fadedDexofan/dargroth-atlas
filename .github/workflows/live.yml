@@ -19,6 +19,7 @@ jobs:
     timeout-minutes: 6
     outputs:
       version: ${{ steps.verify.outputs.version }}
+      tag: ${{ steps.verify.outputs.tag }}
     steps:
       - uses: actions/checkout@v6
         with:
@@ -43,13 +44,14 @@ jobs:
           set -euo pipefail
           version=$(DOTNET_NOLOGO=1 dotnet msbuild companion/Dargroth.Live.csproj -nologo -getProperty:Version)
           [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          tag=$(node --input-type=module -e 'import {liveTag} from "#tools/live-draft"; console.log(liveTag(process.argv[1]))' "$version")
           dll="$RUNNER_TEMP/Dargroth.Live.dll"
           jq -er '.inputs.assembly' "$GITHUB_EVENT_PATH" | base64 --decode | gzip -dc | head -c 1048577 > "$dll"
           test "$(stat -c %s "$dll")" -le 1048576
           mise run live:build -- --dll "$dll"
           cd dist
           sha256sum -c "Dargroth-Live-$version.zip.sha256"
-          echo "version=$version" >> "$GITHUB_OUTPUT"
+          printf 'version=%s\ntag=%s\n' "$version" "$tag" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@v6
         with:
           name: standalone-mod
@@ -73,24 +75,24 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ needs.package.outputs.version }}
+          TAG: ${{ needs.package.outputs.tag }}
         shell: bash
         run: |
           set -euo pipefail
-          tag="v$VERSION"
           zip="Dargroth-Live-$VERSION.zip"
           sha256sum "$zip" | cmp - "$zip.sha256"
           digest=$(sha256sum "$zip" | cut -d' ' -f1)
           check_draft() {
-            gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json isDraft,isPrerelease,targetCommitish,body,assets |
+            gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json isDraft,isPrerelease,targetCommitish,body,assets |
               jq -e --arg sha "$GITHUB_SHA" --arg digest "$digest" --args '
                 .isDraft and (.isPrerelease == false) and .targetCommitish == $sha and
                 (.body | endswith("`" + $digest + "`")) and
                 ([.assets[].name] | sort) == $ARGS.positional' "$@"
           }
           check_draft
-          gh release upload "$tag" --repo "$GITHUB_REPOSITORY" "$zip" "$zip.sha256"
-          gh release download "$tag" --repo "$GITHUB_REPOSITORY" --dir remote
+          gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" "$zip" "$zip.sha256"
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --dir remote
           cmp "$zip" "remote/$zip"
           cmp "$zip.sha256" "remote/$zip.sha256"
           check_draft "$zip" "$zip.sha256"
-          echo "Verified draft $tag at $GITHUB_SHA. SHA-256 $digest. Publication is manual." >> "$GITHUB_STEP_SUMMARY"
+          echo "Verified draft $TAG at $GITHUB_SHA. SHA-256 $digest. Publication is manual." >> "$GITHUB_STEP_SUMMARY"

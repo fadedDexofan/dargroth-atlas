@@ -1,21 +1,23 @@
-# Dargroth Live 0.30.1
+# Dargroth Live 1.0.0
 
-One DLL connects **Spark in the Dark 0.4.0.3** (Unity Mono) to either the [web map](https://fadeddexofan.github.io/dargroth-atlas/) or a local copy of Atlas. Run the browser on the same computer as the game. In-game testing on Apple silicon used a diagnostic build with ARM64 MelonLoader 0.7.4-ci.2606. Windows, Intel Mac, CrossOver and the offline package have not been verified in-game for this game build.
+Dargroth Live is an optional companion mod for [Dargroth Atlas 0.31.0](https://fadeddexofan.github.io/dargroth-atlas/) and **Spark in the Dark 0.4.0.3** (Unity Mono). The Atlas works without the mod. Install the DLL to add live tracking to the web map or a local copy of Atlas. Run the browser on the same computer as the game. In-game testing on Apple silicon used a diagnostic build with ARM64 MelonLoader 0.7.4-ci.2606. Windows, Intel Mac, CrossOver and the offline package have not been verified in-game for this game build.
 
-[**Download the Live ZIP**](https://github.com/fadedDexofan/dargroth-atlas/releases/download/v0.30.1/Dargroth-Live-0.30.1.zip) · [SHA-256](https://github.com/fadedDexofan/dargroth-atlas/releases/download/v0.30.1/Dargroth-Live-0.30.1.zip.sha256) · [Instructions in Russian](https://github.com/fadedDexofan/dargroth-atlas/blob/main/README.ru.md)
+[**Download the Live ZIP**](https://github.com/fadedDexofan/dargroth-atlas/releases/download/live-v1.0.0/Dargroth-Live-1.0.0.zip) · [SHA-256](https://github.com/fadedDexofan/dargroth-atlas/releases/download/live-v1.0.0/Dargroth-Live-1.0.0.zip.sha256) · [Instructions in Russian](https://github.com/fadedDexofan/dargroth-atlas/blob/main/README.ru.md)
 
-Choose `Dargroth-Live-0.30.1.zip` under Assets. Extract it and check for `Mods/Dargroth.Live.dll`. GitHub’s “Source code” archives require a build.
+Choose `Dargroth-Live-1.0.0.zip` under Assets. Extract it and check for `Mods/Dargroth.Live.dll`. GitHub’s “Source code” archives require a build.
 
 The public ZIP includes the mod and its connection page. The MIT license covers original Atlas code only. If you build the offline map, keep its `Map` and `World` folders private unless you have permission to distribute the game data, models and textures. See `LICENSE` and `NOTICE.txt` in the package.
 
 ## Install the mod
 
-1. Close the game. Install [MelonLoader](https://github.com/LavaGang/MelonLoader/releases) for the architecture of the game process. Locate the `Mods` and `UserData` folders used by that installation.
+1. Close the game. Install MelonLoader for the architecture of the game process. Use the platform guidance below. Locate the `Mods` and `UserData` folders used by that installation.
 2. Copy `Mods/Dargroth.Live.dll` into the game’s `Mods` folder.
 3. If you built the offline package, copy `Map` and `World` from the package’s `UserData/DargrothAtlas` into the same directory in the game folder. Create missing folders. Keep other mods and settings.
 4. Start the game and load a character.
 
-On Apple silicon, the verified game setup was native ARM64 with the [MelonLoader ARM64 CI build](https://github.com/LavaGang/MelonLoader/actions/runs/36804000790) and a game-local launch wrapper. Do not use the x86_64 Mac loader with the native ARM64 game. Check that the loader starts before installing the mod.
+**Apple silicon:** Use the [ARM64 MelonLoader nightly from the tested build](https://github.com/LavaGang/MelonLoader/actions/runs/36804000790). GitHub may require you to sign in to download the artifact. On the tested Steam/NotProton setup, native mode alone did not load MelonLoader: a custom game-local launch wrapper was also needed to keep the loader environment variables and start the ARM64 executable. The workaround is not distributed with Live, and a fresh NotProton installation has not been verified. Do not use the x86_64 Mac loader with the native ARM64 game. Check that MelonLoader starts before installing the mod.
+
+**Other platforms:** Follow the usual [MelonLoader installation instructions](https://melonwiki.xyz/#/README) for your platform. This is the loader setup route, not a claim that Live has been verified there.
 
 ## Connect a map
 
@@ -43,7 +45,7 @@ A creature can move between updates. Its marker does not tell you whether it is 
 | Symptom | What to check |
 | --- | --- |
 | The map opens in planner mode | Select **Layers → Connect to Live** in the planner and confirm in the local prompt. |
-| The new tab does not connect | Keep the prompt open, allow pop-ups from 127.0.0.1, and retry in the same browser. Refresh the map and check that MelonLoader loaded Live 0.30.1. The map has its own version number. |
+| The new tab does not connect | Keep the prompt open, allow pop-ups from 127.0.0.1, and retry in the same browser. Refresh the map and check that MelonLoader loaded Live 1.0.0. The map has its own version number. |
 | The local link will not open | Check that MelonLoader loaded the mod. Look for `Dargroth` in `MelonLoader/Latest.log` and check whether another program uses port `19747`. |
 | The map is waiting for the hero | Load a character and wait for the tier to finish loading. |
 | Some layers are missing | Check **Fewer spoilers** and the individual Live switches. Objects outside the game registry may never appear. |
@@ -82,4 +84,4 @@ On Windows, find the game folder whose name ends in `_Data`. Replace the example
 mise run live:build -- --managed "C:\Games\sid_Data\Managed"
 ```
 
-The first build needs access to NuGet. Extract `dist/Dargroth-Live-0.30.1.zip`. To include the map for offline play, append `--world web/data/v0.4/world` to the build command and extract the archive ending in `-offline.zip` instead. Both packages use the same DLL.
+The first build needs access to NuGet. Extract `dist/Dargroth-Live-1.0.0.zip`. To include the map for offline play, append `--world web/data/v0.4/world` to the build command and extract the archive ending in `-offline.zip` instead. Both packages use the same DLL.

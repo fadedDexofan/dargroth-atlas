@@ -6,7 +6,7 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
-import { draftInput } from '#tools/live-draft';
+import { draftInput, liveTag } from '#tools/live-draft';
 
 const { values } = parseArgs({
   options: { managed: { type: 'string' }, draft: { type: 'boolean' }, github: { type: 'boolean' } },
@@ -19,9 +19,11 @@ const run = (cmd: string, ...args: string[]) => execFileSync(cmd, args, { stdio:
 const read = (path: string) => readFileSync(path, 'utf8');
 const project = read('companion/Dargroth.Live.csproj');
 const version = project.match(/<Version>(\d+\.\d+\.\d+)<\/Version>/)?.[1];
-const game = read('web/index.html').match(/class="gameVersion">([\d.]+)</)?.[1];
-assert.ok(version && game);
-const tag = 'v' + version;
+const site = read('web/index.html');
+const atlas = site.match(/class="atlasVersion">([\d.]+)</)?.[1];
+const game = site.match(/class="gameVersion">([\d.]+)</)?.[1];
+assert.ok(version && atlas && game);
+const tag = liveTag(version);
 const head = output('git', 'rev-parse', 'HEAD');
 const clean = () => assert.equal(output('git', 'status', '--porcelain'), '', 'Commit your changes before a release.');
 if (values.draft) {
@@ -40,20 +42,20 @@ try {
   assert.equal(read(join(root, checksum)), digest + '  ' + zip + '\n');
   const links = 'https://github.com/' + repo + '/blob/' + tag + '/';
   const notes = [
-    'Dargroth Live shows your hero, trail and observed loot on the [web map](https://fadeddexofan.github.io/dargroth-atlas/) or a local Atlas. Use the same computer for the game and browser.',
-    '**Spark in the Dark ' +
-      game +
-      '** (Unity Mono) · [Installation and troubleshooting](' +
-      links +
-      'companion/INSTALL.md) · [Russian instructions](' +
-      links +
-      'README.ru.md)',
-    '1. Close the game and install [MelonLoader](https://github.com/LavaGang/MelonLoader/releases) for the architecture of the game process. See the installation guide for the Apple silicon setup.\n' +
+    'Dargroth Live is an optional companion mod for Dargroth Atlas. The Atlas works on its own. The mod adds your character, trail and observed loot to the map and has no standalone interface in the game. Run the game and browser on the same computer.',
+    '## Supported versions\n\n' +
+      '- [Dargroth Atlas: ' +
+      atlas +
+      '](https://fadeddexofan.github.io/dargroth-atlas/)\n' +
+      '- Spark in the Dark: ' +
+      game,
+    '## Install and connect\n\n' + '[Installation and troubleshooting](' + links + 'companion/INSTALL.md)',
+    '1. Close the game. On Apple silicon, use the [ARM64 MelonLoader nightly](https://github.com/LavaGang/MelonLoader/actions/runs/36804000790) and read the launch guidance above. On other platforms, follow the [usual MelonLoader installation instructions](https://melonwiki.xyz/#/README).\n' +
       '2. Download `' +
       zip +
       '` below. Extract `Mods/Dargroth.Live.dll` to the game’s `Mods` folder. The web map needs no separate download.\n' +
       '3. Load a character. On the map choose **Layers → Connect to Live**. Check the address and choose **Connect and open the map**. Leave the connection tab open.',
-    'In-game testing on Apple silicon used a diagnostic build with ARM64 MelonLoader 0.7.4-ci.2606. Windows, Intel Mac, CrossOver and the offline package have not been verified in-game for this game build. The mod ZIP contains no game files or offline map.',
+    '## Tested platforms\n\nIn-game testing on Apple silicon used a diagnostic build with ARM64 MelonLoader 0.7.4-ci.2606. Windows, Intel Mac, CrossOver and the offline package have not been verified in-game for this game build. The mod ZIP contains no game files or offline map.',
     'SHA-256 of `' + zip + '`\n\n`' + digest + '`',
   ].join('\n\n');
   console.log(notes);
@@ -70,7 +72,7 @@ try {
       '--target',
       head,
       '--title',
-      'Dargroth Live ' + version + ' · Spark in the Dark ' + game,
+      'Dargroth Live ' + version,
       '--notes',
       notes,
     ];

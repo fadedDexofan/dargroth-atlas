@@ -47,7 +47,7 @@ Find the ZIP in `dist/`. The DLL embeds the launcher and the map manifest digest
 
 ### Release the mod
 
-For GitHub Releases, use the standalone `Dargroth-Live-<version>.zip` and its `.zip.sha256` file. Keep `-offline.zip` private. GitHub also provides source archives. The [export rules](../.gitattributes) omit map data and screenshots from those archives. Use a Git clone to build the map.
+For the Live release tag `live-v<version>`, use the standalone `Dargroth-Live-<version>.zip` and its `.zip.sha256` file. Keep `-offline.zip` private. GitHub also provides source archives. The [export rules](../.gitattributes) omit map data and screenshots from those archives. Use a Git clone to build the map.
 
 Build from the commit on `main` with the two matching game assemblies on your own machine. Do not put them in GitHub Actions. Preview the release first. The second command requires GitHub CLI access and creates a private draft. It checks the commit, builds in a temporary directory, uploads only the two named files and compares both downloads byte for byte.
 
