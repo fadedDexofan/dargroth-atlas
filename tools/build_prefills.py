@@ -12,10 +12,12 @@ import struct
 from pathlib import Path
 from zipfile import ZipFile
 
+from spark_build import ASSEMBLY as CURRENT_ASSEMBLY
+
 DATA = Path(__file__).resolve().parents[1] / 'web/data/v0.4'
 ASSEMBLY = '61bb0c529a355f12894f2c51b85a4981018abd20d7b477d4e505b8e798cebfad'
 HOTFIX_0402 = '892a12894170c4633feca30b5170cb377995e459990ac6c0f5ca525f89b19159'
-BUILDS = {ASSEMBLY, HOTFIX_0402}
+BUILDS = {ASSEMBLY, HOTFIX_0402, CURRENT_ASSEMBLY}
 ASSET = re.compile(r'[a-zA-Z0-9_.-]+[.]assets|level[0-9]+')
 GAME = Path.home() / 'Library/Application Support/Steam/steamapps/common/Spark in the Dark/sid.app'
 # Zero-based gaps in the original 0.4.0.2 import. Keep the selection stable for replay.

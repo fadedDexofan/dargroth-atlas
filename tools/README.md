@@ -8,10 +8,10 @@ You can [use the map](../README.md) or [install Live](../companion/INSTALL.md) w
 | [Verify 59 external item references](#verify-external-item-references) | Spark 0.4.0.2 and uv |
 | [Rebuild container contents](#scene-items) | Four scene indices and `prefills.json` |
 | [Rebuild survey, rooms and interactions](#rebuild-layers) | Four pairs of scene indices and geometry archives, plus the existing `geometry-*.json` and `places.json` |
-| [Rebuild rest areas, secret floors and curse markers](#rest-areas-secret-floors-and-curse-markers) | Four 0.4.0.2 scene indices, `geometry-*.json` and `places.json` |
+| [Rebuild rest areas, secret floors and curse markers](#rest-areas-secret-floors-and-curse-markers) | Four 0.4.0.3 scene indices, `geometry-*.json` and `places.json` |
 | [Preview local container models](#local-container-models) | An audited installation and a private copy of the map |
-| [Check items and creature variants](#check-items-and-creature-variants) | Spark 0.4.0.2 and uv |
-| [Check terrain heights and holes](#check-terrain-heights-and-holes) | An installed copy of Spark 0.4.0.2 |
+| [Check items and creature variants](#check-items-and-creature-variants) | Spark 0.4.0.3 and uv |
+| [Check terrain heights and holes](#check-terrain-heights-and-holes) | An installed copy of Spark 0.4.0.3 |
 | [Export models, textures and icons](#selective-map-and-icon-export) | An audited installation |
 | [Rebuild the Live environment](#build-a-private-live-environment-pack) | Full map and icon export, four scene indices and `Managed` |
 
@@ -24,10 +24,10 @@ game="/path/to/sid.app"
 data="$game/Contents/Resources/Data"
 managed="$data/Managed"
 shasum -a 256 "$managed/Assembly-CSharp.dll"
-grep -E '^(ASSEMBLY|HOTFIX_0402) =' tools/build_prefills.py
+grep -E '^(ASSEMBLY|VERSION) =' tools/spark_build.py
 ```
 
-Two builds carry the 0.4 label. The survey and local container tools require the original `ASSEMBLY` hash. The [selective artwork exporter](#selective-map-and-icon-export) requires 0.4.0.2. The scene item, rest site and hidden platform tools also support `HOTFIX_0402` (0.4.0.2). Keep all inputs to each export from one build.
+Current map producers use the audited 0.4.0.3 digest in `tools/spark_build.py`. Keep levels, assemblies and private reports from the same build. The 59-slot audit below remains an explicitly historical 0.4.0.2 replay; its IDs are not supported by the current map.
 
 ## Package Live
 
@@ -47,7 +47,7 @@ Find the ZIP in `dist/`. The DLL embeds the launcher and the map manifest digest
 
 ### Release the mod
 
-For GitHub Releases, use the standalone `Dargroth-Live-<version>-alpha.zip` and its `.zip.sha256` file. Keep `-offline.zip` private. GitHub also provides source archives. The [export rules](../.gitattributes) omit map data and screenshots from those archives. Use a Git clone to build the map.
+For GitHub Releases, use the standalone `Dargroth-Live-<version>.zip` and its `.zip.sha256` file. Keep `-offline.zip` private. GitHub also provides source archives. The [export rules](../.gitattributes) omit map data and screenshots from those archives. Use a Git clone to build the map.
 
 Build from the commit on `main` with the two matching game assemblies on your own machine. Do not put them in GitHub Actions. Preview the release first. The second command requires GitHub CLI access and creates a private draft. It checks the commit, builds in a temporary directory, uploads only the two named files and compares both downloads byte for byte.
 
@@ -64,12 +64,12 @@ mise run live:release -- --managed "$managed" --draft --github
 
 The command sends only the public mod DLL from the verified ZIP as a workflow input. Treat it as public. The runner builds the connection page, checks the DLL without loading it and creates the ZIP and checksum from a checkout without map data. A second job compares the ZIP digest with the draft, attaches both files and downloads them again for comparison. The job cannot replace existing assets. Check its result in Actions before publishing. Use the direct upload if the compressed DLL exceeds the workflow input limit.
 
-Review the draft, game version, test limitations and commit. Wait for [the checks and Pages deployment](../.github/workflows/check.yml) to succeed, then publish as a pre-release. If an upload or comparison fails, inspect the existing draft before retrying. Never overwrite a published tag.
+Review the draft, game version, test limitations and commit. Wait for [the checks and Pages deployment](../.github/workflows/check.yml) to succeed, then smoke-test the exact packaged DLL in-game on the supported setup before publishing the stable release. If an upload or comparison fails, inspect the existing draft before retrying. Never overwrite a published tag.
 
 Download the two assets into the same folder and verify the public copy from the tagged checkout. The check reads the mod as data and compares its eight embedded files against the freshly built connection page. It rejects extra entries, different checksums, mismatched versions and diagnostic builds. With a `.zip.sha256` alongside the archive it checks the entire ZIP too.
 
 ```sh
-mise run live:build -- --verify "/path/to/Dargroth-Live-<version>-alpha.zip"
+mise run live:build -- --verify "/path/to/Dargroth-Live-<version>.zip"
 ```
 
 ## Export files
@@ -112,7 +112,7 @@ The `items` coordinates use metres. Entries require SaveableObject, ObjectIntera
 
 ## Rest areas, secret floors and curse markers
 
-Use the four **0.4.0.2** scene indices with the checked-in plans and markers. The following commands compare a rebuild without replacing the map data.
+Use the four **0.4.0.3** scene indices with the checked-in plans and markers. The following commands compare a rebuild without replacing the map data.
 
 ```sh
 uv run --python 3.12 tools/build_zones.py "$export_dir" --output "$export_dir/zones.json"
@@ -175,9 +175,11 @@ On tier IV the builder also removes 24 faces from the player mask in `geometry-4
 Run the following commands from the repository root with your own Spark 0.4 exports.
 
 ```sh
-uv run --python 3.12 tools/build_contours.py "$export_dir"
+uv run --python 3.12 tools/build_contours.py "$export_dir" --atlas-export "$map_pack"
 python3 tools/build_item_names.py "$data/sharedassets0.assets"
 ```
+
+Set "$map_pack" to the same verified map+icons export used to build the ATW1 world tiles; the barracks section resolves surfaces by source name instead of release-specific IDs.
 
 The floor plan and flight mini-map share two rock sections at 1.1 and 2.25 metres. Their outlines are simplified for drawing. Wall cavities use the same bounds as the 3D backing. None of these overlays affects picking or pathfinding.
 
@@ -185,7 +187,7 @@ After rebuilding a survey, regenerate the backing before the contours.
 
 ```sh
 uv run --python 3.12 tools/build_foundations.py
-uv run --python 3.12 tools/build_contours.py
+uv run --python 3.12 tools/build_contours.py --atlas-export "$map_pack"
 ```
 
 The second command reads the checked-in contours to restore the 2.5D rock walls. On tier II it also matches the edges of the broken floor to the backing triangles. A mismatch stops the rebuild. Pass the export directory as above if the game geometry changed. The builder simplifies the 1.1 m section, then checks that the new walls leave all navigation faces and stairs clear, including passages on other levels. The 3D view uses its own rock meshes.
@@ -204,7 +206,7 @@ Build [lights](#lighting) and [interiors](#rebuild-layers) first. Use all four p
 uv run --python 3.12 tools/build_interactions.py "$export_dir"
 ```
 
-To refresh rest sites, tap handles, pouches and landing points without rebuilding geometry, point `$export_dir` at the four **0.4.0.2** indices.
+To refresh rest sites, tap handles, pouches and landing points without rebuilding geometry, point `$export_dir` at the four **0.4.0.3** indices.
 
 ```sh
 uv run --python 3.12 tools/build_interactions.py --refresh-actions "$export_dir"
@@ -213,7 +215,7 @@ uv run --python 3.12 tools/build_collider_room.py "$export_dir"
 
 Run the second command after regenerating the survey or interaction graph. It checks the nine playable markers under the tier I menu root against the scene, restores the warden’s record and links the switch to its gate. It stops if a marker has moved or conflicts with the existing data. Grate `189884` has no fixed entrance.
 
-The 0.4.0.2 scenes contain 63 interactive rest sites. At 36, close every listed door before resting. Two sites have two doors each. The other 27 have empty door lists and always carry a risk. The generator skips inactive beds and leaves a site unclassified if a door reference cannot be resolved.
+The 0.4.0.3 scenes contain 63 interactive rest sites. At 36, close every listed door before resting. Two sites have two doors each. The other 27 have empty door lists and always carry a risk. The generator skips inactive beds and leaves a site unclassified if a door reference cannot be resolved.
 
 For each active `ReservoirTapAction`, resolve the serialized `TapItem` reference to a `HandItem` in the same tier. The nine pairs are stored in `interactions.json` under `tapHandles`. Keep the original item rows in `interiors.json`. The catalog uses them as search aliases and omits only those static pins. See [the IDs and counts](../docs/DATA.md#rest-water-and-hazards).
 
@@ -242,7 +244,7 @@ Run `npm test -- tests/interactions.test.ts` to validate the graph and
 
 The table includes the four [portal links](../docs/DATA.md#passages-and-geometry)
 on tier IV. Each direction counts once. The interface can also show it on the target card. The ten
-paired references describe five pairs. The 0.4.0.2 indices confirm that the
+paired references describe five pairs. The 0.4.0.3 indices confirm that the
 other 29 mapped doors have empty `OpenHiddenDoor` reference arrays (4, 8, 5
 and 12 by tier). Run `python3 tests/data_coverage.py --exports "$export_dir"`
 with the [scene lists](#scene-items) to verify each array and destination.
@@ -263,7 +265,7 @@ group and ID when navigating from the directory.
 
 ## Rest and secret room outlines
 
-After refreshing the interaction graph, use the same four 0.4.0.2 indices and the published plans.
+After refreshing the interaction graph, use the same four 0.4.0.3 indices and the published plans.
 
 ```sh
 uv run --python 3.12 tools/build_zones.py "$export_dir"
@@ -284,7 +286,7 @@ This check repeats the lookup for a fixed set of 59 slots in 20 boxes. To check 
 On macOS with Spark 0.4.0.2 installed in the default Steam library, run this from any directory with [uv](https://docs.astral.sh/uv/). The command downloads the extractor and its Python dependencies. You do not need a checkout, previous exports, a running game or a save.
 
 ```sh
-uv run --python 3.12 https://raw.githubusercontent.com/fadedDexofan/dargroth-atlas/main/tools/build_prefills.py --missing
+uv run --python 3.12 https://raw.githubusercontent.com/fadedDexofan/dargroth-atlas/52b098c6203c53a8bc52fc6cbf1951dba056670b/tools/build_prefills.py --missing
 ```
 
 For another Steam library, append `--data "/path/to/sid.app"`. To use the local script, substitute `tools/build_prefills.py` for the URL. The script reads 20 containers on tiers I–III and writes one private file, `~/Desktop/Atlas-missing.json`. It sends nothing back. Use `--out` to change the destination. The report contains the assembly digest and, per slot, the transform ID, zero-based slot, file index, path ID, external filename, script class and item key. Unknown keys remain visible here for review.
@@ -300,7 +302,7 @@ Check the preview and any unlisted keys before changing the catalog. The importe
 
 ## Scene items
 
-Use four fresh version 2 index ZIPs from [the index-only export](#export-files) and the same installation to generate `prefills.json`. These tools support the original 0.4 Mono build and hotfix 0.4.0.2. The importer checks all four reports and rejects mixed builds.
+Use four fresh version 2 index ZIPs from [the index-only export](#export-files) and the same installation to generate `prefills.json`. Use the audited 0.4.0.3 build for current map input. The importer checks all four reports and rejects mixed builds.
 
 ```sh
 uv run --python 3.12 tools/build_prefills.py --data "$game" --out "$export_dir/prefills.json"
@@ -374,7 +376,7 @@ Only `Atlas-Guides/Atlas-guides.json` on your desktop is needed for review. You 
 
 The check covers 183 item keys. Each reference lists the source asset, transform, GameObject and component IDs. The four creature lists follow tier order. Each row gives the transform, GameObject, controller ID and type, CharacterBase ID and journal key.
 
-For game version 0.4.0.2, expect **171 of 183** item keys, **12 missing**, **15 with multiple definitions** and **939 creature placements** with no unresolved journal links. The command saves the JSON and exits with status 1 when an entry needs review. Keep the file. Repeating the export on the same game files cannot resolve these differences. See the [coverage notes](../docs/DATA.md#bestiary-and-item-guide) for the size and weight variants and the [twelve names](../docs/DATA.md#names-without-an-item-definition) without direct matches. Rats and prisoners have no journal key.
+For game version 0.4.0.3, expect **171 of 183** item keys, **12 missing**, **15 with multiple definitions** and **939 creature placements** with no unresolved journal links. The command saves the JSON and exits with status 1 when an entry needs review. Keep the file. Repeating the export on the same game files cannot resolve these differences. See the [coverage notes](../docs/DATA.md#bestiary-and-item-guide) for the size and weight variants and the [twelve names](../docs/DATA.md#names-without-an-item-definition) without direct matches. Rats and prisoners have no journal key.
 
 To regenerate the public lookup from that report, run
 
@@ -386,7 +388,7 @@ npm test -- tests/import-guides.test.ts tests/guide-data.test.ts tests/catalog.t
 
 The [importer](import-guides.ts) checks the build, scene transforms, reference counts and SHA-256 of the generated lookup. A swap between two creatures or two item locations can leave all counts unchanged. If the fingerprint differs, compare the individual placements before accepting a new value. It keeps only the keys, dimensions and tier-specific links used by Atlas. Keep the raw report outside the repository.
 
-Before replacing [guides.json](../web/data/v0.4/guides.json), the importer compares the SHA-256 of the generated file with the reviewed result for 0.4.0.2. Swapping two items or two creature variants can leave every count unchanged. If the checksum differs, check the affected IDs and their tiers against the scene files. For a new game build, verify the changes and update the checks in the importer, [browser](../src/guide-data.ts) and tests together.
+Before replacing [guides.json](../web/data/v0.4/guides.json), the importer compares the SHA-256 of the generated file with the reviewed result for 0.4.0.3. Swapping two items or two creature variants can leave every count unchanged. If the checksum differs, check the affected IDs and their tiers against the scene files. For a new game build, verify the changes and update the checks in the importer, [browser](../src/guide-data.ts) and tests together.
 
 ## Check terrain heights and holes
 
@@ -402,7 +404,7 @@ In `index.json`, look up the transform in the matching scene index and follow it
 
 ## Selective map and icon export
 
-Run this independent script against the audited 0.4.0.2 Mono installation. It defaults to the Steam copy of `sid.app` on macOS. Use `--data "$game"` to select another installation. It reads local files and never sends the output anywhere. Keep it outside the repository. Check redistribution rights before sharing game artwork.
+Run this independent script against the audited 0.4.0.3 Mono installation. It defaults to the Steam copy of `sid.app` on macOS. Use `--data "$game"` to select another installation. It reads local files and never sends the output anywhere. Keep it outside the repository. Check redistribution rights before sharing game artwork.
 
 ```sh
 pack="$HOME/Desktop/Atlas-Map-0402"
@@ -493,7 +495,7 @@ Review the four `geometry-N.json` files before copying them into `web/data/v0.4/
 
 ```sh
 uv run --python 3.12 tools/build_foundations.py
-uv run --python 3.12 tools/build_contours.py
+uv run --python 3.12 tools/build_contours.py --atlas-export "$map_pack"
 terrain="$HOME/Desktop/Atlas-Terrain/Atlas-terrain.zip"
 uv run --python 3.12 tools/build_relief_ground.py --terrain "$terrain" --exports "$export_dir"
 uv run --python 3.12 tools/build_terrain.py --terrain "$terrain" --exports "$export_dir"

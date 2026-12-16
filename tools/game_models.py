@@ -18,12 +18,12 @@ from pathlib import Path
 
 import numpy as np
 import UnityPy
+from spark_build import ASSEMBLY
 from UnityPy.helpers.MeshHelper import MeshHandler
 
 ROOT = Path(__file__).resolve().parents[1]
 GAME = Path.home() / 'Library/Application Support/Steam/steamapps/common/Spark in the Dark/sid.app'
 DEST = Path.home() / '.dargroth-atlas' / 'v0.4'
-ASSEMBLY = '61bb0c529a355f12894f2c51b85a4981018abd20d7b477d4e505b8e798cebfad'
 
 
 def matrix(t):

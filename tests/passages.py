@@ -1,4 +1,4 @@
-"""Check published map connections, optionally against the four 0.4.0.2 indices."""
+"""Check published map connections, optionally against the four 0.4.0.3 indices."""
 
 import argparse
 import json
@@ -9,8 +9,8 @@ from pathlib import Path
 from zipfile import ZipFile
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'tools'))
-from build_prefills import HOTFIX_0402, index_build
 from data_coverage import placement, read
+from spark_build import ASSEMBLY
 
 # Counts include both ends of each passage, even inactive scene objects.
 MARKERS = {
@@ -37,7 +37,7 @@ def geometry(tier):
     assert len(above) == [0, 95, 15, 23][tier - 1]
     assert all(faces[i][0] < -160 for i in hidden - above)
     counts = len(faces), len(hidden - above), len(stairs)
-    assert counts == [(9031, 158, 171), (13181, 124, 454), (8150, 182, 153), (7944, 128, 759)][tier - 1]
+    assert counts == [(9031, 158, 171), (13181, 124, 458), (8150, 182, 153), (7944, 128, 759)][tier - 1]
     # Keep duplicate footprints on different floors distinct. Coordinates are in centimetres.
     result = Counter()
     for i, (height, _, *xy) in enumerate(faces):
@@ -66,6 +66,7 @@ def compare(folder, tier, faces, markers, links, mounted, arrivals):
     with ZipFile(folder / f'tier-{tier}-index.zip') as archive:
         report = json.loads(archive.read('report.json'))
         assert report['level'] == tier + 1 and report['version'] == 2
+        assert report['assembly'] == ASSEMBLY, (tier, 'wrong passage source assembly')
         origin = report['origin']
         with archive.open('nav.xyz') as stream:
             assert navigation(stream, origin) == faces, (tier, 'navigation mismatch')
@@ -96,6 +97,7 @@ def compare(folder, tier, faces, markers, links, mounted, arrivals):
         xyz, active, menu = placement(nodes, tid, origin)
         if menu and (tier, tid) != (1, 189884):
             continue
+        assert tid in markers, (tier, tid, kind, 'scene passage marker is missing')
         row = markers[tid]
         assert (row[7], row[6]) == (kind, active), (tier, tid)
         assert all(abs(x - y) <= 0.006 for x, y in zip(xyz, row[1:4], strict=True)), (tier, tid)
@@ -149,8 +151,6 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--exports', type=Path)
     folder = parser.parse_args().exports
-    if folder:
-        assert index_build(folder) == HOTFIX_0402
     places = read('places')
     scenes = read('interactions')
     assert len(scenes) == 4
@@ -186,8 +186,8 @@ def main():
                 if kind == 'LadderTransition':
                     assert (source in ladder_hatches) != (target in ladder_hatches)
         if i == 3:
-            assert 548531 in places['mountedRopes'][i] and (548531, 'leads', 303052) in links
-            for a, b in [(396239, 544412), (411214, 544413)]:
+            assert 548062 in places['mountedRopes'][i] and (548062, 'leads', 302807) in links
+            for a, b in [(395917, 543946), (410875, 543947)]:
                 assert (a, 'leads', b) in links
             steps = {r[5]: r[:2] for r in places['routes'][i] if r[3] == 'Beacon'}
             assert steps == {
@@ -195,7 +195,7 @@ def main():
                 for k, r in markers.items()
                 if r[7] in ('HolyBeacon', 'CortStatueLibraryAction')
             }
-            assert [r[:3] for r in read('lights')[i] if r[3] == 494269] == [markers[494269][1:4]]
+            assert [r[:3] for r in read('lights')[i] if r[3] == 493851] == [markers[493851][1:4]]
         faces = geometry(i + 1)
         if folder:
             compare(folder, i + 1, faces, markers, set(links), mounted, arrivals)
@@ -203,7 +203,7 @@ def main():
             f'Tier {i + 1}: {faces.total()} faces, {len(markers)} markers, {len(links)} references',
             flush=True,
         )
-    print('Matched the 0.4.0.2 exports.' if folder else 'Published data only.')
+    print('Matched the 0.4.0.3 passage and navigation exports.' if folder else 'Published data only.')
 
 
 if __name__ == '__main__':

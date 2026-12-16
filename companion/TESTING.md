@@ -33,7 +33,7 @@ The [DLL checks](https://github.com/fadedDexofan/dargroth-atlas/tree/main/tests/
 
 Use the [installed mod](INSTALL.md#connect-a-map). Repeat the session with the public map and both local configurations. Suspend the connected tab, resume it and restart the game. Confirm that only the chosen tab sees the new session.
 
-Test the latest build on macOS and Windows with MelonLoader 0.7.3, both with and without Cartography.
+Test the latest build on the supported configuration with and without Cartography. Record the game, loader and architecture. Track Windows, Intel Mac and CrossOver separately until tested.
 
 - Compare unopened containers, a loose pickup and the loaded scene after restoring a save. Record missing items separately from empty containers. See [loot verification](../docs/LOOT.md).
 - Compare positions at a landmark, switch tiers, return to the menu and load a different character. Check that trails and goals stay separate.
@@ -47,7 +47,7 @@ The target is **1 ms or less at p95** for the mod’s update callback. Only an i
 
 ## Build a diagnostic DLL
 
-Use **Spark in the Dark 0.4.0.2** (Unity Mono), **MelonLoader 0.7.3** and the .NET SDK. Close the game and keep a copy of your release DLL. Run the command for your system from the repository root. Replace the example path with your game’s `Managed` directory.
+Use **Spark in the Dark 0.4.0.3** (Unity Mono), [MelonLoader for the game process architecture](INSTALL.md#install-the-mod) and the .NET SDK. Close the game and keep a copy of your release DLL. Run the command for your system from the repository root. Replace the example path with your game’s `Managed` directory.
 
 ### macOS
 

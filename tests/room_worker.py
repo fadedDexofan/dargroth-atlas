@@ -25,14 +25,25 @@ def check_chair(page):
     data = json.loads((world / 'index.json').read_bytes())
     key = next(key for key, x, z, *_ in data['tiers'][2] if (x, z) == (80, 112))
     room = gzip.decompress((world / (key + '.bin')).read_bytes())
+    # Match the sampled chair's real packet shapes, not exporter-assigned
+    # surface slots. These slots can shift when another material is added.
+    panel = {
+        (5, 722, 1536, 903, 85, 0, 116): 'metal',
+        (4, 1105, 2121, 1377, 83, 0, 117): 'wood',
+        (4, 541, 1395, 591, 83, 0, 117): 'wood_trim',
+    }
     parts = {}
     offset = 8
     while offset < len(room):
-        surface, n, count, lod = struct.unpack_from('<H2xIII', room, offset)
+        _, kind, n, count, lod, x, y, z = struct.unpack_from('<HBxIII3f', room, offset)
+        name = panel.get((kind, n, count, lod, x, y, z))
         end = offset + 44 + 10 * n + 2 * (count + lod)
-        if surface in (177, 182, 187):
-            parts[surface] = room[offset:end]
+        if name is not None:
+            assert name not in parts, f'Ambiguous chair packet: {name}'
+            parts[name] = room[offset:end]
         offset = end
+
+    assert parts.keys() == set(panel.values()), f'Incomplete chair panel packets: {sorted(parts)}'
 
     def sample(*order):
         payload = gzip.compress(room[:8] + b''.join(parts[s] for s in order))
@@ -43,10 +54,10 @@ def check_chair(page):
         return page.evaluate(script('tests/room-order-probes.ts', 'chairPanel'))
 
     # Wood covers the seat. Neither metal sheen nor a blank frame is valid.
-    wood = sample(182, 187)
-    assert wood != sample(177)
-    front = sample(177, 182, 187)
-    back = sample(187, 182, 177)
+    wood = sample('wood', 'wood_trim')
+    assert wood != sample('metal'), 'Chair probe cannot distinguish the competing material passes'
+    front = sample('metal', 'wood', 'wood_trim')
+    back = sample('wood_trim', 'wood', 'metal')
     assert front == back, 'Chair finish changed with shader creation order'
     assert front == wood, 'Metal overlay replaced wood'
 

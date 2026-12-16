@@ -59,7 +59,7 @@ test('WASM preserves projected markers, priority, control clearance and connecto
 test('dense phone layouts retain selectable points after exhausting spiral positions', () => {
   for (const [tier, x0, y0, zoom, ids] of [
     [0, 153.79, 184.58, 6, [272024]],
-    [2, 127.65, 109.53, 4, [271441, 321092]],
+    [2, 127.65, 109.53, 4, [271449, 321103]],
   ] as const) {
     const rows = [...entry(tiers, tier), ...entry(items, tier).items].sort((a, b) => b[0] - a[0]);
     const x = 215 - zoom * x0,

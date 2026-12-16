@@ -1,6 +1,6 @@
 # /// script
 # requires-python = ">=3.11"
-# dependencies = ["numpy>=2,<3","scipy>=1.13,<2","shapely>=2.1,<3"]
+# dependencies = ["numpy>=2,<3","scipy>=1.13,<2","shapely>=2.1,<3","Pillow>=10"]
 # ///
 """Extract surveyed outcrop contours for the floor plan from visual geometry."""
 
@@ -67,13 +67,6 @@ def barracks(geo, survey):
                 raise ValueError('Partial barracks outline')
             loops.extend(rings(shape))
 
-    tile = area(survey['tiles'])
-    walls = area(survey['walls'])
-    if tile.covers(room) and all(sh.contains_xy(walls, x, 339) for x in (217.65, 221.35)):
-        return
-    if tile.intersects(room) or walls.intersects(room):
-        raise ValueError('Partial barracks survey')
-
     index = json.loads((ROOT / 'world/index.json').read_bytes())
     index['tiers'][0] = [
         tile
@@ -101,14 +94,24 @@ def barracks(geo, survey):
     sides = sh.union_all([s for s in sh.get_parts(sides) if s.intersects(room.boundary)])
     if sides.intersects(nav) or len(sh.get_parts(sides)) != 2 or not 6 < sides.area < 8:
         raise ValueError('Review the barracks wall section')
+    # The generic survey may recover part of this detached landing. The
+    # measured section owns the room, so do not overlay those generic solids
+    # or discard anything outside the room boundary.
     for name, key, shape in [('tiles', 'deck', room), ('walls', 'caps', sides.simplify(0.025))]:
-        offset = sum(map(len, survey[name])) // 2
-        loops = list(rings(shape))
-        survey[name].extend(loops)
-        survey[key].extend(offset + i for i in lid_indices(loops))
+        previous = area(survey[name])
+        measured = area(list(rings(shape)))
+        if previous.intersection(room).symmetric_difference(measured).area == 0:
+            continue
+        outside = sh.difference(previous, room, grid_size=0.01)
+        loops = list(rings(sh.union(outside, measured, grid_size=0.01), min_area=0))
+        joined = area(loops)
+        if not sh.difference(joined, room, grid_size=0.01).equals(outside):
+            raise ValueError('Barracks repair changed the surrounding survey')
+        survey[name] = loops
+        survey[key] = lid_indices(loops)
 
 
-def fallen_deck():
+def fallen_deck(materials):
     """Read the upper stone faces of the tier II barracks, in millimetres."""
     # Floor4m_Atl002 #240224 and Floor_BrokenPart1 #245047 are on
     # different planes. Keep the damaged edges of the actual floor tiles.
@@ -140,10 +143,21 @@ def fallen_deck():
         raise ValueError('Review the tilted tier II barracks floor')
     panels = np.array(panels)[:, :, [0, 2, 1]]
     deck = np.rint(panels * 1000).astype(int).ravel().tolist()
-    return deck, backing_edges(index, panels)
+    return deck, backing_edges(index, panels, materials)
 
 
-def backing_edges(index, panels):
+def barracks_materials(materials):
+    names = [materials[key][0] for key in sorted(materials)]
+    selected = []
+    for name in ('MAT_Rocks_NoCut', 'MAT_PlinthGrill_056ATL_TileBronza_NoCut', 'MAT_Wall_201ATL_NoCut'):
+        positions = [i for i, candidate in enumerate(names) if candidate == name]
+        if len(positions) != 1:
+            raise ValueError(f'Expected one barracks surface named {name}')
+        selected.append(positions[0])
+    return tuple(selected)
+
+
+def backing_edges(index, panels, materials):
     """Fit the relief backing to two broken edges without changing 3D or navigation."""
     backing = np.array(json.loads((ROOT / 'backing-2.json').read_bytes())).reshape(-1, 6)
 
@@ -167,11 +181,14 @@ def backing_edges(index, panels):
                 matrix = np.column_stack([tri[:, :2], np.ones(3)])
                 if np.linalg.det(matrix):
                     candidates.append(np.linalg.solve(matrix, tri[:, 2]) @ [*xz, 1])
+        if not candidates:
+            raise ValueError(f'No measured supporting surface at X{xz[0]:.3f} Z{xz[1]:.3f}')
         return max(candidates)
 
     # The eastern backing runs past the floor onto MAT_Rocks_NoCut.
-    # Ignore spider webs (#83) which are above the actual rock.
-    rock = list(geometry({546}, sh.box(210, 84, 211, 85)))
+    # Ignore spider webs, which are above the actual rock.
+    stone, grille, wall = barracks_materials(materials)
+    rock = list(geometry({stone}, sh.box(210, 84, 211, 85)))
     small = source([20966, 8404, 21017, 8417, 21020, 8408])
     large = source([21017, 8417, 20966, 8404, 20903, 8473])
     for face, corner in [(small, 1), (small, 2), (large, 0)]:
@@ -180,12 +197,12 @@ def backing_edges(index, panels):
             [corner, *np.rint(xz * 1000).astype(int).tolist(), round(float(top(rock, xz)) * 1000, 1)]
         )
 
-    # Project the actual bronze grille (#71) and wall (#378) onto ABC.
+    # Project the actual bronze grille and wall onto ABC.
     # AD is the tangent keeping both inside ABD, on the original slope.
     west = source([19914, 8892, 19836, 8983, 19948, 8915])
     a, b, c = np.array(west['source']).reshape(3, 2) / 100
     abc = sh.Polygon([a, b, c])
-    obstacles = np.array(list(geometry({71, 378}, abc)))
+    obstacles = np.array(list(geometry({grille, wall}, abc)))
     occupied = sh.union_all(sh.polygons(obstacles[:, :, :2])).intersection(abc)
     coords = sh.get_coordinates(occupied)
     u, v = np.linalg.solve(np.array([b - a, c - a]).T, (coords - a).T)
@@ -265,7 +282,14 @@ if __name__ == '__main__':
     parser.add_argument(
         'folder', nargs='?', type=Path, help='Export directory. Omit to reuse existing contours.'
     )
-    folder = parser.parse_args().folder
+    parser.add_argument(
+        '--atlas-export', required=True, type=Path, help='Matched map+icons source for the World tiles'
+    )
+    args = parser.parse_args()
+    folder = args.folder
+    from build_art import Export
+
+    materials = Export(args.atlas_export).materials
     for tier in range(1, 5):
         path = ROOT / f'survey-{tier}.json'
         contours = ROOT / f'contours-{tier}.json'
@@ -277,7 +301,7 @@ if __name__ == '__main__':
             if geo != json.loads(geometry.read_text()):
                 geometry.write_text(json.dumps(geo, separators=(',', ':')) + '\n')
         if tier == 2:
-            survey['fallenDeck'], survey['backingEdges'] = fallen_deck()
+            survey['fallenDeck'], survey['backingEdges'] = fallen_deck(materials)
         if folder:
             rows = build(folder, survey, geo, tier)
             contours.write_text(json.dumps(rows, separators=(',', ':')) + '\n')

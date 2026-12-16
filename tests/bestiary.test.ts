@@ -80,9 +80,9 @@ test('group links cover all original placements exactly once without inventing v
       tiers.flatMap((rows, i) => rows.filter((r) => r[0] === 22 && !r[6]).map((r) => [i + 1, r[9], creatureId(r)])),
     ),
     new Set([
-      [4, 382540, 'creature_spider_blood'],
-      [4, 545133, 'creature_corpse_alive'],
-      [4, 552188, 'creature_corpse_alive'],
+      [4, 382233, 'creature_spider_blood'],
+      [4, 544668, 'creature_corpse_alive'],
+      [4, 551713, 'creature_corpse_alive'],
     ]),
   );
   assert.deepEqual(

@@ -75,8 +75,8 @@ test.each([
       [batches, rock.length / 9, v.length / 9],
       entry(
         [
-          [30, 60638, 982],
-          [35, 100096, 839],
+          [30, 60252, 963],
+          [35, 100100, 839],
           [30, 69614, 945],
           [39, 62540, 2407],
         ],
@@ -96,7 +96,7 @@ test.each([
       assert.equal(covers(v, px, pz), false);
     }
     if (tier === 4) {
-      // Rope 303052 lands at SpawnPoint 301301, not the nearby portal.
+      // Rope 302807 lands at SpawnPoint 301056, not the nearby portal.
       // Check both its recorded centre and a 15 cm footprint across the slope.
       const [cx, cz] = [147.1018, 348.8363] as const;
       assert.ok(covers(rock, cx, cz), 'open floor under the rope landing');
@@ -288,7 +288,7 @@ test('the three floor tiles at the blocked descent meet the sloping terrain from
     if (x !== 64 || (z !== 144 && z !== 160)) continue;
     const tile = gunzipSync(readFileSync(new URL(key + '.bin', root)));
     worldRoom(Uint8Array.from(tile).buffer, 4, (xyz, indices, kind, { surface, count, lod }) => {
-      if (surface !== 312 || kind !== 2) return;
+      if (surface !== 319 || kind !== 2) return;
       for (const range of [indices.subarray(0, count), lod ? indices.subarray(count) : indices])
         for (let i = 0; i < range.length; i += 3) {
           const ends = [0, 1, 2]

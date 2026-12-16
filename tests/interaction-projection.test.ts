@@ -115,7 +115,7 @@ test('only the trigger gets a dashed extent and a box crossing the near plane ha
 
 test('the tier II coffin keeps separate contours when only part of the lid is in view', () => {
   vi.stubGlobal('Path2D', Contour);
-  const boxes = entry(scenes, 1).boxes[364682];
+  const boxes = entry(scenes, 1).boxes[364698];
   assert.ok(boxes);
   const stone = { group: 21, boxes, color: '#cba765' };
   const g = rasterContext(400, 400);

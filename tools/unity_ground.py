@@ -8,7 +8,7 @@ from pathlib import Path
 from zipfile import ZipFile
 
 import numpy as np
-from build_prefills import HOTFIX_0402
+from spark_build import ASSEMBLY, TERRAIN_ROOTS
 
 # Unity stores a full-height sample at 32766 (32766/65535 in its R16 texture).
 # The two zero planes in this survey are −4 + 8 × 16383 / 32766 and
@@ -105,14 +105,14 @@ def load_ground(archive: Path, folder: Path, tier: int) -> list[Grid]:
         if (
             type(doc['format']) is not int
             or doc['format'] != 1
-            or doc['assembly'] != HOTFIX_0402
+            or doc['assembly'] != ASSEMBLY
             or len(doc['tiers']) != 4
         ):
-            raise ValueError('Expected Spark 0.4.0.2 terrain')
+            raise ValueError('Expected Spark 0.4.0.3 terrain')
         expected = {tile['grid'] for group in doc['tiers'] for tile in group}
         if expected != doc['grids'].keys():
             raise ValueError('Unresolved terrain data')
-        nodes, _, _, active, _, _, world, _ = read_scene(folder, tier, assembly=HOTFIX_0402)
+        nodes, _, _, active, _, _, world, _ = read_scene(folder, tier, assembly=ASSEMBLY)
         fields = []
         seen = set()
         for tile in doc['tiers'][tier - 1]:
@@ -127,6 +127,6 @@ def load_ground(archive: Path, folder: Path, tier: int) -> list[Grid]:
             spec = doc['grids'][tile['grid']]
             fields.append(Grid(key, nodes[key][1], *read_grid(zf, spec, world(key))))
         main = [g.key for g in fields if len(g.vertices) == 513]
-        if main != [(179841, 238371, 250539, 297802)[tier - 1]]:
+        if main != [TERRAIN_ROOTS[tier - 1]]:
             raise ValueError('Missing or duplicate main terrain')
         return fields

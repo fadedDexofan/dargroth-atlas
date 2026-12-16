@@ -59,7 +59,7 @@ DETAILS = {
         (189.018317, -0.307896, 90.256907),
         (189.328127, -0.211328, 90.522508),
     ],
-    # Two overhangs, the chest (#253521), the cabinet, then gaps along the walls.
+    # Two overhangs, the chest (#253529), the cabinet, then gaps along the walls.
     'chest': [
         (115.986742, -0.297498, 129.017581),
         (116.67176, -0.400033, 131.644779),
@@ -122,7 +122,7 @@ def check_details(page, name):
     for point, hit in zip(targets, hits, strict=True):
         assert hit and math.dist(hit['point'], point) < 0.003, (point, hit)
     if name == 'chest':
-        assert hits[2]['id'] == 253521, hits[2]
+        assert hits[2]['id'] == 253529, hits[2]
 
 
 def main():

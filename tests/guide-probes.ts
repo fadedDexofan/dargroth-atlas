@@ -253,7 +253,7 @@ export async function ropeHints() {
     return pointInfo(3, row, hidden).hint;
   };
   const rope = translate('In a new run, the rope is already attached here.');
-  return [548531, 303052].every((id) => card(id).includes(rope) && !card(id, true)) && !card(564304).includes(rope);
+  return [548062, 302807].every((id) => card(id).includes(rope) && !card(id, true)) && !card(563820).includes(rope);
 }
 
 export async function routeTerms() {

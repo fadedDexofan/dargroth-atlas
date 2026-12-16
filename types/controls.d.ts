@@ -209,7 +209,7 @@ interface Tags {
   top3: 'button';
   tracker: 'dialog';
   trackerTitle: 'b';
-  trail: 'input';
+  trail: 'select';
   veil: 'input';
   walkthrough: 'button';
   walls3: 'input';

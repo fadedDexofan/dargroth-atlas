@@ -44,13 +44,13 @@ Use **Layers** to filter by height, hide furniture, disable automatic item marke
 
 To leave a note, select **Marker** and a location. Select your pin again to edit it.
 
-On tier IV, search for `548531` to find the rope near the lift in the Great Librarium. The other end is `303052`. In game version 0.4.0.2 the rope is already attached when you start a new run. An existing save can keep its previous state.
+On tier IV, search for `548062` to find the rope near the lift in the Great Librarium. The other end is `302807`. The 0.4.0.3 scene is configured with this rope already attached for a new run. An existing save can keep its previous state.
 
 ## Find a bed or water
 
 Open **Rest, water and hazards** in **Layers** (2D) or **Terrain settings** (2.5D). Turn off **Fewer spoilers** to see these layers. You can select a bed or tap even with **Markers** off.
 
-- **Safe rest with doors closed** marks beds with green circles. Select one and follow **Close for safe rest** to each door. Close all of them in the game. On tier II, try `#273263` to find a bed with two doors. A lit lamp alone does not make a bed safe.
+- **Safe rest with doors closed** marks beds with green circles. Select one and follow **Close for safe rest** to each door. Close all of them in the game. On tier II, try `#273279` to find a bed with two doors. A lit lamp alone does not make a bed safe.
 - **Risky rest** marks beds with orange triangles. There’s always a risk at these beds. Shading shows the room when its outline is known.
 - **Water taps** marks reservoirs with blue drops. Bring an empty flask. If the handle is missing, search nearby containers. On tier I, search for `#247129` or its handle `#246273` to find the same tap.
 
@@ -58,11 +58,11 @@ Open **Rest, water and hazards** in **Layers** (2D) or **Terrain settings** (2.5
 
 ## Find containers by contents
 
-Open **Map search → Scene items**. Search across **All tiers** or stay on one tier. Item names in the game's translations and internal item keys work. Search for `ring_teralixor` to find tier III box 328587. At tier I point 205877 the scene lists one grindstone and five bolts. Switch to **2.5D** or **3D** to see the same list. **Fewer spoilers** hides the filter and contents.
+Open **Map search → Scene items**. Search across **All tiers** or stay on one tier. Item names in the game's translations and internal item keys work. Search for `ring_teralixor` to find tier III box 328598. At tier I point 205877 the scene lists one grindstone and five bolts. Switch to **2.5D** or **3D** to see the same list. **Fewer spoilers** hides the filter and contents.
 
 **Scene items** lists the starting loot in the level files. A count such as ×5 means five of the same item. For example, search for `item_coin` across all tiers to find 16 containers. The contents can change during play. A container without a list may still have loot.
 
-**Possible loot** appears on tier II chest `324458`. Search for **Silent Punisher** to find it. The level lists nine items. The game can narrow the selection based on your character.
+**Possible loot** appears on tier II chest `324474`. Search for **Silent Punisher** to find it. The level lists nine items. The game can narrow the selection based on your character.
 
 In Live, **Scene items** still searches the level files. Use **Live · Container loot** to search the latest game data. When the mod can match the container, its reading takes priority in the card. **Empty** means the mod found no items. **Contents unknown** means it could not read the list.
 
@@ -209,7 +209,7 @@ Select **Add to list** on an item card, then open the **Item list** tab in **Gui
 
 ## Collections and story
 
-Click a collection entry’s status to cycle through **Missing**, **Found** and **Read**. The walkthrough uses those marks too. Some texts appear randomly. Notes with a known location link to the map unless **Fewer spoilers** is enabled. For text `#303` on tier III, check marker `#332410`. A Krael may be carrying the diary and can move away from that spot.
+Click a collection entry’s status to cycle through **Missing**, **Found** and **Read**. The walkthrough uses those marks too. Some texts appear randomly. Notes with a known location link to the map unless **Fewer spoilers** is enabled. For text `#303` on tier III, check marker `#332421`. A Krael may be carrying the diary and can move away from that spot.
 
 Under **Collections → Texts**, type the exact ID shown on a card, such as `#1017`, to find that entry. With the keyboard, press **Space** on a status to change it. Focus stays on that entry. Press **Enter** on **Show on map** to move to the note’s card. Press **Esc** to return focus to the **Collections** button.
 
@@ -240,7 +240,7 @@ Open **Layers**. The three light filters distinguish sources that start lit, lig
 
 ## Follow a character in Live
 
-Run the game and browser on the same computer. With [Live 0.30.0](https://github.com/fadedDexofan/dargroth-atlas/releases/download/v0.30.0/Dargroth-Live-0.30.0-alpha.zip) installed, choose **Layers → Connect to Live** on the website or a local copy of Atlas. Check **Map address** and select **Connect and open the map**. Keep the mod page open while you play in the new tab. Choose **Disconnect** on the mod page to stop sharing. If the connection drops, choose **Layers → Reconnect** and confirm the address again. To try a different address while waiting for a map, choose **Cancel** on the mod page.
+Run the game and browser on the same computer. With [Live 0.30.1](https://github.com/fadedDexofan/dargroth-atlas/releases/download/v0.30.1/Dargroth-Live-0.30.1.zip) installed, choose **Layers → Connect to Live** on the website or a local copy of Atlas. Check **Map address** and select **Connect and open the map**. Keep the mod page open while you play in the new tab. Choose **Disconnect** on the mod page to stop sharing. If the connection drops, choose **Layers → Reconnect** and confirm the address again. To try a different address while waiting for a map, choose **Cancel** on the mod page.
 
 Each connected tab keeps its own copy of your progress. Before reconnecting or closing the tab, choose **Guide → My builds → Download backup**. The download includes the notes, trails and checked steps of every hero in that tab. When the same hero appears again, choose **Restore backup** in **My builds**. A plan link from the website opens the planner and cannot establish a Live connection. If you installed the offline package, the [offline map](http://127.0.0.1:19747/) connects directly and keeps progress in your browser between sessions.
 
@@ -250,7 +250,7 @@ Choose **Layers → Live · Ground items** or **Live · Container loot**. Search
 
 Each filter controls what you see. While either loot layer is on, the companion reads both sets of objects to distinguish loose items from stored ones. Turn both off or enable **Fewer spoilers** to stop requesting inventories. The map clears these results when you switch heroes or disconnect. Loot stays out of links and backups.
 
-The hero button centres the map on your character. **Follow** keeps the character centred until you drag the map or select a step. Automatic tier switching tracks floor changes. The arrow shows character rotation, which can differ from camera direction. The turquoise trail contains the last 6,000 positions. Clearing it affects only the selected hero.
+The hero button centres the map on your character. **Follow** keeps the character centred until you drag the map or select a step. Automatic tier switching tracks floor changes. The arrow shows character rotation, which can differ from camera direction. By default **Recent trail** fades movement over two minutes and starts fresh when you switch heroes. In **Map layers**, choose **Whole trail** to see up to 6,000 recorded positions, including from a restored backup, or **No trail** to hide the line. **Clear trail** affects only the selected hero.
 
 In **2D**, select a marker on your character’s tier. **From hero** shows its compass direction, straight-line distance and any difference in height. For example, **E · 5.0 m · ↓ 4.0 m** means the target lies east of you, four metres below. The distance includes height and ignores walls. The reading updates when you move or the mod reports a new position for the creature.
 

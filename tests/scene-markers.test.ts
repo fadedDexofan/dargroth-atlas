@@ -24,8 +24,8 @@ for (const [tier, scene] of scenes.entries()) {
     if (tier === 3) {
       // Both directions must exist for the lift and museum portal pairs in 0.4.0.2.
       for (const [a, b] of [
-        [396239, 544412],
-        [411214, 544413],
+        [395917, 543946],
+        [410875, 543947],
       ]) {
         assert.ok(scene.links.some(([from, kind, to]) => from === a && kind === 'leads' && to === b));
         assert.ok(scene.links.some(([from, kind, to]) => from === b && kind === 'leads' && to === a));

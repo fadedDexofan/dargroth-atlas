@@ -10,8 +10,8 @@ import equipment from '../web/data/v0.4/items.json' with { type: 'json' };
 import places from '../web/data/v0.4/places.json' with { type: 'json' };
 import prefills from '../web/data/v0.4/prefills.json' with { type: 'json' };
 
-const assembly = '892a12894170c4633feca30b5170cb377995e459990ac6c0f5ca525f89b19159';
-const guideSha256 = '1f2c062a1e55cfd8e583eaf4f3f266f05214db0392c5f7ba518e75bdf68b05d5';
+const assembly = 'bdfac814feac097eeac4f4f9db7c6bf59dffe09c6b571b35ea0bb96a98a90907';
+const guideSha256 = 'b1bb88df1af67e2fad9b237842077b5d259fe002750006da279a4bed91f9ea21';
 const sizes = ['XS', 'S', 'M', 'L', 'XL'];
 // GenerateSpecs, RecalculateWeight and SetPortionCount replace the serialized weight.
 const dynamic = new Set(['Weapon', 'Crossbow', 'Shield', 'Bottle']);
@@ -164,12 +164,12 @@ export function itemMeasures(
 }
 
 function looseItems(refs: Map<string, ItemRef>, items: Record<string, ReturnType<typeof itemMeasures>>) {
-  // The flask is stored in chest 182643. The dagger is a child of cupboard 333127.
+  // The flask is stored in chest 182643. The dagger is a child of cupboard 333138.
   assert.deepEqual(prefills[0]?.['182643'], ['flask_skin']);
-  assert.ok(places.poi[2]?.some((p) => p[0] === 7 && p[9] === 333127 && p[7] === 'BoxAction'));
+  assert.ok(places.poi[2]?.some((p) => p[0] === 7 && p[9] === 333138 && p[7] === 'BoxAction'));
   const excluded = new Map([
     ['level2:192129', 'flask_skin'],
-    ['level4:275616', 'sith_old_dagger'],
+    ['level4:275624', 'sith_old_dagger'],
   ]);
   const pickupSizes: Record<string, number[]>[] = [];
   const pickups = interiors.map(({ items: rows }, i) => {
@@ -255,16 +255,16 @@ export function importGuides(report: unknown) {
   assert.deepEqual(report.missing, [...missing].sort(), 'Incorrect missing keys');
   assert.deepEqual(report.conflicts, conflicts, 'Incorrect item conflicts');
   assert.equal(report.complete, !missing.size && !conflicts.length, 'Incorrect completion flag');
-  assert.deepEqual([missing.size, conflicts.length, refs.size], [12, 15, 2167], 'Unexpected 0.4.0.2 coverage');
+  assert.deepEqual([missing.size, conflicts.length, refs.size], [12, 15, 2167], 'Unexpected 0.4.0.3 coverage');
   assert.equal(Object.values(items).filter((v) => !v.weights.length).length, 133);
   return { creatures, items, ...looseItems(refs, items) };
 }
 
 export function guideText(guides: ReturnType<typeof importGuides>): string {
-  // The sorted 0.4.0.2 output is independent of input order. Even a swap
+  // The sorted 0.4.0.3 output is independent of input order. Even a swap
   // within one controller family or item kind must match the reviewed links.
   const text = JSON.stringify(guides) + '\n';
-  assert.equal(createHash('sha256').update(text).digest('hex'), guideSha256, 'Guide fingerprint mismatch for 0.4.0.2');
+  assert.equal(createHash('sha256').update(text).digest('hex'), guideSha256, 'Guide fingerprint mismatch for 0.4.0.3');
   return text;
 }
 

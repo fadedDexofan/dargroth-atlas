@@ -627,7 +627,7 @@ export const planMarkers = async () => {
   if (!s.spots.some((p) => p[2] === s.step)) errors.push('step missing near hint');
   marker.click();
   const { visible } = await import('./src/markers.js');
-  const id = [184130, 314650, 257906, 305250][s.tier];
+  const id = [184130, 314666, 257914, 305004][s.tier];
   const row = visible().find((r) => r[9] === id);
   if (!row) throw Error('Expected marker ' + id);
   focus(row[1], row[2], left, top);

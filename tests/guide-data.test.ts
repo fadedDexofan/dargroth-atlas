@@ -96,7 +96,7 @@ test('loose sizes distinguish the same item on one tier and across tiers, indepe
   assert.equal(sizes[0]?.get(219010), 'L');
   assert.equal(sizes[0]?.get(237414), 'M');
   assert.equal(sizes[0]?.get(310919), 'L');
-  assert.equal(sizes[1]?.get(263872), 'M');
+  assert.equal(sizes[1]?.get(263888), 'M');
   assert.equal(sizes[0]?.has(189985), false);
   // Derived from level/transform refs in the original report, sorted by tier and transform.
   const rows = sizes.flatMap((tier, i) =>
@@ -104,7 +104,7 @@ test('loose sizes distinguish the same item on one tier and across tiers, indepe
   );
   assert.equal(
     createHash('sha256').update(JSON.stringify(rows)).digest('hex'),
-    '704d9c0ab80a18e97b778ba0effd7713e6aa32829fd9da63ddebce73a30ec3c2',
+    '1e9e81fb8023e3524eb00905043e6c2ccc7fa4ce1d3afce9cd32cceef916e71a',
   );
 });
 
@@ -117,7 +117,7 @@ test('reject missing, duplicate, impossible or unrelated size links', () => {
     { ...first, M: [...first.M, 219010] },
     { ...first, L: omitted, XS: [219010] },
     { ...first, M: [...first.M, 189985] },
-    { ...first, L: [...first.L, 263872] },
+    { ...first, L: [...first.L, 263888] },
   ])
     assert.throws(() => readGuides({ ...source, pickupSizes: [tier, ...rest] }), /size|ambiguous/);
 });

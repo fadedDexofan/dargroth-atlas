@@ -211,7 +211,7 @@ def package(dll: Path, output: Path, world: Path | None = None) -> Path:
             entries[name] = (ROOT / 'docs' / name).read_bytes()
     output.mkdir(parents=True, exist_ok=True)
     suffix = '-offline' if world else ''
-    dest = output / f'Dargroth-Live-{version()}-alpha{suffix}.zip'
+    dest = output / f'Dargroth-Live-{version()}{suffix}.zip'
     with ZipFile(dest, 'w', compression=ZIP_DEFLATED, compresslevel=9) as archive:
         for name, content in entries.items():
             write(archive, name, content)

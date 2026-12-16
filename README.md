@@ -6,8 +6,8 @@
 [![Dargroth Atlas](.github/images/atlas.svg)](https://fadeddexofan.github.io/dargroth-atlas/?lang=en)
 
 <p align="center">
-  <a href="https://fadeddexofan.github.io/dargroth-atlas/?lang=en"><img src=".github/images/badges/atlas.svg" alt="Atlas 0.30.3"></a>
-  <a href="docs/DATA.md"><img src=".github/images/badges/game.svg" alt="Game 0.4.0.2"></a>
+  <a href="https://fadeddexofan.github.io/dargroth-atlas/?lang=en"><img src=".github/images/badges/atlas.svg" alt="Atlas 0.31.0"></a>
+  <a href="docs/DATA.md"><img src=".github/images/badges/game.svg" alt="Game 0.4.0.3"></a>
   <a href="LICENSE"><img src=".github/images/badges/code.svg" alt="Code MIT"></a>
   <br>
   <a href="crates/README.md"><img src=".github/images/badges/rust.svg" alt="Rust 1.100.1"></a>
@@ -69,11 +69,11 @@ Select the **map version** in the header or in **Guide** to see what changed. Th
 
 ## Install Live
 
-[**Download Live 0.30.0 alpha**](https://github.com/fadedDexofan/dargroth-atlas/releases/download/v0.30.0/Dargroth-Live-0.30.0-alpha.zip) · [SHA-256](https://github.com/fadedDexofan/dargroth-atlas/releases/download/v0.30.0/Dargroth-Live-0.30.0-alpha.zip.sha256) · [Release notes](https://github.com/fadedDexofan/dargroth-atlas/releases/tag/v0.30.0)
+[**Download Live 0.30.1**](https://github.com/fadedDexofan/dargroth-atlas/releases/download/v0.30.1/Dargroth-Live-0.30.1.zip) · [SHA-256](https://github.com/fadedDexofan/dargroth-atlas/releases/download/v0.30.1/Dargroth-Live-0.30.1.zip.sha256) · [Release notes](https://github.com/fadedDexofan/dargroth-atlas/releases/tag/v0.30.1)
 
-For **Spark in the Dark 0.4.0.2** (Unity Mono). The web map only needs the mod DLL. Use Live 0.30.0 with Atlas 0.30.3. The version numbers can differ, despite the advice in the ZIP. We tested the browser connection with a simulated mod. In-game checks on Windows and macOS are pending.
+For **Spark in the Dark 0.4.0.3** (Unity Mono). The web map only needs the mod DLL. The Atlas site and Live mod have separate version numbers. In-game testing on Apple silicon used a diagnostic build and an ARM64 MelonLoader nightly. Windows, Intel Mac and CrossOver have not been verified for this game build.
 
-1. Close the game and install [MelonLoader 0.7.3](https://github.com/LavaGang/MelonLoader/releases/tag/v0.7.3).
+1. Close the game and install [MelonLoader for the architecture of the game process](companion/INSTALL.md#install-the-mod).
 2. Extract the Live ZIP. Copy `Mods/Dargroth.Live.dll` into the game’s `Mods` folder.
 3. Load a character. On the same computer, open the [web map](https://fadeddexofan.github.io/dargroth-atlas/?lang=en) or your local Atlas and choose **Layers → Connect to Live**.
 4. On the page that opens, check **Map address** and select **Connect and open the map**. Keep that page open. The new tab shows your hero and tier. **Fewer spoilers** hides creature and loot observations.

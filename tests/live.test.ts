@@ -5,11 +5,13 @@ import {
   $,
   atlasState,
   backup,
+  draw,
   hint,
   hostedTab,
   enabled,
   focus,
   g,
+  pendingTrails,
   replaceLoot,
   resize,
   save,
@@ -43,6 +45,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
   vi.clearAllMocks();
   enabled.clear();
+  pendingTrails.clear();
   hostedTab(false);
   hint.textContent = '';
 });
@@ -74,7 +77,8 @@ async function start(state: unknown) {
       }
     },
   );
-  $('links').checked = $('autoTier').checked = $('trail').checked = true;
+  $('links').checked = $('autoTier').checked = true;
+  $('trail').value = 'recent';
   $('follow').checked = false;
   const http = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => Response.json(state));
   const live = import.meta.resolve('#atlas/live');
@@ -132,6 +136,7 @@ test('polling follows the hero, draws separated trail segments and only clears a
   assert.deepEqual(focus.mock.calls.at(-1), [4, 1]);
   $('loc').onclick?.();
   atlasState.track.push([2, 5, 1], [2, 12, 1]);
+  $('trail').value = 'whole';
   behind();
   avatar();
   assert.deepEqual(g.moveTo.mock.calls.slice(0, 2), [
@@ -150,13 +155,113 @@ test('polling follows the hero, draws separated trail segments and only clears a
   assert.deepEqual(save.mock.calls.at(-1), ['trail', []]);
 });
 
+test('recent trail fades and expires while whole trail and backups keep the untimed points', async () => {
+  const { behind, http } = await start({ ...current, links: [] });
+  const clock = vi.spyOn(performance, 'now');
+  try {
+    const first = performance.now();
+    clock.mockReturnValue(first + 100);
+    http.mockResolvedValueOnce(Response.json({ ...current, x: 13, frame: 2, links: [] }));
+    await vi.advanceTimersByTimeAsync(110);
+
+    const alpha: number[] = [];
+    g.stroke.mockImplementation(() => alpha.push(g.globalAlpha));
+    try {
+      clock.mockReturnValue(first + 60_100);
+      behind();
+      assert.deepEqual(alpha, [0.5, 0.5]);
+      assert.equal(g.globalAlpha, 1);
+
+      alpha.length = 0;
+      clock.mockReturnValue(first + 120_100);
+      behind();
+      assert.deepEqual(alpha, []);
+      assert.deepEqual(atlasState.track, [
+        [1, 2, 6],
+        [1, 3, 6],
+      ]);
+
+      const onchange = $('trail').onchange;
+      assert.ok(onchange, 'changing the trail display must request a redraw');
+      $('trail').value = 'whole';
+      const drawCount = draw.mock.calls.length;
+      onchange();
+      assert.equal(draw.mock.calls.length, drawCount + 1);
+      behind();
+      assert.deepEqual(alpha, [1, 1]);
+      $('trail').value = 'off';
+      alpha.length = 0;
+      behind();
+      assert.deepEqual(alpha, []);
+    } finally {
+      g.stroke.mockImplementation(() => undefined);
+    }
+  } finally {
+    clock.mockRestore();
+  }
+});
+
+test('recent trail uses different opacity bands without joining a jump', async () => {
+  const { behind, http } = await start({ ...current, links: [] });
+  const clock = vi.spyOn(performance, 'now');
+  const first = performance.now();
+  try {
+    for (const [time, x, frame] of [
+      [30_000, 13, 2],
+      [90_000, 14, 3],
+      [100_000, 20, 4],
+    ] as const) {
+      clock.mockReturnValue(first + time);
+      http.mockResolvedValueOnce(Response.json({ ...current, x, frame, links: [] }));
+      await vi.advanceTimersByTimeAsync(110);
+    }
+    const alpha: number[] = [];
+    g.stroke.mockImplementation(() => alpha.push(g.globalAlpha));
+    try {
+      behind();
+      assert.deepEqual(g.lineTo.mock.calls, [
+        [3, 6],
+        [4, 6],
+      ]);
+      assert.deepEqual(alpha, [0.4375, 0.4375, 0.9375, 0.9375]);
+    } finally {
+      g.stroke.mockImplementation(() => undefined);
+    }
+  } finally {
+    clock.mockRestore();
+  }
+});
+
+test('switching heroes resets recent display even when pending storage reuses the same trail objects', async () => {
+  const { behind, http } = await start({ ...current, links: [] });
+  const next = { ...current, x: 13, frame: 2, links: [] };
+  http.mockResolvedValueOnce(Response.json(next));
+  await vi.advanceTimersByTimeAsync(110);
+  const remembered = atlasState.track;
+  pendingTrails.set(String(current.id), remembered);
+  behind();
+  assert.deepEqual(g.lineTo.mock.calls, [[3, 6]]);
+  g.lineTo.mockClear();
+
+  http.mockResolvedValueOnce(Response.json({ ...next, id: current.id + 1, frame: 3 }));
+  await vi.advanceTimersByTimeAsync(110);
+  http.mockResolvedValueOnce(Response.json({ ...next, frame: 4 }));
+  await vi.advanceTimersByTimeAsync(110);
+  assert.equal(atlasState.track, remembered);
+  behind();
+  assert.deepEqual(g.lineTo.mock.calls, []);
+  $('trail').value = 'whole';
+  behind();
+  assert.deepEqual(g.lineTo.mock.calls, [[3, 6]]);
+});
+
 test('each Cartography passage emitted by Atlas.Links keeps the hero connected and draws the right pair', async () => {
   const kinds = ['grill', 'rope', 'ladder', 'portal', 'other'];
   const links = kinds.map((kind, i) => [20 + i, 40, 24 + i, 44, kind]);
   const { behind, http } = await start({ ...current, links });
   assert.deepEqual(atlasState.live?.links, links);
   assert.equal($('linkCount').textContent, '5');
-  $('trail').checked = false;
+  $('trail').value = 'off';
   behind();
   assert.equal(g.lineTo.mock.calls.length, 5);
   assert.deepEqual(g.moveTo.mock.calls[0], [0.25, -0.25]);

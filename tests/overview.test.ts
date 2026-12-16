@@ -24,6 +24,7 @@ for (const [index, tiles] of tiers.entries()) {
     assert.ok(compressed.length <= 3500000);
     const cells = new Set<string>();
     const materials = new Set<number>();
+    const caves: { xyz: Float32Array | Int16Array; indices: Uint16Array }[] = [];
     let count = 0,
       low = Infinity,
       high = -Infinity,
@@ -33,6 +34,7 @@ for (const [index, tiles] of tiers.entries()) {
       assert.ok(xyz.length > 0 && xyz.length <= 65535 * 3);
       assert.ok(indices.length > 0 && indices.length <= 80000 * 3);
       materials.add(kind);
+      if (kind === 1) caves.push({ xyz, indices });
       count += indices.length / 3;
       const grid = Int32Array.from(xyz, (x) => Math.round(x * 50));
       for (let i = 0; i < xyz.length; i += 3) {
@@ -77,10 +79,47 @@ for (const [index, tiles] of tiers.entries()) {
     assert.ok(count <= 400000 && walls > 5000 && floors > 5000);
     assert.deepEqual(materials, new Set([0, 1, 2, 3, 4, 5, 6, 11]));
     assert.ok(low < -10 && low > -100 && high > 5 && high < 100);
+    // Coarse rock can cross a cell corner with all its vertices in the
+    // neighbouring cells. Require a non-degenerate projection within the
+    // missing cell, not just matching bounding boxes or touching its edge.
+    const coversCell = (x: number, z: number) =>
+      caves.some(({ xyz, indices }) => {
+        for (let i = 0; i < indices.length; i += 3) {
+          const a = entry(indices, i) * 3;
+          const b = entry(indices, i + 1) * 3;
+          const c = entry(indices, i + 2) * 3;
+          const ax = entry(xyz, a),
+            az = entry(xyz, a + 2);
+          const bx = entry(xyz, b),
+            bz = entry(xyz, b + 2);
+          const cx = entry(xyz, c),
+            cz = entry(xyz, c + 2);
+          if (
+            Math.min(ax, bx, cx) >= x + 16 ||
+            Math.max(ax, bx, cx) <= x ||
+            Math.min(az, bz, cz) >= z + 16 ||
+            Math.max(az, bz, cz) <= z
+          )
+            continue;
+          if ((bx - ax) * (cz - az) === (cx - ax) * (bz - az)) continue;
+          // Parallel projection on the three edge normals completes the
+          // separating-axis test after the X/Z intervals above.
+          const overlap = (u: number, v: number) => {
+            const p = ax * u + az * v,
+              q = bx * u + bz * v,
+              r = cx * u + cz * v;
+            const mid = (x + 8) * u + (z + 8) * v;
+            const radius = 8 * (Math.abs(u) + Math.abs(v));
+            return Math.min(p, q, r) < mid + radius && Math.max(p, q, r) > mid - radius;
+          };
+          if (overlap(bz - az, ax - bx) && overlap(cz - bz, bx - cx) && overlap(az - cz, cx - ax)) return true;
+        }
+        return false;
+      });
     // Empty cells in the Deep Forge contain only isolated items hundreds of
     // kilometres below the world. Verify their actual coordinates on disk.
     for (const [id, x, z] of tiles) {
-      if (cells.has(x + '/' + z)) continue;
+      if (cells.has(x + '/' + z) || coversCell(x, z)) continue;
       const source = unpack(readFileSync(new URL('world/' + id + '.bin', root)));
       worldRoom(
         source,

@@ -3,6 +3,7 @@
 import numpy as np
 import shapely as sh
 from scipy.ndimage import binary_closing, convolve
+from spark_build import TERRAIN_ROOTS
 from unity_ground import Grid
 
 
@@ -40,7 +41,7 @@ def native_mask(field: Grid, nav: np.ndarray, tree: sh.STRtree, tier: int, sourc
     chosen = join_solid(chosen, field.solid)
     x = (a[:, 0] + d[:, 0]) * 0.5
     z = (a[:, 2] + d[:, 2]) * 0.5
-    cabinet = tier == 3 and field.key == 250539
+    cabinet = tier == 3 and field.key == TERRAIN_ROOTS[2]
     if cabinet:
         # The low edges of the tipped cabinet occlude the field in plan
         # but leave a gap at eye level. Its back is outside the Walk mesh.

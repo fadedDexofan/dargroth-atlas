@@ -19,9 +19,8 @@ const run = (cmd: string, ...args: string[]) => execFileSync(cmd, args, { stdio:
 const read = (path: string) => readFileSync(path, 'utf8');
 const project = read('companion/Dargroth.Live.csproj');
 const version = project.match(/<Version>(\d+\.\d+\.\d+)<\/Version>/)?.[1];
-const loader = project.match(/Include="LavaGang.MelonLoader" Version="([\d.]+)"/)?.[1];
 const game = read('web/index.html').match(/class="gameVersion">([\d.]+)</)?.[1];
-assert.ok(version && game && loader);
+assert.ok(version && game);
 const tag = 'v' + version;
 const head = output('git', 'rev-parse', 'HEAD');
 const clean = () => assert.equal(output('git', 'status', '--porcelain'), '', 'Commit your changes before a release.');
@@ -31,7 +30,7 @@ if (values.draft) {
   assert.equal(output('git', 'ls-remote', 'origin', 'refs/tags/' + tag), '', 'This tag already exists.');
 }
 
-const zip = 'Dargroth-Live-' + version + '-alpha.zip';
+const zip = 'Dargroth-Live-' + version + '.zip';
 const checksum = zip + '.sha256';
 const root = mkdtempSync(join(tmpdir(), 'atlas-live-'));
 try {
@@ -49,16 +48,12 @@ try {
       'companion/INSTALL.md) · [Russian instructions](' +
       links +
       'README.ru.md)',
-    '1. Close the game and install [MelonLoader ' +
-      loader +
-      '](https://github.com/LavaGang/MelonLoader/releases/tag/v' +
-      loader +
-      ').\n' +
+    '1. Close the game and install [MelonLoader](https://github.com/LavaGang/MelonLoader/releases) for the architecture of the game process. See the installation guide for the Apple silicon setup.\n' +
       '2. Download `' +
       zip +
       '` below. Extract `Mods/Dargroth.Live.dll` to the game’s `Mods` folder. The web map needs no separate download.\n' +
       '3. Load a character. On the map choose **Layers → Connect to Live**. Check the address and choose **Connect and open the map**. Leave the connection tab open.',
-    'This alpha has been tested with simulated characters. In-game checks on Windows and macOS are pending. The mod ZIP contains no game files or offline map.',
+    'In-game testing on Apple silicon used a diagnostic build with ARM64 MelonLoader 0.7.4-ci.2606. Windows, Intel Mac, CrossOver and the offline package have not been verified in-game for this game build. The mod ZIP contains no game files or offline map.',
     'SHA-256 of `' + zip + '`\n\n`' + digest + '`',
   ].join('\n\n');
   console.log(notes);
@@ -72,11 +67,10 @@ try {
       '--repo',
       repo,
       '--draft',
-      '--prerelease',
       '--target',
       head,
       '--title',
-      'Dargroth Live ' + version + ' alpha · Spark in the Dark ' + game,
+      'Dargroth Live ' + version + ' · Spark in the Dark ' + game,
       '--notes',
       notes,
     ];
@@ -114,7 +108,7 @@ try {
         '--json',
         'assets,isDraft,isPrerelease,targetCommitish',
         '--jq',
-        'select(.isDraft and .isPrerelease) | .targetCommitish, (.assets[].name)',
+        'select(.isDraft and (.isPrerelease == false)) | .targetCommitish, (.assets[].name)',
       );
       assert.deepEqual(remote.split('\n').sort(), [head, zip, checksum].sort(), 'Check the draft and its assets.');
       const download = join(root, 'remote');

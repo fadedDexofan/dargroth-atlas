@@ -4,7 +4,7 @@ import { entry } from './entry.js';
 import type { Batch } from './room-worker.js';
 import { buildIndex, meshSphere } from './scene-index.js';
 
-// Game 0.4.0.2, TransitionWay transforms 233304, 307140, 310305, 340884.
+// Game 0.4.0.3, TransitionWay transforms 233304, 307156, 310313, 340612.
 // These six-section scenes load between tiers. Each occupies a separate
 // 24 m strip at least 40 m from the nearest in-tier navigation vertex.
 const passages = [
@@ -20,10 +20,12 @@ export function inColliderRoom(tier: number, x: number, z: number) {
   return tier === 1 && x >= 0 && x < 80 && z >= 0 && z < 55;
 }
 
-export function isBackdrop(tier: number, x: number, z: number) {
-  // Replace the scattered ATX remnants and partial floor in this area
-  // together, so the complete survey below never overlaps them.
-  if (inColliderRoom(tier, x, z)) return true;
+export type SceneryLayer = 'overview' | 'terrain';
+
+export function isBackdrop(tier: number, x: number, z: number, layer: SceneryLayer) {
+  // The current overview contains the native room. Suppress only the
+  // terrain patches that would overlap it or the reconstructed fallback.
+  if (layer === 'terrain' && inColliderRoom(tier, x, z)) return true;
   const origin = passages[tier - 1];
   return !!origin && Math.abs(x - origin[0]) < 13 && Math.abs(z - origin[1]) < 7;
 }
@@ -36,10 +38,11 @@ export function playableScenery(
   xyz: Batch['xyz'],
   indices: Batch['indices'],
   kind: number,
+  layer: SceneryLayer,
 ): Batch | null {
   let hidden: Uint8Array | undefined;
   for (let i = 0; i < xyz.length; i += 3) {
-    if (!isBackdrop(tier, entry(xyz, i), entry(xyz, i + 2))) continue;
+    if (!isBackdrop(tier, entry(xyz, i), entry(xyz, i + 2), layer)) continue;
     hidden ??= new Uint8Array(xyz.length / 3);
     hidden[i / 3] = 1;
   }

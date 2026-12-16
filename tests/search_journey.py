@@ -5,7 +5,7 @@ import threading
 
 from playwright.sync_api import expect, sync_playwright
 from probes import script
-from smoke import NAMES, PREFIX, RU, ProjectHandler, ProjectServer
+from smoke import NAMES, PREFIX, RU, TIER_II_POUCH, ProjectHandler, ProjectServer
 
 
 def check_collections(page):
@@ -99,7 +99,7 @@ def check_item_names(page, language):
     opener.click()
     # Pouches are searchable containers, but their contents are unknown until Live sees them.
     page.select_option('#kind', '7')
-    for tier, ids in [('0', range(256252, 256269)), ('1', [337501])]:
+    for tier, ids in [('0', range(256252, 256269)), ('1', [TIER_II_POUCH])]:
         page.select_option('#which', tier)
         for query in (NAMES[language]['BagOfCoins'], NAMES['zh']['BagOfCoins'], 'BagOfCoins'):
             term.fill(query)
@@ -112,8 +112,8 @@ def check_item_names(page, language):
     page.select_option('#kind', '')
     for tier, key, ids in [
         ('0', 'key_bronze', [183639, 213224]),
-        ('2', 'key_metal', [266862, 266863, 462560]),
-        ('2', 'key_gold', [275383, 476146]),
+        ('2', 'key_metal', [266870, 266871, 462574]),
+        ('2', 'key_gold', [275391, 476160]),
     ]:
         page.select_option('#which', tier)
         for query in (NAMES[language][key], NAMES['zh'][key], key):
@@ -138,8 +138,8 @@ def check_item_names(page, language):
         term.fill(key)
         expect(rows).to_have_count(total)
         assert rows.locator('small').all_text_contents() == order
-    expect(rows.filter(has_text='#332410')).to_have_count(1)
-    expect(rows.filter(has_text='#354765')).to_have_count(0)
+    expect(rows.filter(has_text='#332421')).to_have_count(1)
+    expect(rows.filter(has_text='#354776')).to_have_count(0)
     # A category-specific lookup still accepts raw quest action names.
     page.select_option('#kind', '10')
     expect(rows.filter(has_text='#235331')).to_have_count(1)
@@ -211,7 +211,8 @@ def check(page, url, mobile):
     assert page.locator('#libRows .resultStock').evaluate(
         script('tests/guide-probes.ts', 'stockLayout')
     )
-    term.fill('#328587')
+    other_tier_marker = '#328598'
+    term.fill(other_tier_marker)
     expect(page.locator('#libRows article[data-group]')).to_have_count(0)
     expand = page.locator('#libRows .expandSearch')
     expect(expand).to_be_visible()
@@ -220,16 +221,16 @@ def check(page, url, mobile):
     expect(expand).to_be_focused()
     activate(expand)
     expect(term).to_be_focused()
-    expect(term).to_have_value('#328587')
+    expect(term).to_have_value(other_tier_marker)
     expect(page.locator('#which')).to_have_value('')
     expect(page.locator('#kind')).to_have_value('scene')
     expect(page.locator('#libRows article')).to_have_count(1)
-    expect(page.locator('#libRows article')).to_contain_text('#328587')
-    term.fill('#32858')
+    expect(page.locator('#libRows article')).to_contain_text(other_tier_marker)
+    term.fill(other_tier_marker[:-1])
     expect(page.locator('#libRows article[data-group]')).to_have_count(0)
     expect(expand).to_have_count(0)
     term.press('End')
-    term.press('7')
+    term.press(other_tier_marker[-1])
     expect(page.locator('#libRows article[data-group]')).to_have_count(1)
     page.select_option('#kind', '')
     page.select_option('#which', '0')

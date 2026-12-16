@@ -31,6 +31,7 @@ export const resize = vi.fn();
 export const project = (x: number, y: number) => [x, y];
 export const dist = (a: Point, b: Point) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 export const g = {
+  globalAlpha: 1,
   save: vi.fn(),
   restore: vi.fn(),
   moveTo: vi.fn(),
@@ -61,9 +62,11 @@ export const atlasState = {
   renderProgress: vi.fn(),
 };
 
+export const pendingTrails = new Map<string, (typeof atlasState)['track']>();
+
 export function switchHero(profile: string) {
   atlasState.profile = profile;
-  atlasState.track = [];
+  atlasState.track = pendingTrails.get(profile) ?? [];
 }
 
 function element() {
@@ -71,6 +74,7 @@ function element() {
     querySelector: (selector: string) => (selector === 'span' ? hint : null),
     textContent: '',
     title: '',
+    value: '',
     hidden: true,
     disabled: false,
     checked: false,

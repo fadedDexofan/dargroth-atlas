@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Dargroth Atlas 0.30.3</title>
+    <title>Dargroth Atlas 0.31.0</title>
     <meta
       name="description"
       content="An unofficial map for Spark in the Dark. Search four tiers for loot, creatures and passages, follow a 47-step walkthrough and plan your build."
@@ -64,9 +64,9 @@
           aria-controls="changelog"
         >
           <span>Map</span>
-          <strong class="atlasVersion">0.30.3</strong>
+          <strong class="atlasVersion">0.31.0</strong>
           <span>Game</span>
-          <strong class="gameVersion">0.4.0.2</strong>
+          <strong class="gameVersion">0.4.0.3</strong>
         </button>
       </div>
       <div id="destinations">
@@ -248,12 +248,12 @@
             <a id="retryLive" hidden rel="noreferrer">Reconnect</a>
             <span>Start the game with the Live mod on this computer first.</span>
             <a
-              href="https://github.com/fadedDexofan/dargroth-atlas/releases/tag/v0.30.0"
+              href="https://github.com/fadedDexofan/dargroth-atlas/releases/tag/v0.30.1"
               data-live-help="setup"
               target="_blank"
               rel="noreferrer"
             >
-              Live 0.30.0 · Download and setup
+              Live 0.30.1 · Download and setup
             </a>
           </small>
           <div id="tele">
@@ -266,8 +266,12 @@
               Switch tiers automatically
             </label>
             <label>
-              <input type="checkbox" checked id="trail" />
               Trail
+              <select id="trail">
+                <option value="recent">Recent trail</option>
+                <option value="whole">Whole trail</option>
+                <option value="off">No trail</option>
+              </select>
             </label>
             <button id="resetTrack">Clear trail</button>
             <label>
@@ -731,20 +735,18 @@
           <summary>Use the Live mod</summary>
           <p data-live-help="setup">
             <a
-              href="https://github.com/fadedDexofan/dargroth-atlas/releases/tag/v0.30.0"
+              href="https://github.com/fadedDexofan/dargroth-atlas/releases/tag/v0.30.1"
               target="_blank"
               rel="noreferrer"
             >
-              Live 0.30.0 · Download and setup
+              Live 0.30.1 · Download and setup
             </a>
           </p>
           <p data-live-help="setup">
             Load a hero on this computer. Choose Layers → Connect to Live. On the page that opens, check Map address and
             select Connect and open the map.
           </p>
-          <p data-live-help="setup">
-            Keep the mod page open while you play. If you already use Live 0.30.0, you can keep it.
-          </p>
+          <p data-live-help="setup">Keep the mod page open while you play.</p>
           <p data-live-help="session">
             Keep the mod page open. Choose Disconnect there to stop sharing. If the connection drops, choose Layers →
             Reconnect and confirm the map address again.
@@ -778,6 +780,22 @@
         <button id="closeChanges" class="dismiss" autofocus title="Close" aria-label="Close"></button>
       </form>
       <div class="dialogBody" tabindex="0" role="region" aria-labelledby="changesTitle">
+        <article>
+          <h3>Atlas 0.31.0</h3>
+          <time datetime="2026-12-16">16 December 2026</time>
+          <ul>
+            <li>
+              The map now uses the Spark in the Dark 0.4.0.3 data for all four tiers, including terrain, passages and
+              container models.
+            </li>
+            <li>Live Trail can fade older steps to keep your recent path clear, or show the whole route.</li>
+            <li>
+              Updating the map now refreshes the detailed terrain and container models instead of reusing an older
+              download.
+            </li>
+            <li>The tier I barracks landing and tier II fallen deck use the measured game surfaces.</li>
+          </ul>
+        </article>
         <article>
           <h3>Atlas 0.30.3</h3>
           <time datetime="2026-12-15">15 December 2026</time>

@@ -57,7 +57,7 @@ test('each tier checks the actual controller and transform, including unlisted c
   assert.throws(() => check([niss, [...rat.slice(0, 5), 'creature_niss']]), /journal/);
 });
 
-test('the reviewed 0.4.0.2 guide serializes as compact JSON with a single LF', () => {
+test('the reviewed 0.4.0.3 guide serializes as compact JSON with a single LF', () => {
   assert.equal(guideText(published), JSON.stringify(published) + '\n');
 });
 
@@ -68,9 +68,9 @@ test('swapping two spiders of the same family cannot replace a reviewed guide', 
   assert.ok(first?.creature_spider_cave && second?.creature_spider_corpse);
   assert.ok(first.creature_spider_corpse && second.creature_spider_cave);
   assert.equal(first.creature_spider_cave.shift(), 187415);
-  assert.equal(second.creature_spider_corpse.shift(), 247502);
+  assert.equal(second.creature_spider_corpse.shift(), 247518);
   first.creature_spider_corpse.unshift(187415);
-  second.creature_spider_cave.unshift(247502);
+  second.creature_spider_cave.unshift(247518);
   const dir = mkdtempSync(join(tmpdir(), 'atlas-guides-'));
   try {
     const file = join(dir, 'guides.json');
@@ -93,9 +93,9 @@ test('equal sizes and location counts cannot mask swapped axe references', () =>
   assert.ok(first?.Old_Draghian_axe && third?.Rusty_Draghian_axe);
   assert.ok(first.Rusty_Draghian_axe && third.Old_Draghian_axe);
   assert.equal(first.Old_Draghian_axe.shift(), 187724);
-  assert.equal(third.Rusty_Draghian_axe.shift(), 263320);
+  assert.equal(third.Rusty_Draghian_axe.shift(), 263328);
   first.Rusty_Draghian_axe.unshift(187724);
-  third.Old_Draghian_axe.push(263320);
+  third.Old_Draghian_axe.push(263328);
   assert.throws(() => guideText({ ...published, pickups }), /Guide fingerprint/);
 });
 

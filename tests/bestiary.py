@@ -96,9 +96,9 @@ def check_return(page, names, labels):
     scroll_top = script('tests/guide-probes.ts', 'scrollTop')
     for key, query, tier, marker, count in [
         ('spider_Bile_Matriarch', 'Bile Matriarch', '0', '#187497', 1),
-        ('creature_corpse_alive', 'Undead', '3', '#545133', 2),
-        ('creature_crael', '100', '2', '#332410', 23),
-        ('creature_niss', 'Niss', '1', '#467019', 19),
+        ('creature_corpse_alive', 'Undead', '3', '#544668', 2),
+        ('creature_crael', '100', '2', '#332421', 23),
+        ('creature_niss', 'Niss', '1', '#467035', 19),
     ]:
         term.fill(query)
         if key == 'spider_Bile_Matriarch':
@@ -118,12 +118,12 @@ def check_return(page, names, labels):
         action = listing.locator('article').filter(has_text=marker).locator('button')
         action.focus()
         result_scroll = listing.evaluate(scroll_top)
-        if marker == '#332410':
+        if marker == '#332421':
             assert result_scroll > 0 and card_scroll > 0
         action.press('Enter')
         expect(page.locator('#info h3')).to_contain_text(names[key])
         expect(page.locator('#info details')).to_contain_text(marker)
-        if marker == '#545133':
+        if marker == '#544668':
             for text in [
                 'Initially inactive',
                 'It’s unknown whether the creature appears here during a run.',

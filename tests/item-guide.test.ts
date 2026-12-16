@@ -162,7 +162,7 @@ test('scene pickups require the right tier, layer, active transform and matching
   assert.equal(scenePickup(0, [11, 0, 0, 0, '', 1, 0, 'Note', '', 235331]), undefined);
   assert.equal(scenePickup(0, [11, 0, 0, 0, '', 1, 1, 'Note', '', '235331']), undefined);
   assert.deepEqual(scenePickup(0, [11, 0, 0, 0, '', 1, 1, 'Key', '', 213224]), ['key_bronze', 'body']);
-  assert.equal(scenePickup(2, [22, 0, 0, 0, '', 1, 1, 'Note', '', 332410]), undefined);
-  assert.equal(scenePickup(2, [11, 0, 0, 0, '', 1, 1, 'CruelController', '', 332410]), undefined);
-  assert.deepEqual(scenePickup(2, [22, 0, 0, 0, '', 1, 1, 'CruelController', '', 332410]), ['note_bloody', 'creature']);
+  assert.equal(scenePickup(2, [22, 0, 0, 0, '', 1, 1, 'Note', '', 332421]), undefined);
+  assert.equal(scenePickup(2, [11, 0, 0, 0, '', 1, 1, 'CruelController', '', 332421]), undefined);
+  assert.deepEqual(scenePickup(2, [22, 0, 0, 0, '', 1, 1, 'CruelController', '', 332421]), ['note_bloody', 'creature']);
 });

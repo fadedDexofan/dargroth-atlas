@@ -17,9 +17,9 @@ import numpy as np
 import shapely as sh
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'tools'))
-from build_prefills import HOTFIX_0402  # noqa: E402
 from build_terrain import project  # noqa: E402
 from ground_cells import footprints, join_solid, native_mask, strips  # noqa: E402
+from spark_build import ASSEMBLY  # noqa: E402
 from unity_ground import Grid, load_ground, read_grid  # noqa: E402
 
 
@@ -142,7 +142,7 @@ class Join(unittest.TestCase):
         self.objects = [dict(transform=179841, grid='main', draw=True, enabled=True)]
         self.doc = dict(
             format=1,
-            assembly=HOTFIX_0402,
+            assembly=ASSEMBLY,
             tiers=[self.objects, [], [], []],
             grids={
                 'main': dict(
@@ -176,9 +176,9 @@ class Join(unittest.TestCase):
 
     def test_refuse_mismatched_or_incomplete_scene(self):
         self.doc['assembly'] = 'older'
-        with self.assertRaisesRegex(ValueError, '0.4.0.2'):
+        with self.assertRaisesRegex(ValueError, '0.4.0.3'):
             self.join()
-        self.doc['assembly'] = HOTFIX_0402
+        self.doc['assembly'] = ASSEMBLY
         self.objects.append(dict(self.objects[0]))
         with self.assertRaisesRegex(ValueError, 'transform reference'):
             self.join()

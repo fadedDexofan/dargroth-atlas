@@ -17,7 +17,8 @@ from zipfile import ZipFile
 
 import numpy as np
 from build_lights import ROOT, actions, pointer, read_scene
-from build_prefills import HOTFIX_0402, references
+from build_prefills import references
+from spark_build import ASSEMBLY
 
 # Controller classes derived from Creature. Labels describe the scene, not
 # the post-generation enemy roster or a bestiary variant inferred from a mesh.
@@ -222,7 +223,7 @@ def walk_arrivals(scripts, links, enabled, point, nodes, rows):
 def refresh_actions(folder: Path, tier: int, scene: dict) -> dict:
     # The hotfix exports contain new indices but no matching collider archives.
     nodes, links, scripts, enabled, point, _, world, objects = read_scene(
-        folder, tier, assembly=HOTFIX_0402
+        folder, tier, assembly=ASSEMBLY
     )
     rows = json.loads((ROOT / 'places.json').read_text())['poi'][tier - 1]
     unsafe, doors = rest_sites(scripts, links, enabled, rows)

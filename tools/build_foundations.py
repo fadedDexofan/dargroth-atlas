@@ -94,8 +94,8 @@ GRILLE_RIMS = {
         (108, 118, 1, 1.6),  # 461181
         (83.5, 171.5, 1, 1.6),  # 461183
         (43, 167, 1, 1.14),  # 461187
-        (254, 206, 1, 0.26),  # 250774
-        (243.5, 230.5, 1, 1.64),  # 250776
+        (254, 206, 1, 0.26),  # 250790
+        (243.5, 230.5, 1, 1.64),  # 250792
     ],
     3: [
         (194, 140.5, 1, 2.39),  # 250087
@@ -115,7 +115,7 @@ GRILLE_RIMS = {
         (179, 89.5, 1, 0.92),  # 573682
         (163, 108, 1, 1.24),  # 298085
         (39.5, 308, 1, 2.32),  # 483463
-        (32.5, 311.5, 1, 1.69),  # 470098
+        (32.5, 311.5, 1, 1.69),  # 469691
     ],
 }
 
@@ -272,13 +272,31 @@ def trim_backing(result, walls, floor):
     )
     if cut.intersection(walls).area or cut.intersection(floor).area:
         raise ValueError('Review the tier IV portal walls')
+    return subtract_backing(result, cut)
+
+
+def altar_voids(survey):
+    """The surveyed navigation holes owned by the Collider and its consoles."""
+    return sh.union_all(
+        [
+            sh.Polygon(np.asarray(profile[2:]).reshape(-1, 3)[:, :2] / 100)
+            for profile in survey.get('altar', [])
+        ]
+    )
+
+
+def subtract_backing(result, cut, *, exact=False):
+    """Clip only intersecting triangles. Preserve other rooms byte for byte."""
     triangles = np.array(result).reshape(-1, 3, 2)
     faces = sh.polygons(triangles / 100)
     remove = sh.relate_pattern(faces, cut, '2********')
-    trimmed = sh.union_all(faces[remove]).difference(cut, grid_size=0.01)
+    trimmed = sh.union_all(faces[remove]).difference(cut, grid_size=0 if exact else 0.01)
     pieces = sh.get_parts(sh.constrained_delaunay_triangles(trimmed))
     xy = sh.get_coordinates(pieces).reshape(-1, 4, 2)[:, :3]
-    return triangles[~remove].ravel().tolist() + np.rint(xy * 100).astype(int).ravel().tolist()
+    # A snap around the Collider footprint can extend a triangle beyond
+    # the original measured floor. Keep those intersections at sub-cm precision.
+    clipped = np.around(xy * 100, 8) if exact else np.rint(xy * 100).astype(int)
+    return triangles[~remove].ravel().tolist() + clipped.ravel().tolist()
 
 
 def build(tier):
@@ -341,6 +359,8 @@ def build(tier):
                     )
     visible = coverage(geo, survey, result).union(walls)
     result.extend(measured_edges(tier, plan, descents, visible))
+    if tier == 1:
+        result = subtract_backing(result, altar_voids(survey), exact=True)
     if tier == 4:
         result = trim_backing(result, walls, floor)
         geo['terrainMask'] = [i for i in geo['terrainMask'] if i not in omit]

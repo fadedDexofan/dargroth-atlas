@@ -18,11 +18,11 @@ for (const [tier, id, shelf] of [
   [1, 337590, 1.25],
   [1, 340957, 1.25],
   [1, 340965, 0.75],
-  [2, 460550, 1.25],
-  [3, 476151, 0.75],
-  [4, 360446, 1.25],
-  [4, 448655, 1.25],
-  [4, 562783, 1.25],
+  [2, 460566, 1.25],
+  [3, 476165, 0.75],
+  [4, 360164, 1.25],
+  [4, 448274, 1.25],
+  [4, 562300, 1.25],
 ] as const) {
   test('tier ' + tier + ' keeps the wall shelf under jewellery box ' + id, () => {
     const row = containers(tier).find(([key]) => key === id);
@@ -112,13 +112,13 @@ test('the broken barracks in tier II carry seven chests without changing the wal
   // Upper faces sampled in ATW1. The last chest rests on its own
   // detached fragment, pitched more steeply than the room as a whole.
   for (const [id, height] of [
-    [269609, -1.865],
-    [269620, -0.642],
-    [269626, -0.392],
-    [269630, -2.418],
-    [269631, -1.141],
-    [269640, -1.52],
-    [269633, -3.032],
+    [269625, -1.865],
+    [269636, -0.642],
+    [269642, -0.392],
+    [269646, -2.418],
+    [269647, -1.141],
+    [269656, -1.52],
+    [269649, -3.032],
   ] as const) {
     const row = rows.find(([key]) => key === id);
     assert.ok(row);
@@ -143,7 +143,7 @@ test('the broken barracks in tier II carry seven chests without changing the wal
 
 for (const [tier, id] of [
   [1, 340965],
-  [3, 476151],
+  [3, 476165],
 ] as const) {
   test('the lower shelf is open in front of the wall for box ' + id, () => {
     const row = containers(tier).find(([key]) => key === id);
@@ -177,9 +177,9 @@ for (const [tier, id] of [
     const corners =
       tier === 1
         ? [
-            [15584, 24222],
+            [15582, 24222],
             [15918, 24222],
-            [15920, 24238],
+            [15918, 24238],
             [15582, 24238],
           ]
         : [

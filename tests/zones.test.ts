@@ -87,11 +87,11 @@ test('wooden rest floors match the projected mesh area and keep cave beds as poi
     [1, 208808, 96],
     [1, 208811, 96],
     [1, 208816, 96],
-    [2, 286564, 32],
-    [3, 275864, 64],
-    [4, 303839, 96],
-    [4, 303844, 96],
-    [4, 491960, 64],
+    [2, 286580, 32],
+    [3, 275872, 64],
+    [4, 303594, 96],
+    [4, 303599, 96],
+    [4, 491544, 64],
   ] as const) {
     const ring = entry(zones, tier - 1).rooms[id];
     assert.ok(ring);
@@ -103,8 +103,8 @@ test('wooden rest floors match the projected mesh area and keep cave beds as poi
     assert.ok(Math.abs(Math.abs(doubleArea) / 20000 - area) < 0.1, String(id));
   }
   assert.deepEqual(entry(zones, 0).rooms[208811], entry(zones, 0).rooms[208816]);
-  assert.equal(entry(zones, 2).rooms[404681], undefined);
-  assert.equal(entry(zones, 3).rooms[464221], undefined);
+  assert.equal(entry(zones, 2).rooms[404692], undefined);
+  assert.equal(entry(zones, 3).rooms[463824], undefined);
 });
 
 function zoneCanvas() {

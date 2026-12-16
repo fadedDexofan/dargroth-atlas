@@ -11,7 +11,7 @@ from pathlib import Path
 
 from build_interactions import CONTROLS
 from build_lights import ROOT, actions, pointer, read_scene
-from build_prefills import HOTFIX_0402
+from spark_build import ASSEMBLY
 
 # The playable room shares its ancestor with the menu. Only accept these exact
 # transforms under the verified branches, never a substring or bounding box.
@@ -32,9 +32,7 @@ ROOM = {
 
 
 def restore(folder: Path, places: dict, scene: dict, survey: dict):
-    nodes, links, scripts, enabled, point, chain, _, objects = read_scene(
-        folder, 1, assembly=HOTFIX_0402
-    )
+    nodes, links, scripts, enabled, point, chain, _, objects = read_scene(folder, 1, assembly=ASSEMBLY)
     rows = places['poi'][0]
     for tid, (branch, tag, group, title, conditional) in ROOM.items():
         path = list(chain(tid))

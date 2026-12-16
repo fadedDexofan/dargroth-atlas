@@ -544,8 +544,8 @@ export function schematic(
 ) {
   const supports = supportCrates(props, containers);
   // The tier II short desk collider is one foot of the complete desk.
-  if (containers.some(([id, style]) => id === 453817 && style === 'jewel'))
-    props = props.filter((p) => p[8] !== 241909);
+  if (containers.some(([id, style]) => id === 453833 && style === 'jewel'))
+    props = props.filter((p) => p[8] !== 241925);
   const furniture = props.filter(([kind, , , , , , , , id]) =>
     kind === 'crate' ? supports.has(id) : !['chest', 'box', 'jewel', 'safe'].includes(kind),
   );

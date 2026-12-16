@@ -83,7 +83,7 @@ def main():
         assert sorted(active) == [22, 23]
         print('Partial categories, explicit overrides and return to 2D passed', flush=True)
         expected = p.evaluate(script('tests/map-probes.ts', 'enableLayers'))
-        # Tier III includes spider 352629 at -29.5 m. Its projected marker
+        # Tier III includes spider 352640 at -29.5 m. Its projected marker
         # falls below the viewport if the fit only considers floor X and Z.
         for tier in (2, 1, 3, 0):
             p.select_option('#tier', index=tier)

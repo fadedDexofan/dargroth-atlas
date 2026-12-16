@@ -26,10 +26,17 @@ function origin() {
   const stores = new Map<string, Map<string, Response>>();
   const windows = new Set<string>();
   const workers = new Set<string>();
-  const server = { version: 'first', status: 200, fail: '', full: false, stale: false };
-  const fetch = async ({ url }: Request) => {
+  const server = { version: 'first', status: 200, fail: '', full: false, stale: false, oldPacks: false };
+  const requestModes = new Map<string, RequestCache>();
+  const fetch = async ({ url, cache }: Request, options?: RequestInit) => {
+    const mode = options?.cache ?? cache;
+    requestModes.set(url, mode);
     if (!server.status || url === server.fail) throw Error('Offline');
-    return new Response(server.version, { status: server.status });
+    const priorPack =
+      server.oldPacks &&
+      /(?:world\/index\.json|terrain-4\.bin|overview-4\.bin|art\/containers-4\.bin|rooms-4--1-2\.bin)$/.test(url) &&
+      mode !== 'reload';
+    return new Response(priorPack ? 'first' : server.version, { status: server.status });
   };
   const caches = {
     has: (key: string) => stores.has(key),
@@ -42,7 +49,7 @@ function origin() {
         async addAll(requests: Request[]) {
           installs.push(requests);
           if (server.stale) throw TypeError('Digest mismatch');
-          const responses = await Promise.all(requests.map(fetch));
+          const responses = await Promise.all(requests.map((request) => fetch(request)));
           if (responses.some((response) => !response.ok)) throw Error('HTTP error');
           requests.forEach(({ url }, i) => {
             const response = responses[i];
@@ -110,7 +117,7 @@ function origin() {
     }
     return { run, get, navigate, navigator };
   }
-  return { register, server, stores, installs, windows, workers };
+  return { register, server, stores, installs, windows, workers, requestModes };
 }
 
 function updated() {
@@ -245,6 +252,57 @@ test('optional packs are stored only after a successful request', async () => {
   assert.equal(await (await current.get(path))?.text(), 'first');
   server.status = 0;
   assert.equal(await (await current.get(path))?.text(), 'first');
+});
+
+test('an activated update never fills the new optional cache from old HTTP bytes', async () => {
+  const { register, server, requestModes } = origin();
+  const paths = [
+    'data/v0.4/world/index.json',
+    'data/v0.4/terrain-4.bin',
+    'data/v0.4/overview-4.bin',
+    'data/v0.4/art/containers-4.bin',
+    'data/v0.4/rooms-4--1-2.bin',
+  ];
+  const current = register();
+  await current.run('install');
+  for (const path of paths)
+    assert.equal(await (await current.get(path))?.text(), 'first', path + ' on the prior revision');
+  server.version = 'second';
+  const next = register(updated());
+  await next.run('install');
+  await next.run('activate');
+  server.oldPacks = true;
+  for (const path of paths) {
+    assert.equal(await (await next.get(path))?.text(), 'second', path + ' on the new revision');
+  }
+  const hashed = 'data/v0.4/world/' + 'a'.repeat(64) + '.bin';
+  assert.equal(await (await next.get(hashed))?.text(), 'second');
+  assert.equal(requestModes.get(new URL(hashed, scope).href), 'default');
+  server.status = 0;
+  for (const path of paths) {
+    assert.equal(await (await next.get(path))?.text(), 'second', path + ' offline');
+  }
+});
+
+test('the fixed-pack cache policy retires old storage even with the same required revision', async () => {
+  const { register, server, stores } = origin();
+  const prior = register(source.replace(/const cacheKey = prefix \+ '\d+:'/g, "const cacheKey = prefix + '74:'"));
+  await prior.run('install');
+  const path = 'data/v0.4/world/index.json';
+  assert.equal(await (await prior.get(path))?.text(), 'first');
+  const priorKey = [...stores.keys()][0];
+  assert.ok(priorKey && priorKey.includes(':74:'));
+  server.version = 'second';
+
+  const next = register();
+  await next.run('install');
+  await next.run('activate');
+  assert.equal(
+    await (await next.get(path))?.text(),
+    'second',
+    'old fixed-URL storage must not survive the policy change',
+  );
+  assert.equal(stores.has(priorKey), false);
 });
 
 test('a saved page keeps its release after worker suspension without affecting other windows', async () => {

@@ -2,7 +2,7 @@
 # requires-python = ">=3.11,<3.14"
 # dependencies = ["UnityPy==1.25.4", "numpy>=1.26,<3", "Pillow>=10", "TypeTreeGeneratorAPI==0.0.10"]
 # ///
-"""Local map, icon and guide export for Spark in the Dark 0.4.0.2 Mono. No network or game writes."""
+"""Local map, icon and guide export for Spark in the Dark 0.4.0.3 Mono. No network or game writes."""
 
 import argparse
 import collections
@@ -22,13 +22,14 @@ from zipfile import ZIP_DEFLATED, ZIP_STORED, ZipFile
 
 import numpy as np
 import UnityPy
+from spark_build import ASSEMBLY, TERRAIN_ROOTS
 from UnityPy.enums import ClassIDType
 from UnityPy.helpers.MeshHelper import MeshHandler
 from UnityPy.helpers.Tpk import get_typetree_node
 from UnityPy.helpers.TypeTreeGenerator import TypeTreeGenerator
 
 GAME = Path.home() / 'Library/Application Support/Steam/steamapps/common/Spark in the Dark/sid.app'
-ASSEMBLY = '892a12894170c4633feca30b5170cb377995e459990ac6c0f5ca525f89b19159'
+
 ORIGINS = [
     [-229.500015, 24.5],
     [-7.133334, 286.199982],
@@ -108,13 +109,13 @@ JOURNAL = set.union(*CONTROLLERS.values(), {'creature_skeleton'}) - {None}
 # sorted (transform, controller) pairs, so a missing or swapped placement fails the export.
 GUIDE_EXCLUDED = {
     'level2': {187440, 187457, 187466, 187474, 187477, 187506},
-    'level4': {386090, 386091, 386092},
+    'level4': {386101, 386102, 386103},
 }
 GUIDE_SIGNATURES = [
     '9093ddfe853c3aa6e4b9007800f7a8b0a57522f3e985ed427f19fd2dc9196cde',
-    '37cdd11cde1801323f44b08a3fa9185e928d4badb2cb59e5e3fe9abe343ee42d',
-    '6f81886dc3559e4e2e2be9f9205bb82dcd505472f9e0b0f4fbb295a2a7309404',
-    '8777c6390f4a14875a2dcfa75ba4fb104ea323000ff1021e97ec8d0b6b7ab39b',
+    'afd70f875a2d2c770fd892a0b7e1e88e58452593395b95a7aebaa179e5732938',
+    'e68839ee87ec4b2edbcf72278dd7015ccbbac5e32fcde4c0e50911931fc809e9',
+    '9cca18f0a301253fd12fadd37a6f64b92d5ad0913cfe2abcd629236153c4ce2e',
 ]
 ICONS = {
     'CharacterBase': ('CharacterName', ['CharacterIcon']),
@@ -410,9 +411,8 @@ def local_transform(scene, go, *components):
     return tid
 
 
-# Main height fields in the four audited 0.4.0.2 scene indices. Smaller fields
+# Main height fields in the four audited 0.4.0.3 scene indices. Smaller fields
 # (transitions, secret rooms and caves) share the same transform index.
-TERRAIN_ROOTS = (179841, 238371, 250539, 297802)
 
 
 def terrain_tiles(scene, expected):
@@ -551,7 +551,7 @@ def guide_scene(name, scene, scripts, nodes):
 def guide_report(items, tiers):
     signatures = [guide_signature((r[0], r[3]) for r in rows) for rows in tiers]
     if signatures != GUIDE_SIGNATURES:
-        raise ValueError('Creature transforms or controllers differ from the 0.4.0.2 map')
+        raise ValueError('Creature transforms or controllers differ from the 0.4.0.3 map')
     grouped = collections.defaultdict(lambda: collections.defaultdict(list))
     for key, kind, size, weight, ref in items:
         grouped[key][kind, size, weight].append(ref)
@@ -597,7 +597,7 @@ def export_guides(root, out, files):
         *(f'sharedassets{i}.assets' for i in range(6)),
     }
     if not required.issubset(files):
-        raise ValueError('Missing Spark 0.4.0.2 scenes or shared assets')
+        raise ValueError('Missing Spark 0.4.0.3 scenes or shared assets')
     managers = source(root, 'globalgamemanagers.assets')
     scripts = {}
     for cid, obj in managers.objects.items():
@@ -1111,7 +1111,7 @@ def assets(root, keys, parts, kind, limit=1024):
 def summary(out, stages, mode, limit, complete):
     report = dict(
         format=1,
-        game='Spark 0.4.0.2 Mono',
+        game='Spark 0.4.0.3 Mono',
         assembly=ASSEMBLY,
         mode=mode,
         texture_limit=limit,
@@ -1148,7 +1148,7 @@ def run(root, out, icons_only, limit, boxes_only=False, guides_only=False, terra
     dll = root / 'Managed/Assembly-CSharp.dll'
     if not dll.is_file() or digest(dll) != ASSEMBLY:
         raise ValueError(
-            'Expected the audited Spark 0.4.0.2 Mono installation. '
+            'Expected the audited Spark 0.4.0.3 Mono installation. '
             'Use --data with sid.app on macOS or the game’s *_Data folder on Windows.'
         )
     game = root.parent if root.name.lower().endswith('_data') else root

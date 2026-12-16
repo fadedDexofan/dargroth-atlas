@@ -26,7 +26,7 @@ def check_contents(page, lang):
     assert actual == expected
     possible = RU['Possible loot'] if lang == 'ru' else 'Possible loot'
     scene = RU['Scene items'] if lang == 'ru' else 'Scene items'
-    expect(rows.filter(has_text='#324458').locator('.inventorySource')).to_contain_text(
+    expect(rows.filter(has_text='#324474').locator('.inventorySource')).to_contain_text(
         f'{possible} (9)'
     )
     expect(rows.locator('.inventorySource').filter(has_text=scene)).to_have_count(75)
@@ -174,7 +174,7 @@ def main():
             p.locator('#labTabs button').nth(2).click()
             p.select_option('#labBody select', 'ring')
             p.click('.itemMap')
-            expect(p.locator('#info details')).to_contain_text('#328587')
+            expect(p.locator('#info details')).to_contain_text('#328598')
             p.click('#close')
             p.click('#show')
             p.check('#veil')

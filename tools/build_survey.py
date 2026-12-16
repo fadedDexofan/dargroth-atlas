@@ -18,9 +18,10 @@ from zipfile import ZipFile
 
 import numpy as np
 import shapely as sh
+from spark_build import ASSEMBLY
 
 ROOT = Path(__file__).resolve().parents[1] / 'web/data/v0.4'
-ASSEMBLY = '61bb0c529a355f12894f2c51b85a4981018abd20d7b477d4e505b8e798cebfad'
+
 WALL = re.compile('wall|column|pillar|shelvf|fence|railings', re.I)
 SKIP = re.compile(
     'break|broken|precipice|fall|switch|lamp|plinth|floor|rubble|debris|partledge|decal', re.I
@@ -130,9 +131,9 @@ def slice_polygon(points, edges, height):
     return poly
 
 
-def rings(shape):
+def rings(shape, *, min_area=0.045):
     for poly in sh.get_parts(sh.orient_polygons(shape)):
-        if poly.geom_type == 'Polygon' and poly.area > 0.045:
+        if poly.geom_type == 'Polygon' and poly.area > min_area:
             for ring in [poly.exterior, *poly.interiors]:
                 yield np.rint(np.array(ring.coords)[:-1] * 100).astype(int).ravel().tolist()
 

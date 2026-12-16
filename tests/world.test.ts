@@ -122,12 +122,12 @@ test('static scenery excludes gear attached to hidden character rigs', () => {
   const { tiers } = worldManifest(root);
   // Audited 0.4 material slots for ghost gear, player backpack, quiver and bolts.
   // Check only the former rig locations. Other uses of these materials are valid.
-  const rigSurfaces = new Set([183, 141, 142, 43]);
+  const rigSurfaces = new Set([188, 146, 147, 45]);
   const locations = [
     ['112,176', '112,192', '128,176', '128,192', '128,208', '48,240', '256,96'],
     ['32,208', '64,0'],
     ['48,128', '256,16'],
-    ['112,272', '288,64'],
+    ['144,160', '288,64'],
   ];
   for (const [tier, cells] of locations.entries()) {
     const remaining = new Set(cells);
@@ -216,11 +216,11 @@ test('untextured scenery uses the material finish without changing ATW1 geometry
   assert.ok(world?.fallbacks);
   // MAT_SpiderWeb, Ladder_TileMetal, Bench_TileBronza, TableDistiller_TileStone, Bench_Stone_TileStoneFloor.
   for (const [id, kind] of [
-    [83, 8],
-    [324, 5],
-    [652, 11],
-    [355, 0],
-    [565, 2],
+    [88, 8],
+    [331, 5],
+    [667, 11],
+    [362, 0],
+    [580, 2],
   ] as const) {
     assert.equal(world.surfaces[id], undefined);
     assert.equal(world.fallbacks[id], kind);
@@ -233,7 +233,7 @@ test('untextured scenery uses the material finish without changing ATW1 geometry
     bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength),
     2,
     (_xyz, _indices, kind, { surface }) => {
-      if (surface === 83) original.add(kind);
+      if (surface === 88) original.add(kind);
     },
   );
   assert.deepEqual([...original], [6]);

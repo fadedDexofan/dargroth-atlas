@@ -1,6 +1,6 @@
 import type { Material } from './rooms.js';
 import { prepareModels } from './local-models.js';
-import { playableScenery } from './scenery.js';
+import { playableScenery, type SceneryLayer } from './scenery.js';
 import { rooms, worldRoom } from './rooms.js';
 import { buildIndex, meshSphere } from './scene-index.js';
 import { sectionCaps } from './sections.js';
@@ -19,12 +19,18 @@ type ModelRequest = { models: ArrayBuffer; ids: ReadonlySet<number> };
 type Models = Awaited<ReturnType<typeof prepareModels>>;
 type Result = Batch[] | Models;
 type RequestData =
-  | { payload: ArrayBuffer; scenery?: boolean; contacts?: number[][]; layers?: never; cut?: never }
+  | {
+      payload: ArrayBuffer;
+      scenery?: SceneryLayer;
+      contacts?: number[][];
+      layers?: never;
+      cut?: never;
+    }
   | { layers: Entry[]; cut: number; payload?: never; contacts?: never };
 type Reply = { id: number; parts: Result; error?: never } | { id: number; error: true; parts?: never };
 type Add = (xyz: Positions, indices: Uint16Array, kind: number, extra?: Material) => void;
 
-async function prepare(payload: ArrayBuffer, tier: number, contacts: number[][] | undefined, scenery = false) {
+async function prepare(payload: ArrayBuffer, tier: number, contacts: number[][] | undefined, scenery?: SceneryLayer) {
   // A response constructed from an ArrayBuffer always has a body.
   const stream = (new Response(payload).body as ReadableStream<Uint8Array<ArrayBuffer>>).pipeThrough(
     new DecompressionStream('gzip'),
@@ -42,12 +48,19 @@ async function prepare(payload: ArrayBuffer, tier: number, contacts: number[][] 
       // Exclude detached background sets before building the picking tree.
       if (scenery) {
         if (extra) throw Error('Expected ATX scenery');
-        const part = playableScenery(tier, xyz, indices, kind);
+        const part = playableScenery(tier, xyz, indices, kind, scenery);
         if (part) parts.push(part);
         return;
       }
       const full = extra ? indices.subarray(0, extra.count) : indices;
-      parts.push({ xyz, indices, kind, ...extra, spatial: buildIndex(xyz, full), sphere: meshSphere(xyz) });
+      parts.push({
+        xyz,
+        indices,
+        kind,
+        ...extra,
+        spatial: buildIndex(xyz, full),
+        sphere: meshSphere(xyz),
+      });
     },
     contacts,
   );
@@ -189,8 +202,8 @@ export function createRoomLoader(tier: number, signal: AbortSignal) {
       if (Array.isArray(result)) throw Error('Expected container models');
       return result;
     },
-    scenery(payload: ArrayBuffer) {
-      return batches({ payload, scenery: true }, () => prepare(payload, tier, undefined, true));
+    scenery(payload: ArrayBuffer, scenery: SceneryLayer) {
+      return batches({ payload, scenery }, () => prepare(payload, tier, undefined, scenery));
     },
     decode(payload: ArrayBuffer, contacts?: number[][]) {
       return batches(contacts ? { payload, contacts } : { payload }, () => prepare(payload, tier, contacts));

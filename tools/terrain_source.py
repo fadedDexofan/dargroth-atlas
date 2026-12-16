@@ -24,9 +24,18 @@ def survey_faces(geo, survey, i):
     return faces
 
 
-def world_faces(index, tier, kinds, *, materials=None, small=False):
+def world_faces(index, tier, kinds, *, materials=None, small=False, bounds=None):
     """Select base geometry by default, detail with small=True or both with None."""
-    for key, _, _, size, *_ in index['tiers'][tier - 1]:
+    for key, left, top, size, span, border in index['tiers'][tier - 1]:
+        if bounds:
+            x0, z0, x1, z1 = bounds
+            if (
+                left + span + border < x0
+                or top + span + border < z0
+                or left - border > x1
+                or top - border > z1
+            ):
+                continue
         blob = (DATA / 'world' / (key + '.bin')).read_bytes()
         if len(blob) != size or hashlib.sha256(blob).hexdigest() != key:
             raise ValueError(f'Invalid tile: {key}')

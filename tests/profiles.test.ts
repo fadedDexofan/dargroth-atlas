@@ -680,7 +680,7 @@ test('a failed class switch during import leaves the active profile and destinat
 
 test('scene inventory is grouped by item key, with separate visibility and availability rules', () => {
   const chest = entry(catalog.poi, 0).find((row) => row[9] === 205877);
-  const random = entry(catalog.poi, 1).find((row) => row[9] === 324458);
+  const random = entry(catalog.poi, 1).find((row) => row[9] === 324474);
   assert.ok(chest && random);
   const contents = catalog.pointInfo(0, chest, false).stock;
   assert.ok(contents);

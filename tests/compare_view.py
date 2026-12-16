@@ -37,7 +37,7 @@ def check_plan_ring(page):
 
     # Pick the floor beside the rope. The plan must highlight the tap, not the old marker.
     page.select_option('#tier', index=3)
-    tap_beside('#513013', 70, 20)
+    tap_beside('#512582', 70, 20)
     expect(page.locator('#object3')).to_have_text('Map point')
     page.click('#locate3')
     expect(page.locator('#info')).to_be_hidden()
@@ -54,7 +54,7 @@ def check_plan_ring(page):
     page.click('#reliefClose')
     assert page.evaluate(ring) is None
 
-    tap_beside('#308844', 100, 0)
+    tap_beside('#308594', 100, 0)
     expect(page.locator('#locate3')).to_be_disabled()
     page.click('#reliefClose')
     assert page.evaluate(ring) is None

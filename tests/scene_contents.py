@@ -72,7 +72,7 @@ def main():
         expect(result).to_have_count(76)
         p.fill('#term', 'ring_teralixor')
         expect(result).to_have_count(1)
-        expect(result).to_contain_text('#328587')
+        expect(result).to_contain_text('#328598')
         expect(p.locator('#libInfo')).to_contain_text('76')
         for term in ('item_coin', NAMES['ru']['item_coin'], NAMES['zh']['item_coin']):
             p.fill('#term', term)
@@ -90,7 +90,7 @@ def main():
         expect(result.locator('.inventoryItem')).to_have_text([coin + ' ×3'])
         p.fill('#term', NAMES['hu']['legendary_crossbow'])
         expect(result).to_have_count(1)
-        expect(result).to_contain_text('#324458')
+        expect(result).to_contain_text('#324474')
         expect(result).to_contain_text(RU['Possible loot'])
         expect(result.locator('.inventoryItem')).to_have_count(9)
         p.fill('#term', '205877')

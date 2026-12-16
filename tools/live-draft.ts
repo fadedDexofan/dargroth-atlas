@@ -6,7 +6,7 @@ import { gzipSync } from 'node:zlib';
 export function draftInput(remote: unknown, tag: string, head: string, notes: string, dll: Buffer) {
   assert.deepEqual(
     remote,
-    { tagName: tag, targetCommitish: head, isDraft: true, isPrerelease: true, body: notes, assets: [] },
+    { tagName: tag, targetCommitish: head, isDraft: true, isPrerelease: false, body: notes, assets: [] },
     'Expected an empty Live draft for the same commit and package. Inspect the release before retrying.',
   );
   const input = { assembly: gzipSync(dll).toString('base64') };

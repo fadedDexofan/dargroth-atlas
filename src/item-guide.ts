@@ -111,31 +111,31 @@ const pickups: readonly Record<number, Pickup>[] = [
     328895: ['note_usual'],
   },
   {
-    245066: ['key_usual', 'body'],
-    252404: ['note_bloody'],
-    256520: ['key_mechanics', 'body'],
-    260332: ['key_metal', 'body'],
-    312173: ['note_usual', 'pack'],
-    466309: ['note_bloody'],
+    245082: ['key_usual', 'body'],
+    252420: ['note_bloody'],
+    256536: ['key_mechanics', 'body'],
+    260348: ['key_metal', 'body'],
+    312189: ['note_usual', 'pack'],
+    466325: ['note_bloody'],
   },
   {
-    254883: ['key_usual', 'body'],
-    263752: ['key_mechanics', 'body'],
-    266862: ['key_metal', 'body'],
-    266863: ['key_metal', 'body'],
-    275383: ['key_gold', 'body'],
-    279996: ['key_bronze', 'body'],
-    332410: ['note_bloody', 'creature'],
-    354764: ['note_bloody'],
-    394978: ['note_usual'],
-    429136: ['note_usual'],
-    475272: ['note_bloody'],
+    254891: ['key_usual', 'body'],
+    263760: ['key_mechanics', 'body'],
+    266870: ['key_metal', 'body'],
+    266871: ['key_metal', 'body'],
+    275391: ['key_gold', 'body'],
+    280004: ['key_bronze', 'body'],
+    332421: ['note_bloody', 'creature'],
+    354775: ['note_bloody'],
+    394989: ['note_usual'],
+    429150: ['note_usual'],
+    475286: ['note_bloody'],
   },
   {
-    313900: ['note_usual'],
-    435622: ['note_usual'],
-    471544: ['note_usual'],
-    474317: ['note_usual'],
+    313648: ['note_usual'],
+    435259: ['note_usual'],
+    471135: ['note_usual'],
+    473905: ['note_usual'],
   },
 ];
 
@@ -144,7 +144,7 @@ const pickups: readonly Record<number, Pickup>[] = [
 export function stuckItem(tier: number, transform: number) {
   return (
     (tier === 0 && (transform === 184129 || transform === 187724 || transform === 213014)) ||
-    (tier === 1 && transform === 247953)
+    (tier === 1 && transform === 247969)
   );
 }
 

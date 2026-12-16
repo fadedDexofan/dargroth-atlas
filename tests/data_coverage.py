@@ -214,7 +214,7 @@ def verify_export(
 
     # Eight public transform IDs cross the half-centimetre boundary in the 0.4 export.
     # Require an explicit review for any new discrepancy or correction.
-    boundary = [set(), {269617, 319764, 379460, 453815, 320240}, {271150, 271161, 278340}, set()]
+    boundary = [set(), {269633, 319780, 379476, 453831, 320256}, {271158, 271169, 278348}, set()]
     outside = {tid for tid, delta in errors.items() if delta > 0.00501}
     assert outside == boundary[tier - 1], (tier, outside)
     print(
@@ -289,7 +289,7 @@ def main():
         ids = {row[9] for row in points} | {f'light-{row[3]}' for row in lamps}
         pouches = [row[0] for row in scene['pouches']]
         assert len(pouches) == len(set(pouches)) and ids.isdisjoint(pouches)
-        assert sorted(pouches) == [list(range(256252, 256269)), [337501], [], []][tier - 1]
+        assert sorted(pouches) == [list(range(256252, 256269)), [337517], [], []][tier - 1]
         edges = scene['links']
         assert all(a in ids and b in ids for a, _, b in edges)
         doors = {row[9] for row in poi if row[0] == 4}

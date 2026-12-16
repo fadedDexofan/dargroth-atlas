@@ -15,7 +15,8 @@ declare const atlasInstall: {
 
 const root = worker.registration.scope;
 const prefix = atlasInstall.namespace + ':' + root + ':';
-const cacheKey = prefix + '74:' + atlasInstall.revision;
+// Retire packs installed before fixed URLs bypassed the browser HTTP cache.
+const cacheKey = prefix + '75:' + atlasInstall.revision;
 const known = new Map(Object.entries(atlasInstall.files).map(([path, digest]) => [new URL(path, root).href, digest]));
 
 async function install() {
@@ -102,12 +103,11 @@ worker.addEventListener('fetch', (e) => {
   url.search = '';
   url.hash = '';
   // Room packs are optional. A visit should not force every phone to fetch all tiers.
-  const pack =
-    url.href.startsWith(root) &&
-    (url.href === root + 'data/v0.4/world/index.json' ||
-      /^data\/v0\.4\/(?:world\/[a-f0-9]{64}|(?:overview|terrain)-[1-4]|rooms-[1-4]--?\d+--?\d+|art\/(?:containers-[1-4]|[a-f0-9]{64}))\.bin$/.test(
-        url.href.slice(root.length),
-      ));
+  const path = url.href.startsWith(root) ? url.href.slice(root.length) : '';
+  const fixedPack =
+    path === 'data/v0.4/world/index.json' ||
+    /^data\/v0\.4\/(?:(?:overview|terrain)-[1-4]|rooms-[1-4]--?\d+--?\d+|art\/containers-[1-4])\.bin$/.test(path);
+  const pack = fixedPack || /^data\/v0\.4\/(?:world|art)\/[a-f0-9]{64}\.bin$/.test(path);
   if (!pack && !known.has(url.href)) return;
   e.respondWith(
     (async () => {
@@ -128,7 +128,10 @@ worker.addEventListener('fetch', (e) => {
       }
 
       try {
-        const res = navigate && req.cache === 'default' ? await fetch(req, { cache: 'no-cache' }) : await fetch(req);
+        // The fixed pack URLs can still have prior-release bytes in the
+        // browser's HTTP cache after this worker's own cache was replaced.
+        const cacheMode = fixedPack ? 'reload' : navigate && req.cache === 'default' ? 'no-cache' : undefined;
+        const res = cacheMode ? await fetch(req, { cache: cacheMode }) : await fetch(req);
         // The network can already serve the next release while this worker
         // still controls the page. Only install may replace the offline map.
         if (pack && res.ok && !res.redirected) await cache.put(url.href, res.clone()).catch(() => {});

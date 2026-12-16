@@ -11,7 +11,7 @@ from pathlib import Path
 import numpy as np
 import shapely as sh
 from build_broken_floor import broken_floor
-from build_foundations import ROOT, area, coverage
+from build_foundations import ROOT, altar_voids, area, coverage
 from terrain_source import ground
 from unity_ground import Grid, load_ground
 
@@ -30,7 +30,7 @@ def surface(grid: Grid):
 
 
 def excluded(geo, survey):
-    off = [area(r) for k, r in geo['plans'][0] if k != 1]
+    off = [altar_voids(survey), *(area(r) for k, r in geo['plans'][0] if k != 1)]
     for key in ('stairs', 'shafts'):
         off.extend(sh.Polygon(np.asarray(row[1:]).reshape(-1, 2) / 100) for row in survey.get(key, []))
     if 'fallenDeck' in survey:
@@ -105,6 +105,6 @@ if __name__ == '__main__':
         drawn = covered(geo, survey, backing)
         survey['reliefFloor'] = fills(geo, survey, drawn, main, floor)
         if tier == 1:
-            survey['brokenFloor'] = broken_floor(drawn)
+            survey['brokenFloor'] = broken_floor(index, drawn)
         path.write_text(json.dumps(survey, separators=(',', ':')) + '\n')
         print(tier, len(survey['reliefFloor']) // 6, flush=True)

@@ -305,7 +305,7 @@ test.each([
     [
       [94.31, 179.12],
       [136.37, 144.12],
-      // The existing metal hatch at ladder #332966 has visible support, but no path.
+      // The existing metal hatch at ladder #332977 has visible support, but no path.
       [94.64, 121.74],
     ],
     [],

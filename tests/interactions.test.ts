@@ -139,9 +139,9 @@ assert.ok(list(lights, (tier): tier is Light[] => list(tier, light)) && lights.l
 // Surveyed support every 29 cm from the actual SpawnPoint. The first two
 // routes cross a stone deck. The rope descends from a small mound onto tile.
 test.each([
-  [2, 250772, 202.5, [0, -0.05, -0.05, -0.05, -0.05]],
-  [2, 250774, 292.5, [0, 0, 0, 0, 0]],
-  [4, 511150, 270, [0.072, 0.055, 0.015, 0, 0]],
+  [2, 250788, 202.5, [0, -0.05, -0.05, -0.05, -0.05]],
+  [2, 250790, 292.5, [0, 0, 0, 0, 0]],
+  [4, 510722, 270, [0.072, 0.055, 0.015, 0, 0]],
 ] as const)('tier %i passage %i follows the floor away from the rock', (tier, id, angle, floor) => {
   const target = entry(scenes, tier - 1).arrivals?.[id];
   assert.ok(target);
@@ -188,8 +188,8 @@ for (const [tier, scene] of scenes.entries()) {
       assert.ok(floor);
       assert.ok(Math.hypot(floor[0] - at.x, floor[1] - at.y, floor[2] - at.z) < 0.61);
       if (tier === 0 && id === 204583) assert.deepEqual([at.x, at.z, at.y], [53.11, 212.7, 0.02]);
-      if (tier === 3 && id === 308844) assert.deepEqual([at.x, at.z, at.y], [150.38, 313.52, 0.05]);
-      if (tier === 3 && id === 513013) assert.deepEqual([at.x, at.z, at.y], [143.44, 197.48, 0.05]);
+      if (tier === 3 && id === 308594) assert.deepEqual([at.x, at.z, at.y], [150.38, 313.52, 0.05]);
+      if (tier === 3 && id === 512582) assert.deepEqual([at.x, at.z, at.y], [143.44, 197.48, 0.05]);
     }
   });
 
@@ -360,7 +360,7 @@ test('Changing one category keeps partially selected groups and Live choices', (
 });
 
 test('Only confirmed rope pairs start attached, with a hint in both directions', () => {
-  const expected = [[], [293492], [316365, 445104], [348241, 513013, 548531]];
+  const expected = [[], [293508], [316376, 445118], [347970, 512582, 548062]];
   assert.deepEqual(mountedRopes, expected);
   const count = [0, 0, 0, 0];
   for (const [tier, rows] of poi.entries()) {
@@ -434,8 +434,8 @@ test('Only interactive beds with confirmed door lists get rest advice', () => {
     }
   }
   for (const [tier, bed, doors] of [
-    [1, 273263, [257591, 385188]],
-    [2, 275860, [263282, 264779]],
+    [1, 273279, [257607, 385204]],
+    [2, 275868, [263290, 264787]],
   ] as const) {
     const targets: Interactions['links'] = entry(scenes, tier).links.filter(
       ([id, kind]) => id === bed && kind === 'shelter',

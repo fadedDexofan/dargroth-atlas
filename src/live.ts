@@ -55,33 +55,73 @@ function here(center: boolean) {
   }
 }
 
-function behind() {
-  if (!atlasState.live || atlasState.tier + 1 !== atlasState.live.tier) return;
-  g.save();
-  g.lineJoin = 'round';
-  g.lineCap = 'round';
-  if ($('trail').checked) {
-    g.beginPath();
-    let prev: [number, number] | null = null;
-    for (const [tier, u, v] of atlasState.track) {
-      if (tier !== atlasState.live.tier) {
-        prev = null;
-        continue;
-      }
+type TrailPoint = (typeof atlasState.track)[number];
+const trailAge = 120_000;
+const trailShades = 16;
+// Restored trails have no timestamps. They stay available in the full view.
+let trailRecorded = new WeakMap<TrailPoint, number>();
 
-      let p = project(u, v);
-      if (!prev || dist([u, v], prev) > 5) g.moveTo(...p);
-      else g.lineTo(...p);
-      prev = [u, v];
-    }
+function drawTrail(tier: number) {
+  const mode = $('trail').value;
+  if (mode === 'off') return;
+  const track = atlasState.track;
+  const recent = mode === 'recent';
+  const cutoff = performance.now() - trailAge;
+  let start = 0;
+  if (recent) {
+    start = track.length;
+    while (start > 0 && (trailRecorded.get(entry(track, start - 1)) ?? -Infinity) > cutoff) start--;
+  }
 
+  const opacity = g.globalAlpha;
+  let alpha = 0;
+  let hasSegment = false;
+  const stroke = () => {
+    if (!hasSegment) return;
+    hasSegment = false;
+    g.globalAlpha = opacity * alpha;
     g.lineWidth = 4;
     g.strokeStyle = '#061e27b0';
     g.stroke();
     g.lineWidth = 2;
     g.strokeStyle = '#53f1ca';
     g.stroke();
+  };
+
+  let prev: TrailPoint | undefined;
+  for (let i = start; i < track.length; i++) {
+    const point = entry(track, i);
+    if (point[0] !== tier) {
+      prev = undefined;
+      continue;
+    }
+    const [_, u, v] = point;
+    const older = recent ? (trailRecorded.get(point) ?? cutoff) - cutoff : trailAge;
+    const nextAlpha = Math.ceil((older / trailAge) * trailShades) / trailShades;
+    const connected = prev && dist([u, v], [prev[1], prev[2]]) <= 5;
+    if (nextAlpha !== alpha) {
+      stroke();
+      alpha = nextAlpha;
+      g.beginPath();
+      if (connected && prev) g.moveTo(...project(prev[1], prev[2]));
+    }
+    if (connected) {
+      g.lineTo(...project(u, v));
+      hasSegment = true;
+    } else g.moveTo(...project(u, v));
+    prev = point;
   }
+
+  stroke();
+  g.globalAlpha = opacity;
+}
+
+function behind() {
+  if (!atlasState.live || atlasState.tier + 1 !== atlasState.live.tier) return;
+  g.save();
+  g.lineJoin = 'round';
+  g.lineCap = 'round';
+  drawTrail(atlasState.live.tier);
 
   if ($('links').checked)
     for (let [ax, az, bx, bz] of atlasState.live.links || []) {
@@ -183,6 +223,7 @@ function update(s: State) {
   const newHero = atlasState.profile !== String(s.id);
   if (newHero && previous) save('trail', atlasState.track);
   if (newHero) {
+    trailRecorded = new WeakMap();
     // The camera keeps the old hero's notes and route, even on the same tier.
     for (const id of ['explorer', 'relief', 'itemPlaces', 'lab', 'tracker', 'library', 'share'] as const) $(id).close();
     atlasState.beacon = null;
@@ -206,7 +247,9 @@ function update(s: State) {
 
   let prev = atlasState.track[atlasState.track.length - 1];
   if (!prev || prev[0] !== s.tier || dist(point, [prev[1], prev[2]]) > 0.55) {
-    atlasState.track.push([s.tier, +point[0].toFixed(2), +point[1].toFixed(2)]);
+    const recorded: TrailPoint = [s.tier, +point[0].toFixed(2), +point[1].toFixed(2)];
+    trailRecorded.set(recorded, performance.now());
+    atlasState.track.push(recorded);
     if (atlasState.track.length > 6000) atlasState.track.shift();
     if (Date.now() - atlasState.lastSave > 2500) {
       save('trail', atlasState.track);

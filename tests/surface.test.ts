@@ -369,9 +369,9 @@ test('statue plinths follow their rooms, while recessed statues stay on the wall
   const survey = { slopes: {}, clip: {}, tiles: [], deck: [], walls: [], caps: [], stairs: [] };
   for (const [tier, id, foot] of [
     [1, 321266, 0],
-    [2, 306698, 0],
-    [2, 318829, -200],
-    [2, 291589, 45],
+    [2, 306714, 0],
+    [2, 318845, -200],
+    [2, 291605, 45],
   ] as const) {
     const statue = entry(interiors, tier - 1).props.find((p) => p[8] === id);
     assert.ok(statue);
@@ -386,10 +386,10 @@ test('the lamp above each armor workbench attaches to its top instead of growing
   const survey = { slopes: {}, clip: {}, tiles: [], deck: [], walls: [], caps: [], stairs: [] };
   for (const [tier, bench, lamp] of [
     [1, 242068, 331454],
-    [2, 319042, 352007],
-    [3, 323857, 361716],
-    [4, 572037, 385342],
-    [4, 466142, 573433],
+    [2, 319058, 352023],
+    [3, 323868, 361727],
+    [4, 571544, 385034],
+    [4, 465740, 572940],
   ] as const) {
     const props = entry(interiors, tier - 1).props;
     const table = props.find((p) => p[8] === bench);
@@ -410,7 +410,7 @@ test('only supporting crates reappear under the tier IV stacks, without becoming
   const crates = entry(interiors, 3).props.filter(([kind]) => kind === 'crate');
   const rows = containers(4);
   const expected = [
-    301073, 301074, 301086, 304314, 304319, 304675, 305128, 305134, 305145, 305146, 305147, 305169, 305170, 388232,
+    300828, 300829, 300841, 304069, 304074, 304430, 304882, 304888, 304899, 304900, 304901, 304923, 304924, 387920,
   ];
   const supports = crates.filter((p) => expected.includes(p[8]));
   assert.equal(supports.length, expected.length);
@@ -422,9 +422,9 @@ test('only supporting crates reappear under the tier IV stacks, without becoming
   for (const key of expected) assert.equal(full.frames.has(key), false);
   const hidden = schematic([], [], survey, crates, [], []);
   assert.equal(hidden.faces.length, 0);
-  const upper = rows.filter(([tid]) => tid === 298837 || tid === 298552);
+  const upper = rows.filter(([tid]) => tid === 298592 || tid === 298307);
   const pair = schematic([], [], survey, crates, upper, []);
-  const bases = crates.filter((p) => [301073, 301074, 301086].includes(p[8]));
+  const bases = crates.filter((p) => [300828, 300829, 300841].includes(p[8]));
   assert.deepEqual(pair.xyz, terrain([], [], survey, bases, [], upper).xyz);
 });
 
@@ -432,8 +432,8 @@ test('the short cabinet and workbench include the surfaces carrying the upper co
   const survey = { slopes: {}, clip: {}, tiles: [], deck: [], walls: [], caps: [], stairs: [] };
   for (const [tier, id, upper, height] of [
     [1, 237544, 182488, 0.99],
-    [2, 312940, 453813, 0.99],
-    [3, 261836, 462560, 1.145],
+    [2, 312956, 453829, 0.99],
+    [3, 261844, 462574, 1.145],
   ] as const) {
     const prop = entry(interiors, tier - 1).props.find((p) => p[8] === id);
     const container = containers(tier).find(([tid]) => tid === upper);
@@ -467,9 +467,9 @@ test('jewellery boxes keep their own pick ranges above the measured furniture on
   const survey = { slopes: {}, clip: {}, tiles: [], deck: [], walls: [], caps: [], stairs: [] };
   for (const [tier, ids] of [
     [1, [340961, 340960, 340966, 340962, 340955, 329068, 340959, 340956, 340964]],
-    [2, [453815, 453817, 453818, 453822, 453814, 453819, 453820, 453816]],
-    [3, [476148, 476149, 440625, 476150, 476147]],
-    [4, [360447, 562782, 562785, 562784, 438664, 572494]],
+    [2, [453831, 453833, 453834, 453838, 453830, 453835, 453836, 453832]],
+    [3, [476162, 476163, 440639, 476164, 476161]],
+    [4, [360165, 562299, 562302, 562301, 438296, 572001]],
   ] as const) {
     const rows = containers(tier);
     for (const id of ids) {

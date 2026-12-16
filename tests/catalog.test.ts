@@ -63,7 +63,7 @@ test('the Russian catalog adds each missing game key once and keeps other langua
 test('every authored item links once to each original container, with translated counts and conditional loot', () => {
   const points = pointTiers();
   const ids = new Set(guide.items.map((row) => row.id));
-  assert.deepEqual(catalog.possibleContainers, new Set([324458]));
+  assert.deepEqual(catalog.possibleContainers, new Set([324474]));
   let links = 0;
   for (const [tier, lists] of prefills.entries()) {
     for (const [key, keys] of Object.entries(lists)) {
@@ -73,7 +73,7 @@ test('every authored item links once to each original container, with translated
       assert.ok(match && marker, key);
       const stock = catalog.pointInfo(tier, marker, false).stock;
       assert.ok(stock, key);
-      const conditional = tier === 1 && id === 324458;
+      const conditional = tier === 1 && id === 324474;
       assert.equal(stock.source, conditional ? ru['Possible loot'] + ' (9)' : ru['Scene items'], key);
       assert.equal(stock.rows.length, new Set(keys).size, key);
       for (const item of new Set(keys)) {
@@ -114,7 +114,7 @@ test('each pouch leads to its own container, without promising coins or a fixed 
   const transforms = markers.map((rows) => rows.map(([, x, z, y, , , , , , id]) => [id, x, z, y]));
   assert.equal(
     createHash('sha256').update(JSON.stringify(transforms)).digest('hex'),
-    'aaacd352baa8bc9c63c54958e90d63a15667a5b62d364eb578e1570bf205e4d4',
+    '408daf6f230c1a03e3614096cfe246ab453c777dd3f06eb65656fa2a3a093054',
   );
   assert.deepEqual(
     catalog.itemLocations.get('BagOfCoins'),
@@ -141,7 +141,7 @@ test('each pouch leads to its own container, without promising coins or a fixed 
 
 test('pouches show only the inventory observed by Live, until it disconnects', () => {
   const [ox, oz] = entry(catalog.origins, 1);
-  const row = entry(catalog.poi, 1).find((p) => p[0] === 7 && p[9] === 337501);
+  const row = entry(catalog.poi, 1).find((p) => p[0] === 7 && p[9] === 337517);
   assert.ok(row);
   try {
     for (const keys of [['item_coin', 'item_coin'], [], null]) {
@@ -163,14 +163,14 @@ test('pouches show only the inventory observed by Live, until it disconnects', (
 test('the nine relocatable handles lead to taps without claiming a fixed loot location', () => {
   const pairs = [
     [1, 247129, 246273],
-    [2, 285344, 283760],
-    [2, 325936, 324797],
-    [2, 392432, 287591],
-    [3, 331112, 329714],
-    [3, 361135, 450334],
-    [4, 407670, 530790],
-    [4, 469229, 311336],
-    [4, 525925, 523667],
+    [2, 285360, 283776],
+    [2, 325952, 324813],
+    [2, 392448, 287607],
+    [3, 331123, 329725],
+    [3, 361146, 450348],
+    [4, 407337, 530338],
+    [4, 468824, 311085],
+    [4, 525477, 523221],
   ] as const;
   const sources = catalog.itemLocations.get('water');
   assert.equal(sources?.length, pairs.length);
@@ -215,22 +215,22 @@ test('keys and notes lead once to their actual holder or independent marker on t
   // Container.Prefabs takes precedence over a second editor position for the
   // same item. The eight chest links are already covered by the stock test.
   const expected = {
-    key_bronze: [[183639, 213224], [], [279996, 476148]],
-    key_gold: [[337590], [], [275383, 476146]],
-    key_mechanics: [[340961], [256520], [263752]],
-    key_metal: [[340956], [260332], [266862, 266863, 462560]],
-    key_usual: [[], [245066], [254883]],
+    key_bronze: [[183639, 213224], [], [280004, 476162]],
+    key_gold: [[337590], [], [275391, 476160]],
+    key_mechanics: [[340961], [256536], [263760]],
+    key_metal: [[340956], [260348], [266870, 266871, 462574]],
+    key_usual: [[], [245082], [254891]],
     note_diary_page: [[191346, 191347, 191348]],
     note_bloody: [
       [235331, 273725, 275958, 320914],
-      [252404, 466309],
-      [332410, 354764, 475272],
+      [252420, 466325],
+      [332421, 354775, 475286],
     ],
     note_usual: [
       [249609, 288000, 299652, 302037, 328895],
-      [312173],
-      [394978, 429136],
-      [313900, 435622, 471544, 474317],
+      [312189],
+      [394989, 429150],
+      [313648, 435259, 471135, 473905],
     ],
   };
   let bodies = 0;
@@ -251,8 +251,8 @@ test('keys and notes lead once to their actual holder or independent marker on t
           assert.ok(row[10]?.keys?.includes(key));
           continue;
         }
-        assert.equal(group, id === 332410 ? 22 : 11);
-        assert.equal(row[7], id === 332410 ? 'CruelController' : key.startsWith('key_') ? 'Key' : 'Note');
+        assert.equal(group, id === 332421 ? 22 : 11);
+        assert.equal(row[7], id === 332421 ? 'CruelController' : key.startsWith('key_') ? 'Key' : 'Note');
         if (row[7] === 'Key') assert.equal(row[4], labels[key]);
         if (row[7] === 'Note') {
           const note = entry(catalog.surveys, tier).notes[id];
@@ -272,8 +272,8 @@ test('keys and notes lead once to their actual holder or independent marker on t
         }
         const hint = catalog.pointInfo(tier, row, false).hint;
         if (hint.includes(ru['Search the nearby body.'])) bodies++;
-        if (id === 312173) assert.ok(hint.includes(ru['Check the nearby backpack.']));
-        if (id === 332410) assert.ok(hint.includes(ru['Possible loot']) && hint.includes(names.ru.note_bloody));
+        if (id === 312189) assert.ok(hint.includes(ru['Check the nearby backpack.']));
+        if (id === 332421) assert.ok(hint.includes(ru['Possible loot']) && hint.includes(names.ru.note_bloody));
         assert.equal(catalog.pointInfo(tier, row, true).hint, '');
       }
     }
@@ -284,11 +284,11 @@ test('keys and notes lead once to their actual holder or independent marker on t
 test('the diary and item guide share the moving carrier without exposing a spoiler on the raw point', () => {
   const tier = 2;
   const rows = entry(catalog.poi, tier);
-  const record = rows.find((r) => r[9] === 354765);
-  const carrier = rows.find((r) => r[9] === 332410);
+  const record = rows.find((r) => r[9] === 354776);
+  const carrier = rows.find((r) => r[9] === 332421);
   assert.ok(record && carrier);
-  assert.equal(entry(catalog.surveys, tier).notes[354765], 'n303');
-  assert.deepEqual(catalog.notePoints.get('n303'), [tier, carrier[1], carrier[2], 22, 332410]);
+  assert.equal(entry(catalog.surveys, tier).notes[354776], 'n303');
+  assert.deepEqual(catalog.notePoints.get('n303'), [tier, carrier[1], carrier[2], 22, 332421]);
   assert.ok(catalog.itemLocations.get('note_bloody')?.some((p) => p[4] === carrier[9]));
   assert.equal(carrier[10]?.recordTitle, ru['Forge Master’s Diary']);
   assert.ok(catalog.pointInfo(tier, record, false).hint.includes(ru.Krael));
@@ -318,7 +318,7 @@ test('every static encounter matches its own journal key and preserves its famil
   // SHA-256 of (tier, transform, controller, CharacterName) in the private 0.4.0.2 export.
   assert.equal(
     createHash('sha256').update(JSON.stringify(references)).digest('hex'),
-    '4a503908ea396585e052290ce02a4b4dc07e4457f086862f2eddbbc6dbe37cd6',
+    '1d13f26b0b6799ef83d298a2fee03e30b4ee7a0f322b84417992eaffd5fc36a8',
   );
   const actors = lootPoints(
     { items: [], containers: [], creatures: [[17, 0, 0, 0, 'SpiderController']] },
@@ -383,15 +383,15 @@ test('ground items retain their exact source, translated title and uncertain sta
       [0, 184129],
       [0, 187724],
       [0, 213014],
-      [1, 247953],
+      [1, 247969],
     ],
   );
   assert.equal(references.length, 699);
   assert.equal(new Set(references.map((r) => r[2])).size, 83);
-  assert.ok(!references.some(([t, id]) => (t === 0 && id === 192129) || (t === 2 && id === 275616)));
+  assert.ok(!references.some(([t, id]) => (t === 0 && id === 192129) || (t === 2 && id === 275624)));
   references.sort(([a, i], [b, j]) => a - b || i - j);
   assert.equal(
     createHash('sha256').update(JSON.stringify(references)).digest('hex'),
-    'a7991bd9cf2ebbd0caa5dc7261ebcd59588e49c978819231ba5008d5cdda05f8',
+    'ce7edfb0c9ba815f4aef7f51bb2f21f6e240502dde613b87850a1248e702707a',
   );
 });

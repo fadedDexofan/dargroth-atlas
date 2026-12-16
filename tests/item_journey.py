@@ -5,7 +5,7 @@ import threading
 
 from playwright.sync_api import expect, sync_playwright
 from probes import script
-from smoke import NAMES, PREFIX, RU, ProjectHandler, ProjectServer
+from smoke import NAMES, PREFIX, RU, TIER_II_POUCH, ProjectHandler, ProjectServer
 
 
 def armor_layout(page, search, language):
@@ -451,7 +451,7 @@ def scene_items(browser, url, language):
     page.tap('#journalBtn')
     page.fill('#term', 'n303')
     page.tap('.locateNote')
-    expect(page.locator('#info details')).to_contain_text('#332410')
+    expect(page.locator('#info details')).to_contain_text('#332421')
     expect(page.locator('#info h3')).to_contain_text(labels.get('Krael', 'Krael'))
     expect(page.locator('#info')).to_contain_text(diary)
     page.tap('#close')
@@ -476,12 +476,12 @@ def scene_items(browser, url, language):
     for marker, hint in [
         ('#235331', 'Diary of the Crimson Swords Paladin'),
         ('#320914', 'Search the nearby body.'),
-        ('#332410', 'Possible loot'),
+        ('#332421', 'Possible loot'),
     ]:
         row = rows.locator('.placeRow').filter(has_text=marker)
         label = labels.get(hint, hint)
         expect(row).to_contain_text(label)
-        if marker == '#332410':
+        if marker == '#332421':
             expect(row).to_contain_text(diary)
         if marker == '#235331':
             expect(row.locator('b')).to_have_text(label)
@@ -496,7 +496,7 @@ def scene_items(browser, url, language):
         expect(page.locator('#info details')).to_contain_text(marker)
         expect(page.locator('#info h3')).to_be_focused()
         expect(page.locator('#info')).to_contain_text(label)
-        if marker == '#332410':
+        if marker == '#332421':
             expect(page.locator('#info')).to_contain_text(diary)
             expect(page.locator('#info h3')).to_contain_text(labels.get('Krael', 'Krael'))
         back = page.locator('#info .itemReturn')
@@ -526,8 +526,8 @@ def scene_items(browser, url, language):
     assert set(rows.locator('.placeRow small').all_text_contents()) == {
         '#183639',
         '#213224',
-        '#279996',
-        '#476148',
+        '#280004',
+        '#476162',
     }
     page.keyboard.press('Escape')
     page.keyboard.press('Escape')
@@ -641,19 +641,19 @@ def pouch_locations(browser, url, language):
     expect(page.locator('#itemPlacesTitle')).to_have_text(name)
     rows = page.locator('#placeRows')
     places = rows.locator('.placeRow')
-    ids = {f'#{n}' for n in range(256252, 256269)} | {'#337501'}
+    ids = {f'#{n}' for n in range(256252, 256269)} | {f'#{TIER_II_POUCH}'}
     expect(places).to_have_count(len(ids))
     assert set(places.locator('small').all_text_contents()) == ids
     expect(places.locator('b')).to_have_text([name] * len(ids))
     action = labels.get('Show on map', 'Show on map')
     for marker in ids:
-        tier_name = labels.get('Tier ', 'Tier ') + ('2' if marker == '#337501' else '1')
+        tier_name = labels.get('Tier ', 'Tier ') + ('2' if marker == f'#{TIER_II_POUCH}' else '1')
         expect(places.filter(has_text=marker)).to_have_accessible_name(
             ' · '.join([action, name, tier_name, marker])
         )
     offset = script('tests/item-probes.ts', 'scrollOffset')
     info = page.locator('#info')
-    for tier, marker in [(1, '#256252'), (2, '#337501'), (1, '#256268')]:
+    for tier, marker in [(1, '#256252'), (2, f'#{TIER_II_POUCH}'), (1, '#256268')]:
         row = places.filter(has_text=marker)
         row.scroll_into_view_if_needed()
         top = rows.evaluate(offset)
@@ -717,11 +717,11 @@ def pouch_view_return(browser, url, language):
     page.fill('#labBody input[type=search]', 'BagOfCoins')
     source = page.locator('#labBody [data-item=BagOfCoins] .itemMap')
     source.tap()
-    row = page.locator('#placeRows .placeRow').filter(has_text='#337501')
+    row = page.locator('#placeRows .placeRow').filter(has_text=f'#{TIER_II_POUCH}')
     row.tap()
     info = page.locator('#info')
     name = NAMES[language]['BagOfCoins']
-    expect(info.locator('details')).to_contain_text('#337501')
+    expect(info.locator('details')).to_contain_text(f'#{TIER_II_POUCH}')
     if language == 'en':
         info.locator('.objectsBar button').last.tap()
     else:
@@ -734,12 +734,12 @@ def pouch_view_return(browser, url, language):
     page.tap('#exOrbit')
     page.tap('#exPlan')
     back = info.locator('.itemReturn')
-    expect(info.locator('details')).to_contain_text('#337501')
+    expect(info.locator('details')).to_contain_text(f'#{TIER_II_POUCH}')
     expect(back).to_be_visible()
     page.tap('#openRelief')
     expect(page.locator('#object3')).to_have_text(name)
     page.tap('#reliefClose')
-    expect(info.locator('details')).to_contain_text('#337501')
+    expect(info.locator('details')).to_contain_text(f'#{TIER_II_POUCH}')
     back.tap()
     expect(row).to_be_focused()
     expect(row).to_have_attribute('aria-current', 'location')
@@ -780,7 +780,7 @@ def pickup_sizes(browser, url, language):
         size, either, possible = RU[size], RU[either], RU[possible]
     expect(card).to_contain_text(f'{size} M{either}L')
     card.locator('.itemMap').tap()
-    for marker, variant in [('#219010', 'L'), ('#237414', 'M'), ('#558447', 'M'), ('#424026', 'L')]:
+    for marker, variant in [('#219010', 'L'), ('#237414', 'M'), ('#557970', 'M'), ('#423679', 'L')]:
         label = f'{size} {variant}'
         row = page.locator('#placeRows .placeRow').filter(has_text=marker)
         expect(row).to_contain_text(label)
@@ -812,7 +812,7 @@ def compact_pickups(browser, url, language):
     page.select_option('#labBody select', 'all')
     for key, marker in [
         ('Old_Draghian_axe', '#187724'),
-        ('Old_Draghian_axe', '#247953'),
+        ('Old_Draghian_axe', '#247969'),
         ('ancient_axe_2hand', '#213014'),
         ('old_dagger', '#184129'),
         ('item_coin', '#321939'),
@@ -846,7 +846,7 @@ def compact_return(browser, url, language):
     page.fill('#labBody input[type=search]', 'grindstone')
     source = page.locator('[data-item=grindstone_usual] .itemMap')
     source.tap()
-    for width, height, marker in [(320, 568, '#205877'), (568, 320, '#241076')]:
+    for width, height, marker in [(320, 568, '#205877'), (568, 320, '#241092')]:
         page.set_viewport_size({'width': width, 'height': height})
         row = page.locator('#placeRows .placeRow').filter(has_text=marker)
         row.tap()

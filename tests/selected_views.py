@@ -71,7 +71,7 @@ def visit_from_bestiary(page, camera):
     page.locator('#libSections button').nth(2).click()
     page.locator('[data-creature="creature_niss"] .beastPlaces').click()
     page.select_option('#which', '1')
-    result = page.locator('[data-entry="place:1:467019"]')
+    result = page.locator('[data-entry="place:1:467035"]')
     result.click()
     back = page.locator('#info .itemReturn')
     expect(back).to_be_visible()
@@ -88,7 +88,7 @@ def visit_from_bestiary(page, camera):
         page.click('#scenePanel [data-area="water"]')
         page.click('#closeSettings3')
         page.click('#reliefClose')
-    expect(page.locator('#info details')).to_contain_text('#467019')
+    expect(page.locator('#info details')).to_contain_text('#467035')
     expect(back).to_be_visible()
     back.click()
     expect(result).to_be_focused()
@@ -179,7 +179,7 @@ def main():
                 )
             page.goto(f'http://127.0.0.1:{server.server_port}{PREFIX}?lang={lang}')
             page.wait_for_selector('#steps button', state='attached')
-            for tier, item in enumerate([337590, 453813, 328587, 360446]):
+            for tier, item in enumerate([337590, 453829, 328598, 360164]):
                 if not args.sample or tier == index:
                     run(page, tier, item, lang, mobile, args)
             if not args.sample or index == 0:

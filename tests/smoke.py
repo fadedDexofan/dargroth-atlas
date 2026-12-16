@@ -17,10 +17,14 @@ ROOT = Path(__file__).resolve().parents[1] / 'web'
 RU = json.loads((ROOT / 'data/v0.4/ru.json').read_text())
 NAMES = json.loads((ROOT / 'data/v0.4/item-names.json').read_text())
 PREFIX = '/spark-atlas/'
+# The pouch at X36.59 / Z56.28 is the only Tier II BagOfCoins scene marker.
+TIER_II_POUCH = 337517
 
 
 # Disconnect the origin itself so the service worker keeps running in all engines.
 class ProjectServer(ThreadingHTTPServer):
+    # Cold browser loads open many connections before the server drains its queue.
+    request_queue_size = 128
     offline = False
 
     def verify_request(self, request, client_address) -> bool:
@@ -616,7 +620,7 @@ def test_live(page: Page) -> None:
     # Cycle to a nearby static pin before the Live snapshot changes.
     page.locator('#info [aria-label="Next object"]').click()
     expect(page.locator('#info')).not_to_contain_text('Live · Closed')
-    expect(page.locator('#info details')).to_contain_text('#239972')
+    expect(page.locator('#info details')).to_contain_text('#239988')
     expect(page.locator('#info')).to_contain_text('Live · Contents · Bandage ×2')
     snapshot.update(rev=3, items=[], containers=[[55, 150.066666, 0, 244.099982, True, []]])
     expect(loose.locator('button')).to_have_text('0')
@@ -742,10 +746,10 @@ def test_live(page: Page) -> None:
     assert len(page.evaluate(script('tests/session-probes.ts', 'localTrails'), [72])[0]) >= 2
     frame.update(events=['YargeeBurried'])
     expect(burial).to_be_checked()
-    # Tier 2 chest 239972 is at (150.066666, 0, 244.099982) in game coordinates.
+    # Tier 2 chest 239988 is at (150.066666, 0, 244.099982) in game coordinates.
     frame.update(x=147.066666, y=4, z=244.099982)
     page.click('#directory')
-    page.fill('#term', '239972')
+    page.fill('#term', '239988')
     result = page.locator('#libRows article').first
     expect(result).not_to_contain_text('Y 0')
     result.locator('button').click()

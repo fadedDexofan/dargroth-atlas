@@ -28,7 +28,7 @@ class AtlasExport(unittest.TestCase):
 
     def test_audited_hotfix(self):
         self.assertEqual(
-            export.ASSEMBLY, '892a12894170c4633feca30b5170cb377995e459990ac6c0f5ca525f89b19159'
+            export.ASSEMBLY, 'bdfac814feac097eeac4f4f9db7c6bf59dffe09c6b571b35ea0bb96a98a90907'
         )
 
     def test_astral_room_selection(self):
@@ -332,7 +332,7 @@ class TerrainExport(unittest.TestCase):
             return Obj(type=Obj(name=name), **fields)
 
         self.scenes = {}
-        for name, tid in zip(export.TIERS, [179841, 238371, 250539, 297802], strict=True):
+        for name, tid in zip(export.TIERS, [179841, 238387, 250547, 297557], strict=True):
             refs = [Obj(component=Obj(m_FileID=0, m_PathID=i)) for i in (tid, 3)]
             self.scenes[name] = Obj(
                 name=name,
@@ -373,7 +373,7 @@ class TerrainExport(unittest.TestCase):
             self.assertNotIn(b'private', data)
             grids = json.loads(data)
             self.assertEqual(
-                [t[0]['transform'] for t in grids['tiers']], [179841, 238371, 250539, 297802]
+                [t[0]['transform'] for t in grids['tiers']], [179841, 238387, 250547, 297557]
             )
             grid = grids['grids']['sharedassets2.assets:4']
             self.assertEqual(grid['scale'], [1, 80, 1])
@@ -404,7 +404,7 @@ class TerrainExport(unittest.TestCase):
         self.assertEqual(list(self.out.iterdir()), [target])
 
     def test_terrain_mode_respects_input_guards(self):
-        with patch.object(export, 'ASSEMBLY', 'wrong'), self.assertRaisesRegex(ValueError, '0.4.0.2'):
+        with patch.object(export, 'ASSEMBLY', 'wrong'), self.assertRaisesRegex(ValueError, '0.4.0.3'):
             self.collect()
         self.out = self.root / 'output'
         with self.assertRaisesRegex(ValueError, 'outside the game'):
@@ -483,7 +483,7 @@ class GuideExport(unittest.TestCase):
             (data / 'Managed').mkdir(parents=True)
             (data / 'Managed/Assembly-CSharp.dll').write_bytes(b'wrong build')
             out = Path(tmp) / 'report'
-            with self.assertRaisesRegex(ValueError, '0.4.0.2'):
+            with self.assertRaisesRegex(ValueError, '0.4.0.3'):
                 export.run(data, out, False, 1024, guides_only=True)
             with patch.object(export, 'digest', return_value=export.ASSEMBLY):
                 with self.assertRaisesRegex(ValueError, 'outside the game'):

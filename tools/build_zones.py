@@ -11,8 +11,8 @@ from pathlib import Path
 
 import numpy as np
 from build_lights import ROOT, read_scene
-from build_prefills import HOTFIX_0402
 from build_rest import rest_rooms
+from spark_build import ASSEMBLY
 
 # Named room transforms in 0.4.0.2. Several other hidden-door parents are
 # passages or animated panels, which cannot establish a room boundary.
@@ -48,9 +48,7 @@ def secret_tiles(nodes, enabled, chain, world) -> list[list[int]]:
 
 
 def build(folder: Path, tier: int) -> dict:
-    nodes, links, scripts, enabled, point, chain, world, _ = read_scene(
-        folder, tier, assembly=HOTFIX_0402
-    )
+    nodes, links, scripts, enabled, point, chain, world, _ = read_scene(folder, tier, assembly=ASSEMBLY)
     curses = []
     for component, tid in scripts['CursedLocation'].items():
         if not enabled(tid) or not links[component][12]:

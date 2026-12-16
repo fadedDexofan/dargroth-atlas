@@ -14,6 +14,7 @@ from zipfile import ZipFile
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'tools'))
 from build_prefills import ASSEMBLY, DATA, HOTFIX_0402, authored, index_build, item_key, tier_items
 from import_prefills import join_lists, references
+from spark_build import ASSEMBLY as CURRENT_ASSEMBLY
 
 
 def mixed_prefabs():
@@ -187,26 +188,13 @@ def missing_slots(folder):
     from build_prefills import MISSING, external_file, missing_items
     from import_prefills import apply_missing, read_missing
 
-    catalog = json.loads((DATA / 'prefills.json').read_text())
-    # Reconstruct the original 0.4.0.2 input to the targeted export. This
-    # digest pins every pre-existing name and gap before the report arrived.
-    for tier, targets in zip(catalog, MISSING, strict=True):
-        for tid, indices in targets.items():
-            for i in indices:
-                tier[str(tid)][i] = None
-    canonical = json.dumps(catalog, sort_keys=True, separators=(',', ':')) + '\n'
+    # The 59-slot replay is historical; its target set must not depend on
+    # the current public catalog using the same transform IDs.
+    targets = json.dumps(MISSING, sort_keys=True, separators=(',', ':'))
     assert (
-        hashlib.sha256(canonical.encode()).hexdigest()
-        == 'e392c8a3ed6170a3d688e8105313163fa0b20d23b5c0f57bf31215226b5edfe9'
+        hashlib.sha256(targets.encode()).hexdigest()
+        == '27fb285b8b8dbcdc77ce605ff784ef20c84fd7256574663ebf06094d361a6ac9'
     )
-    assert MISSING == [
-        {
-            int(tid): tuple(i for i, key in enumerate(keys) if key is None)
-            for tid, keys in tier.items()
-            if None in keys
-        }
-        for tier in catalog
-    ]
     assert sum(len(indices) for tier in MISSING for indices in tier.values()) == 59
     # A repeated path ID is a different object when the file ID changes.
     files = ['sharedassets2.assets', 'sharedassets1.assets']
@@ -271,11 +259,17 @@ if __name__ == '__main__':
         with patch('builtins.print') as notice:
             missing_slots(folder)
         assert any('Unlisted item' in str(entry) for entry in notice.call_args_list)
-        for builds in [[ASSEMBLY] * 4, [HOTFIX_0402] * 4, [ASSEMBLY, HOTFIX_0402] * 2, ['unknown'] * 4]:
+        for builds in [
+            [ASSEMBLY] * 4,
+            [HOTFIX_0402] * 4,
+            [CURRENT_ASSEMBLY] * 4,
+            [ASSEMBLY, HOTFIX_0402] * 2,
+            ['unknown'] * 4,
+        ]:
             for tier, build in enumerate(builds, 1):
                 with ZipFile(folder / f'tier-{tier}-index.zip', 'w') as archive:
                     archive.writestr('report.json', json.dumps({'assembly': build}))
-            if builds in ([ASSEMBLY] * 4, [HOTFIX_0402] * 4):
+            if builds in ([ASSEMBLY] * 4, [HOTFIX_0402] * 4, [CURRENT_ASSEMBLY] * 4):
                 assert index_build(folder) == builds[0]
             else:
                 try:
@@ -346,15 +340,15 @@ if __name__ == '__main__':
     assert catalog[0]['205877'] == ['grindstone_usual'] + ['bolt_usual'] * 5
     assert catalog[0]['185207'] == ['lamp_white'] + ['bottle_usual'] * 3 + ['item_coin'] * 3
     assert catalog[0]['300523'] == ['amulet_darkness_resistance']
-    assert catalog[1]['241723'] == catalog[2]['253121'] == ['ghost_lantern']
-    assert catalog[1]['324458'] == [
+    assert catalog[1]['241739'] == catalog[2]['253129'] == ['ghost_lantern']
+    assert catalog[1]['324474'] == [
         f'legendary_{kind}{suffix}'
         for kind in ('axe', 'dagger', 'hammer', 'sword')
         for suffix in ('', '_2')
     ] + ['legendary_crossbow']
-    assert catalog[1]['245198'] == ['item_coin'] * 5 + ['flask_skin']
-    assert catalog[1]['397217'] == ['item_coin', 'item_coin', 'flask_skin']
-    assert catalog[2]['328587'] == ['ring_teralixor']
+    assert catalog[1]['245214'] == ['item_coin'] * 5 + ['flask_skin']
+    assert catalog[1]['397233'] == ['item_coin', 'item_coin', 'flask_skin']
+    assert catalog[2]['328598'] == ['ring_teralixor']
     print(
         f'{sum(map(len, catalog))} complete scene lists, {len(slots)} named slots and index checks passed'
     )

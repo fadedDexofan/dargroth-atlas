@@ -2,12 +2,15 @@
 
 import json
 import os
+import sys
 import threading
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'tools'))
 from playwright.sync_api import expect, sync_playwright
 from probes import script
 from smoke import PREFIX, ProjectHandler, ProjectServer
+from spark_build import VERSION as GAME_VERSION
 
 
 def check_versions(page, parent):
@@ -16,7 +19,7 @@ def check_versions(page, parent):
     package = Path(__file__).resolve().parents[1] / 'package.json'
     version = json.loads(package.read_text())['version']
     expect(versions.locator('.atlasVersion')).to_have_text(version)
-    expect(versions.locator('.gameVersion')).to_have_text('0.4.0.2')
+    expect(versions.locator('.gameVersion')).to_have_text(GAME_VERSION)
     assert versions.evaluate(script('tests/guide-probes.ts', 'versionLabels'))
 
 

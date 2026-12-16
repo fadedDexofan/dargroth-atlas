@@ -48,14 +48,14 @@ jobs:
           test "$(stat -c %s "$dll")" -le 1048576
           mise run live:build -- --dll "$dll"
           cd dist
-          sha256sum -c "Dargroth-Live-$version-alpha.zip.sha256"
+          sha256sum -c "Dargroth-Live-$version.zip.sha256"
           echo "version=$version" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@v6
         with:
           name: standalone-mod
           path: |
-            dist/Dargroth-Live-${{ steps.verify.outputs.version }}-alpha.zip
-            dist/Dargroth-Live-${{ steps.verify.outputs.version }}-alpha.zip.sha256
+            dist/Dargroth-Live-${{ steps.verify.outputs.version }}.zip
+            dist/Dargroth-Live-${{ steps.verify.outputs.version }}.zip.sha256
           if-no-files-found: error
           retention-days: 1
 
@@ -77,13 +77,13 @@ jobs:
         run: |
           set -euo pipefail
           tag="v$VERSION"
-          zip="Dargroth-Live-$VERSION-alpha.zip"
+          zip="Dargroth-Live-$VERSION.zip"
           sha256sum "$zip" | cmp - "$zip.sha256"
           digest=$(sha256sum "$zip" | cut -d' ' -f1)
           check_draft() {
             gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json isDraft,isPrerelease,targetCommitish,body,assets |
               jq -e --arg sha "$GITHUB_SHA" --arg digest "$digest" --args '
-                .isDraft and .isPrerelease and .targetCommitish == $sha and
+                .isDraft and (.isPrerelease == false) and .targetCommitish == $sha and
                 (.body | endswith("`" + $digest + "`")) and
                 ([.assets[].name] | sort) == $ARGS.positional' "$@"
           }

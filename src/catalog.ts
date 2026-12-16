@@ -401,7 +401,7 @@ for (const [tier, scene] of staticRows.entries()) {
       continue;
     for (const key of keys) if (key !== null) indexItem(key);
     // This chest has a character-dependent selection event (docs/LOOT.md).
-    const choices = tier === 1 && row[9] === 324458 ? keys.length : undefined;
+    const choices = tier === 1 && row[9] === 324474 ? keys.length : undefined;
     row[10] = {
       keys,
       ...(choices === undefined ? {} : { choices }),
@@ -520,8 +520,8 @@ for (const [tier, survey] of surveys.entries()) {
     row[4] = translate('Note') + ' · ' + title;
     // The Forge Master’s Diary belongs to this Krael's inventory. Keep
     // the serialized marker addressable by ID, but locate the carrier.
-    if (tier === 2 && key === 'n303' && row[9] === 354765) {
-      const carrier = entry(poi, tier).find((r) => r[9] === 332410 && r[7] === 'CruelController');
+    if (tier === 2 && key === 'n303' && row[9] === 354776) {
+      const carrier = entry(poi, tier).find((r) => r[9] === 332421 && r[7] === 'CruelController');
       const meta = carrier?.[10];
       if (carrier && meta) {
         row[10] = { hint: translate('A Krael may be carrying this diary. It can move away from here.') };

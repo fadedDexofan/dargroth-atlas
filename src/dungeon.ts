@@ -599,7 +599,7 @@ export function dungeon(
   async function readTerrain() {
     try {
       const response = await get('terrain-' + tier + '.bin');
-      return await loader.scenery(await response.arrayBuffer());
+      return await loader.scenery(await response.arrayBuffer(), 'terrain');
     } catch {
       missingTerrain = true;
       return [];
@@ -610,7 +610,7 @@ export function dungeon(
     status('loading');
     try {
       const file = await get('overview-' + tier + '.bin');
-      const parts = await loader.scenery(await file.arrayBuffer());
+      const parts = await loader.scenery(await file.arrayBuffer(), 'overview');
       if (!parts.length) throw Error('Empty overview');
       if (!stop.signal.aborted) distant = overview([...parts, ...patches], loader, stop.signal, repaint);
     } catch {
@@ -744,17 +744,9 @@ export function dungeon(
     if (terrainReady) {
       const groundPatches = await terrainReady;
       if (!stop.signal.aborted) {
-        const reconstructed = colliderRoom(tier, terrain, ground);
-        patches = [
-          ...terrainBatches(tier, terrain),
-          ...campRecesses(tier, terrain),
-          ...groundPatches,
-          ...reconstructed,
-        ];
-        for (const patch of patches) {
-          // Private packs can include the original altar and masonry. The
-          // shared tier overview still needs its own lightweight survey.
-          if (world?.colliderRoom && reconstructed.includes(patch) && patch.kind !== 2) continue;
+        patches = [...terrainBatches(tier, terrain), ...campRecesses(tier, terrain), ...groundPatches];
+        const reconstructed = world?.colliderRoom ? [] : colliderRoom(tier, terrain, ground);
+        for (const patch of [...patches, ...reconstructed]) {
           const surface = add(patch.xyz, patch.indices, patch.kind, null, patch.spatial, patch.sphere);
           surface.infill = surface.derived = true;
           if (patch.kind === 0) surface.sectionKind = 0;
@@ -781,7 +773,14 @@ export function dungeon(
     if (!world)
       for (const { xyz, indices, material } of furnitureBatches(remainingFurniture(furniture, containers)))
         add(new Float32Array(xyz), new Uint32Array(indices), material).derived = true;
-    tiles = files.map(([name, x, z, , size = 64, margin = 0]) => ({ size, name, x, z, margin, loading: null }));
+    tiles = files.map(([name, x, z, , size = 64, margin = 0]) => ({
+      size,
+      name,
+      x,
+      z,
+      margin,
+      loading: null,
+    }));
     lastKey = '';
     repaint();
   };

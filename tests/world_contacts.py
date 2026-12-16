@@ -17,29 +17,37 @@ from unittest.mock import Mock, patch
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'tools'))
-from build_contacts import BODY, MAX_DROP, Span, clearance, environment, equipment, read_tile
+from build_contacts import (
+    BODY,
+    MAX_DROP,
+    Span,
+    clearance,
+    environment,
+    equipment,
+    read_tile,
+)
 
 WORLD = Path(__file__).resolve().parents[1] / 'web/data/v0.4/world'
 # Tier III roots under G3/G4/G5/G7 groups with a skinned DeadCreature sibling.
 # Of 19 pickups in these groups, these 17 had more than 2 cm of clearance.
 GROUPED = {
-    254733,
-    257043,
-    263321,
-    264340,
-    264710,
-    269151,
-    270662,
-    271481,
-    271482,
-    275467,
-    275468,
-    275469,
-    275665,
-    277966,
-    281607,
-    281608,
-    282942,
+    254741,
+    257051,
+    263329,
+    264348,
+    264718,
+    269159,
+    270670,
+    271489,
+    271490,
+    275475,
+    275476,
+    275477,
+    275673,
+    277974,
+    281615,
+    281616,
+    282950,
 }
 
 
@@ -49,34 +57,34 @@ GROUPED = {
 PROBES = {
     216250: (
         1,
-        '9ac79266c9d4735c0ae18a50f986ed67140441ef856e0787c7950166b0bb5352',
-        [(676628, 0, 1717, 132)],
+        '4b5ef4fe89c93737bc4aa251ae028c4d8f822b691f1b687d5291d0a8f29f62f8',
+        [(676646, 0, 1717, 137)],
     ),
     214183: (
         1,
-        'ac0b87f86567ba71c12346192fc2c983f299cc11e68789a8af55519ce72c99cd',
-        [(1903222, 0, 1717, 135)],
+        '59c7b1835c308e179d6e1a23b24ca2f7a89402c66ec84819a051956114b49e59',
+        [(1903222, 0, 1717, 140)],
     ),
-    265044: (
+    265060: (
         2,
-        '52e7e076edcc9ab3a1c3d07ccc597024e7cc4b4b2e1fc9f37ad8c76b76b22f8f',
-        [(1600646, 0, 1690, 46)],
+        '2157806e34b22c027b58bb536458eab6aba50959ca4bbca94fef2de528b83088',
+        [(1600688, 0, 1690, 50)],
     ),
-    454801: (
+    454817: (
         2,
-        'a71ffac93fdffd826a453ce34b728d506ccd90194dca9821b788f546135084ad',
+        '54ec7ad65b373808e88d5665ddcb2ca8d283d75c420536875f62958f87fe1c10',
         [
-            (6901928, 0, 538, 54),
-            (6916690, 0, 680, 51),
-            (6901928, 538, 329, 54),
-            (6890432, 338, 338, 241),
-            (6890432, 0, 338, 241),
+            (6901094, 0, 538, 58),
+            (6915844, 0, 680, 55),
+            (6901094, 538, 329, 58),
+            (6889574, 338, 338, 246),
+            (6889574, 0, 338, 246),
         ],
     ),
-    271834: (
+    271850: (
         2,
-        'a85bb423a530506bc7d9107dfbc7f26912d3bc1e5195faa8773c68224396378c',
-        [(1216094, 0, 2242, 47)],
+        'f49d4f2df047d6a59ea12cbdd8662d148a8a19e2c235bc62d6a4cbfd77891b7d',
+        [(1216070, 0, 2242, 51)],
     ),
 }
 
@@ -255,16 +263,22 @@ class WorldContacts(unittest.TestCase):
         for tier, root, key, parts, expected in [
             (
                 4,
-                399288,
-                '32fdf5013e8d95a9b15357b3d5b89b4807e8e963d2081492245e643d5cd9e66f',
-                [(452824, 4825, 1499, 74)],
+                398962,
+                '68fa2a70ecbe2fac042b0fe6a5c6bb0c469587956a8aa82d12e5c1799e74ba1e',
+                [(369800, 3377, 1499, 79)],
                 -0.00183352,
             ),
             (
                 1,
                 230889,
-                '593d509f2699cae8781173853d1d556d9811ec52cc29ae1d8e965b91220aacb5',
-                [(1541712, 0, 910, 54), (1637070, 0, 60, 51), (1638026, 0, 604, 59)],
+                'c77679aaba57cef027e1aaa7a0ee2308a4f899e032d3326bdd17bbd792f0ed3f',
+                [
+                    (1541706, 614, 296, 58),
+                    (1637070, 0, 60, 55),
+                    (1638026, 302, 302, 64),
+                    (1638026, 0, 302, 64),
+                    (1541706, 0, 614, 58),
+                ],
                 -0.001866,
             ),
         ]:
@@ -287,7 +301,7 @@ class WorldContacts(unittest.TestCase):
                     self.assertTrue((mask.any(1) == mask.all(1)).all())
                     faces.append(batch.vertices[ids[mask.all(1)]])
                 mesh = np.concatenate(faces)
-                if root == 399288:
+                if root == 398962:
                     self.assertEqual(len(mesh), 1564)
                 gap = floor_gap(tier, mesh, stone=True)
                 self.assertAlmostEqual(gap, expected, delta=0.0005)
@@ -307,9 +321,9 @@ class WorldContacts(unittest.TestCase):
                 self.assertFalse(loose - gaps.keys(), loose - gaps.keys())
                 self.assertTrue({191346, 191347, 191348, 235331}.isdisjoint(gaps))
             if tier == 2:
-                self.assertIn(253193, gaps)
-                self.assertIn(274733, gaps)
-                self.assertTrue({252404, 466309}.isdisjoint(gaps))
+                self.assertIn(253209, gaps)
+                self.assertIn(274749, gaps)
+                self.assertTrue({252420, 466325}.isdisjoint(gaps))
             if tier == 3:
                 self.assertFalse(GROUPED - gaps.keys(), GROUPED - gaps.keys())
             for root, gap in gaps.items():

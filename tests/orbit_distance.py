@@ -38,7 +38,7 @@ def main():
             executable_path=os.getenv('CHROMIUM'),
             args=['--enable-unsafe-swiftshader', '--use-angle=swiftshader'],
         )
-        for tier, item in enumerate([337590, 453813, 328587, 360446]):
+        for tier, item in enumerate([337590, 453829, 328598, 360164]):
             mobile = tier >= 2
             lang = 'ru' if tier % 2 else 'en'
             page = browser.new_page(

@@ -9,7 +9,7 @@ For instructions, see [Find containers by contents](GUIDE.md#find-containers-by-
 | Label or state | What it tells you |
 | --- | --- |
 | Scene items | The level file lists these items before the game generates loot. |
-| Possible loot | Chest 324458 has a character-dependent selection. The list shows all candidates. |
+| Possible loot | Chest 324474 has a character-dependent selection. The list shows all candidates. |
 | Live contents | The mod saw these entries during its last scan. A count measures item instances, regardless of quality or remaining uses. |
 | Empty | The mod read the list and found zero entries. |
 | Contents unknown | No reliable list was available. The game may still be loading or a reference may be missing. |
@@ -18,12 +18,13 @@ For instructions, see [Find containers by contents](GUIDE.md#find-containers-by-
 
 ## Evidence from the game
 
-The method offsets below refer to the original 0.4 assembly. The map now uses the 0.4.0.2 scene indices. From the game’s Data directory, run `shasum -a 256 Managed/Assembly-CSharp.dll` and compare the result with `report.json` in each tier export.
+The method offsets below refer to the original 0.4 assembly. The current map uses the 0.4.0.3 scene indices. From the game’s Data directory, run `shasum -a 256 Managed/Assembly-CSharp.dll` and compare the result with `report.json` in each tier export.
 
 | Build | SHA-256 of `Managed/Assembly-CSharp.dll` |
 | --- | --- |
 | Original 0.4 analysis | `61bb0c529a355f12894f2c51b85a4981018abd20d7b477d4e505b8e798cebfad` |
 | 0.4.0.2 | `892a12894170c4633feca30b5170cb377995e459990ac6c0f5ca525f89b19159` |
+| 0.4.0.3 | `bdfac814feac097eeac4f4f9db7c6bf59dffe09c6b571b35ea0bb96a98a90907` |
 
 Offsets are decimal bytes from the start of each method body, including the header. For the standard 12-byte headers used here, subtract 12 to find the instruction in a CIL viewer.
 
@@ -53,7 +54,7 @@ Offsets are decimal bytes from the start of each method body, including the head
 
 Search for **Pouch** or `BagOfCoins` in **Guide → Items → All items**. The map marks 17 possible pouches on tier I and one on tier II. An empty pouch can disappear. Select a marker to see its contents if Live has inspected it. To look for loose coins or the starting lists that include coins, search for `item_coin` instead.
 
-The [interaction export](../tools/build_interactions.py) matches the container name, enabled interaction and transform. Tier I uses IDs 256252–256268. Tier II uses 337501. All 18 match models already in the 3D environment. At three bodies on tier I (256252, 256254 and 256257), the scene data cannot confirm the exact supporting surface. Atlas keeps the original coordinates. The list for 256252 contains an unresolved reference and is excluded from the verified starting lists.
+The [interaction export](../tools/build_interactions.py) matches the container name, enabled interaction and transform. Tier I uses IDs 256252–256268. Tier II uses 337517. All 18 match models already in the 3D environment. At three bodies on tier I (256252, 256254 and 256257), the scene data cannot confirm the exact supporting surface. Atlas keeps the original coordinates. The list for 256252 contains an unresolved reference and is excluded from the verified starting lists.
 
 ## Coverage by family
 
@@ -72,7 +73,7 @@ Group 7 includes 745 boxes and 18 [pouches](#pouches). The table counts boxes on
 | Treasure chests | 13 | 9 |
 | **Total** | **745** | **672** |
 
-Tier II treasure chest `324458` has an event and a character-dependent selection component. Its selection routine can shorten the list. The component data does not tell us when it runs.
+Tier II treasure chest `324474` has an event and a character-dependent selection component. Its selection routine can shorten the list. The component data does not tell us when it runs.
 
 ### Reproduce the counts
 
@@ -131,7 +132,7 @@ The [optional extractor](../tools/README.md#scene-items) reads the original scen
 | IV | 211 | 0 | 0 | 0 |
 | Total | 745 | 76 | 147 | 59 |
 
-All 76 nonempty lists now have a name for each slot. The other 669 boxes may receive items during play. Counts include repeated items and the nine candidates in chest 324458. They describe the level files before the game selects or generates loot.
+All 76 nonempty lists now have a name for each slot. The other 669 boxes may receive items during play. Counts include repeated items and the nine candidates in chest 324474. They describe the level files before the game selects or generates loot.
 
 The [targeted export](../tools/README.md#verify-external-item-references) for 0.4.0.2 identifies 59 slots in 20 boxes, including 44 coins in 16 boxes. Those slots point to 15 distinct external objects. The exporter resolves each file index in its own scene and reads the item key from the referenced component. A file index and path ID alone cannot establish a match across tiers.
 
