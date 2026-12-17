@@ -32,8 +32,9 @@ def run(page, tier, output, label):
     page.wait_for_function(script('bench/relief-probes.ts', 'notesReady'))
     page.wait_for_timeout(380)
     data = page.evaluate(CHECK)
-    page.screenshot(path=output / f'{label}.png')
-    (output / f'{label}.json').write_text(json.dumps(data, sort_keys=True))
+    if output is not None:
+        page.screenshot(path=output / f'{label}.png')
+        (output / f'{label}.json').write_text(json.dumps(data, sort_keys=True))
     tap = page.touchscreen.tap if page.viewport_size['width'] < 900 else page.mouse.click
     tap(*data['click'])
     actual = page.evaluate(
@@ -54,9 +55,10 @@ def run(page, tier, output, label):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--docs', type=Path, default=Path('web'))
-    parser.add_argument('--output', type=Path, required=True)
+    parser.add_argument('--output', type=Path, help='Save PNG and JSON captures')
     args = parser.parse_args()
-    args.output.mkdir(exist_ok=True, parents=True)
+    if args.output is not None:
+        args.output.mkdir(exist_ok=True, parents=True)
     serve = instrumented_site(args.docs, 'relief', 'wasm')
     with ThreadingHTTPServer(('127.0.0.1', 0), serve) as server, sync_playwright() as pw:
         threading.Thread(target=server.serve_forever, daemon=True).start()
