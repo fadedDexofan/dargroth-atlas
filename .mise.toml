@@ -194,6 +194,12 @@ run = ["mise run test:chromium:guides", "mise run test:chromium:map"]
 
 [tasks."test:chromium:guides"]
 description = "Check view switching, guides, search, items and the bestiary"
+run = ["mise run test:chromium:guides-start", "mise run test:chromium:keyboard", "mise run test:chromium:guides-content"]
+
+[tasks."test:chromium:guides-ci"]
+run = ["mise run test:chromium:guides-start", "mise run test:chromium:guides-content"]
+
+[tasks."test:chromium:guides-start"]
 run = '''
 set -eu
 export BROWSER=chromium
@@ -201,8 +207,20 @@ uv run --locked python tests/startup.py
 uv run --locked python tests/materials.py
 uv run --locked python tests/compare_view.py
 uv run --locked python tests/view_switch.py
+'''
+
+[tasks."test:chromium:keyboard"]
+run = '''
+set -eu
+export BROWSER=chromium
 uv run --locked python tests/selected_views.py web --input keyboard
 uv run --locked python tests/selected_views.py web --input keyboard --pending
+'''
+
+[tasks."test:chromium:guides-content"]
+run = '''
+set -eu
+export BROWSER=chromium
 uv run --locked python tests/interaction_view.py
 uv run --locked python tests/scene_contents.py
 uv run --locked python tests/release_view.py
@@ -222,14 +240,12 @@ description = "Check map controls, rendering, runs and Live"
 run = '''
 set -eu
 export BROWSER=chromium
-out=$(mktemp -d)
-trap 'rm -rf "$out"' EXIT
 uv run --locked python tests/markers_views.py
 uv run --locked python tests/layers_view.py
 uv run --locked python tests/selected_views.py web --input touch
 uv run --locked python tests/selected_views.py web --input touch --pending
-uv run --locked python bench/relief_targets.py --output "$out/relief-targets"
-uv run --locked python bench/relief_pan.py --output "$out/relief-pan"
+uv run --locked python bench/relief_targets.py
+uv run --locked python bench/relief_pan.py
 uv run --locked python tests/calculator.py
 uv run --locked python tests/runs_journey.py
 uv run --locked python tests/changelog.py

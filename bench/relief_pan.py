@@ -20,12 +20,13 @@ CUTOFF = script('bench/relief-probes.ts', 'checkCut')
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--docs', type=Path, default=Path('web'))
-    parser.add_argument('--output', type=Path, required=True)
+    parser.add_argument('--output', type=Path, help='Save PNG and JSON captures')
     parser.add_argument(
         '--compare', type=Path, help='Compare game groups and note membership with a previous run'
     )
     args = parser.parse_args()
-    args.output.mkdir(exist_ok=True, parents=True)
+    if args.output is not None:
+        args.output.mkdir(exist_ok=True, parents=True)
     errors = []
     with sync_playwright() as pw:
         browser = pw.chromium.launch(
@@ -54,11 +55,13 @@ def main():
                         page.wait_for_timeout(380)
                         result = page.evaluate(PAN, renderer == 'webgl2')
                         history = result.pop('history')
-                        (args.output / f'{name}.json').write_text(json.dumps(history))
+                        if args.output is not None:
+                            (args.output / f'{name}.json').write_text(json.dumps(history))
                         if args.compare:
                             old = json.loads((args.compare / f'{name}.json').read_text())
                             assert old == history, f'Group, position or note changed in {name}'
-                        page.screenshot(path=args.output / f'{name}.png')
+                        if args.output is not None:
+                            page.screenshot(path=args.output / f'{name}.png')
                         print(name, result, flush=True)
                         if (
                             result['wrong']

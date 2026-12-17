@@ -1,5 +1,9 @@
 name: Atlas checks
-on: [push, pull_request, workflow_dispatch]
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:
@@ -38,7 +42,7 @@ jobs:
       - run: mise run test:live
 
   site:
-    name: site (${{ matrix.suite == 'map' && 'chromium-map' || matrix.browser }})
+    name: site (${{ matrix.suite == 'map' && 'chromium-map' || matrix.suite == 'keyboard' && 'chromium-keyboard' || matrix.browser }})
     runs-on: ubuntu-24.04
     timeout-minutes: ${{ matrix.browser == 'chromium' && 25 || 15 }}
     strategy:
@@ -51,10 +55,13 @@ jobs:
           - browser: chromium
             prepare: build
             suite: map
+          - browser: chromium
+            prepare: build
+            suite: keyboard
           - browser: firefox
-            prepare: test
+            prepare: build
           - browser: webkit
-            prepare: test
+            prepare: build
     steps:
       - uses: actions/checkout@v6
         with:
@@ -65,11 +72,13 @@ jobs:
       - run: mise run setup
       - run: mise run ${{ matrix.prepare }}
       - run: uv run --locked python -m playwright install --with-deps ${{ matrix.browser }}
-      - if: matrix.suite != 'map'
+      - if: matrix.browser != 'chromium' || matrix.suite == 'guides'
         run: mise run test:browser
         env:
           BROWSER: ${{ matrix.browser }}
-      - if: matrix.browser == 'chromium'
+      - if: matrix.suite == 'guides'
+        run: mise run test:chromium:guides-ci
+      - if: matrix.browser == 'chromium' && matrix.suite != 'guides'
         run: mise run test:chromium:${{ matrix.suite }}
 
   pages:
