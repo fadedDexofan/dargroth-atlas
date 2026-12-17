@@ -1,5 +1,9 @@
 name: Atlas checks
-on: [push, pull_request, workflow_dispatch]
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:
@@ -55,9 +59,9 @@ jobs:
             prepare: build
             suite: keyboard
           - browser: firefox
-            prepare: test
+            prepare: build
           - browser: webkit
-            prepare: test
+            prepare: build
     steps:
       - uses: actions/checkout@v6
         with:
