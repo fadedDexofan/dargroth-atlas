@@ -76,8 +76,36 @@ jobs:
         run: mise run test:browser
         env:
           BROWSER: ${{ matrix.browser }}
-      - if: matrix.suite == 'guides'
-        run: mise run test:chromium:guides-ci
+      - name: Run Chromium Guides
+        if: matrix.suite == 'guides'
+        id: guides
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "$GITHUB_EVENT_NAME" != pull_request ]]; then
+            exec mise run test:chromium:guides-ci
+          fi
+          export ATLAS_TRACE_DIR="$RUNNER_TEMP/atlas-guides-trace"
+          mkdir -p "$ATLAS_TRACE_DIR"
+          export PYTHONPATH="$GITHUB_WORKSPACE/.github/diagnostics/guides${PYTHONPATH:+:$PYTHONPATH}"
+          if mise run test:chromium:guides-ci > "$ATLAS_TRACE_DIR/guides.log" 2>&1; then
+            echo "All Chromium Guides commands passed."
+          else
+            status=$?
+            tail -1200 "$ATLAS_TRACE_DIR/guides.log" > "$ATLAS_TRACE_DIR/failure.log"
+            tail -80 "$ATLAS_TRACE_DIR/failure.log"
+            exit "$status"
+          fi
+      - name: Save Chromium Guides failure trace
+        if: failure() && github.event_name == 'pull_request' && steps.guides.outcome == 'failure'
+        uses: actions/upload-artifact@v7
+        with:
+          name: atlas-guides-failure-trace
+          path: |
+            ${{ runner.temp }}/atlas-guides-trace/*.json
+            ${{ runner.temp }}/atlas-guides-trace/failure.log
+          if-no-files-found: error
+          retention-days: 2
       - if: matrix.browser == 'chromium' && matrix.suite != 'guides'
         run: mise run test:chromium:${{ matrix.suite }}
 
