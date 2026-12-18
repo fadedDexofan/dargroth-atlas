@@ -179,8 +179,11 @@ def main():
                 )
             page.goto(f'http://127.0.0.1:{server.server_port}{PREFIX}?lang={lang}')
             page.wait_for_selector('#steps button', state='attached')
+            # Loading is injected the same way on every tier. Cover each tier
+            # once across input/locale pairs; keep the ready matrix exhaustive.
+            sample_tier = args.sample or args.pending
             for tier, item in enumerate([337590, 453829, 328598, 360164]):
-                if not args.sample or tier == index:
+                if not sample_tier or tier == index:
                     run(page, tier, item, lang, mobile, args)
             if not args.sample or index == 0:
                 visit_from_bestiary(page, args.pending)
