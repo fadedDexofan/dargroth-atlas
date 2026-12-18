@@ -1,0 +1,146 @@
+name: Atlas Chromium diagnostics
+on:
+  push:
+    branches: ["diagnostic/pr8-guides-20261218"]
+    paths: [".github/workflows/pr8-guides-diagnostic.yml"]
+permissions:
+  contents: read
+jobs:
+  guides-trace:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@v4
+        with:
+          version: "2026.11.0"
+      - run: mise run setup
+      - run: mise run test:coverage
+      - run: mise exec -- uv run --locked python -m playwright install --with-deps chromium
+      - name: Trace the two failing Guides commands
+        id: trace
+        shell: bash
+        env:
+          BROWSER: chromium
+          DEBUG: pw:api
+        run: |
+          set -uo pipefail
+          trace_dir="$RUNNER_TEMP/atlas-guides-trace"
+          mkdir -p "$trace_dir"
+          export ATLAS_TRACE_DIR="$trace_dir"
+          cat > "$trace_dir/capture.py" <<'PY'
+          import json
+          import os
+          import runpy
+          import sys
+          import time
+          from pathlib import Path
+
+          from playwright.sync_api import Browser, BrowserType
+          from playwright.sync_api._context_manager import PlaywrightContextManager
+
+          original_launch = BrowserType.launch
+          original_close = Browser.close
+          original_exit = PlaywrightContextManager.__exit__
+          live = {}
+          captured = []
+          names = {"CommandBufferProxyImpl::WaitForGetOffset", "LayerTreeHost::~LayerTreeHost",
+                   "CommandBufferService:PutChanged", "ProxyImpl::FinishGLOnImplThread",
+                   "RasterImplementation::Finish", "CommandBufferHelper::Finish"}
+
+          def launch(engine, *args, **kwargs):
+              browser = original_launch(engine, *args, **kwargs)
+              if engine.name != "chromium":
+                  return browser
+              try:
+                  cdp = browser.new_browser_cdp_session()
+                  events = []
+                  complete = []
+                  clocks = []
+                  features = cdp.send("SystemInfo.getInfo")["gpu"]["featureStatus"]
+
+                  def batch(data):
+                      for event in data["value"]:
+                          if event.get("ph") == "M" or event.get("name") in names or event.get("dur", 0) >= 100_000:
+                              if len(events) < 4000:
+                                  row = {k: event[k] for k in
+                                         ("name", "ph", "ts", "dur", "tdur", "pid", "tid") if k in event}
+                                  if event.get("ph") == "M" or event.get("name") in names:
+                                      row["args"] = event.get("args", {})
+                                  events.append(row)
+
+                  cdp.on("Tracing.dataCollected", batch)
+                  cdp.on("Tracing.tracingComplete", lambda result: complete.append(result))
+                  cdp.send("Tracing.start", {"categories": "toplevel,cc,gpu",
+                                             "transferMode": "ReportEvents",
+                                             "options": "record-as-much-as-possible"})
+                  clocks.append({"start_wall_ns": time.time_ns(), "start_monotonic_ns": time.monotonic_ns()})
+                  live[browser] = (cdp, events, complete, clocks, features, browser.version)
+              except Exception as exc:
+                  captured.append({"trace_error": str(exc)})
+              return browser
+
+          def stop(browser):
+              if browser not in live:
+                  return
+              cdp, events, complete, clocks, features, version = live.pop(browser)
+              try:
+                  clocks.append({"end_wall_ns": time.time_ns(), "end_monotonic_ns": time.monotonic_ns()})
+                  cdp.send("Tracing.end")
+                  deadline = time.monotonic() + 8
+                  while not complete and time.monotonic() < deadline:
+                      cdp.send("Browser.getVersion")
+                      time.sleep(0.05)
+              except Exception as exc:
+                  complete.append({"trace_error": str(exc)})
+              captured.append({"browser_version": version, "gpu_features": features,
+                               "clocks": clocks, "completion": complete, "events": events})
+
+          def close(browser, *args, **kwargs):
+              stop(browser)
+              return original_close(browser, *args, **kwargs)
+
+          def leave(manager, *args):
+              for browser in list(live):
+                  stop(browser)
+              return original_exit(manager, *args)
+
+          BrowserType.launch = launch
+          Browser.close = close
+          PlaywrightContextManager.__exit__ = leave
+
+          script = Path(sys.argv[1]).resolve()
+          sys.path.insert(0, str(script.parent))
+          sys.argv = [str(script)]
+          try:
+              runpy.run_path(str(script), run_name="__main__")
+          except BaseException:
+              output = Path(os.environ["ATLAS_TRACE_DIR"]) / f"{script.stem}.json"
+              output.write_text(json.dumps(captured), encoding="utf-8")
+              raise
+          PY
+          status=0
+          for test in view_switch item_journey; do
+            mise exec -- uv run --locked python "$trace_dir/capture.py" "tests/$test.py" > "$trace_dir/$test.log" 2>&1
+            code=$?
+            if [ "$code" -ne 0 ]; then
+              status="$code"
+              tail -50 "$trace_dir/$test.log"
+            else
+              printf '%s passed\n' "$test"
+              rm "$trace_dir/$test.log"
+            fi
+          done
+          exit "$status"
+      - name: Save failure diagnostics
+        if: failure() && steps.trace.outcome == 'failure'
+        uses: actions/upload-artifact@v7
+        with:
+          name: atlas-guides-failure-trace
+          path: |
+            ${{ runner.temp }}/atlas-guides-trace/*.json
+            ${{ runner.temp }}/atlas-guides-trace/*.log
+          if-no-files-found: error
+          retention-days: 2
