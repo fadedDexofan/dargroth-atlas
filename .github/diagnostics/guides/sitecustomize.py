@@ -10,6 +10,7 @@ from functools import wraps
 from pathlib import Path
 
 script = Path(sys.argv[0]).resolve()
+document_labels = {'atlas-shared-1', 'atlas-shared-2', 'atlas-items-en', 'atlas-items-ru'}
 
 
 class RecentTrace:
@@ -21,6 +22,7 @@ class RecentTrace:
         self.events = []
         self.metadata = {}
         self.clock_events = {}
+        self.document_marks = deque(maxlen=8)
         self.event_count = 0
         self.metadata_dropped = 0
         self.buffer_peak = None
@@ -29,6 +31,13 @@ class RecentTrace:
         row = {
             key: event[key] for key in ('name', 'ph', 'ts', 'dur', 'tdur', 'pid', 'tid') if key in event
         }
+        if event.get('name') == 'TimeStamp':
+            data = event.get('args', {}).get('data', {})
+            if row.get('ph') == 'I' and data.get('message') in document_labels:
+                self.document_marks.append(
+                    {**row, 'label': data['message'], 'frame': data.get('frame')}
+                )
+            return
         if event.get('ph') == 'M':
             key = (row.get('pid'), row.get('tid'), row.get('name'))
             if key not in self.metadata and len(self.metadata) >= self.meta_limit:
@@ -60,6 +69,7 @@ class RecentTrace:
             'events': [row for _, _, row in sorted(self.events)],
             'process_metadata': list(self.metadata.values()),
             'clock_events': list(self.clock_events.values()),
+            'document_marks': list(self.document_marks),
             'dropped_by_event_cap': self.event_count - len(self.events),
             'dropped_by_metadata_cap': self.metadata_dropped,
             'browser_buffer_peak_fraction': self.buffer_peak,
@@ -70,7 +80,15 @@ class RecentTrace:
 
 
 if script.name in {'item_journey.py', 'view_switch.py'}:
-    from playwright.sync_api import Browser, BrowserType, Locator, LocatorAssertions, Page
+    from playwright.sync_api import (
+        Browser,
+        BrowserContext,
+        BrowserType,
+        Error,
+        Locator,
+        LocatorAssertions,
+        Page,
+    )
     from playwright.sync_api._context_manager import PlaywrightContextManager
 
     os.environ['DEBUG'] = 'pw:api'
@@ -80,6 +98,7 @@ if script.name in {'item_journey.py', 'view_switch.py'}:
     live = {}
     actions = deque(maxlen=128)
     captured = []
+    document_samples = {}
     names = {
         'CommandBufferProxyImpl::WaitForGetOffset',
         'LayerTreeHost::~LayerTreeHost',
@@ -98,6 +117,23 @@ if script.name in {'item_journey.py', 'view_switch.py'}:
         sample['monotonic_after_ns'] = time.monotonic_ns()
         return sample
 
+    def mark_document(page, label):
+        if page.context.browser not in live:
+            return
+        sample = {'monotonic_before_ns': time.monotonic_ns()}
+        try:
+            # Use a bounded main-world probe rather than a Locator visibility check.
+            handle = page.wait_for_function(
+                'label => { console.timeStamp(label); return true; }',
+                arg=label,
+                timeout=300,
+            )
+            sample['monotonic_after_ns'] = time.monotonic_ns()
+            handle.dispose()
+        except Error as exc:
+            sample['error_type'] = type(exc).__name__
+        document_samples[label] = sample
+
     def watch(owner, method):
         original = getattr(owner, method)
 
@@ -106,10 +142,24 @@ if script.name in {'item_journey.py', 'view_switch.py'}:
             caller = sys._getframe(1)
             if caller.f_code.co_filename != str(script):
                 return original(self, *args, **kwargs)
+            phase = caller.f_code.co_name
             language = caller.f_locals.get('language', caller.f_locals.get('lang'))
+            if method == 'set_viewport_size':
+                viewport = args[0] if args else kwargs.get('viewport_size')
+                if phase != 'armor_layout' or viewport != {'width': 410, 'height': 660}:
+                    return original(self, *args, **kwargs)
+                if language in ('en', 'ru'):
+                    mark_document(self, f'atlas-items-{language}')
+            elif method == 'evaluate' and phase != 'journey':
+                return original(self, *args, **kwargs)
+            elif owner is BrowserContext:
+                if phase != 'shared_list':
+                    return original(self, *args, **kwargs)
+                for index, page in enumerate(self.pages[:2], 1):
+                    mark_document(page, f'atlas-shared-{index}')
             record = {
                 'action': f'{owner.__name__}.{method}',
-                'phase': caller.f_code.co_name,
+                'phase': phase,
                 'line': caller.f_lineno,
                 'language': language if language in ('en', 'ru') else None,
                 'start_wall_ns': time.time_ns(),
@@ -136,6 +186,12 @@ if script.name in {'item_journey.py', 'view_switch.py'}:
         for method in methods:
             watch(owner, method)
 
+    items = script.name == 'item_journey.py'
+    if items:
+        watch(BrowserContext, 'close')
+        watch(Page, 'set_viewport_size')
+        watch(Locator, 'evaluate')
+
     def launch(engine, *args, **kwargs):
         browser = original_launch(engine, *args, **kwargs)
         if engine.name != 'chromium':
@@ -152,6 +208,7 @@ if script.name in {'item_journey.py', 'view_switch.py'}:
                     if (
                         event.get('ph') in {'M', 'c'}
                         or event.get('name') in names
+                        or (items and event.get('name') == 'TimeStamp')
                         or event.get('dur', 0) >= 100_000
                     ):
                         trace.add(event)
@@ -166,7 +223,8 @@ if script.name in {'item_journey.py', 'view_switch.py'}:
                     'bufferUsageReportingInterval': 1000,
                     'traceConfig': {
                         'recordMode': 'recordContinuously',
-                        'includedCategories': ['toplevel', 'cc', 'gpu'],
+                        'includedCategories': ['toplevel', 'cc', 'gpu']
+                        + (['devtools.timeline'] if items else []),
                     },
                 },
             )
@@ -219,7 +277,14 @@ if script.name in {'item_journey.py', 'view_switch.py'}:
                 stop(browser)
             output = Path(os.environ['ATLAS_TRACE_DIR']) / f'{script.stem}.json'
             output.write_text(
-                json.dumps({'browsers': captured, 'actions': list(actions)}), encoding='utf-8'
+                json.dumps(
+                    {
+                        'browsers': captured,
+                        'actions': list(actions),
+                        'document_samples': document_samples,
+                    }
+                ),
+                encoding='utf-8',
             )
         finally:
             original_excepthook(kind, value, traceback)
